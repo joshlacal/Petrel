@@ -109,8 +109,9 @@ public actor ATProtoClient {
     /// The delegate for authentication events.
     private weak var authDelegate: AuthenticationDelegate?
 
-    /// Temporary storage for account info after OAuth callback
-    private var justAuthenticatedAccount: (did: String, handle: String?, pdsURL: URL)?
+    /// Temporary storage for account info after OAuth callback, used only until
+    /// AccountManager has a current account. Internal for tests.
+    var justAuthenticatedAccount: (did: String, handle: String?, pdsURL: URL)?
 
     /// Whether the client is operating in gateway mode (all requests go through gateway)
     private let isGatewayMode: Bool
@@ -644,33 +645,20 @@ public actor ATProtoClient {
     public func getActiveAccountInfo() async -> (did: String?, handle: String?, pdsURL: URL?) {
         LogManager.logDebug("getActiveAccountInfo called")
 
-        // Check temporary storage first (for immediate access after OAuth)
-        if let tempAccount = justAuthenticatedAccount {
-            LogManager.logDebug("Found temporary account: \(tempAccount.did)")
-
-            // Always try AccountManager first, but don't clear temp storage yet
-            if let accountManager, let account = await accountManager.getCurrentAccount(), account.did == tempAccount.did {
-                LogManager.logDebug("AccountManager ready, using AccountManager but keeping temp storage")
-                // Don't clear temp storage yet - let it persist for multiple calls during OAuth completion
-                return (did: account.did, handle: account.handle, pdsURL: account.pdsURL)
-            } else {
-                LogManager.logDebug("AccountManager not ready, using temp account")
-                // AccountManager not ready yet, return temp account
-                return (did: tempAccount.did, handle: tempAccount.handle, pdsURL: tempAccount.pdsURL)
-            }
-        } else {
-            LogManager.logDebug("No temporary account found")
-        }
-
-        // Fall back to normal AccountManager query
-        LogManager.logDebug("Falling back to AccountManager query")
+        // The current account always wins: an account switched to after a sign-in must not
+        // resolve to the account that signed in.
         if let accountManager, let account = await accountManager.getCurrentAccount() {
-            LogManager.logDebug("AccountManager returned account: \(account.did)")
             return (did: account.did, handle: account.handle, pdsURL: account.pdsURL)
-        } else {
-            LogManager.logWarning("AccountManager returned nil - authentication state may be inconsistent")
-            return (did: nil, handle: nil, pdsURL: nil)
         }
+
+        // Right after a callback, AccountManager may not have a current account yet.
+        if let tempAccount = justAuthenticatedAccount {
+            LogManager.logDebug("AccountManager has no current account, using temp account")
+            return (did: tempAccount.did, handle: tempAccount.handle, pdsURL: tempAccount.pdsURL)
+        }
+
+        LogManager.logWarning("AccountManager returned nil - authentication state may be inconsistent")
+        return (did: nil, handle: nil, pdsURL: nil)
     }
 
     /// Clears temporary account storage after OAuth completion
@@ -693,6 +681,9 @@ public actor ATProtoClient {
             throw APIError.unauthenticatedClient("Cannot switch account on an unauthenticated client")
         }
         try await accountManager.setCurrentAccount(did: did)
+        if justAuthenticatedAccount?.did != did {
+            justAuthenticatedAccount = nil
+        }
 
         // Update network service base URL and service DIDs
         if let account = await accountManager.getAccount(did: did) {
@@ -717,6 +708,9 @@ public actor ATProtoClient {
             throw APIError.unauthenticatedClient("Cannot remove account on an unauthenticated client")
         }
         try await accountManager.removeAccount(did: did)
+        if justAuthenticatedAccount?.did == did {
+            justAuthenticatedAccount = nil
+        }
     }
 
     /// Updates the service DID mappings for app.bsky and chat.bsky namespaces.
