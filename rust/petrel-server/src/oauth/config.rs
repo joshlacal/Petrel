@@ -68,6 +68,7 @@ pub struct OAuthAuthorizationServerConfiguration {
     /// Minimum interval in seconds between opportunistic expired-state purges (`Some(60)` default, `Some(0)` unthrottled, `None` explicit only).
     pub purge_interval_secs: Option<i64>,
     /// Allow `http://127.0.0.1` / `http://localhost` issuer for local tests only.
+    #[cfg(any(test, feature = "test-support"))]
     pub allow_insecure_http_issuer_for_testing: bool,
 }
 
@@ -93,11 +94,20 @@ impl OAuthAuthorizationServerConfiguration {
         issuer: impl Into<String>,
         server_secret: impl Into<Vec<u8>>,
     ) -> Result<Self, OAuthServerError> {
-        Self::with_testing_http_allowed(issuer, server_secret, false)
+        Self::build_inner(issuer, server_secret, false)
     }
 
     /// Creates a configuration optionally permitting `http://` loopback issuers for local tests.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn with_testing_http_allowed(
+        issuer: impl Into<String>,
+        server_secret: impl Into<Vec<u8>>,
+        allow_insecure_http: bool,
+    ) -> Result<Self, OAuthServerError> {
+        Self::build_inner(issuer, server_secret, allow_insecure_http)
+    }
+
+    fn build_inner(
         issuer: impl Into<String>,
         server_secret: impl Into<Vec<u8>>,
         allow_insecure_http: bool,
@@ -138,16 +148,18 @@ impl OAuthAuthorizationServerConfiguration {
                 "transition:chat.bsky".to_owned(),
             ],
             purge_interval_secs: Some(60),
+            #[cfg(any(test, feature = "test-support"))]
             allow_insecure_http_issuer_for_testing: allow_insecure_http,
         })
     }
 
     /// Validates configuration invariants and materializes an active JWT signing key if needed.
     pub fn validate(&self) -> Result<OAuthSigningKey, OAuthServerError> {
-        let _ = normalize_and_validate_issuer(
-            &self.issuer,
-            self.allow_insecure_http_issuer_for_testing,
-        )?;
+        #[cfg(any(test, feature = "test-support"))]
+        let allow_http = self.allow_insecure_http_issuer_for_testing;
+        #[cfg(not(any(test, feature = "test-support")))]
+        let allow_http = false;
+        let _ = normalize_and_validate_issuer(&self.issuer, allow_http)?;
         if self.server_secret.len() < 32 {
             return Err(OAuthServerError::Malformed(
                 "OAuth server_secret must be at least 32 bytes".into(),

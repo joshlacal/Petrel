@@ -83,13 +83,13 @@ impl TestRandom {
 }
 
 impl OAuthRandomSource for TestRandom {
-    fn bytes(&self, count: usize) -> Vec<u8> {
+    fn bytes(&self, count: usize) -> Result<Vec<u8>, petrel_server::error::OAuthServerError> {
         let seq = self.counter.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
         let mut out = vec![0_u8; count];
         for (i, byte) in out.iter_mut().enumerate() {
             *byte = ((seq.wrapping_mul(31).wrapping_add(i as u64).wrapping_mul(17)) & 0xff) as u8;
         }
-        out
+        Ok(out)
     }
 }
 

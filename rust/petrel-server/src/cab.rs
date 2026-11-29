@@ -609,13 +609,17 @@ impl CabAssertionMinter {
         now_secs: i64,
         random: &dyn OAuthRandomSource,
     ) -> Result<String, CabRequestError> {
+        let jti = random
+            .uuid_v4()
+            .map_err(|err| CabRequestError::temporarily_unavailable(err.to_string()))?
+            .to_string();
         let claims = MintedClientAssertionClaims {
             iss: &self.client_id,
             sub: &self.client_id,
             aud: audience,
             iat: now_secs,
             exp: now_secs.saturating_add(self.lifetime_secs),
-            jti: random.uuid_v4().to_string(),
+            jti,
             cnf: device_jkt.map(|jkt| MintedAssertionCnf { jkt }),
         };
         OAuthCompactJwt::sign(&claims, self.key_store.active_key(), Some("JWT"), false)

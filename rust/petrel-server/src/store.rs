@@ -1,9 +1,11 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::fmt;
 use std::sync::Arc;
 
 use async_lock::Mutex;
 use petrel::rt::{BoxFuture, MaybeSend, MaybeSync};
+use zeroize::Zeroize as _;
 
 use crate::dpop::OAuthDpopReplayChecker;
 use crate::error::OAuthServerError;
@@ -53,9 +55,9 @@ impl OAuthResponseMode {
         match value {
             "query" => Ok(Self::Query),
             "fragment" => Ok(Self::Fragment),
-            _ => Err(OAuthServerError::Malformed(format!(
-                "unsupported response_mode: {value}"
-            ))),
+            _ => Err(OAuthServerError::Malformed(
+                "unsupported response_mode".into(),
+            )),
         }
     }
 }
@@ -152,7 +154,7 @@ impl OAuthSession {
 }
 
 /// Result of an atomic refresh-token rotation check and update.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum OAuthRefreshRotationResult {
     /// Refresh succeeded and updated session (plus optional atomically minted JWT access token) is returned.
     Rotated {
@@ -169,6 +171,41 @@ pub enum OAuthRefreshRotationResult {
     Revoked,
     /// Session expired.
     Expired,
+}
+
+impl fmt::Debug for OAuthRefreshRotationResult {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Rotated {
+                session,
+                issued_access_token,
+            } => f
+                .debug_struct("Rotated")
+                .field("session", session)
+                .field(
+                    "issued_access_token",
+                    &issued_access_token.as_ref().map(|_| "<redacted>"),
+                )
+                .finish(),
+            Self::ReplayDetected => f.write_str("ReplayDetected"),
+            Self::NotFound => f.write_str("NotFound"),
+            Self::ClientMismatch => f.write_str("ClientMismatch"),
+            Self::Revoked => f.write_str("Revoked"),
+            Self::Expired => f.write_str("Expired"),
+        }
+    }
+}
+
+impl Drop for OAuthRefreshRotationResult {
+    fn drop(&mut self) {
+        if let Self::Rotated {
+            issued_access_token: Some(token),
+            ..
+        } = self
+        {
+            token.zeroize();
+        }
+    }
 }
 
 /// Replay protection namespace preventing cross-domain collisions.
@@ -253,7 +290,7 @@ pub enum OAuthCodeConsumeResult {
 }
 
 /// Bindings validated atomically before consuming or marking an authorization code spent.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct ConsumeAuthorizationCodeParams<'a> {
     pub code_digest: &'a [u8],
     pub client_id: &'a str,
@@ -261,6 +298,19 @@ pub struct ConsumeAuthorizationCodeParams<'a> {
     pub dpop_jkt: &'a str,
     pub code_verifier: &'a str,
     pub now_secs: i64,
+}
+
+impl fmt::Debug for ConsumeAuthorizationCodeParams<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ConsumeAuthorizationCodeParams")
+            .field("code_digest", &"<redacted>")
+            .field("client_id", &self.client_id)
+            .field("redirect_uri", &self.redirect_uri)
+            .field("dpop_jkt", &self.dpop_jkt)
+            .field("code_verifier", &"<redacted>")
+            .field("now_secs", &self.now_secs)
+            .finish()
+    }
 }
 
 /// Single-use authorization code store.
@@ -277,10 +327,26 @@ pub trait OAuthCodeStore: MaybeSend + MaybeSync {
 }
 
 /// Access token and digest minted atomically inside refresh rotation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct OAuthMintedAccessToken {
     pub token: String,
     pub digest: Vec<u8>,
+}
+
+impl fmt::Debug for OAuthMintedAccessToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OAuthMintedAccessToken")
+            .field("token", &"<redacted>")
+            .field("digest_len", &self.digest.len())
+            .finish()
+    }
+}
+
+impl Drop for OAuthMintedAccessToken {
+    fn drop(&mut self) {
+        self.token.zeroize();
+        self.digest.zeroize();
+    }
 }
 
 /// Callback minting a session-bound access token inside [`OAuthTokenStore::rotate_refresh_token`].
@@ -1263,9 +1329,9 @@ impl OAuthTokenStore for InMemoryOAuthStore {
                 .min(updated.expires_at_secs);
 
             let issued_access_token = if let Some(minter) = params.access_token_minter {
-                let minted = minter.mint_access_token_for_rotation(&updated)?;
-                updated.access_token_digest = minted.digest;
-                Some(minted.token)
+                let mut minted = minter.mint_access_token_for_rotation(&updated)?;
+                updated.access_token_digest = std::mem::take(&mut minted.digest);
+                Some(std::mem::take(&mut minted.token))
             } else {
                 updated.access_token_digest = params.next_access_digest;
                 None

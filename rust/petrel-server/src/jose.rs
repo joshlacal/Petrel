@@ -45,9 +45,9 @@ impl OAuthJwsAlgorithm {
         match value {
             "ES256" => Ok(Self::Es256),
             "ES256K" => Ok(Self::Es256k),
-            _ => Err(OAuthServerError::Unauthorized(format!(
-                "unsupported JWS algorithm: {value}"
-            ))),
+            _ => Err(OAuthServerError::Unauthorized(
+                "unsupported JWS algorithm".into(),
+            )),
         }
     }
 
@@ -627,17 +627,21 @@ impl OAuthSigningKey {
         key_id: Option<String>,
         raw_bytes: &[u8],
     ) -> Result<Self, OAuthServerError> {
-        let raw_arr: [u8; 32] = raw_bytes.try_into().map_err(|_| {
-            OAuthServerError::Malformed("EC private key must be exactly 32 bytes".into())
-        })?;
+        if raw_bytes.len() != 32 {
+            return Err(OAuthServerError::Malformed(
+                "EC private key must be exactly 32 bytes".into(),
+            ));
+        }
+        let mut raw_secret = Zeroizing::new([0_u8; 32]);
+        raw_secret.copy_from_slice(raw_bytes);
         match algorithm {
             OAuthJwsAlgorithm::Es256 => {
-                p256_ecdsa::SigningKey::from_slice(&raw_arr).map_err(|_| {
+                p256_ecdsa::SigningKey::from_slice(&raw_secret[..]).map_err(|_| {
                     OAuthServerError::Malformed("P-256 private key is invalid".into())
                 })?;
             }
             OAuthJwsAlgorithm::Es256k => {
-                k256_ecdsa::SigningKey::from_slice(&raw_arr).map_err(|_| {
+                k256_ecdsa::SigningKey::from_slice(&raw_secret[..]).map_err(|_| {
                     OAuthServerError::Malformed("secp256k1 private key is invalid".into())
                 })?;
             }
@@ -645,7 +649,7 @@ impl OAuthSigningKey {
         Ok(Self {
             algorithm,
             key_id,
-            raw_secret: Zeroizing::new(raw_arr),
+            raw_secret,
         })
     }
 

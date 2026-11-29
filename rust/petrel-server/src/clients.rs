@@ -480,25 +480,39 @@ pub fn synthesize_loopback_client(
 #[derive(Debug, Clone, Copy, Default)]
 pub struct OAuthPublicAddressPolicy {
     /// Test-only escape hatch permitting loopback HTTP/HTTPS destinations.
+    #[cfg(any(test, feature = "test-support"))]
     pub allow_loopback_for_testing: bool,
 }
 
 impl OAuthPublicAddressPolicy {
+    #[inline]
+    pub(crate) const fn allows_loopback(self) -> bool {
+        #[cfg(any(test, feature = "test-support"))]
+        {
+            self.allow_loopback_for_testing
+        }
+        #[cfg(not(any(test, feature = "test-support")))]
+        {
+            false
+        }
+    }
+
     /// Checks whether a parsed IP address is globally routable on the public Internet.
     pub fn is_public_ip(self, addr: IpAddr) -> bool {
-        if self.allow_loopback_for_testing && addr.is_loopback() {
+        let allow_loopback = self.allows_loopback();
+        if allow_loopback && addr.is_loopback() {
             return true;
         }
         match addr {
             IpAddr::V4(v4) => is_public_ipv4(v4),
-            IpAddr::V6(v6) => is_public_ipv6(v6, self.allow_loopback_for_testing),
+            IpAddr::V6(v6) => is_public_ipv6(v6, allow_loopback),
         }
     }
 
     /// Validates that a URL is suitable for public SSRF-safe remote fetch (scheme + non-literal-IP host).
     pub fn validate_url(self, url: &Url) -> Result<(), OAuthServerError> {
         let allowed_scheme =
-            url.scheme() == "https" || (self.allow_loopback_for_testing && url.scheme() == "http");
+            url.scheme() == "https" || (self.allows_loopback() && url.scheme() == "http");
         if !allowed_scheme {
             return Err(OAuthServerError::InvalidIdentifier(
                 "remote metadata URL must use https".into(),
@@ -739,7 +753,7 @@ impl OAuthRemoteTransport for PetrelOAuthRemoteTransport {
             let mut opts = petrel::net::SendOptions::default();
             opts.timeout = Some(policy.timeout);
             opts.max_response_bytes = Some(policy.max_bytes as u64);
-            opts.allow_loopback = policy.address_policy.allow_loopback_for_testing;
+            opts.allow_loopback = policy.address_policy.allows_loopback();
             opts.anonymous = true;
             let resp = self
                 .client
@@ -1124,11 +1138,24 @@ struct ClientAssertionClaims {
 }
 
 /// Client authentication credential presented in form fields (`client_id`, optional `client_assertion`).
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ClientAuthCredentials<'a> {
     pub client_id: &'a str,
     pub client_assertion_type: Option<&'a str>,
     pub client_assertion: Option<&'a str>,
+}
+
+impl std::fmt::Debug for ClientAuthCredentials<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ClientAuthCredentials")
+            .field("client_id", &self.client_id)
+            .field("client_assertion_type", &self.client_assertion_type)
+            .field(
+                "client_assertion",
+                &self.client_assertion.map(|_| "<redacted>"),
+            )
+            .finish()
+    }
 }
 
 impl<'a> ClientAuthCredentials<'a> {

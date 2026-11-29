@@ -8,6 +8,7 @@ use petrel_oauth_scopes::{
     OAuthScopeAdmissionPolicy, OAuthScopeBudget, OAuthScopeTokenizer, ScopeSet,
 };
 use serde::Serialize;
+use zeroize::Zeroize as _;
 
 use crate::clients::{ClientAuthCredentials, OAuthClientAssertionValidator, OAuthClientResolving};
 use crate::dpop::{
@@ -74,7 +75,7 @@ impl OAuthAccessTokenMinting for RotationJwtMinter<'_> {
         let effective_ttl_secs = self
             .access_ttl_secs
             .min(session_end.saturating_sub(self.now_secs).max(0));
-        let pair = self.minter.mint(&MintTokenPairInput {
+        let mut pair = self.minter.mint(&MintTokenPairInput {
             session_id: &session.session_id,
             client_id: &session.client_id,
             scope: &session.scope,
@@ -85,8 +86,8 @@ impl OAuthAccessTokenMinting for RotationJwtMinter<'_> {
             generation: session.refresh_token_generation,
         })?;
         Ok(OAuthMintedAccessToken {
-            token: pair.access_token,
-            digest: pair.digests.access_token_digest,
+            token: std::mem::take(&mut pair.access_token),
+            digest: std::mem::take(&mut pair.digests.access_token_digest),
         })
     }
 }
@@ -142,6 +143,15 @@ struct TokenResponseBody {
     refresh_token: Option<String>,
     scope: String,
     sub: String,
+}
+
+impl Drop for TokenResponseBody {
+    fn drop(&mut self) {
+        self.access_token.zeroize();
+        if let Some(ref mut rt) = self.refresh_token {
+            rt.zeroize();
+        }
+    }
 }
 
 impl OAuthAuthorizationServer {
@@ -492,10 +502,15 @@ impl OAuthAuthorizationServer {
         };
 
         let now = self.clock.now_secs();
-        let request_uri = format!(
-            "urn:ietf:params:oauth:request_uri:req_{}",
-            self.random.opaque_value()
-        );
+        let Ok(raw_req_id) = self.random.opaque_value() else {
+            return self.json_error(
+                503,
+                "temporarily_unavailable",
+                Some("authorization service temporarily unavailable"),
+                None,
+            );
+        };
+        let request_uri = format!("urn:ietf:params:oauth:request_uri:req_{raw_req_id}");
         let record = OAuthPushedAuthorizationRequest {
             request_uri_digest: self
                 .keyed_digest
@@ -698,10 +713,17 @@ impl OAuthAuthorizationServer {
         let cookie_name = self.csrf_cookie_name();
         let csrf_cookie = match extract_cookie(&req.headers, cookie_name) {
             Some(existing) if self.verify_csrf_cookie_value(existing) => existing.to_owned(),
-            _ => self.issue_csrf_cookie_value(),
+            _ => match self.issue_csrf_cookie_value() {
+                Ok(v) => v,
+                Err(_) => return Self::html_error(503, "authorization service temporarily unavailable"),
+            },
         };
-        let flow_id = format!("flow_{}", self.random.opaque_value());
-        let csrf_token = self.random.opaque_value();
+        let (Ok(flow_suffix), Ok(csrf_token)) =
+            (self.random.opaque_value(), self.random.opaque_value())
+        else {
+            return Self::html_error(503, "authorization service temporarily unavailable");
+        };
+        let flow_id = format!("flow_{flow_suffix}");
         let flow = OAuthBrowserFlowRecord {
             flow_id_digest: self
                 .keyed_digest
@@ -797,11 +819,14 @@ impl OAuthAuthorizationServer {
             );
         }
 
+        let mut auth_form_fields = form.clone();
+        auth_form_fields.remove("csrf_token");
+        auth_form_fields.remove("flow_id");
         let auth_req = OAuthAccountAuthenticateRequest {
             client_id: flow.client_id.clone(),
             scope: flow.scope.clone(),
             login_hint: flow.login_hint.clone(),
-            form_fields: form.clone(),
+            form_fields: auth_form_fields,
         };
         let authenticated = match self.accounts.authenticate(auth_req).await {
             Ok(Some(acct)) => {
@@ -828,11 +853,15 @@ impl OAuthAuthorizationServer {
             }
         };
 
-        let code = format!("code_{}", self.random.opaque_value());
+        let (Ok(code_suffix), Ok(session_uuid)) = (self.random.opaque_value(), self.random.uuid_v4())
+        else {
+            return Self::html_error(503, "authorization service temporarily unavailable");
+        };
+        let code = format!("code_{code_suffix}");
         let code_digest = self
             .keyed_digest
             .digest_str(&code, DigestPurpose::AuthorizationCode);
-        let session_id = self.random.uuid_v4().to_string();
+        let session_id = session_uuid.to_string();
         let record = OAuthAuthorizationCode {
             code_digest,
             client_id: flow.client_id,
@@ -1157,10 +1186,10 @@ impl OAuthAuthorizationServer {
         Ok((form, flow, cookie_csrf, form_csrf))
     }
 
-    fn issue_csrf_cookie_value(&self) -> String {
-        let secret = self.random.opaque_value();
+    fn issue_csrf_cookie_value(&self) -> Result<String, OAuthServerError> {
+        let secret = self.random.opaque_value()?;
         let mac = self.csrf_cookie_mac(&secret);
-        format!("{secret}.{mac}")
+        Ok(format!("{secret}.{mac}"))
     }
 
     fn verify_csrf_cookie_value(&self, cookie_val: &str) -> bool {
@@ -1310,7 +1339,7 @@ impl OAuthAuthorizationServer {
             .min(expires_at_secs.saturating_sub(now).max(0));
 
         let token_minter = self.token_minter();
-        let Ok(issued) = token_minter.mint(&MintTokenPairInput {
+        let Ok(mut issued) = token_minter.mint(&MintTokenPairInput {
             session_id: &record.session_id,
             client_id,
             scope: &record.scope,
@@ -1329,8 +1358,9 @@ impl OAuthAuthorizationServer {
             scope: record.scope.clone(),
             dpop_jkt: Some(dpop_jkt.to_owned()),
             binding: record.binding.clone(),
-            access_token_digest: issued.digests.access_token_digest,
-            refresh_token_digest: allow_refresh.then_some(issued.digests.refresh_token_digest),
+            access_token_digest: std::mem::take(&mut issued.digests.access_token_digest),
+            refresh_token_digest: allow_refresh
+                .then(|| std::mem::take(&mut issued.digests.refresh_token_digest)),
             previous_refresh_token_digest: None,
             refresh_token_generation: 0,
             access_token_expires_at_secs: now + effective_access_ttl_secs,
@@ -1360,10 +1390,10 @@ impl OAuthAuthorizationServer {
         }
 
         let body = TokenResponseBody {
-            access_token: issued.access_token,
+            access_token: std::mem::take(&mut issued.access_token),
             token_type: "DPoP",
             expires_in: effective_access_ttl_secs,
-            refresh_token: allow_refresh.then_some(issued.refresh_token),
+            refresh_token: allow_refresh.then(|| std::mem::take(&mut issued.refresh_token)),
             scope: record.scope,
             sub: record.binding.did().to_owned(),
         };
@@ -1400,8 +1430,18 @@ impl OAuthAuthorizationServer {
             now_secs: now,
             access_ttl_secs: self.config.access_token_ttl_secs,
         };
-        let next_refresh_token = format!("rt_{}", self.random.opaque_value());
-        let next_access_token = format!("at_{}", self.random.opaque_value());
+        let (Ok(rt_suffix), Ok(at_suffix)) =
+            (self.random.opaque_value(), self.random.opaque_value())
+        else {
+            return self.json_error(
+                503,
+                "temporarily_unavailable",
+                Some("authorization service temporarily unavailable"),
+                None,
+            );
+        };
+        let next_refresh_token = format!("rt_{rt_suffix}");
+        let next_access_token = format!("at_{at_suffix}");
         let next_access_digest = jwt_minter
             .minter
             .keyed_digest
@@ -1445,17 +1485,17 @@ impl OAuthAuthorizationServer {
 
     fn finalize_refresh_rotation(
         &self,
-        result: OAuthRefreshRotationResult,
+        mut result: OAuthRefreshRotationResult,
         next_access_token: String,
         next_refresh_token: String,
         now: i64,
     ) -> OAuthHttpResponse {
-        match result {
+        match &mut result {
             OAuthRefreshRotationResult::Rotated {
                 session,
                 issued_access_token,
             } => {
-                let final_access_token = issued_access_token.unwrap_or(next_access_token);
+                let final_access_token = issued_access_token.take().unwrap_or(next_access_token);
                 let session_end = session
                     .hard_expires_at_secs
                     .map_or(session.expires_at_secs, |hard| {
@@ -1471,7 +1511,7 @@ impl OAuthAuthorizationServer {
                     token_type: "DPoP",
                     expires_in,
                     refresh_token: Some(next_refresh_token),
-                    scope: session.scope,
+                    scope: session.scope.clone(),
                     sub: session.binding.did().to_owned(),
                 };
                 self.json_ok(200, &body, true)

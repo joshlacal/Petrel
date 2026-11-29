@@ -1,6 +1,8 @@
 use std::collections::HashMap;
+use std::fmt;
 
 use petrel::rt::{BoxFuture, MaybeSend, MaybeSync};
+use zeroize::Zeroize as _;
 
 use crate::clients::OAuthResolvedClientMetadata;
 use crate::error::OAuthServerError;
@@ -16,12 +18,31 @@ pub enum OAuthConsentAction {
 }
 
 /// Request handed to [`OAuthAccountAuthenticating`] when the user approves authorization.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct OAuthAccountAuthenticateRequest {
     pub client_id: String,
     pub scope: String,
     pub login_hint: Option<String>,
     pub form_fields: HashMap<String, String>,
+}
+
+impl fmt::Debug for OAuthAccountAuthenticateRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OAuthAccountAuthenticateRequest")
+            .field("client_id", &self.client_id)
+            .field("scope", &self.scope)
+            .field("login_hint", &self.login_hint)
+            .field("form_fields", &"<redacted>")
+            .finish()
+    }
+}
+
+impl Drop for OAuthAccountAuthenticateRequest {
+    fn drop(&mut self) {
+        for value in self.form_fields.values_mut() {
+            value.zeroize();
+        }
+    }
 }
 
 /// Authenticated user account returned by [`OAuthAccountAuthenticating`].
@@ -40,7 +61,7 @@ pub trait OAuthAccountAuthenticating: MaybeSend + MaybeSync {
 }
 
 /// View-model handed to [`OAuthInterfaceRendering`] when displaying the login & consent UI.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct OAuthAuthorizationPageRequest {
     pub flow_id: String,
     pub csrf_token: String,
@@ -51,6 +72,29 @@ pub struct OAuthAuthorizationPageRequest {
     pub scope_descriptions: Vec<OAuthScopeDescription>,
     pub login_hint: Option<String>,
     pub error_message: Option<String>,
+}
+
+impl fmt::Debug for OAuthAuthorizationPageRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OAuthAuthorizationPageRequest")
+            .field("flow_id", &"<redacted>")
+            .field("csrf_token", &"<redacted>")
+            .field("action_url", &self.action_url)
+            .field("client", &self.client)
+            .field("redirect_uri", &self.redirect_uri)
+            .field("requested_scope", &self.requested_scope)
+            .field("scope_descriptions", &self.scope_descriptions)
+            .field("login_hint", &self.login_hint)
+            .field("error_message", &self.error_message)
+            .finish()
+    }
+}
+
+impl Drop for OAuthAuthorizationPageRequest {
+    fn drop(&mut self) {
+        self.flow_id.zeroize();
+        self.csrf_token.zeroize();
+    }
 }
 
 /// Pluggable HTML/UI renderer for `/oauth/authorize` consent pages.

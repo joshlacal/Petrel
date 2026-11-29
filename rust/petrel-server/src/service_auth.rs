@@ -22,7 +22,7 @@ pub use petrel_crypto::{
 
 use crate::jose::{OAuthCurve, OAuthJsonWebKey};
 use crate::store::{OAuthReplayNamespace, OAuthReplayStore};
-use crate::support::{DigestPurpose, OAuthKeyedDigest};
+use crate::support::{DigestPurpose, OAuthClock, OAuthKeyedDigest, SystemOAuthClock};
 
 /// Converts an [`OAuthJsonWebKey`] into a [`petrel_crypto::PublicKey`].
 pub fn public_key_from_jwk(jwk: &OAuthJsonWebKey) -> Result<PublicKey, ServiceAuthError> {
@@ -122,6 +122,7 @@ impl<D: DnsResolver + MaybeSend + MaybeSync + 'static, C: IdentityCache + 'stati
 pub struct OAuthReplayStoreServiceAuthAdapter {
     store: Arc<dyn OAuthReplayStore>,
     digest: OAuthKeyedDigest,
+    clock: Arc<dyn OAuthClock>,
 }
 
 impl std::fmt::Debug for OAuthReplayStoreServiceAuthAdapter {
@@ -134,7 +135,18 @@ impl std::fmt::Debug for OAuthReplayStoreServiceAuthAdapter {
 impl OAuthReplayStoreServiceAuthAdapter {
     /// Creates a service-auth replay store adapter using `digest` for domain separation.
     pub fn new(store: Arc<dyn OAuthReplayStore>, digest: OAuthKeyedDigest) -> Self {
-        Self { store, digest }
+        Self {
+            store,
+            digest,
+            clock: Arc::new(SystemOAuthClock),
+        }
+    }
+
+    /// Overrides the clock used for replay expiration checks (primarily for deterministic tests).
+    #[must_use]
+    pub fn with_clock(mut self, clock: Arc<dyn OAuthClock>) -> Self {
+        self.clock = clock;
+        self
     }
 }
 
@@ -146,13 +158,12 @@ impl ServiceAuthReplayStore for OAuthReplayStoreServiceAuthAdapter {
         expires_at: SystemTime,
     ) -> BoxFuture<'a, Result<bool, ReplayStoreError>> {
         let key = format!("{issuer}\0{nonce}");
-        let digest = self.digest.digest_str(&key, DigestPurpose::DPoPProof);
-        let exp_secs = expires_at
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
-        let now_secs = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
+        let digest = self.digest.digest_str(&key, DigestPurpose::ServiceAuth);
+        let exp_secs = expires_at.duration_since(UNIX_EPOCH).map_or(0, |d| {
+            let secs = d.as_secs().saturating_add(u64::from(d.subsec_nanos() > 0));
+            i64::try_from(secs).unwrap_or(i64::MAX)
+        });
+        let now_secs = self.clock.now_secs();
         Box::pin(async move {
             self.store
                 .record_if_fresh(

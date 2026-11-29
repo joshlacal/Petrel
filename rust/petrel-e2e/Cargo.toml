@@ -23,7 +23,7 @@ p256 = { workspace = true, features = ["pem"] }
 petrel = { workspace = true, features = ["native"] }
 petrel-api = { workspace = true, features = ["com_atproto", "app_bsky"] }
 petrel-core = { workspace = true }
-petrel-server = { workspace = true, features = ["native", "axum"] }
+petrel-server = { workspace = true, features = ["native", "axum", "test-support"] }
 reqwest = { workspace = true, features = ["form"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

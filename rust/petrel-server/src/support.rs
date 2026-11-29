@@ -86,19 +86,26 @@ impl OAuthClock for SystemOAuthClock {
 /// Injectable CSPRNG for opaque values (codes, tokens, request URIs, CSRF tokens).
 pub trait OAuthRandomSource: MaybeSend + MaybeSync {
     /// Fills a vector of `count` unpredictable bytes.
-    fn bytes(&self, count: usize) -> Vec<u8>;
+    fn bytes(&self, count: usize) -> Result<Vec<u8>, OAuthServerError>;
 
     /// 32 random bytes encoded as 43 characters of unpadded base64url.
-    fn opaque_value(&self) -> String {
-        base64url_encode(&self.bytes(32))
+    fn opaque_value(&self) -> Result<String, OAuthServerError> {
+        let raw = self.bytes(32)?;
+        if raw.len() != 32 {
+            return Err(OAuthServerError::Unavailable(
+                "random source returned insufficient entropy".into(),
+            ));
+        }
+        Ok(base64url_encode(&raw))
     }
 
     /// Generates a random UUIDv4.
-    fn uuid_v4(&self) -> uuid::Uuid {
-        let raw = self.bytes(16);
-        let mut buf = [0_u8; 16];
-        buf.copy_from_slice(&raw[..16]);
-        uuid::Builder::from_random_bytes(buf).into_uuid()
+    fn uuid_v4(&self) -> Result<uuid::Uuid, OAuthServerError> {
+        let raw = self.bytes(16)?;
+        let buf: [u8; 16] = raw.try_into().map_err(|_| {
+            OAuthServerError::Unavailable("random source returned insufficient entropy".into())
+        })?;
+        Ok(uuid::Builder::from_random_bytes(buf).into_uuid())
     }
 }
 
@@ -107,12 +114,14 @@ pub trait OAuthRandomSource: MaybeSend + MaybeSync {
 pub struct SystemOAuthRandomSource;
 
 impl OAuthRandomSource for SystemOAuthRandomSource {
-    fn bytes(&self, count: usize) -> Vec<u8> {
+    fn bytes(&self, count: usize) -> Result<Vec<u8>, OAuthServerError> {
         let mut out = vec![0_u8; count];
         if count > 0 {
-            getrandom::getrandom(&mut out).expect("OS CSPRNG unavailable");
+            getrandom::getrandom(&mut out).map_err(|err| {
+                OAuthServerError::Unavailable(format!("OS CSPRNG unavailable: {err}"))
+            })?;
         }
-        out
+        Ok(out)
     }
 }
 
@@ -125,6 +134,7 @@ pub enum DigestPurpose {
     RefreshToken,
     DPoPProof,
     ClientAssertion,
+    ServiceAuth,
     CodeChallenge,
     State,
     Device,
@@ -141,6 +151,7 @@ impl DigestPurpose {
             Self::RefreshToken => "refresh-token",
             Self::DPoPProof => "dpop-jti",
             Self::ClientAssertion => "client-assertion-jti",
+            Self::ServiceAuth => "service-auth-jti",
             Self::CodeChallenge => "code-challenge",
             Self::State => "state",
             Self::Device => "device",

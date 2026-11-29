@@ -1,15 +1,70 @@
 use std::collections::HashMap;
+use std::fmt;
 
 use crate::error::OAuthServerError;
 
+fn is_valid_header_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.bytes().all(|b| {
+            b.is_ascii_alphanumeric()
+                || matches!(
+                    b,
+                    b'!' | b'#'
+                        | b'$'
+                        | b'%'
+                        | b'&'
+                        | b'\''
+                        | b'*'
+                        | b'+'
+                        | b'-'
+                        | b'.'
+                        | b'^'
+                        | b'_'
+                        | b'`'
+                        | b'|'
+                        | b'~'
+                )
+        })
+}
+
+fn is_valid_header_value(value: &str) -> bool {
+    value
+        .bytes()
+        .all(|b| b == b'\t' || (0x20..=0x7E).contains(&b))
+}
+
+fn is_sensitive_header_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case("authorization")
+        || name.eq_ignore_ascii_case("proxy-authorization")
+        || name.eq_ignore_ascii_case("dpop")
+        || name.eq_ignore_ascii_case("cookie")
+        || name.eq_ignore_ascii_case("cookie2")
+        || name.eq_ignore_ascii_case("set-cookie")
+        || name.eq_ignore_ascii_case("x-api-key")
+        || name.eq_ignore_ascii_case("x-auth-token")
+        || name.eq_ignore_ascii_case("location")
+}
+
 /// An ordered, case-insensitive list of HTTP header fields.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct OAuthHttpHeaders {
     fields: Vec<OAuthHttpField>,
+    rejected_invalid_header: bool,
+}
+
+impl fmt::Debug for OAuthHttpHeaders {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut s = f.debug_struct("OAuthHttpHeaders");
+        s.field("fields", &self.fields);
+        if self.rejected_invalid_header {
+            s.field("rejected_invalid_header", &true);
+        }
+        s.finish()
+    }
 }
 
 /// One HTTP header field.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct OAuthHttpField {
     /// Header name in original case.
     pub name: String,
@@ -17,23 +72,73 @@ pub struct OAuthHttpField {
     pub value: String,
 }
 
+impl fmt::Debug for OAuthHttpField {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let value = if is_sensitive_header_name(&self.name) {
+            "<redacted>"
+        } else {
+            self.value.as_str()
+        };
+        f.debug_struct("OAuthHttpField")
+            .field("name", &self.name)
+            .field("value", &value)
+            .finish()
+    }
+}
+
 impl OAuthHttpHeaders {
     /// Creates a header list from `(name, value)` pairs.
+    ///
+    /// Invalid header names or values containing CR/LF/NUL/control bytes are never inserted;
+    /// instead the header list records the violation so [`Self::validate`] fails closed.
+    /// Prefer [`Self::try_new`] when constructing headers from untrusted input.
     pub fn new<I, N, V>(fields: I) -> Self
     where
         I: IntoIterator<Item = (N, V)>,
         N: Into<String>,
         V: Into<String>,
     {
-        Self {
-            fields: fields
-                .into_iter()
-                .map(|(n, v)| OAuthHttpField {
-                    name: n.into(),
-                    value: v.into(),
-                })
-                .collect(),
+        let mut out = Self::default();
+        for (n, v) in fields {
+            out.add(n, v);
         }
+        out
+    }
+
+    /// Creates a validated header list, rejecting invalid header names or CR/LF/control bytes.
+    pub fn try_new<I, N, V>(fields: I) -> Result<Self, OAuthServerError>
+    where
+        I: IntoIterator<Item = (N, V)>,
+        N: Into<String>,
+        V: Into<String>,
+    {
+        let mut out = Self::default();
+        for (n, v) in fields {
+            out.try_add(n, v)?;
+        }
+        Ok(out)
+    }
+
+    /// Returns `Err` if any header was rejected for containing invalid characters/control bytes.
+    pub fn validate(&self) -> Result<(), OAuthServerError> {
+        if self.rejected_invalid_header {
+            return Err(OAuthServerError::Malformed(
+                "HTTP header contains invalid name or control bytes".into(),
+            ));
+        }
+        for field in &self.fields {
+            if !is_valid_header_name(&field.name) || !is_valid_header_value(&field.value) {
+                return Err(OAuthServerError::Malformed(
+                    "HTTP header contains invalid name or control bytes".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Returns `true` if any invalid header was rejected when mutating this list.
+    pub const fn has_rejected_headers(&self) -> bool {
+        self.rejected_invalid_header
     }
 
     /// Returns all fields in order.
@@ -73,27 +178,64 @@ impl OAuthHttpHeaders {
             .map(|f| f.value.as_str())
     }
 
+    /// Appends a validated header without removing existing ones with the same name.
+    pub fn try_add(
+        &mut self,
+        name: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<(), OAuthServerError> {
+        let name = name.into();
+        let value = value.into();
+        if !is_valid_header_name(&name) || !is_valid_header_value(&value) {
+            return Err(OAuthServerError::Malformed(
+                "HTTP header contains invalid name or control bytes".into(),
+            ));
+        }
+        self.fields.push(OAuthHttpField { name, value });
+        Ok(())
+    }
+
     /// Appends a header without removing existing ones with the same name.
+    ///
+    /// Invalid names or values containing CR/LF/NUL/control bytes are silently dropped and mark
+    /// this header set invalid for [`Self::validate`].
     pub fn add(&mut self, name: impl Into<String>, value: impl Into<String>) {
-        self.fields.push(OAuthHttpField {
-            name: name.into(),
-            value: value.into(),
-        });
+        if self.try_add(name, value).is_err() {
+            self.rejected_invalid_header = true;
+        }
+    }
+
+    /// Replaces all headers matching `name` with a single validated value.
+    pub fn try_set(
+        &mut self,
+        name: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<(), OAuthServerError> {
+        let name = name.into();
+        let value = value.into();
+        if !is_valid_header_name(&name) || !is_valid_header_value(&value) {
+            return Err(OAuthServerError::Malformed(
+                "HTTP header contains invalid name or control bytes".into(),
+            ));
+        }
+        self.fields.retain(|f| !f.name.eq_ignore_ascii_case(&name));
+        self.fields.push(OAuthHttpField { name, value });
+        Ok(())
     }
 
     /// Replaces all headers matching `name` with a single value.
+    ///
+    /// Invalid names or values containing CR/LF/NUL/control bytes are not inserted and mark this
+    /// header set invalid for [`Self::validate`].
     pub fn set(&mut self, name: impl Into<String>, value: impl Into<String>) {
-        let name = name.into();
-        self.fields.retain(|f| !f.name.eq_ignore_ascii_case(&name));
-        self.fields.push(OAuthHttpField {
-            name,
-            value: value.into(),
-        });
+        if self.try_set(name, value).is_err() {
+            self.rejected_invalid_header = true;
+        }
     }
 }
 
 /// Framework-agnostic HTTP request passed into [`crate::oauth::OAuthAuthorizationServer`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct OAuthHttpRequest {
     /// Uppercased HTTP method (e.g. `POST`).
     pub method: String,
@@ -107,6 +249,19 @@ pub struct OAuthHttpRequest {
     pub body: Vec<u8>,
     /// Client's network address when known by the host adapter (rate limiting only).
     pub remote_address: Option<String>,
+}
+
+impl fmt::Debug for OAuthHttpRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OAuthHttpRequest")
+            .field("method", &self.method)
+            .field("path", &self.path)
+            .field("query", &self.query.as_ref().map(|_| "<redacted>"))
+            .field("headers", &self.headers)
+            .field("body_len", &self.body.len())
+            .field("remote_address", &self.remote_address)
+            .finish()
+    }
 }
 
 impl OAuthHttpRequest {
@@ -152,7 +307,7 @@ impl OAuthHttpRequest {
 }
 
 /// Framework-agnostic HTTP response returned by [`crate::oauth::OAuthAuthorizationServer`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct OAuthHttpResponse {
     /// HTTP status code.
     pub status: u16,
@@ -160,6 +315,16 @@ pub struct OAuthHttpResponse {
     pub headers: OAuthHttpHeaders,
     /// Response body bytes.
     pub body: Vec<u8>,
+}
+
+impl fmt::Debug for OAuthHttpResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OAuthHttpResponse")
+            .field("status", &self.status)
+            .field("headers", &self.headers)
+            .field("body_len", &self.body.len())
+            .finish()
+    }
 }
 
 impl OAuthHttpResponse {
