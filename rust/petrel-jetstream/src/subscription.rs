@@ -895,6 +895,7 @@ impl SubscriptionRunner {
             {
                 self.schedule_retry();
                 if let (Some(retry_after), Some(delay)) = (err.retry_after(), self.pending_delay) {
+                    let retry_after = self.configuration.backoff.bounded_retry_after(retry_after);
                     self.pending_delay = Some(delay.max(retry_after));
                 }
                 return;

@@ -442,6 +442,13 @@ impl NativeSseClient {
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
             .no_proxy()
+            // Never decompress: another crate enabling a `reqwest` compression
+            // feature would otherwise let a server expand a small body without
+            // bound, past the event-size limits enforced on the raw stream.
+            .no_gzip()
+            .no_brotli()
+            .no_deflate()
+            .no_zstd()
             .dns_resolver(Arc::new(FilteringDns(Arc::new(dns))))
             .build()
             .map_err(map_reqwest)?;
@@ -552,11 +559,10 @@ impl NativeSseStream {
             if self.eof {
                 return Ok(None);
             }
-            if let Some(chunk) = self
-                .response
-                .chunk()
-                .await
-                .map_err(|error| TransportError::ConnectionLost(error.to_string()))?
+            if let Some(chunk) =
+                self.response.chunk().await.map_err(|error| {
+                    TransportError::ConnectionLost(error.without_url().to_string())
+                })?
             {
                 self.chunk = chunk;
                 self.chunk_offset = 0;

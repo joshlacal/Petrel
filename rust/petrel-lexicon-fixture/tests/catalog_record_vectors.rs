@@ -103,10 +103,8 @@ const CONSTRAINT_ONLY: &[&str] = &[
     "blob wrong type",
 ];
 
-/// Structurally invalid, yet accepted by a strict decode: `null` in an
-/// optional field that is not nullable. Petrel reads it as absent in an input
-/// as well as in a record, so this is a known gap against the vectors, pinned
-/// here so that closing it is a deliberate change.
+/// `null` in an optional field that is not nullable. A strict decode rejects
+/// it, as the vectors require; a lenient decode reads it as absent.
 const NULL_IN_A_NON_NULLABLE_FIELD: &str = "invalid non-nullable string field";
 
 #[test]
@@ -150,9 +148,8 @@ fn every_structurally_invalid_record_vector_is_rejected_by_a_strict_decode() {
         .map(|vector| vector.name.as_str())
         .collect();
 
-    assert!(accepted.contains(NULL_IN_A_NON_NULLABLE_FIELD));
-    let mut known_accepted = constraint_only.clone();
-    known_accepted.insert(NULL_IN_A_NON_NULLABLE_FIELD);
+    assert!(!accepted.contains(NULL_IN_A_NON_NULLABLE_FIELD));
+    let known_accepted = constraint_only.clone();
     let unexpectedly_accepted: Vec<_> = accepted.difference(&known_accepted).collect();
     assert!(
         unexpectedly_accepted.is_empty(),

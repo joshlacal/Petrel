@@ -396,13 +396,18 @@ impl ObjectReader {
         self.decode(name, value)
     }
 
-    /// An optional field: absent or `null` is `None`. A value that does not
-    /// decode is an error in a strict reader. In a lenient one it is `None`,
+    /// An optional field: absent is `None`, and so is `null` in a lenient reader.
+    /// A value that does not decode, `null` included, is an error in a strict reader. In a lenient one it is `None`,
     /// and its raw form is kept for [`finish`](Self::finish) to return, so a
     /// lenient reader never returns an error here.
     pub fn optional<T: FromValue>(&mut self, name: &str) -> Result<Option<T>, DecodeError> {
         match self.fields.remove(name) {
-            None | Some(Value::Null) => Ok(None),
+            None => Ok(None),
+            // A strict reader rejects an explicit `null` in a field that is not
+            // nullable: decoding `null` as `T` fails unless `T` itself accepts it.
+            // Treating it as absent would let `"swapCommit": null` skip a
+            // compare-and-swap guard.
+            Some(Value::Null) if !self.strict => Ok(None),
             Some(value) if self.strict => self.decode(name, value).map(Some),
             Some(value) => Ok(self.lenient(name, value)),
         }

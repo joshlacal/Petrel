@@ -576,13 +576,12 @@ fn did_web_identifier_comprehensive_validation() {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines)]
 async fn direct_lookup_ordering_dns_first_and_http_first() {
     struct PanicDns;
     impl DnsResolver for PanicDns {
         fn txt(&self, _name: &str) -> impl Future<Output = Result<Vec<String>, DnsError>> + Send {
-            ready(Err(DnsError::Lookup(
-                "DNS should not be queried in HttpFirst when HTTP wins".into(),
-            )))
+            ready(Err(DnsError::Lookup("DNS is unavailable".into())))
         }
         fn lookup_ip(
             &self,
@@ -622,7 +621,45 @@ async fn direct_lookup_ordering_dns_first_and_http_first() {
     );
     assert_eq!(dns_ok.calls.load(Ordering::Relaxed), 1);
 
-    // HttpFirst avoids touching DNS when HTTPS well-known succeeds under PreferDns
+    // HttpFirst still consults DNS when HTTPS well-known succeeds: under PreferDns an
+    // intact `_atproto` TXT record must win over whatever the web host serves.
+    let http_other = Arc::new(MockTransport::new(
+        |request: &Request<Bytes>, _: &SendOptions, _| {
+            if request.uri().host() == Some("plc.directory") {
+                Ok(reply(200, DOCUMENT))
+            } else {
+                Ok(reply(200, b"did:plc:bbbbbbbbbbbbbbbbbbbbbbbb"))
+            }
+        },
+    ));
+    let dns_wins = Arc::new(Dns::new(&["did=did:plc:aaaaaaaaaaaaaaaaaaaaaaaa"]));
+    let resolver_http_first = IdentityResolver::new(
+        http_other.clone(),
+        dns_wins.clone(),
+        IdentityOptions {
+            direct_order: DirectLookupOrder::HttpFirst,
+            ..IdentityOptions::default()
+        },
+    );
+    assert_eq!(
+        resolver_http_first.resolve_handle(&handle).await.unwrap(),
+        did
+    );
+    assert_eq!(dns_wins.calls.load(Ordering::Relaxed), 1);
+
+    // Under Reject the same disagreement is an error instead of a silent HTTPS win.
+    let resolver_reject = IdentityResolver::new(
+        http_other,
+        Arc::new(Dns::new(&["did=did:plc:aaaaaaaaaaaaaaaaaaaaaaaa"])),
+        IdentityOptions {
+            direct_order: DirectLookupOrder::HttpFirst,
+            handle_conflict: HandleConflictPolicy::Reject,
+            ..IdentityOptions::default()
+        },
+    );
+    assert!(resolver_reject.resolve_handle(&handle).await.is_err());
+
+    // A DNS failure does not block an HTTPS answer.
     let http_ok = Arc::new(MockTransport::new(
         |request: &Request<Bytes>, _: &SendOptions, _| {
             if request.uri().host() == Some("plc.directory") {
@@ -632,8 +669,8 @@ async fn direct_lookup_ordering_dns_first_and_http_first() {
             }
         },
     ));
-    let resolver_http_first = IdentityResolver::new(
-        http_ok.clone(),
+    let resolver_dns_down = IdentityResolver::new(
+        http_ok,
         PanicDns,
         IdentityOptions {
             direct_order: DirectLookupOrder::HttpFirst,
@@ -641,7 +678,7 @@ async fn direct_lookup_ordering_dns_first_and_http_first() {
         },
     );
     assert_eq!(
-        resolver_http_first.resolve_handle(&handle).await.unwrap(),
+        resolver_dns_down.resolve_handle(&handle).await.unwrap(),
         did
     );
 
@@ -672,19 +709,43 @@ async fn direct_lookup_ordering_dns_first_and_http_first() {
 }
 
 #[tokio::test]
+async fn malformed_did_plc_is_never_sent_to_the_directory() {
+    let transport = Arc::new(MockTransport::new(
+        |_: &Request<Bytes>, _: &SendOptions, _| Ok(reply(200, DOCUMENT)),
+    ));
+    let resolver = IdentityResolver::new(
+        transport.clone(),
+        Arc::new(Dns::new(&[])),
+        IdentityOptions::default(),
+    );
+    for bad in [
+        "did:plc:a%2F..%2Fexport",
+        "did:plc:short",
+        "did:plc:AAAAAAAAAAAAAAAAAAAAAAAA",
+        "did:plc:aaaaaaaaaaaaaaaaaaaaaaa1",
+    ] {
+        assert!(
+            resolver.resolve_did_document_str(bad, false).await.is_err(),
+            "{bad} must be rejected"
+        );
+    }
+    assert!(transport.seen().is_empty());
+}
+
+#[tokio::test]
 async fn cache_policy_disabled_capacity_eviction_invalidation_and_negative_ttl() {
     let clock = Arc::new(AtomicUsize::new(10_000));
     let http = Arc::new(MockTransport::new(
         |request: &Request<Bytes>, _: &SendOptions, ordinal| {
             let path = request.uri().path();
-            if path == "/did:plc:missing000000000000000000" {
+            if path == "/did:plc:missing22222222222222222" {
                 return Ok(reply(404, b""));
             }
-            if path == "/did:plc:transient0000000000000000" {
+            if path == "/did:plc:transient222222222222222" {
                 return Ok(if ordinal == 1 {
                     reply(503, b"")
                 } else {
-                    reply(200, br#"{"id":"did:plc:transient0000000000000000"}"#)
+                    reply(200, br#"{"id":"did:plc:transient222222222222222"}"#)
                 });
             }
             let did = path.trim_start_matches('/');
@@ -711,7 +772,7 @@ async fn cache_policy_disabled_capacity_eviction_invalidation_and_negative_ttl()
         move || UNIX_EPOCH + Duration::from_secs(clock.load(Ordering::Relaxed) as u64)
     });
 
-    let missing: Did = "did:plc:missing000000000000000000".parse().unwrap();
+    let missing: Did = "did:plc:missing22222222222222222".parse().unwrap();
     assert_eq!(
         resolver.resolve_did_document(&missing).await.unwrap_err(),
         IdentityError::DidNotFound(missing.clone())
@@ -723,7 +784,7 @@ async fn cache_policy_disabled_capacity_eviction_invalidation_and_negative_ttl()
     assert_eq!(http.seen().len(), 1);
 
     // Transient 503 is never negatively cached
-    let transient: Did = "did:plc:transient0000000000000000".parse().unwrap();
+    let transient: Did = "did:plc:transient222222222222222".parse().unwrap();
     assert!(matches!(
         resolver.resolve_did_document(&transient).await,
         Err(IdentityError::UnexpectedStatus { .. })

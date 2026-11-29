@@ -669,13 +669,15 @@ impl<D: DnsResolver, C: IdentityCache> IdentityResolver<D, C> {
                 combine_direct_outcomes(handle, dns, http, self.options.handle_conflict)
             }
             DirectLookupOrder::HttpFirst => {
+                // HTTPS goes first, but DNS is always consulted: returning on an
+                // HTTPS hit would let the web host override an intact `_atproto`
+                // TXT record, which is the opposite of `PreferDns` and would hide
+                // the disagreement that `Reject` exists to catch.
                 let http = self.lookup_https(handle).await;
-                if let Ok(Some(did)) = &http
-                    && self.options.handle_conflict == HandleConflictPolicy::PreferDns
-                {
-                    return Ok(did.clone());
-                }
                 let dns = self.lookup_dns(handle).await;
+                if let Err(error @ IdentityError::HandleAmbiguous { .. }) = dns {
+                    return Err(error);
+                }
                 combine_direct_outcomes(handle, dns, http, self.options.handle_conflict)
             }
         }
@@ -765,6 +767,11 @@ impl<D: DnsResolver, C: IdentityCache> IdentityResolver<D, C> {
             .ok_or_else(|| IdentityError::InvalidDidSyntax(did.to_string()))?;
         match did.method() {
             "plc" => {
+                // Only a well-formed `did:plc` (24 base32 characters) is sent to the
+                // directory; anything else could smuggle `%2F`/`%3F` into the path.
+                if did.atproto_method() != Some(petrel_core::AtprotoMethod::Plc) {
+                    return Err(IdentityError::InvalidDidSyntax(did.to_string()));
+                }
                 let mut url = self.options.plc_directory.clone();
                 url.set_query(None);
                 url.set_fragment(None);

@@ -241,6 +241,7 @@ pub(crate) enum TimeFailure {
     Expired,
     ExcessiveLifetime,
     ExpiresBeforeIssued,
+    IssuedInFuture,
 }
 
 /// AT Protocol inter-service authentication JWTs: minting, inspection, and verification.
@@ -454,11 +455,13 @@ impl ServiceJWT {
                 "service authentication current time is invalid".into(),
             )),
             Some(TimeFailure::Expired) => Err(PetrelCryptoError::Expired),
-            Some(TimeFailure::ExcessiveLifetime | TimeFailure::ExpiresBeforeIssued) => {
-                Err(PetrelCryptoError::Unauthorized(
-                    "service authentication time claims are invalid".into(),
-                ))
-            }
+            Some(
+                TimeFailure::ExcessiveLifetime
+                | TimeFailure::ExpiresBeforeIssued
+                | TimeFailure::IssuedInFuture,
+            ) => Err(PetrelCryptoError::Unauthorized(
+                "service authentication time claims are invalid".into(),
+            )),
         }
     }
 
@@ -766,6 +769,14 @@ impl ServiceJWT {
             return Some(TimeFailure::ExcessiveLifetime);
         }
         if let Some(issued_at) = claims.iat {
+            // A token issued later than the verifier's clock (beyond skew) was
+            // pre-signed for future use and is not valid yet.
+            if now_secs
+                .checked_add(skew)
+                .is_none_or(|limit| issued_at > limit)
+            {
+                return Some(TimeFailure::IssuedInFuture);
+            }
             if claims.exp < issued_at {
                 return Some(TimeFailure::ExpiresBeforeIssued);
             }
@@ -895,10 +906,69 @@ fn system_time_to_unix_secs(time: SystemTime) -> Option<i64> {
     }
 }
 
+/// Converts UNIX seconds to a [`SystemTime`] without panicking.
+///
+/// The value comes from an unverified token, so it can be any `i64`. `SystemTime`
+/// arithmetic panics outside the platform's range (notably Windows and
+/// `wasm32`), so out-of-range values clamp to the UNIX epoch or to
+/// 9999-12-31T23:59:59Z, which every supported platform represents.
 fn unix_secs_to_system_time(secs: i64) -> SystemTime {
+    const MAX_SECS: u64 = 253_402_300_799;
     if secs >= 0 {
-        UNIX_EPOCH + Duration::from_secs(secs.cast_unsigned())
+        UNIX_EPOCH + Duration::from_secs(secs.cast_unsigned().min(MAX_SECS))
     } else {
-        UNIX_EPOCH - Duration::from_secs(secs.unsigned_abs())
+        UNIX_EPOCH
+            .checked_sub(Duration::from_secs(secs.unsigned_abs()))
+            .unwrap_or(UNIX_EPOCH)
+    }
+}
+
+#[cfg(test)]
+mod time_claim_tests {
+    use super::*;
+
+    fn claims(exp: i64, iat: Option<i64>) -> ServiceJWTClaims {
+        let mut value = serde_json::json!({
+            "aud": "did:web:service.example",
+            "iss": "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa",
+            "exp": exp,
+        });
+        if let Some(iat) = iat {
+            value["iat"] = iat.into();
+        }
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn a_token_issued_in_the_future_is_rejected() {
+        let now = UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+        let skew = Duration::from_secs(30);
+        let lifetime = Duration::from_secs(300);
+        let check = |exp, iat| ServiceJWT::time_failure(&claims(exp, iat), now, skew, lifetime);
+
+        assert!(check(1_800_000_060, Some(1_800_000_000)).is_none());
+        // Within skew of the verifier's clock is still accepted.
+        assert!(check(1_800_000_090, Some(1_800_000_030)).is_none());
+        // Pre-signed for later use: `iat` beyond skew, even though `exp` is in range.
+        assert!(matches!(
+            check(1_800_000_200, Some(1_800_000_031)),
+            Some(TimeFailure::IssuedInFuture)
+        ));
+        assert!(matches!(
+            check(1_800_000_200, Some(i64::MAX)),
+            Some(TimeFailure::IssuedInFuture)
+        ));
+    }
+
+    #[test]
+    fn extreme_timestamps_convert_without_panicking() {
+        let latest = UNIX_EPOCH + Duration::from_secs(253_402_300_799);
+        assert_eq!(unix_secs_to_system_time(i64::MAX), latest);
+        assert_eq!(unix_secs_to_system_time(253_402_300_800), latest);
+        assert!(unix_secs_to_system_time(i64::MIN) <= UNIX_EPOCH);
+        assert_eq!(
+            unix_secs_to_system_time(1_700_000_060),
+            UNIX_EPOCH + Duration::from_secs(1_700_000_060)
+        );
     }
 }
