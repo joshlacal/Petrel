@@ -335,10 +335,10 @@ impl OAuthJsonWebKey {
         let uncompressed = self.to_sec1_uncompressed()?;
         match self.crv {
             OAuthCurve::P256 => {
-                use p256::elliptic_curve::sec1::ToEncodedPoint as _;
+                use p256::elliptic_curve::sec1::ToSec1Point as _;
                 let pk = p256::PublicKey::from_sec1_bytes(&uncompressed)
                     .map_err(|_| OAuthServerError::Malformed("invalid P-256 key".into()))?;
-                let pt = pk.to_encoded_point(true);
+                let pt = pk.to_sec1_point(true);
                 let bytes: [u8; 33] = pt
                     .as_bytes()
                     .try_into()
@@ -346,10 +346,10 @@ impl OAuthJsonWebKey {
                 Ok(bytes)
             }
             OAuthCurve::Secp256k1 => {
-                use k256::elliptic_curve::sec1::ToEncodedPoint as _;
+                use k256::elliptic_curve::sec1::ToSec1Point as _;
                 let pk = k256::PublicKey::from_sec1_bytes(&uncompressed)
                     .map_err(|_| OAuthServerError::Malformed("invalid secp256k1 key".into()))?;
-                let pt = pk.to_encoded_point(true);
+                let pt = pk.to_sec1_point(true);
                 let bytes: [u8; 33] = pt
                     .as_bytes()
                     .try_into()
@@ -437,19 +437,19 @@ fn validate_uncompressed_point(curve: OAuthCurve, sec1: &[u8]) -> Result<(), OAu
 fn decompress_sec1(curve: OAuthCurve, sec1: &[u8]) -> Result<[u8; 65], OAuthServerError> {
     match curve {
         OAuthCurve::P256 => {
-            use p256::elliptic_curve::sec1::ToEncodedPoint as _;
+            use p256::elliptic_curve::sec1::ToSec1Point as _;
             let pk = p256::PublicKey::from_sec1_bytes(sec1)
                 .map_err(|_| OAuthServerError::Malformed("invalid P-256 public key".into()))?;
-            let pt = pk.to_encoded_point(false);
+            let pt = pk.to_sec1_point(false);
             pt.as_bytes()
                 .try_into()
                 .map_err(|_| OAuthServerError::Malformed("invalid P-256 point".into()))
         }
         OAuthCurve::Secp256k1 => {
-            use k256::elliptic_curve::sec1::ToEncodedPoint as _;
+            use k256::elliptic_curve::sec1::ToSec1Point as _;
             let pk = k256::PublicKey::from_sec1_bytes(sec1)
                 .map_err(|_| OAuthServerError::Malformed("invalid secp256k1 public key".into()))?;
-            let pt = pk.to_encoded_point(false);
+            let pt = pk.to_sec1_point(false);
             pt.as_bytes()
                 .try_into()
                 .map_err(|_| OAuthServerError::Malformed("invalid secp256k1 point".into()))
@@ -463,6 +463,7 @@ fn verify_p256(
     signing_input: &[u8],
     encoding: OAuthJwtSignatureEncoding,
 ) -> bool {
+    use p256::elliptic_curve::scalar::IsHigh as _;
     use p256_ecdsa::signature::Verifier as _;
     let Ok(vk) = p256_ecdsa::VerifyingKey::from_sec1_bytes(sec1) else {
         return false;
@@ -470,16 +471,15 @@ fn verify_p256(
     let Ok(sig) = p256_ecdsa::Signature::from_slice(signature) else {
         return false;
     };
-    let normalized = sig.normalize_s();
     match encoding {
         OAuthJwtSignatureEncoding::CanonicalLowS => {
-            if normalized.is_some() {
+            if bool::from(sig.s().is_high()) {
                 return false;
             }
             vk.verify(signing_input, &sig).is_ok()
         }
         OAuthJwtSignatureEncoding::JoseInteroperable => {
-            let check_sig = normalized.unwrap_or(sig);
+            let check_sig = sig.normalize_s();
             vk.verify(signing_input, &check_sig).is_ok()
         }
     }
@@ -491,6 +491,7 @@ fn verify_k256(
     signing_input: &[u8],
     encoding: OAuthJwtSignatureEncoding,
 ) -> bool {
+    use k256::elliptic_curve::scalar::IsHigh as _;
     use k256_ecdsa::signature::Verifier as _;
     let Ok(vk) = k256_ecdsa::VerifyingKey::from_sec1_bytes(sec1) else {
         return false;
@@ -498,16 +499,15 @@ fn verify_k256(
     let Ok(sig) = k256_ecdsa::Signature::from_slice(signature) else {
         return false;
     };
-    let normalized = sig.normalize_s();
     match encoding {
         OAuthJwtSignatureEncoding::CanonicalLowS => {
-            if normalized.is_some() {
+            if bool::from(sig.s().is_high()) {
                 return false;
             }
             vk.verify(signing_input, &sig).is_ok()
         }
         OAuthJwtSignatureEncoding::JoseInteroperable => {
-            let check_sig = normalized.unwrap_or(sig);
+            let check_sig = sig.normalize_s();
             vk.verify(signing_input, &check_sig).is_ok()
         }
     }
@@ -664,18 +664,12 @@ impl OAuthSigningKey {
             OAuthJwsAlgorithm::Es256 => {
                 let sk = p256_ecdsa::SigningKey::from_slice(&self.raw_secret[..])
                     .map_err(|_| OAuthServerError::Malformed("P-256 key invalid".into()))?;
-                sk.verifying_key()
-                    .to_encoded_point(false)
-                    .as_bytes()
-                    .to_vec()
+                sk.verifying_key().to_sec1_point(false).as_bytes().to_vec()
             }
             OAuthJwsAlgorithm::Es256k => {
                 let sk = k256_ecdsa::SigningKey::from_slice(&self.raw_secret[..])
                     .map_err(|_| OAuthServerError::Malformed("secp256k1 key invalid".into()))?;
-                sk.verifying_key()
-                    .to_encoded_point(false)
-                    .as_bytes()
-                    .to_vec()
+                sk.verifying_key().to_sec1_point(false).as_bytes().to_vec()
             }
         };
         OAuthJsonWebKey::from_coordinates(
@@ -711,7 +705,7 @@ impl OAuthSigningKey {
                 let sk = p256_ecdsa::SigningKey::from_slice(&self.raw_secret[..])
                     .map_err(|_| OAuthServerError::Malformed("P-256 key invalid".into()))?;
                 let sig: p256_ecdsa::Signature = sk.sign(signing_input);
-                let low_s = sig.normalize_s().unwrap_or(sig);
+                let low_s = sig.normalize_s();
                 let mut out = [0_u8; 64];
                 out.copy_from_slice(&low_s.to_bytes());
                 Ok(out)
@@ -721,7 +715,7 @@ impl OAuthSigningKey {
                 let sk = k256_ecdsa::SigningKey::from_slice(&self.raw_secret[..])
                     .map_err(|_| OAuthServerError::Malformed("secp256k1 key invalid".into()))?;
                 let sig: k256_ecdsa::Signature = sk.sign(signing_input);
-                let low_s = sig.normalize_s().unwrap_or(sig);
+                let low_s = sig.normalize_s();
                 let mut out = [0_u8; 64];
                 out.copy_from_slice(&low_s.to_bytes());
                 Ok(out)

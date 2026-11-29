@@ -509,11 +509,11 @@ impl TestSigner {
     fn public_signing_key(&self, did: &str) -> SigningKey {
         match self {
             Self::P256(sk) => {
-                let sec1 = sk.verifying_key().to_encoded_point(true);
+                let sec1 = sk.verifying_key().to_sec1_point(true);
                 signing_key_from_multikey(did, [0x80, 0x24], sec1.as_bytes())
             }
             Self::K256(sk) => {
-                let sec1 = sk.verifying_key().to_encoded_point(true);
+                let sec1 = sk.verifying_key().to_sec1_point(true);
                 signing_key_from_multikey(did, [0xe7, 0x01], sec1.as_bytes())
             }
         }
@@ -524,13 +524,13 @@ impl TestSigner {
             Self::P256(sk) => {
                 use p256::ecdsa::{Signature, signature::Signer as _};
                 let sig: Signature = sk.sign(msg);
-                let normalized = sig.normalize_s().unwrap_or(sig);
+                let normalized = sig.normalize_s();
                 normalized.to_bytes().into()
             }
             Self::K256(sk) => {
                 use k256::ecdsa::{Signature, signature::Signer as _};
                 let sig: Signature = sk.sign(msg);
-                let normalized = sig.normalize_s().unwrap_or(sig);
+                let normalized = sig.normalize_s();
                 normalized.to_bytes().into()
             }
         }

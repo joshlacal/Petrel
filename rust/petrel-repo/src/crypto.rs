@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use k256::ecdsa as k256_ecdsa;
 use p256::ecdsa as p256_ecdsa;
-use p256::elliptic_curve::sec1::ToEncodedPoint as _;
+use p256::elliptic_curve::scalar::IsHigh as _;
+use p256::elliptic_curve::sec1::ToSec1Point as _;
 use petrel::identity::{
     DidDocument, DnsResolver, IdentityCache, IdentityResolver, SigningCurve, SigningKey,
 };
@@ -60,14 +61,14 @@ impl Signature {
             SigningAlgorithm::P256 => {
                 let sig = p256_ecdsa::Signature::from_slice(&raw)
                     .map_err(|err| CommitError::InvalidSignatureEncoding(err.to_string()))?;
-                if sig.normalize_s().is_some() {
+                if bool::from(sig.s().is_high()) {
                     return Err(CommitError::HighSSignature);
                 }
             }
             SigningAlgorithm::Secp256k1 => {
                 let sig = k256_ecdsa::Signature::from_slice(&raw)
                     .map_err(|err| CommitError::InvalidSignatureEncoding(err.to_string()))?;
-                if sig.normalize_s().is_some() {
+                if bool::from(sig.s().is_high()) {
                     return Err(CommitError::HighSSignature);
                 }
             }
@@ -134,13 +135,13 @@ impl SigningPublicKey {
         let compressed_sec1: [u8; 33] = match algorithm {
             SigningAlgorithm::P256 => p256::PublicKey::from_sec1_bytes(bytes)
                 .map_err(|err| CommitError::InvalidPublicKey(err.to_string()))?
-                .to_encoded_point(true)
+                .to_sec1_point(true)
                 .as_bytes()
                 .try_into()
                 .map_err(|_| CommitError::InvalidPublicKey("invalid P-256 SEC1 point".into()))?,
             SigningAlgorithm::Secp256k1 => k256::PublicKey::from_sec1_bytes(bytes)
                 .map_err(|err| CommitError::InvalidPublicKey(err.to_string()))?
-                .to_encoded_point(true)
+                .to_sec1_point(true)
                 .as_bytes()
                 .try_into()
                 .map_err(|_| {
@@ -304,7 +305,7 @@ impl P256Keypair {
             .map_err(|err| CommitError::InvalidPublicKey(err.to_string()))?;
         let sec1 = signing_key
             .verifying_key()
-            .to_encoded_point(true)
+            .to_sec1_point(true)
             .as_bytes()
             .to_vec();
         let public_key = SigningPublicKey::from_sec1_bytes(SigningAlgorithm::P256, &sec1)?;
@@ -333,7 +334,7 @@ impl P256Keypair {
             .signing_key
             .try_sign(unsigned_commit_bytes)
             .map_err(|err| CommitError::SigningFailed(err.to_string()))?;
-        let normalized = sig.normalize_s().unwrap_or(sig);
+        let normalized = sig.normalize_s();
         Ok(normalized.to_bytes().to_vec())
     }
 }
@@ -396,7 +397,7 @@ impl K256Keypair {
             .map_err(|err| CommitError::InvalidPublicKey(err.to_string()))?;
         let sec1 = signing_key
             .verifying_key()
-            .to_encoded_point(true)
+            .to_sec1_point(true)
             .as_bytes()
             .to_vec();
         let public_key = SigningPublicKey::from_sec1_bytes(SigningAlgorithm::Secp256k1, &sec1)?;
@@ -425,7 +426,7 @@ impl K256Keypair {
             .signing_key
             .try_sign(unsigned_commit_bytes)
             .map_err(|err| CommitError::SigningFailed(err.to_string()))?;
-        let normalized = sig.normalize_s().unwrap_or(sig);
+        let normalized = sig.normalize_s();
         Ok(normalized.to_bytes().to_vec())
     }
 }

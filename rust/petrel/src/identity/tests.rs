@@ -374,7 +374,7 @@ fn did_and_handle_syntax_vectors_match_petrel_core_and_resolver() {
 
 #[test]
 fn did_document_keys_and_tolerant_decoding() {
-    use p256::elliptic_curve::sec1::ToEncodedPoint as _;
+    use p256::elliptic_curve::sec1::ToSec1Point as _;
     use petrel_crypto::{ATProtoKeypair, K256Keypair, P256Keypair};
 
     let p256 = P256Keypair::generate().unwrap();
@@ -405,9 +405,9 @@ fn did_document_keys_and_tolerant_decoding() {
 
     // Uncompressed R1 legacy multibase yields the same compressed key
     let secret = p256::SecretKey::from_slice(&[7; 32]).unwrap();
-    let uncompressed = secret.public_key().to_encoded_point(false);
+    let uncompressed = secret.public_key().to_sec1_point(false);
     let legacy_uncompressed = format!("z{}", bs58::encode(uncompressed.as_bytes()).into_string());
-    let compressed = secret.public_key().to_encoded_point(true);
+    let compressed = secret.public_key().to_sec1_point(true);
     let mut multikey_bytes = vec![0x80, 0x24];
     multikey_bytes.extend_from_slice(compressed.as_bytes());
     let multikey = format!("z{}", bs58::encode(multikey_bytes).into_string());

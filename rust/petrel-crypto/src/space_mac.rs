@@ -2,7 +2,7 @@
 //! (DHKEM P-256 / HKDF-SHA256 / Export-only) and HMAC-SHA256.
 
 use hmac::{Hmac, Mac};
-use p256::elliptic_curve::sec1::ToEncodedPoint as _;
+use p256::elliptic_curve::sec1::ToSec1Point as _;
 use p256::{PublicKey as P256PublicKey, SecretKey as P256SecretKey};
 use sha2::Sha256;
 use subtle::ConstantTimeEq as _;
@@ -97,7 +97,7 @@ impl SpaceMAC {
         let author = agreement_key(author_key)?;
         let eph_pub = ephemeral.public_key();
         let compressed: [u8; 33] = eph_pub
-            .to_encoded_point(true)
+            .to_sec1_point(true)
             .as_bytes()
             .try_into()
             .map_err(|_| SpaceMACError::InvalidKey)?;
@@ -176,8 +176,8 @@ fn derive(
     let dh_bytes: Zeroizing<[u8; 32]> = Zeroizing::new((*dh.raw_secret_bytes()).into());
 
     let eae_prk = labeled_extract(&KEM_ID, &[], b"eae_prk", &*dh_bytes)?;
-    let sender_uncompressed = sender.to_encoded_point(false);
-    let recipient_uncompressed = recipient.to_encoded_point(false);
+    let sender_uncompressed = sender.to_sec1_point(false);
+    let recipient_uncompressed = recipient.to_sec1_point(false);
     let mut kem_context = Vec::with_capacity(130);
     kem_context.extend_from_slice(sender_uncompressed.as_bytes());
     kem_context.extend_from_slice(recipient_uncompressed.as_bytes());

@@ -3,7 +3,7 @@
 //! encoder (`SigningKey::did_key`). Petrel Rust does not verify signatures,
 //! so the signature fixtures are used for their keys only.
 
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::sec1::ToSec1Point;
 use petrel::identity::{DidDocument, SigningCurve};
 
 fn vectors(file: &str) -> Vec<serde_json::Value> {
@@ -34,13 +34,13 @@ fn public_key(curve: SigningCurve, private: &[u8]) -> Vec<u8> {
         SigningCurve::P256 => p256::SecretKey::from_slice(private)
             .unwrap()
             .public_key()
-            .to_encoded_point(true)
+            .to_sec1_point(true)
             .as_bytes()
             .to_vec(),
         SigningCurve::Secp256k1 => k256::SecretKey::from_slice(private)
             .unwrap()
             .public_key()
-            .to_encoded_point(true)
+            .to_sec1_point(true)
             .as_bytes()
             .to_vec(),
     }

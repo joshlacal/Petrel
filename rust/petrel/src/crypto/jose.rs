@@ -161,7 +161,7 @@ impl SoftwareDpopSigner {
 
     pub fn from_bytes(bytes: &[u8; 32]) -> Result<Self, CryptoError> {
         let key = SigningKey::from_slice(bytes).map_err(|_| CryptoError::InvalidKey)?;
-        let point = key.verifying_key().to_encoded_point(false);
+        let point = key.verifying_key().to_sec1_point(false);
         let (Some(x), Some(y)) = (point.x(), point.y()) else {
             return Err(CryptoError::InvalidKey);
         };
@@ -188,11 +188,7 @@ impl SoftwareDpopSigner {
             .key
             .try_sign(input)
             .map_err(|_| CryptoError::SigningFailed)?;
-        Ok(signature
-            .normalize_s()
-            .unwrap_or(signature)
-            .to_bytes()
-            .into())
+        Ok(signature.normalize_s().to_bytes().into())
     }
 }
 
@@ -217,11 +213,7 @@ impl DpopSigner for SoftwareDpopSigner {
 /// Normalizes an external signer's ES256 signature before putting it on the wire.
 pub fn normalize_es256(signature: &[u8; 64]) -> Result<[u8; 64], CryptoError> {
     let signature = Signature::from_slice(signature).map_err(|_| CryptoError::InvalidSignature)?;
-    Ok(signature
-        .normalize_s()
-        .unwrap_or(signature)
-        .to_bytes()
-        .into())
+    Ok(signature.normalize_s().to_bytes().into())
 }
 
 pub(crate) fn jws_signing_input(
@@ -284,10 +276,11 @@ impl Jwk {
         signature: &[u8],
     ) -> Result<(), CryptoError> {
         use p256::ecdsa::signature::Verifier;
+        use p256::elliptic_curve::scalar::IsHigh as _;
 
         let signature =
             Signature::from_slice(signature).map_err(|_| CryptoError::InvalidSignature)?;
-        if signature.normalize_s().is_some() {
+        if bool::from(signature.s().is_high()) {
             return Err(CryptoError::InvalidSignature);
         }
         self.verifying_key()?
@@ -299,6 +292,7 @@ impl Jwk {
 #[cfg(test)]
 mod tests {
     use p256::ecdsa::signature::Verifier;
+    use p256::elliptic_curve::scalar::IsHigh as _;
     use serde_json::json;
 
     use super::*;
@@ -334,7 +328,7 @@ mod tests {
             let compact = finish_es256_jws(input, &raw).unwrap();
             let decoded = split_compact_jws(&compact).unwrap();
             let signature = Signature::from_slice(&decoded.signature).unwrap();
-            assert!(signature.normalize_s().is_none());
+            assert!(!bool::from(signature.s().is_high()));
             assert_eq!(decoded.header, br#"{"alg":"ES256"}"#);
             assert_eq!(decoded.claims, format!(r#"{{"i":{counter}}}"#).as_bytes());
             key.verify(decoded.input.as_bytes(), &signature).unwrap();

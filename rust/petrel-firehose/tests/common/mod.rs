@@ -288,11 +288,11 @@ impl TestSigningKey {
         match self {
             Self::P256(sk) => {
                 let sig: p256::ecdsa::Signature = sk.sign(message);
-                sig.normalize_s().unwrap_or(sig).to_bytes().to_vec()
+                sig.normalize_s().to_bytes().to_vec()
             }
             Self::K256(sk) => {
                 let sig: k256::ecdsa::Signature = sk.sign(message);
-                sig.normalize_s().unwrap_or(sig).to_bytes().to_vec()
+                sig.normalize_s().to_bytes().to_vec()
             }
         }
     }

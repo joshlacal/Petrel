@@ -4,7 +4,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use k256::ecdsa::signature::{Signer as _, Verifier as _};
-use p256::elliptic_curve::sec1::ToEncodedPoint as _;
+use p256::elliptic_curve::sec1::ToSec1Point as _;
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
@@ -48,14 +48,9 @@ impl PublicKey {
                         "P-256 public key is not a point on the curve".into(),
                     )
                 })?;
-                key.to_encoded_point(true)
-                    .as_bytes()
-                    .try_into()
-                    .map_err(|_| {
-                        PetrelCryptoError::Malformed(
-                            "P-256 public key could not be serialized".into(),
-                        )
-                    })?
+                key.to_sec1_point(true).as_bytes().try_into().map_err(|_| {
+                    PetrelCryptoError::Malformed("P-256 public key could not be serialized".into())
+                })?
             }
             ATProtoKeyCurve::Secp256k1 => {
                 if !matches!(
@@ -71,14 +66,9 @@ impl PublicKey {
                         "K-256 public key is not a point on the curve".into(),
                     )
                 })?;
-                key.to_encoded_point(true)
-                    .as_bytes()
-                    .try_into()
-                    .map_err(|_| {
-                        PetrelCryptoError::Malformed(
-                            "K-256 public key could not be serialized".into(),
-                        )
-                    })?
+                key.to_sec1_point(true).as_bytes().try_into().map_err(|_| {
+                    PetrelCryptoError::Malformed("K-256 public key could not be serialized".into())
+                })?
             }
         };
         Ok(Self { curve, compressed })
@@ -180,7 +170,7 @@ impl PublicKey {
                 // `compressed` was validated as a P-256 point at construction.
                 let key = p256::PublicKey::from_sec1_bytes(&self.compressed)
                     .expect("validated P-256 compressed point");
-                key.to_encoded_point(false)
+                key.to_sec1_point(false)
                     .as_bytes()
                     .try_into()
                     .expect("uncompressed P-256 point is 65 bytes")
@@ -188,7 +178,7 @@ impl PublicKey {
             ATProtoKeyCurve::Secp256k1 => {
                 let key = k256::PublicKey::from_sec1_bytes(&self.compressed)
                     .expect("validated K-256 compressed point");
-                key.to_encoded_point(false)
+                key.to_sec1_point(false)
                     .as_bytes()
                     .try_into()
                     .expect("uncompressed K-256 point is 65 bytes")
@@ -451,7 +441,7 @@ impl PrivateKey {
                             "P-256 private key must be a 32-byte scalar in 1 ..< n".into(),
                         )
                     })?;
-                let compressed = signing.verifying_key().to_encoded_point(true);
+                let compressed = signing.verifying_key().to_sec1_point(true);
                 PublicKey::from_sec1(ATProtoKeyCurve::P256, compressed.as_bytes())?
             }
             ATProtoKeyCurve::Secp256k1 => {
@@ -461,7 +451,7 @@ impl PrivateKey {
                             "K-256 private key is not a valid scalar".into(),
                         )
                     })?;
-                let compressed = signing.verifying_key().to_encoded_point(true);
+                let compressed = signing.verifying_key().to_sec1_point(true);
                 PublicKey::from_sec1(ATProtoKeyCurve::Secp256k1, compressed.as_bytes())?
             }
         };
@@ -509,7 +499,7 @@ impl PrivateKey {
                 let sig: p256::ecdsa::Signature = signing
                     .try_sign(message)
                     .map_err(|_| PetrelCryptoError::Malformed("P-256 signing failed".into()))?;
-                let raw: [u8; 64] = sig.normalize_s().unwrap_or(sig).to_bytes().into();
+                let raw: [u8; 64] = sig.normalize_s().to_bytes().into();
                 Ok(scalar::low_s_form(&raw, ATProtoKeyCurve::P256))
             }
             ATProtoKeyCurve::Secp256k1 => {
@@ -522,7 +512,7 @@ impl PrivateKey {
                 let sig: k256::ecdsa::Signature = signing
                     .try_sign(message)
                     .map_err(|_| PetrelCryptoError::Malformed("K-256 signing failed".into()))?;
-                let raw: [u8; 64] = sig.normalize_s().unwrap_or(sig).to_bytes().into();
+                let raw: [u8; 64] = sig.normalize_s().to_bytes().into();
                 if !scalar::is_structurally_valid(&raw, ATProtoKeyCurve::Secp256k1) {
                     return Err(PetrelCryptoError::Malformed(
                         "K-256 signer produced an invalid signature".into(),

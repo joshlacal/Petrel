@@ -72,10 +72,10 @@ fn high_s_signature_rejected_by_canonical_low_s_accepted_by_jose_interoperable()
         base64url_encode(payload.as_bytes())
     );
     let sig: p256::ecdsa::Signature = p256_sk.sign(input.as_bytes());
-    let low_sig = sig.normalize_s().unwrap_or(sig);
+    let low_sig = sig.normalize_s();
     let bytes = low_sig.to_bytes();
     let r = &bytes[..32];
-    let s_scalar = Scalar::reduce(U256::from_be_slice(&bytes[32..]));
+    let s_scalar = Scalar::reduce(&U256::from_be_slice(&bytes[32..]));
     let high_s = (-s_scalar).to_bytes();
 
     let mut malleable_sig = Vec::with_capacity(64);

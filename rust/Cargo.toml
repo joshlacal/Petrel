@@ -55,13 +55,13 @@ unicode-segmentation = { version = "1.13", default-features = false }
 # Errors
 thiserror = "2"
 
-# Crypto (RustCrypto 0.13 line: matches every sibling lockfile; keep these
-# types out of public APIs so the later 0.14 bump stays internal)
+# Crypto (RustCrypto 0.14 line for crypto-bigint >= 0.7.6 / RUSTSEC-2026-0387;
+# keep these types out of public APIs so sibling crates on 0.13 remain decoupled)
 sha2 = { version = "0.10", default-features = false, features = ["std"] }
 hmac = { version = "0.12", default-features = false }
 blake3 = { version = "1.8", default-features = false, features = ["pure"] }
-p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std", "jwk"] }
-k256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "alloc"] }
+k256 = { version = "0.14", default-features = false, features = ["ecdsa", "alloc"] }
 getrandom = "0.2"
 aes-gcm = { version = "0.10", features = ["zeroize"] }
 bs58 = "0.5"
