@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 use std::sync::Arc;
 
 use async_lock::Mutex;
@@ -260,16 +261,70 @@ pub trait CabReplayStore: MaybeSend + MaybeSync {
     ) -> BoxFuture<'_, Result<bool, CabRequestError>>;
 }
 
-/// In-memory CAB replay store.
 #[derive(Debug, Default)]
+struct CabReplayState {
+    entries: HashMap<Vec<u8>, i64>,
+    expirations: BinaryHeap<Reverse<(i64, Vec<u8>)>>,
+}
+
+impl CabReplayState {
+    fn evict_expired(&mut self, now_secs: i64) {
+        while let Some(Reverse((exp, _))) = self.expirations.peek() {
+            if *exp > now_secs {
+                break;
+            }
+            let Some(Reverse((exp, expired_key))) = self.expirations.pop() else {
+                break;
+            };
+            if self
+                .entries
+                .get(&expired_key)
+                .is_some_and(|&current_exp| current_exp == exp && current_exp <= now_secs)
+            {
+                self.entries.remove(&expired_key);
+            }
+        }
+    }
+}
+
+/// Bounded in-memory CAB replay store with min-heap expiration.
+#[derive(Debug)]
 pub struct InMemoryCabReplayStore {
-    entries: Mutex<HashMap<Vec<u8>, i64>>,
+    capacity: usize,
+    state: Mutex<CabReplayState>,
+}
+
+impl Default for InMemoryCabReplayStore {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl InMemoryCabReplayStore {
-    /// Creates an empty replay store.
+    /// Default hard capacity of unexpired replay digests.
+    pub const DEFAULT_CAPACITY: usize = 100_000;
+
+    /// Creates an empty replay store bounded to [`Self::DEFAULT_CAPACITY`] unexpired digests.
     pub fn new() -> Self {
-        Self::default()
+        Self::with_capacity(Self::DEFAULT_CAPACITY)
+    }
+
+    /// Creates an empty replay store bounded to at most `capacity` unexpired digests.
+    pub fn with_capacity(capacity: usize) -> Self {
+        Self {
+            capacity: capacity.max(1),
+            state: Mutex::new(CabReplayState::default()),
+        }
+    }
+
+    /// Returns the number of currently stored replay digests.
+    pub async fn len(&self) -> usize {
+        self.state.lock().await.entries.len()
+    }
+
+    /// Returns `true` if no replay digests are currently stored.
+    pub async fn is_empty(&self) -> bool {
+        self.len().await == 0
     }
 }
 
@@ -281,14 +336,23 @@ impl CabReplayStore for InMemoryCabReplayStore {
         now_secs: i64,
     ) -> BoxFuture<'_, Result<bool, CabRequestError>> {
         Box::pin(async move {
-            let mut guard = self.entries.lock().await;
-            guard.retain(|_, exp| *exp > now_secs);
-            if let Some(&existing) = guard.get(&key)
+            let mut state = self.state.lock().await;
+            state.evict_expired(now_secs);
+            if let Some(&existing) = state.entries.get(&key)
                 && existing > now_secs
             {
                 return Ok(false);
             }
-            guard.insert(key, expires_at_secs);
+            if expires_at_secs <= now_secs {
+                return Ok(true);
+            }
+            if !state.entries.contains_key(&key) && state.entries.len() >= self.capacity {
+                return Err(CabRequestError::temporarily_unavailable(
+                    "DPoP replay store capacity exceeded",
+                ));
+            }
+            state.entries.insert(key.clone(), expires_at_secs);
+            state.expirations.push(Reverse((expires_at_secs, key)));
             Ok(true)
         })
     }
@@ -315,13 +379,49 @@ impl OAuthDpopReplayChecker for CabDpopReplayBridge {
     }
 }
 
+#[derive(Debug)]
+struct CabRateLimiterState {
+    buckets: HashMap<String, Vec<i64>>,
+    /// Earliest `cutoff` at which at least one currently stored bucket can become empty.
+    next_sweep_cutoff: i64,
+}
+
+impl CabRateLimiterState {
+    fn new() -> Self {
+        Self {
+            buckets: HashMap::new(),
+            next_sweep_cutoff: i64::MIN,
+        }
+    }
+
+    fn sweep_if_needed(&mut self, cutoff: i64, max_keys: usize) {
+        if self.buckets.len() < max_keys || cutoff < self.next_sweep_cutoff {
+            return;
+        }
+        self.buckets.retain(|_, hits| {
+            hits.retain(|&ts| ts > cutoff);
+            !hits.is_empty()
+        });
+        if self.buckets.len() >= max_keys {
+            self.next_sweep_cutoff = self
+                .buckets
+                .values()
+                .filter_map(|hits| hits.iter().copied().max())
+                .min()
+                .unwrap_or(i64::MIN);
+        } else {
+            self.next_sweep_cutoff = i64::MIN;
+        }
+    }
+}
+
 /// Simple sliding-window per-key rate limiter for CAB endpoints with bounded bucket capacity.
 #[derive(Debug)]
 pub struct CabRateLimiter {
     max_requests: usize,
     window_secs: i64,
     max_keys: usize,
-    buckets: Mutex<HashMap<String, Vec<i64>>>,
+    state: Mutex<CabRateLimiterState>,
 }
 
 impl CabRateLimiter {
@@ -336,29 +436,87 @@ impl CabRateLimiter {
             max_requests: max_requests.max(1),
             window_secs: window_secs.max(1),
             max_keys: max_keys.max(1),
-            buckets: Mutex::new(HashMap::new()),
+            state: Mutex::new(CabRateLimiterState::new()),
         }
     }
 
     /// Records one hit for `key` at `now_secs`, returning `Ok(())` or `Err(rate_limited)`.
     pub async fn check(&self, key: &str, now_secs: i64) -> Result<(), CabRequestError> {
-        let mut guard = self.buckets.lock().await;
+        let mut guard = self.state.lock().await;
         let cutoff = now_secs.saturating_sub(self.window_secs);
-        if !guard.contains_key(key) && guard.len() >= self.max_keys {
-            guard.retain(|_, hits| {
-                hits.retain(|&ts| ts > cutoff);
-                !hits.is_empty()
-            });
-            if guard.len() >= self.max_keys {
+        if !guard.buckets.contains_key(key) && guard.buckets.len() >= self.max_keys {
+            guard.sweep_if_needed(cutoff, self.max_keys);
+            if guard.buckets.len() >= self.max_keys {
                 return Err(CabRequestError::rate_limited());
             }
         }
-        let hits = guard.entry(key.to_owned()).or_default();
+        let hits = guard.buckets.entry(key.to_owned()).or_default();
         hits.retain(|&ts| ts > cutoff);
         if hits.len() >= self.max_requests {
             return Err(CabRequestError::rate_limited());
         }
         hits.push(now_secs);
+        if now_secs < guard.next_sweep_cutoff {
+            guard.next_sweep_cutoff = now_secs;
+        }
+        Ok(())
+    }
+
+    /// Checks whether an already-tracked `key` has exhausted its own window, without failing when
+    /// unrelated keys have saturated `max_keys`.
+    pub(crate) async fn check_existing_only(
+        &self,
+        key: &str,
+        now_secs: i64,
+    ) -> Result<(), CabRequestError> {
+        let mut guard = self.state.lock().await;
+        let cutoff = now_secs.saturating_sub(self.window_secs);
+        let remove = if let Some(hits) = guard.buckets.get_mut(key) {
+            hits.retain(|&ts| ts > cutoff);
+            if hits.len() >= self.max_requests {
+                return Err(CabRequestError::rate_limited());
+            }
+            hits.is_empty()
+        } else {
+            return Ok(());
+        };
+        if remove {
+            guard.buckets.remove(key);
+            guard.next_sweep_cutoff = i64::MIN;
+        }
+        Ok(())
+    }
+
+    /// Records a hit for `key` if it is already tracked or bucket capacity permits, enforcing
+    /// `max_requests` on `key` without letting unrelated keys lock out an authenticated caller.
+    pub(crate) async fn record_if_room(
+        &self,
+        key: &str,
+        now_secs: i64,
+    ) -> Result<(), CabRequestError> {
+        let mut guard = self.state.lock().await;
+        let cutoff = now_secs.saturating_sub(self.window_secs);
+        if let Some(hits) = guard.buckets.get_mut(key) {
+            hits.retain(|&ts| ts > cutoff);
+            if hits.len() >= self.max_requests {
+                return Err(CabRequestError::rate_limited());
+            }
+            hits.push(now_secs);
+            if now_secs < guard.next_sweep_cutoff {
+                guard.next_sweep_cutoff = now_secs;
+            }
+            return Ok(());
+        }
+        if guard.buckets.len() >= self.max_keys {
+            guard.sweep_if_needed(cutoff, self.max_keys);
+            if guard.buckets.len() >= self.max_keys {
+                return Ok(());
+            }
+        }
+        guard.buckets.insert(key.to_owned(), vec![now_secs]);
+        if now_secs < guard.next_sweep_cutoff {
+            guard.next_sweep_cutoff = now_secs;
+        }
         Ok(())
     }
 }
@@ -453,7 +611,10 @@ pub struct CabServerCore {
     dpop_validator: OAuthDpopProofValidator,
     replay_checker: Arc<dyn OAuthDpopReplayChecker>,
     device_store: Arc<dyn CabDeviceStore>,
-    rate_limiter: CabRateLimiter,
+    ip_rate_limiter: CabRateLimiter,
+    public_unauth_rate_limiter: CabRateLimiter,
+    unauth_dpop_rate_limiter: CabRateLimiter,
+    jkt_rate_limiter: CabRateLimiter,
     clock: Arc<dyn OAuthClock>,
     random: Arc<dyn OAuthRandomSource>,
 }
@@ -538,7 +699,22 @@ impl CabServerCore {
             key_store.clone(),
             config.assertion_lifetime_secs,
         );
-        let rate_limiter = CabRateLimiter::with_max_keys(
+        let ip_rate_limiter = CabRateLimiter::with_max_keys(
+            config.rate_limit_max_requests,
+            config.rate_limit_window_secs,
+            config.rate_limit_max_keys,
+        );
+        let public_unauth_rate_limiter = CabRateLimiter::with_max_keys(
+            config.rate_limit_max_requests,
+            config.rate_limit_window_secs,
+            1,
+        );
+        let unauth_dpop_rate_limiter = CabRateLimiter::with_max_keys(
+            config.rate_limit_max_requests,
+            config.rate_limit_window_secs,
+            1,
+        );
+        let jkt_rate_limiter = CabRateLimiter::with_max_keys(
             config.rate_limit_max_requests,
             config.rate_limit_window_secs,
             config.rate_limit_max_keys,
@@ -552,7 +728,10 @@ impl CabServerCore {
             dpop_validator,
             replay_checker,
             device_store,
-            rate_limiter,
+            ip_rate_limiter,
+            public_unauth_rate_limiter,
+            unauth_dpop_rate_limiter,
+            jkt_rate_limiter,
             clock,
             random,
         })
@@ -570,8 +749,16 @@ impl CabServerCore {
             return self.error_response(&err, None);
         }
         let now = self.clock.now_secs();
-        if let Some(ip) = req.remote_address.as_deref()
-            && let Err(err) = self.rate_limiter.check(&format!("ip:{ip}"), now).await
+        let is_dpop_route = matches!(
+            (req.method.as_str(), req.path.as_str()),
+            (
+                "POST",
+                "/v1/devices/register" | "/oauth/client-assertion" | "/v1/assertions"
+            )
+        );
+        if !is_dpop_route
+            && let Some(ip) = req.remote_address.as_deref()
+            && let Err(err) = self.ip_rate_limiter.check(&format!("ip:{ip}"), now).await
         {
             return self.error_response(&err, None);
         }
@@ -637,18 +824,65 @@ impl CabServerCore {
         now: i64,
     ) -> Result<(), CabRequestError> {
         if req.remote_address.is_none() {
-            self.rate_limiter.check("unauth:public", now).await?;
+            self.public_unauth_rate_limiter
+                .check("unauth:public", now)
+                .await?;
         }
         Ok(())
     }
 
-    async fn check_unauth_dpop_rate_limit(
+    /// Rejects an already-throttled IP before parsing/DPoP crypto while never letting unrelated
+    /// IP-spraying keys lock out an authenticated DPoP caller from a fresh IP.
+    async fn check_existing_ip_limit(
         &self,
         req: &OAuthHttpRequest,
         now: i64,
     ) -> Result<(), CabRequestError> {
-        if req.remote_address.is_none() {
-            self.rate_limiter.check("unauth:dpop", now).await?;
+        if let Some(ip) = req.remote_address.as_deref() {
+            self.ip_rate_limiter
+                .check_existing_only(&format!("ip:{ip}"), now)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Charges an unauthenticated / failed-DPoP request to its isolated limiter (`ip:{ip}` when
+    /// known, or `unauth:dpop` when `remote_address` is absent), returning `429` once exhausted.
+    async fn unauth_dpop_error_response(
+        &self,
+        req: &OAuthHttpRequest,
+        now: i64,
+        original_err: &CabRequestError,
+    ) -> OAuthHttpResponse {
+        let limit_res = match req.remote_address.as_deref() {
+            Some(ip) => self.ip_rate_limiter.check(&format!("ip:{ip}"), now).await,
+            None => {
+                self.unauth_dpop_rate_limiter
+                    .check("unauth:dpop", now)
+                    .await
+            }
+        };
+        match limit_res {
+            Ok(()) => self.error_response(original_err, None),
+            Err(rate_err) => self.error_response(&rate_err, None),
+        }
+    }
+
+    /// Enforces per-`jkt` throttling unconditionally (independent of `remote_address`) and
+    /// records the client IP if bucket room permits without letting IP-spraying starve valid keys.
+    async fn check_authenticated_dpop_rate_limits(
+        &self,
+        req: &OAuthHttpRequest,
+        jkt: &str,
+        now: i64,
+    ) -> Result<(), CabRequestError> {
+        self.jkt_rate_limiter
+            .check(&format!("jkt:{jkt}"), now)
+            .await?;
+        if let Some(ip) = req.remote_address.as_deref() {
+            self.ip_rate_limiter
+                .record_if_room(&format!("ip:{ip}"), now)
+                .await?;
         }
         Ok(())
     }
@@ -716,30 +950,20 @@ impl CabServerCore {
         OAuthHttpResponse::new(204, headers, Vec::new())
     }
 
-    async fn handle_register_device(&self, req: &OAuthHttpRequest, now: i64) -> OAuthHttpResponse {
-        if let Err(err) = self.check_unauth_dpop_rate_limit(req, now).await {
-            return self.error_response(&err, None);
-        }
-        let body: RegisterDeviceRequest = match serde_json::from_slice(&req.body) {
-            Ok(b) => b,
-            Err(_) => {
-                return self
-                    .error_response(&CabRequestError::invalid_request("invalid JSON body"), None);
-            }
-        };
-        if body.device_id.is_empty() || body.device_id.len() > 256 {
-            return self.error_response(
-                &CabRequestError::invalid_request("device_id is invalid"),
-                None,
-            );
-        }
-
+    /// Validates the `DPoP` header for a CAB endpoint, charging unauthenticated failures to the
+    /// isolated unauth limiter and authenticated proofs unconditionally to per-`jkt` + IP limiters.
+    async fn validate_and_rate_limit_dpop(
+        &self,
+        req: &OAuthHttpRequest,
+        expected_jkt: Option<&str>,
+        now: i64,
+    ) -> Result<crate::dpop::OAuthValidatedDpopProof, OAuthHttpResponse> {
         let target_url = format!("{}{}", self.config.public_base_url, req.path);
         let ctx = DpopValidationContext {
             method: "POST",
             url: &target_url,
             expected_access_token: None,
-            expected_jkt: None,
+            expected_jkt,
             require_nonce: self.config.require_dpop_nonce,
         };
         let validated = match self
@@ -749,20 +973,63 @@ impl CabServerCore {
         {
             Ok(v) => v,
             Err(OAuthDpopError::UseDpopNonce { next_nonce }) => {
-                return self.error_response(&CabRequestError::use_dpop_nonce(), Some(next_nonce));
+                if let Some(ip) = req.remote_address.as_deref()
+                    && let Err(err) = self
+                        .ip_rate_limiter
+                        .record_if_room(&format!("ip:{ip}"), now)
+                        .await
+                {
+                    return Err(self.error_response(&err, None));
+                }
+                return Err(
+                    self.error_response(&CabRequestError::use_dpop_nonce(), Some(next_nonce))
+                );
             }
             Err(OAuthDpopError::InvalidDpopProof(msg)) => {
-                return self.error_response(&CabRequestError::invalid_dpop_proof(msg), None);
+                return Err(self
+                    .unauth_dpop_error_response(req, now, &CabRequestError::invalid_dpop_proof(msg))
+                    .await);
             }
         };
-        if req.remote_address.is_none()
-            && let Err(err) = self
-                .rate_limiter
-                .check(&format!("jkt:{}", validated.jkt), now)
-                .await
+        if let Err(err) = self
+            .check_authenticated_dpop_rate_limits(req, &validated.jkt, now)
+            .await
         {
+            return Err(self.error_response(&err, None));
+        }
+        Ok(validated)
+    }
+
+    async fn handle_register_device(&self, req: &OAuthHttpRequest, now: i64) -> OAuthHttpResponse {
+        if let Err(err) = self.check_existing_ip_limit(req, now).await {
             return self.error_response(&err, None);
         }
+        let body: RegisterDeviceRequest = match serde_json::from_slice(&req.body) {
+            Ok(b) => b,
+            Err(_) => {
+                return self
+                    .unauth_dpop_error_response(
+                        req,
+                        now,
+                        &CabRequestError::invalid_request("invalid JSON body"),
+                    )
+                    .await;
+            }
+        };
+        if body.device_id.is_empty() || body.device_id.len() > 256 {
+            return self
+                .unauth_dpop_error_response(
+                    req,
+                    now,
+                    &CabRequestError::invalid_request("device_id is invalid"),
+                )
+                .await;
+        }
+
+        let validated = match self.validate_and_rate_limit_dpop(req, None, now).await {
+            Ok(v) => v,
+            Err(resp) => return resp,
+        };
 
         if let Some(ref body_jwk) = body.jwk
             && !ConstantTime::equal(&body_jwk.thumbprint(), &validated.jkt)
@@ -794,32 +1061,38 @@ impl CabServerCore {
     }
 
     async fn handle_mint_assertion(&self, req: &OAuthHttpRequest, now: i64) -> OAuthHttpResponse {
-        if let Err(err) = self.check_unauth_dpop_rate_limit(req, now).await {
+        if let Err(err) = self.check_existing_ip_limit(req, now).await {
             return self.error_response(&err, None);
         }
         let (aud, device_id) = match Self::parse_assertion_request(&req.headers, &req.body) {
             Ok(parsed) => parsed,
-            Err(err) => return self.error_response(&err, None),
+            Err(err) => return self.unauth_dpop_error_response(req, now, &err).await,
         };
 
         if let Err(err) = self.check_audience(&aud) {
-            return self.error_response(&err, None);
+            return self.unauth_dpop_error_response(req, now, &err).await;
         }
 
         let expected_jkt = if self.config.require_registered_device || device_id.is_some() {
             let Some(ref id) = device_id else {
-                return self.error_response(
-                    &CabRequestError::access_denied("device_id is required"),
-                    None,
-                );
+                return self
+                    .unauth_dpop_error_response(
+                        req,
+                        now,
+                        &CabRequestError::access_denied("device_id is required"),
+                    )
+                    .await;
             };
             match self.device_store.lookup_device(id).await {
                 Ok(Some(d)) => Some(d.dpop_jkt),
                 Ok(None) => {
-                    return self.error_response(
-                        &CabRequestError::access_denied("device is not registered"),
-                        None,
-                    );
+                    return self
+                        .unauth_dpop_error_response(
+                            req,
+                            now,
+                            &CabRequestError::access_denied("device is not registered"),
+                        )
+                        .await;
                 }
                 Err(err) => return self.error_response(&err, None),
             }
@@ -827,35 +1100,13 @@ impl CabServerCore {
             None
         };
 
-        let target_url = format!("{}{}", self.config.public_base_url, req.path);
-        let ctx = DpopValidationContext {
-            method: "POST",
-            url: &target_url,
-            expected_access_token: None,
-            expected_jkt: expected_jkt.as_deref(),
-            require_nonce: self.config.require_dpop_nonce,
-        };
         let validated = match self
-            .dpop_validator
-            .validate_headers(&req.headers, ctx, self.replay_checker.as_ref())
+            .validate_and_rate_limit_dpop(req, expected_jkt.as_deref(), now)
             .await
         {
             Ok(v) => v,
-            Err(OAuthDpopError::UseDpopNonce { next_nonce }) => {
-                return self.error_response(&CabRequestError::use_dpop_nonce(), Some(next_nonce));
-            }
-            Err(OAuthDpopError::InvalidDpopProof(msg)) => {
-                return self.error_response(&CabRequestError::invalid_dpop_proof(msg), None);
-            }
+            Err(resp) => return resp,
         };
-        if req.remote_address.is_none()
-            && let Err(err) = self
-                .rate_limiter
-                .check(&format!("jkt:{}", validated.jkt), now)
-                .await
-        {
-            return self.error_response(&err, None);
-        }
 
         if self
             .config

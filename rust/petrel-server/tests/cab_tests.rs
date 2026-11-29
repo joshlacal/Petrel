@@ -9,8 +9,8 @@ use axum::http::{Request, StatusCode};
 use common::{TestClock, TestRandom, make_dpop_proof};
 use petrel_server::axum::cab_router;
 use petrel_server::cab::{
-    CabKeyStore, CabRateLimiter, CabServerConfig, CabServerCore, InMemoryCabDeviceStore,
-    InMemoryCabReplayStore,
+    CabKeyStore, CabRateLimiter, CabReplayStore, CabServerConfig, CabServerCore,
+    InMemoryCabDeviceStore, InMemoryCabReplayStore,
 };
 use petrel_server::http::{OAuthHttpHeaders, OAuthHttpRequest};
 use petrel_server::jose::{
@@ -642,4 +642,217 @@ async fn cab_enforces_unauth_rate_limit_before_dpop_crypto_when_remote_address_i
         .await;
     assert_eq!(throttled_register.status, 429);
     assert!(throttled_register.text().contains("rate_limited"));
+}
+
+#[tokio::test]
+async fn cab_enforces_per_jkt_rate_limit_even_with_distinct_remote_addresses() {
+    let (cab, _, clock) = make_cab(|c| {
+        c.rate_limit_max_requests = 2;
+        c.rate_limit_window_secs = 60;
+    });
+    let device_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+
+    // Same DPoP key across 3 distinct client IPs must still trip the per-jkt limit on the 3rd hit.
+    for (idx, ip) in ["198.51.100.1", "198.51.100.2", "198.51.100.3"]
+        .into_iter()
+        .enumerate()
+    {
+        let proof = make_dpop_proof(
+            &device_key,
+            "POST",
+            "https://cab.example.com/oauth/client-assertion",
+            None,
+            None,
+            clock.now_secs(),
+            &format!("dist-ip-{idx}"),
+        );
+        let mut headers = OAuthHttpHeaders::new([("DPoP", proof.as_str())]);
+        headers.set("Content-Type", "application/x-www-form-urlencoded");
+        let resp = cab
+            .handle(
+                OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+                    .with_remote_address(ip)
+                    .with_headers(headers)
+                    .with_body(b"aud=https%3A%2F%2Fauth.example.com".to_vec()),
+            )
+            .await;
+        if idx < 2 {
+            assert_eq!(resp.status, 200, "attempt {idx}: {}", resp.text());
+        } else {
+            assert_eq!(resp.status, 429, "3rd hit for same jkt must throttle");
+            assert!(resp.text().contains("rate_limited"));
+        }
+    }
+
+    // Also verify /v1/devices/register enforces per-jkt rate limiting when remote_address is Some.
+    let reg_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    for (idx, ip) in ["203.0.113.10", "203.0.113.11", "203.0.113.12"]
+        .into_iter()
+        .enumerate()
+    {
+        let proof = make_dpop_proof(
+            &reg_key,
+            "POST",
+            "https://cab.example.com/v1/devices/register",
+            None,
+            None,
+            clock.now_secs(),
+            &format!("dist-reg-{idx}"),
+        );
+        let mut headers = OAuthHttpHeaders::new([("DPoP", proof.as_str())]);
+        headers.set("Content-Type", "application/json");
+        let resp = cab
+            .handle(
+                OAuthHttpRequest::new("POST", "/v1/devices/register")
+                    .with_remote_address(ip)
+                    .with_headers(headers)
+                    .with_body(
+                        serde_json::to_vec(
+                            &serde_json::json!({ "device_id": format!("dev-{idx}") }),
+                        )
+                        .unwrap(),
+                    ),
+            )
+            .await;
+        if idx < 2 {
+            assert_eq!(resp.status, 201, "reg attempt {idx}: {}", resp.text());
+        } else {
+            assert_eq!(resp.status, 429);
+        }
+    }
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn cab_isolates_unauth_flood_and_ip_spraying_from_authenticated_dpop_clients() {
+    // 1. remote_address == None: unauthenticated flood saturates unauth:dpop (429) without
+    // starving valid DPoP clients, which stay isolated in their own per-jkt buckets.
+    let (cab, _, clock) = make_cab(|c| {
+        c.rate_limit_max_requests = 2;
+        c.rate_limit_window_secs = 60;
+        c.rate_limit_max_keys = 3;
+    });
+    let mut bad_headers = OAuthHttpHeaders::new([("DPoP", "not.a.valid-jwt")]);
+    bad_headers.set("Content-Type", "application/x-www-form-urlencoded");
+    let body = b"aud=https%3A%2F%2Fauth.example.com".to_vec();
+
+    for attempt in 0..4 {
+        let resp = cab
+            .handle(
+                OAuthHttpRequest::new("POST", "/v1/assertions")
+                    .with_headers(bad_headers.clone())
+                    .with_body(body.clone()),
+            )
+            .await;
+        assert_eq!(resp.status, if attempt < 2 { 400 } else { 429 });
+    }
+
+    let legit_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    for idx in 0..3 {
+        let proof = make_dpop_proof(
+            &legit_key,
+            "POST",
+            "https://cab.example.com/v1/assertions",
+            None,
+            None,
+            clock.now_secs(),
+            &format!("legit-no-ip-{idx}"),
+        );
+        let mut hdrs = OAuthHttpHeaders::new([("DPoP", proof.as_str())]);
+        hdrs.set("Content-Type", "application/x-www-form-urlencoded");
+        let resp = cab
+            .handle(
+                OAuthHttpRequest::new("POST", "/v1/assertions")
+                    .with_headers(hdrs)
+                    .with_body(body.clone()),
+            )
+            .await;
+        assert_eq!(
+            resp.status,
+            if idx < 2 { 200 } else { 429 },
+            "valid DPoP client must not be starved by unauth flood (idx={idx}): {}",
+            resp.text()
+        );
+    }
+
+    // 2. IP-spraying saturates ip_rate_limiter (max_keys = 3), yet a valid DPoP client arriving
+    // from a brand-new IP still succeeds because jkt_rate_limiter is isolated.
+    for ip_idx in 0..5 {
+        let resp = cab
+            .handle(
+                OAuthHttpRequest::new("GET", "/health")
+                    .with_remote_address(format!("10.0.0.{ip_idx}")),
+            )
+            .await;
+        assert_eq!(resp.status, if ip_idx < 3 { 200 } else { 429 });
+    }
+
+    let sprayed_legit_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    let proof = make_dpop_proof(
+        &sprayed_legit_key,
+        "POST",
+        "https://cab.example.com/oauth/client-assertion",
+        None,
+        None,
+        clock.now_secs(),
+        "post-ip-spray-1",
+    );
+    let mut hdrs = OAuthHttpHeaders::new([("DPoP", proof.as_str())]);
+    hdrs.set("Content-Type", "application/x-www-form-urlencoded");
+    let ok = cab
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+                .with_remote_address("203.0.113.99")
+                .with_headers(hdrs)
+                .with_body(body.clone()),
+        )
+        .await;
+    assert_eq!(
+        ok.status,
+        200,
+        "authenticated DPoP client on fresh IP must not be locked out by IP spraying: {}",
+        ok.text()
+    );
+
+    // Unauthenticated invalid DPoP from a sprayed-out fresh IP still fails closed with 429.
+    let unauth_after_spray = cab
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+                .with_remote_address("203.0.113.100")
+                .with_headers(bad_headers)
+                .with_body(body),
+        )
+        .await;
+    assert_eq!(unauth_after_spray.status, 429);
+}
+
+#[tokio::test]
+async fn cab_in_memory_replay_store_is_capacity_bounded_and_evicts_expired_via_heap() {
+    let store = InMemoryCabReplayStore::with_capacity(3);
+    assert!(store.is_empty().await);
+
+    assert!(store.record_if_fresh(vec![1], 110, 100).await.unwrap());
+    assert!(store.record_if_fresh(vec![2], 120, 100).await.unwrap());
+    assert!(store.record_if_fresh(vec![3], 130, 100).await.unwrap());
+    assert_eq!(store.len().await, 3);
+
+    // Replay of an unexpired entry returns Ok(false).
+    assert!(!store.record_if_fresh(vec![1], 110, 100).await.unwrap());
+
+    // Already-expired entry does not consume capacity.
+    assert!(store.record_if_fresh(vec![9], 99, 100).await.unwrap());
+    assert_eq!(store.len().await, 3);
+
+    // Full of unexpired entries -> fails closed with 503 temporarily_unavailable.
+    let full = store.record_if_fresh(vec![4], 140, 100).await.unwrap_err();
+    assert_eq!(full.status, 503);
+    assert_eq!(full.error, "temporarily_unavailable");
+    assert_eq!(store.len().await, 3);
+
+    // Once entry [1] expires at t=110, min-heap eviction immediately frees its slot while
+    // retaining unexpired entries [2] and [3].
+    assert!(store.record_if_fresh(vec![4], 140, 110).await.unwrap());
+    assert_eq!(store.len().await, 3);
+    assert!(!store.record_if_fresh(vec![2], 120, 110).await.unwrap());
+    assert!(store.record_if_fresh(vec![1], 150, 110).await.is_err());
 }

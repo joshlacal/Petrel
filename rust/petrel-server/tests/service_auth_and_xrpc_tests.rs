@@ -765,3 +765,150 @@ async fn axum_dpop_rejects_unconfigured_forwarded_host_and_service_auth_throttle
     }
     assert_eq!(forced_calls.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn axum_dpop_rejects_absolute_uri_and_http2_authority_when_public_base_url_unset() {
+    use petrel_server::support::OAuthClock as _;
+
+    let oauth_harness = TestServer::new(OAuthAccessTokenFormat::Opaque).await;
+    let mut client = common::TestClient::web(&oauth_harness);
+    let tokens = client
+        .sign_in(common::ALICE_HANDLE, "alice-password", "atproto")
+        .await;
+
+    let verifier = Arc::new(
+        oauth_harness
+            .server
+            .resource_verifier()
+            .with_require_dpop_nonce(false),
+    );
+    let mut app: Router = Router::new()
+        .route(
+            "/protected",
+            get(|DpopResourceAuth(g): DpopResourceAuth| async move { g.did }),
+        )
+        .with_state(DpopVerifierState::new(verifier.clone(), None));
+
+    // HTTP/1.1 absolute-form URI with a real token + valid matching DPoP proof (with valid ath)
+    // for the spoofed host MUST still be rejected when public_base_url is None and
+    // allow_forwarded_host_fallback is false.
+    let ath = OAuthDpopProofValidator::access_token_hash(&tokens.access_token);
+    let spoofed_proof_h1 = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://spoofed.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-spoof-h1",
+    );
+    let abs_resp = app
+        .call(
+            Request::get("https://spoofed.example.com/protected")
+                .header("Authorization", format!("DPoP {}", tokens.access_token))
+                .header("DPoP", &spoofed_proof_h1)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(abs_resp.status(), StatusCode::UNAUTHORIZED);
+    let abs_body = axum::body::to_bytes(abs_resp.into_body(), 4096)
+        .await
+        .unwrap();
+    assert!(
+        std::str::from_utf8(&abs_body)
+            .unwrap()
+            .contains("public_base_url is not configured")
+    );
+
+    // HTTP/2 :scheme/:authority pseudo-headers MUST likewise be rejected.
+    let spoofed_proof_h2 = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://spoofed.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-spoof-h2",
+    );
+    let h2_resp = app
+        .call(
+            Request::builder()
+                .method("GET")
+                .version(axum::http::Version::HTTP_2)
+                .uri("https://spoofed.example.com/protected")
+                .header("Authorization", format!("DPoP {}", tokens.access_token))
+                .header("DPoP", &spoofed_proof_h2)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(h2_resp.status(), StatusCode::UNAUTHORIZED);
+    let h2_body = axum::body::to_bytes(h2_resp.into_body(), 4096)
+        .await
+        .unwrap();
+    assert!(
+        std::str::from_utf8(&h2_body)
+            .unwrap()
+            .contains("public_base_url is not configured")
+    );
+
+    // When allow_forwarded_host_fallback is explicitly enabled, valid Host + right-most
+    // X-Forwarded-Proto succeeds while invalid X-Forwarded-Proto / Host is rejected.
+    let mut fb_state = DpopVerifierState::new(verifier, None);
+    fb_state.allow_forwarded_host_fallback = true;
+    let mut fb_app: Router = Router::new()
+        .route(
+            "/protected",
+            get(|DpopResourceAuth(g): DpopResourceAuth| async move { g.did }),
+        )
+        .with_state(fb_state);
+    let valid_fb_proof = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://api.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-fb-ok",
+    );
+    let fb_ok = fb_app
+        .call(
+            Request::get("/protected")
+                .header("Host", "api.example.com")
+                .header("X-Forwarded-Proto", "http, https")
+                .header("Authorization", format!("DPoP {}", tokens.access_token))
+                .header("DPoP", &valid_fb_proof)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(fb_ok.status(), StatusCode::OK);
+
+    let fb_bad_proto_proof = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://api.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-fb-bad-proto",
+    );
+    let fb_bad_proto = fb_app
+        .call(
+            Request::get("/protected")
+                .header("Host", "api.example.com")
+                .header("X-Forwarded-Proto", "https, evil")
+                .header("Authorization", format!("DPoP {}", tokens.access_token))
+                .header("DPoP", &fb_bad_proto_proof)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(fb_bad_proto.status(), StatusCode::UNAUTHORIZED);
+}

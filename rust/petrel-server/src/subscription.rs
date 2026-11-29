@@ -68,7 +68,7 @@ use petrel_core::{
 };
 use tokio::sync::{Notify, mpsc};
 
-use crate::axum::{XrpcParams, XrpcRejection, XrpcRouter};
+use crate::axum::{XrpcParams, XrpcRejection, XrpcRouter, bind_route_nsid};
 
 /// ATProto error name sent when a consumer cannot keep up with the stream.
 pub const CONSUMER_TOO_SLOW: &str = "ConsumerTooSlow";
@@ -495,7 +495,9 @@ where
     /// [`SubscriptionConfig::default`].
     ///
     /// `A` authenticates before the upgrade (`()` for public streams); its rejection is returned as a
-    /// normal HTTP response.
+    /// normal HTTP response. When `A` is [`ServiceAuth`](crate::axum::ServiceAuth), the route binds
+    /// the token's `lxm` claim to `Sub::NSID` (honoring [`XrpcRouter::with_lxm_binding`], defaulting
+    /// to [`XrpcLxmBinding::Required`](crate::axum::XrpcLxmBinding::Required)).
     #[must_use]
     pub fn subscription<Sub, A, F, Fut>(self, handler: F) -> Self
     where
@@ -517,6 +519,10 @@ where
     /// the upgrade (cursor validation, ticket/slot checks, rate limits). `prepare` returning
     /// `Err(response)` answers the HTTP request with that response instead of upgrading; `Ok(ctx)`
     /// is passed to `handler` after the upgrade.
+    ///
+    /// When `A` is [`ServiceAuth`](crate::axum::ServiceAuth), the route binds the token's `lxm`
+    /// claim to `Sub::NSID` (honoring [`XrpcRouter::with_lxm_binding`], defaulting to
+    /// [`XrpcLxmBinding::Required`](crate::axum::XrpcLxmBinding::Required)).
     #[must_use]
     #[allow(clippy::type_repetition_in_bounds)]
     pub fn subscription_with<Sub, A, P, PFut, C, R, F, Fut>(
@@ -559,6 +565,6 @@ where
                 }
             },
         );
-        self.merge_router(Router::new().route(&path, route))
+        self.merge_router(Router::new().route(&path, bind_route_nsid(route, Sub::NSID)))
     }
 }

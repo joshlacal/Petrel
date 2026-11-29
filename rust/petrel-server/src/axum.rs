@@ -142,6 +142,13 @@ where
 }
 
 /// Mounts all [`CabServerCore`] endpoints onto an [`axum::Router`].
+///
+/// Uses [`ClientIpSource::ConnectInfo`] by default. Serve the router with
+/// `Router::into_make_service_with_connect_info::<SocketAddr>()` (or use
+/// [`cab_router_with_options`] with [`ClientIpSource::TrustedHeader`] behind a reverse proxy) so
+/// per-IP pre-DPoP rate limiting has a client IP; when `ConnectInfo` is absent, unauthenticated
+/// requests are isolated into their own fallback bucket while authenticated DPoP clients remain
+/// rate-limited independently per `jkt`.
 pub fn cab_router<S>(cab: Arc<CabServerCore>) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -189,10 +196,18 @@ async fn axum_to_oauth_request(
     options: &AxumAdapterOptions,
 ) -> Result<OAuthHttpRequest, BodyTooLarge> {
     let client_ip = match &options.client_ip_source {
-        ClientIpSource::ConnectInfo => req
-            .extensions()
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|c| c.0.ip()),
+        ClientIpSource::ConnectInfo => {
+            let ip = req
+                .extensions()
+                .get::<ConnectInfo<SocketAddr>>()
+                .map(|c| c.0.ip());
+            if ip.is_none() {
+                tracing::debug!(
+                    "ConnectInfo<SocketAddr> missing on request; serve with into_make_service_with_connect_info or configure ClientIpSource::TrustedHeader"
+                );
+            }
+            ip
+        }
         ClientIpSource::TrustedHeader(name) => {
             let ip = client_ip_from_header(req.headers(), name);
             if ip.is_none() {
@@ -289,9 +304,9 @@ fn oauth_to_axum_response(resp: OAuthHttpResponse) -> Response {
 #[derive(Clone)]
 pub struct DpopVerifierState {
     pub verifier: Arc<OAuthResourceServerVerifier>,
-    /// Public base URL (e.g. `https://api.example.com`). Required for relative URIs unless `allow_forwarded_host_fallback` is enabled.
+    /// Public base URL (e.g. `https://api.example.com`). Required unless `allow_forwarded_host_fallback` is enabled.
     pub public_base_url: Option<String>,
-    /// Allow falling back to `Host` / `X-Forwarded-Proto` when `public_base_url` is `None` (default `false`; loopback/dev only).
+    /// Allow falling back to validated `Host` / `X-Forwarded-Proto` headers when `public_base_url` is `None` (default `false`; loopback/dev only).
     pub allow_forwarded_host_fallback: bool,
 }
 
@@ -381,9 +396,6 @@ fn reconstruct_request_url(
     if let Some(base) = public_base_url {
         return Ok(format!("{}{}", base.trim_end_matches('/'), path));
     }
-    if let (Some(scheme), Some(authority)) = (parts.uri.scheme_str(), parts.uri.authority()) {
-        return Ok(format!("{scheme}://{authority}{path}"));
-    }
     if !allow_forwarded_host_fallback {
         return Err(OAuthResourceChallenge::unauthorized(
             "invalid_token",
@@ -391,17 +403,98 @@ fn reconstruct_request_url(
             None,
         ));
     }
-    let host = parts
-        .headers
-        .get(HOST)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("localhost");
-    let scheme = parts
-        .headers
-        .get("x-forwarded-proto")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("http");
+    let scheme = validated_forwarded_proto(&parts.headers)?;
+    let host = validated_host_header(&parts.headers, scheme)?;
     Ok(format!("{scheme}://{host}{path}"))
+}
+
+/// Validates `X-Forwarded-Proto` when forwarded-host fallback is explicitly enabled:
+/// absent defaults to `"http"`; if present, the right-most comma-separated token of the
+/// right-most header value must be strictly `"http"` or `"https"`.
+fn validated_forwarded_proto(headers: &HeaderMap) -> Result<&'static str, OAuthResourceChallenge> {
+    let Some(last) = headers.get_all("x-forwarded-proto").iter().next_back() else {
+        return Ok("http");
+    };
+    let raw = last.to_str().map_err(|_| {
+        OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "invalid X-Forwarded-Proto header",
+            None,
+        )
+    })?;
+    let token = raw.rsplit(',').next().map_or("", str::trim);
+    match token {
+        "http" => Ok("http"),
+        "https" => Ok("https"),
+        _ => Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "invalid X-Forwarded-Proto header",
+            None,
+        )),
+    }
+}
+
+/// Validates a single RFC 9110 `Host` header (`host[:port]`, no userinfo/path/whitespace).
+fn validated_host_header<'a>(
+    headers: &'a HeaderMap,
+    scheme: &str,
+) -> Result<&'a str, OAuthResourceChallenge> {
+    let mut values = headers.get_all(HOST).iter();
+    let Some(first) = values.next() else {
+        return Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "missing Host header",
+            None,
+        ));
+    };
+    if values.next().is_some() {
+        return Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "multiple Host headers are not allowed",
+            None,
+        ));
+    }
+    let host = first.to_str().map_err(|_| {
+        OAuthResourceChallenge::unauthorized("invalid_token", "invalid Host header", None)
+    })?;
+    if host.is_empty()
+        || host.contains('@')
+        || host.ends_with(':')
+        || host.bytes().any(|b| b <= 0x20 || b >= 0x7F)
+    {
+        return Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "invalid Host header",
+            None,
+        ));
+    }
+    let authority = host.parse::<axum::http::uri::Authority>().map_err(|_| {
+        OAuthResourceChallenge::unauthorized("invalid_token", "invalid Host header", None)
+    })?;
+    if authority.as_str() != host || authority.port_u16() == Some(0) {
+        return Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "invalid Host header",
+            None,
+        ));
+    }
+    let parsed = url::Url::parse(&format!("{scheme}://{host}/")).map_err(|_| {
+        OAuthResourceChallenge::unauthorized("invalid_token", "invalid Host header", None)
+    })?;
+    if parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.path() != "/"
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "invalid Host header",
+            None,
+        ));
+    }
+    Ok(host)
 }
 
 /// Path of the request as the client sent it, before any `Router::nest` prefix stripping.
@@ -1041,7 +1134,7 @@ impl XrpcRouteOptions {
 }
 
 /// Marks `route` as the typed XRPC route for `nsid`, so [`ServiceAuth`] binds `lxm` to it.
-fn bind_route_nsid<S>(route: MethodRouter<S>, nsid: &'static str) -> MethodRouter<S>
+pub(crate) fn bind_route_nsid<S>(route: MethodRouter<S>, nsid: &'static str) -> MethodRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {
@@ -1425,6 +1518,105 @@ mod tests {
             .insert(OriginalUri("/api/v1/resource?x=1".parse().unwrap()));
         let htu = reconstruct_request_url(&parts, Some("https://api.example.com/"), false).unwrap();
         assert_eq!(htu, "https://api.example.com/api/v1/resource");
+    }
+
+    #[test]
+    fn dpop_htu_rejects_absolute_uri_and_http2_authority_without_public_base_url() {
+        // HTTP/1.1 absolute-form URI cannot bypass allow_forwarded_host_fallback == false.
+        let (parts_h1, ()) = Request::get("https://spoofed.example.com/resource")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert!(reconstruct_request_url(&parts_h1, None, false).is_err());
+
+        // HTTP/2 :scheme + :authority pseudo-headers cannot bypass allow_forwarded_host_fallback == false.
+        let (parts_h2, ()) = Request::builder()
+            .method("GET")
+            .version(axum::http::Version::HTTP_2)
+            .uri("https://spoofed.example.com/resource")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert!(reconstruct_request_url(&parts_h2, None, false).is_err());
+
+        // Configured public_base_url ignores client-supplied URI authority.
+        let htu = reconstruct_request_url(&parts_h2, Some("https://api.example.com"), false)
+            .expect("configured base URL succeeds");
+        assert_eq!(htu, "https://api.example.com/resource");
+    }
+
+    #[test]
+    fn dpop_htu_fallback_strictly_validates_forwarded_proto_and_host() {
+        // Valid Host + right-most X-Forwarded-Proto token.
+        let (parts_ok, ()) = Request::get("/resource")
+            .header(HOST, "api.example.com:8443")
+            .header("x-forwarded-proto", "evil, https")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert_eq!(
+            reconstruct_request_url(&parts_ok, None, true).unwrap(),
+            "https://api.example.com:8443/resource"
+        );
+
+        // Absent X-Forwarded-Proto defaults to http with valid IPv6 Host.
+        let (parts_v6, ()) = Request::get("/resource")
+            .header(HOST, "[::1]:8080")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert_eq!(
+            reconstruct_request_url(&parts_v6, None, true).unwrap(),
+            "http://[::1]:8080/resource"
+        );
+
+        // Invalid X-Forwarded-Proto values (uppercase, trailing comma, non-http/https, spoofed rightmost).
+        for bad_proto in ["HTTPS", "ftp", "javascript", "https, evil", "https, ", ""] {
+            let (parts, ()) = Request::get("/resource")
+                .header(HOST, "api.example.com")
+                .header("x-forwarded-proto", bad_proto)
+                .body(())
+                .unwrap()
+                .into_parts();
+            assert!(
+                reconstruct_request_url(&parts, None, true).is_err(),
+                "expected bad proto {bad_proto:?} to fail"
+            );
+        }
+
+        // Missing or invalid Host values (userinfo, path, query, empty port, port 0, duplicate Host).
+        let (no_host, ()) = Request::get("/resource").body(()).unwrap().into_parts();
+        assert!(reconstruct_request_url(&no_host, None, true).is_err());
+
+        for bad_host in [
+            "",
+            "user@api.example.com",
+            "api.example.com/evil",
+            "api.example.com?x=1",
+            "api.example.com#frag",
+            "api.example.com:",
+            "api.example.com:0",
+            "api.example.com:99999",
+            "api.example.com evil",
+        ] {
+            let (parts, ()) = Request::get("/resource")
+                .header(HOST, bad_host)
+                .body(())
+                .unwrap()
+                .into_parts();
+            assert!(
+                reconstruct_request_url(&parts, None, true).is_err(),
+                "expected bad host {bad_host:?} to fail"
+            );
+        }
+
+        let (dup_host, ()) = Request::get("/resource")
+            .header(HOST, "a.example.com")
+            .header(HOST, "b.example.com")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert!(reconstruct_request_url(&dup_host, None, true).is_err());
     }
 
     #[test]

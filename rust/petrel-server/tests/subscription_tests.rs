@@ -17,7 +17,9 @@ use petrel_api::generated::com::atproto::label::subscribe_labels::{
 };
 use petrel_core::{Datetime, DecodedSubscriptionFrame, Did, Uri, decode_subscription_frame};
 use petrel_firehose::{EventStreamError, EventStreamEvent, FirehoseStreamError, LabelSubscription};
-use petrel_server::axum::{ServiceAuth, ServiceAuthState, XrpcRouter};
+use petrel_server::axum::{
+    ServiceAuth, ServiceAuthLayer, ServiceAuthState, XrpcLxmBinding, XrpcRouter,
+};
 use petrel_server::jose::{OAuthCompactJwt, OAuthJwsAlgorithm, OAuthSigningKey};
 use petrel_server::service_auth::{
     ServiceAuthAudience, ServiceAuthVerifier, StaticServiceAuthKeyResolver, public_key_from_jwk,
@@ -271,7 +273,8 @@ struct ServiceJwt<'a> {
     aud: &'a str,
     exp: i64,
     iat: i64,
-    lxm: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lxm: Option<&'a str>,
     jti: &'a str,
 }
 
@@ -293,13 +296,59 @@ async fn auth_rejected_before_upgrade_and_accepted_with_service_auth() {
         .unwrap()
         .as_secs()
         .cast_signed();
+
+    // SV-01: lxm-less service-auth JWT is rejected with 401 BadJwtLexiconMethod by default.
+    let no_lxm_jwt = OAuthCompactJwt::sign(
+        &ServiceJwt {
+            iss: ALICE_DID,
+            aud: AUDIENCE,
+            exp: now + 60,
+            iat: now,
+            lxm: None,
+            jti: "subscription-jti-no-lxm",
+        },
+        &key,
+        Some("JWT"),
+        false,
+    )
+    .unwrap();
+    let mut no_lxm_req = url(addr, "").into_client_request().unwrap();
+    no_lxm_req.headers_mut().insert(
+        "authorization",
+        format!("Bearer {no_lxm_jwt}").parse().unwrap(),
+    );
+    expect_http_rejection(no_lxm_req, 401, "BadJwtLexiconMethod").await;
+
+    // Wrong lxm is also rejected with 401 BadJwtLexiconMethod.
+    let wrong_lxm_jwt = OAuthCompactJwt::sign(
+        &ServiceJwt {
+            iss: ALICE_DID,
+            aud: AUDIENCE,
+            exp: now + 60,
+            iat: now,
+            lxm: Some("app.bsky.feed.getTimeline"),
+            jti: "subscription-jti-wrong-lxm",
+        },
+        &key,
+        Some("JWT"),
+        false,
+    )
+    .unwrap();
+    let mut wrong_lxm_req = url(addr, "").into_client_request().unwrap();
+    wrong_lxm_req.headers_mut().insert(
+        "authorization",
+        format!("Bearer {wrong_lxm_jwt}").parse().unwrap(),
+    );
+    expect_http_rejection(wrong_lxm_req, 401, "BadJwtLexiconMethod").await;
+    assert_eq!(calls.load(Ordering::SeqCst), 0, "handler must not run");
+
     let jwt = OAuthCompactJwt::sign(
         &ServiceJwt {
             iss: ALICE_DID,
             aud: AUDIENCE,
             exp: now + 60,
             iat: now,
-            lxm: SubscribeLabels::NSID,
+            lxm: Some(SubscribeLabels::NSID),
             jti: "subscription-jti-1",
         },
         &key,
@@ -319,6 +368,105 @@ async fn auth_rejected_before_upgrade_and_accepted_with_service_auth() {
         other => panic!("unexpected {other:?}"),
     }
     assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn subscription_honors_router_lxm_binding_and_enforces_lxm_behind_service_auth_layer() {
+    let key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    let resolver = Arc::new(StaticServiceAuthKeyResolver::new(HashMap::from([(
+        ALICE_DID.to_owned(),
+        public_key_from_jwk(&key.public_jwk(false).unwrap()).unwrap(),
+    )])));
+    let verifier = Arc::new(ServiceAuthVerifier::new(
+        ServiceAuthAudience::exactly(AUDIENCE),
+        resolver,
+    ));
+
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        .cast_signed();
+    let sign = |lxm: Option<&str>, jti: &str| {
+        OAuthCompactJwt::sign(
+            &ServiceJwt {
+                iss: ALICE_DID,
+                aud: AUDIENCE,
+                exp: now + 60,
+                iat: now,
+                lxm,
+                jti,
+            },
+            &key,
+            Some("JWT"),
+            false,
+        )
+        .unwrap()
+    };
+
+    // 1. Router opting down to IfPresent accepts lxm-less JWTs but still rejects wrong lxm.
+    let if_present_router = XrpcRouter::<ServiceAuthState>::new()
+        .subscription::<SubscribeLabels, ServiceAuth, _, _>(
+            |_state, ServiceAuth(auth), _params, sink| async move {
+                sink.send(&info(&auth.issuer, None)).await?;
+                sink.closed().await;
+                Ok(())
+            },
+        )
+        .with_lxm_binding(XrpcLxmBinding::IfPresent)
+        .with_state(ServiceAuthState::new(Arc::clone(&verifier)));
+    let if_present_addr = serve(if_present_router).await;
+
+    let mut no_lxm = url(if_present_addr, "").into_client_request().unwrap();
+    no_lxm.headers_mut().insert(
+        "authorization",
+        format!("Bearer {}", sign(None, "sub-ifpresent-1"))
+            .parse()
+            .unwrap(),
+    );
+    let (mut client, _) = tokio_tungstenite::connect_async(no_lxm).await.unwrap();
+    match decode(&next_frame(&mut client).await.unwrap()) {
+        DecodedSubscriptionFrame::Message {
+            message: LabelsMessage::Info(info),
+            ..
+        } => assert_eq!(info.name, ALICE_DID),
+        other => panic!("unexpected {other:?}"),
+    }
+
+    let mut wrong_lxm = url(if_present_addr, "").into_client_request().unwrap();
+    wrong_lxm.headers_mut().insert(
+        "authorization",
+        format!(
+            "Bearer {}",
+            sign(Some("app.bsky.feed.getTimeline"), "sub-ifpresent-2")
+        )
+        .parse()
+        .unwrap(),
+    );
+    expect_http_rejection(wrong_lxm, 401, "BadJwtLexiconMethod").await;
+
+    // 2. Even behind an outer ServiceAuthLayer (Optional policy), the typed subscription still
+    // enforces XrpcLxmBinding::Required.
+    let layered_router = XrpcRouter::<ServiceAuthState>::new()
+        .subscription::<SubscribeLabels, ServiceAuth, _, _>(
+            |_state, ServiceAuth(auth), _params, sink| async move {
+                sink.send(&info(&auth.issuer, None)).await?;
+                sink.closed().await;
+                Ok(())
+            },
+        )
+        .with_state(ServiceAuthState::new(Arc::clone(&verifier)))
+        .layer(ServiceAuthLayer::new(verifier));
+    let layered_addr = serve(layered_router).await;
+
+    let mut layered_no_lxm = url(layered_addr, "").into_client_request().unwrap();
+    layered_no_lxm.headers_mut().insert(
+        "authorization",
+        format!("Bearer {}", sign(None, "sub-layered-1"))
+            .parse()
+            .unwrap(),
+    );
+    expect_http_rejection(layered_no_lxm, 401, "BadJwtLexiconMethod").await;
 }
 
 #[tokio::test]
