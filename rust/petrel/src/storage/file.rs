@@ -37,25 +37,23 @@ const V2_MAGIC: &[u8; 8] = b"PTLSECv2";
 /// transparently. Unix operations use a held directory descriptor and require
 /// the owner to be the current user, with group and other access disabled.
 ///
-/// # Windows: weaker guarantees (OA-02 is not closed there)
+/// # Windows guarantees (`petrel-win-acl`)
 ///
-/// On Windows the store accepts only local drive-letter paths, rejects symlinks, reparse
-/// points, device and verbatim namespaces and alternate data streams, and holds directory
-/// handles on the store directory and every ancestor (with data access and without
-/// `FILE_SHARE_DELETE`) so they cannot be renamed or replaced while the store is open. It does
-/// **not**:
-///
-/// - verify the owner SID or DACL of the directory or of entry files (safe `std` has no
-///   Win32 security-descriptor API and the workspace forbids `unsafe`; this needs a Win32 FFI
-///   wrapper), and it creates them with inherited ACLs;
-/// - operate on entries relative to the pinned directory handle (entries are opened, renamed
-///   and removed by full path);
-/// - re-check directory identity robustly: the re-check compares creation time, which anyone
-///   with write-attributes access to the directory, including its owner, can set.
-///
-/// Use it on Windows only inside a directory whose ACL already restricts access to the current
-/// user (for example under `%LOCALAPPDATA%`). File data is flushed before an atomic rename, but
-/// directory metadata cannot be explicitly flushed on Windows.
+/// On Windows the store delegates Win32 security-descriptor and NT handle-relative
+/// operations to the workspace's internal `petrel-win-acl` crate (keeping `petrel`
+/// itself under `unsafe_code = "forbid"`). It accepts only local drive-letter
+/// paths, walks and pins the store directory and every walked ancestor below the
+/// drive root without `FILE_SHARE_DELETE` (blocking renames, deletion, symlinks,
+/// and NTFS junctions), creates missing directories and files with
+/// `SE_DACL_PROTECTED` DACLs restricted to `TokenUser` (and `TokenOwner` when
+/// distinct), verifies owner SID, non-null DACL ACEs (allowing only `TokenUser`,
+/// `TokenOwner`, `NT AUTHORITY\SYSTEM`, and `BUILTIN\Administrators`),
+/// non-reparse attributes, and `!DeletePending` on every opened handle, and
+/// performs every entry read, create, enumerate, rename, link, lock, and delete
+/// relative to the pinned directory handle. File data is flushed before atomic
+/// replacement, while Windows does not expose an explicit directory metadata
+/// fsync. Runtime validation on Windows is enforced by the `windows` CI job in
+/// `.github/workflows/rust.yml`.
 ///
 /// Container compatibility applies to raw secret bytes with supported
 /// names. A namespace cannot contain a period. The typed session records
@@ -681,6 +679,7 @@ fn unique_name(purpose: &str) -> Result<String, StoreError> {
     ))
 }
 
+#[cfg(unix)]
 fn optional<T>(result: io::Result<T>) -> io::Result<Option<T>> {
     match result {
         Ok(value) => Ok(Some(value)),

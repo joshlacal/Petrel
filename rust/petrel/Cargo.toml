@@ -27,7 +27,7 @@ wasm = [
     "petrel-crypto/wasm",
 ]
 # Encrypted on-disk SecretStore (native only in practice).
-file-store = ["dep:aes-gcm", "dep:rustix", "dep:fs4"]
+file-store = ["dep:aes-gcm", "dep:rustix", "dep:fs4", "dep:petrel-win-acl"]
 # Explicit local qualification fixture transport and loopback CONNECT relay.
 # Never enabled by default.
 debug-fixture = []
@@ -71,6 +71,7 @@ rustix = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
 fs4 = { workspace = true, optional = true }
+petrel-win-acl = { workspace = true, optional = true }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 gloo-timers = { workspace = true, optional = true }

@@ -14,6 +14,7 @@ members = [
     "petrel-ozone",
     "petrel-lexicon",
     "petrel-oauth-scopes",
+    "petrel-win-acl",
     "petrel",
     "petrel-bsky",
     "petrel-load",
@@ -40,6 +41,7 @@ petrel-core = { path = "petrel-core", version = "0.0.0" }
 petrel-crypto = { path = "petrel-crypto", version = "0.0.0", default-features = false }
 petrel-api = { path = "petrel-api", version = "0.0.0" }
 petrel-oauth-scopes = { path = "petrel-oauth-scopes", version = "0.0.0" }
+petrel-win-acl = { path = "petrel-win-acl", version = "0.0.0" }
 petrel = { path = "petrel", version = "0.0.0", default-features = false }
 petrel-repo = { path = "petrel-repo", version = "0.0.0", default-features = false }
 petrel-lexicon = { path = "petrel-lexicon", version = "0.0.0", default-features = false }

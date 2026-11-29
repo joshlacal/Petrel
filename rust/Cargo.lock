@@ -1712,6 +1712,7 @@ dependencies = [
  "petrel-core",
  "petrel-crypto",
  "petrel-oauth-scopes",
+ "petrel-win-acl",
  "reqwest",
  "rustix",
  "serde",
@@ -2075,6 +2076,14 @@ dependencies = [
  "wasm-bindgen-test",
  "web-time",
  "zeroize",
+]
+
+[[package]]
+name = "petrel-win-acl"
+version = "0.0.0"
+dependencies = [
+ "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

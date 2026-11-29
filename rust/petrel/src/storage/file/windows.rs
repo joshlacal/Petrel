@@ -1,320 +1,108 @@
-//! Windows `FileSecretStore` directory backend (pure safe Rust under workspace
-//! `unsafe_code = "forbid"`).
+//! Windows `FileSecretStore` directory backend backed by the workspace's
+//! internal `petrel-win-acl` Win32 wrapper crate (`OA-02`).
 //!
-//! # What this backend does
-//! - Accepts only drive-letter paths (`C:\...` or `\\?\C:\...`). UNC shares, the device
-//!   namespace (`\\.\`), `\\?\GLOBALROOT\...`, `\\?\Volume{guid}\...` and every other
-//!   verbatim prefix are rejected.
-//! - Walks every path component from the root, rejecting `..`, symlinks and NTFS reparse points,
-//!   and opens each walked component with `FILE_LIST_DIRECTORY | FILE_TRAVERSE |
-//!   FILE_READ_ATTRIBUTES`, `FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT`,
-//!   `SECURITY_ANONYMOUS` and a share mode without `FILE_SHARE_DELETE`. Because these handles
-//!   carry data access, the share mode participates in Windows sharing checks, so while the
-//!   store is open nobody can open the store directory or any walked ancestor for `DELETE`,
-//!   which is what renaming, deleting or replacing it (for example with a junction) requires.
-//!   All of these handles are kept for the lifetime of the [`Directory`]. Consequence: while a
-//!   store is open, the store directory and its ancestors (below the drive root) cannot be
-//!   renamed or deleted by any process, and opening one of them fails if another process
-//!   already holds it open for `DELETE`.
-//! - Validates single-component entry names (rejecting path separators, `:`, NUL, `.`, and `..`)
-//!   to block traversal and NTFS Alternate Data Streams (ADS).
-//! - Applies `FILE_FLAG_OPEN_REPARSE_POINT`, `SECURITY_ANONYMOUS`, restrictive `share_mode`,
-//!   and handle-based `File::metadata()` checks across `open`, `lock`, `names`, `read_file`,
-//!   `create_file`, `rename`, `link`, and `remove`.
+//! `petrel` itself retains workspace-wide `unsafe_code = "forbid"`; all Win32
+//! security-descriptor and NT handle-relative FFI calls are isolated inside
+//! `petrel-win-acl` (which enforces `unsafe_code = "deny"` and
+//! `clippy::undocumented_unsafe_blocks = "deny"`).
 //!
-//! # What this backend does NOT do (OA-02 remains open on Windows)
-//! - **No owner-SID or DACL verification.** Safe `std` exposes no Win32 security-descriptor
-//!   APIs (`GetSecurityInfo`, `SECURITY_ATTRIBUTES`, protected DACLs), and the workspace forbids
-//!   `unsafe`, so the backend never checks who owns the store directory or entry files, nor who
-//!   may read or write them, and creates them with inherited ACLs. Closing this needs a
-//!   workspace-approved Win32 FFI wrapper.
-//! - **No handle-relative operations.** Entry files are opened, renamed, linked and removed by
-//!   full path, not relative to the pinned directory handle (`NtCreateFile` with
-//!   `RootDirectory` / `SetFileInformationByHandle` also need FFI). The pinned handles stop the
-//!   directory chain being renamed or swapped, but they do not stop an attacker who can already
-//!   write inside the store directory.
-//! - **Identity re-checks are weak.** [`Directory`] re-validates the store directory by
-//!   reopening the path and comparing creation time with the pinned handle. Creation time can
-//!   be set by anyone with write-attributes access to the directory (including its owner), so
-//!   this detects accidental replacement, not a deliberate attacker.
+//! # Guarantees
+//! - **Local drive paths only**: accepts only `C:\...` or `\\?\C:\...` paths
+//!   and rejects UNC shares, device namespaces (`\\.\`), non-disk verbatim
+//!   prefixes (`\\?\GLOBALROOT\...`, `\\?\Volume{guid}\...`), drive-relative
+//!   paths, `..`, NULs, and NTFS Alternate Data Streams (ADS).
+//! - **Handle-relative traversal and ancestor pinning**: opens `\\?\X:\` and
+//!   walks every path component handle-relative via `NtCreateFile` with
+//!   `FILE_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT` and `SecurityAnonymous`,
+//!   holding every walked ancestor below the drive root without
+//!   `FILE_SHARE_DELETE` so no ancestor can be renamed, deleted, or swapped
+//!   with a junction while the store is open.
+//! - **Private `SE_DACL_PROTECTED` creation**: creates missing directory
+//!   components, entry files, and `.petrel-lock` with `SE_DACL_PROTECTED`
+//!   DACLs granting `FILE_ALL_ACCESS` exclusively to `TokenUser` (and
+//!   `TokenOwner` when distinct, such as elevated/CI tokens), blocking
+//!   inherited parent ACEs.
+//! - **Owner-SID, DACL, and handle-state verification**: re-checks the pinned
+//!   store directory handle and every opened/created child file handle via
+//!   `GetFileInformationByHandle`, `GetFileInformationByHandleEx(FileStandardInfo)`
+//!   (`!DeletePending`, non-reparse, non-device), and `GetSecurityInfo` (owner
+//!   must be `TokenUser` or `TokenOwner`; DACL must be present and non-null;
+//!   every allow ACE must name only `TokenUser`, `TokenOwner`,
+//!   `NT AUTHORITY\SYSTEM`, or `BUILTIN\Administrators`; unknown allow ACE
+//!   types fail closed).
+//! - **Zero path-based child operations**: `lock`, `names` (via a fresh
+//!   reopened directory handle so concurrent scans never share a cursor),
+//!   `read_file`, `create_file`, `rename` (`FileRenameInformationEx` with POSIX
+//!   replace semantics + `FileRenameInformation` fallback), `link`
+//!   (`FileLinkInformation`, `ReplaceIfExists = false`), and `remove`
+//!   (`FileDispositionInformationEx` with POSIX unlink semantics +
+//!   `FileDispositionInformation` fallback) all operate directly relative to
+//!   the pinned directory handle.
 //!
-//! The store is therefore only safe on Windows inside a directory whose ACL already restricts
-//! access to the current user (for example a directory under `%LOCALAPPDATA%` or
-//! `%USERPROFILE%` that has not been shared), on a local NTFS volume.
+//! # Platform note
+//! - File data is flushed before atomic rename, while Windows does not expose
+//!   an explicit directory metadata fsync.
+//! - End-to-end runtime verification on a live Windows host is covered by the
+//!   `windows` job in `.github/workflows/rust.yml` and must pass in CI prior to
+//!   publishing the Rust SDK for Windows.
 
-use std::fs::{self, File, Metadata, OpenOptions};
-use std::io::{self, ErrorKind};
-use std::os::windows::fs::{MetadataExt as _, OpenOptionsExt as _};
-use std::path::{Component, Path, PathBuf, Prefix};
+use std::fs::File;
+use std::io;
+use std::path::Path;
 
-use super::{optional, validate_entry_filename};
+use petrel_win_acl::PrivateDirectory;
 
-// Win32 access, share, SQOS, flag, and attribute constants.
-const FILE_LIST_DIRECTORY: u32 = 0x0000_0001;
-const FILE_TRAVERSE: u32 = 0x0000_0020;
-const FILE_READ_ATTRIBUTES: u32 = 0x0000_0080;
-const FILE_SHARE_READ: u32 = 0x0000_0001;
-const FILE_SHARE_WRITE: u32 = 0x0000_0002;
-const FILE_SHARE_DELETE: u32 = 0x0000_0004;
-const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
-const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x0000_0010;
-const FILE_ATTRIBUTE_DEVICE: u32 = 0x0000_0040;
-const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
-const SECURITY_ANONYMOUS: u32 = 0x0000_0000;
+use super::validate_entry_filename;
 
-pub(super) struct Directory {
-    path: PathBuf,
-    handle: File,
-    /// Handles on every walked ancestor, held for the store's lifetime so no ancestor can be
-    /// renamed or replaced with a junction after `open` (see module docs).
-    _pinned_ancestors: Vec<File>,
-}
+pub(super) struct Directory(PrivateDirectory);
 
 impl Directory {
     pub(super) fn open(path: &Path) -> io::Result<Self> {
-        if path.as_os_str().is_empty() {
-            return Err(ErrorKind::InvalidInput.into());
-        }
-        let absolute = std::env::current_dir()?.join(path);
-        let mut directory = PathBuf::new();
-        let mut pinned_ancestors: Vec<File> = Vec::new();
-        for component in absolute.components() {
-            match component {
-                Component::ParentDir => return Err(ErrorKind::InvalidInput.into()),
-                Component::CurDir => {}
-                Component::Prefix(prefix) => {
-                    // Allow-list: only local drive letters. `\\?\GLOBALROOT\...` and
-                    // `\\?\Volume{guid}\` parse as `Prefix::Verbatim` and must be rejected too.
-                    if !matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) {
-                        return Err(ErrorKind::PermissionDenied.into());
-                    }
-                    directory.push(component.as_os_str());
-                }
-                Component::RootDir => {
-                    directory.push(component.as_os_str());
-                }
-                Component::Normal(_) => {
-                    directory.push(component.as_os_str());
-                    match optional(fs::symlink_metadata(&directory))? {
-                        None => match fs::create_dir(&directory) {
-                            Ok(()) => {}
-                            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
-                            Err(error) => return Err(error),
-                        },
-                        Some(meta) => check_directory_metadata(&meta)?,
-                    }
-                    // Pin each walked component (kept for the store's lifetime) so no ancestor can
-                    // be swapped with an NTFS junction during or after traversal.
-                    pinned_ancestors.push(open_directory_handle(&directory)?);
-                }
-            }
-        }
-        let handle = match pinned_ancestors.pop() {
-            Some(handle) => handle,
-            None => open_directory_handle(&directory)?,
-        };
-        let dir = Self {
-            path: directory,
-            handle,
-            _pinned_ancestors: pinned_ancestors,
-        };
-        dir.check_directory()?;
-        Ok(dir)
-    }
-
-    fn check_directory(&self) -> io::Result<()> {
-        let pinned_meta = check_directory_handle(&self.handle)?;
-        let reopened = open_directory_handle(&self.path)?;
-        let fresh_meta = check_directory_handle(&reopened)?;
-        if fresh_meta.creation_time() != pinned_meta.creation_time() {
-            return Err(ErrorKind::PermissionDenied.into());
-        }
-        Ok(())
-    }
-
-    fn child_path(&self, name: &str) -> io::Result<PathBuf> {
-        validate_entry_filename(name)?;
-        Ok(self.path.join(name))
+        PrivateDirectory::open(path).map(Self)
     }
 
     pub(super) fn lock(&self) -> io::Result<File> {
-        self.check_directory()?;
-        let path = self.child_path(".petrel-lock")?;
-        if let Some(meta) = optional(fs::symlink_metadata(&path))? {
-            check_file_metadata(&meta)?;
-        }
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            // Omit `FILE_SHARE_DELETE` so the lock file cannot be unlinked/swapped while locked,
-            // while keeping `READ | WRITE` so concurrent store instances can serialize via `flock`.
-            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .security_qos_flags(SECURITY_ANONYMOUS)
-            .open(&path)?;
-        check_file(&file)?;
+        let lock_name = ".petrel-lock";
+        validate_entry_filename(lock_name)?;
+        let file = self.0.open_lock_file(lock_name)?;
         fs4::FileExt::lock(&file)?;
         Ok(file)
     }
 
     pub(super) fn names(&self) -> io::Result<Vec<String>> {
-        self.check_directory()?;
-        let mut names = Vec::new();
-        for entry in fs::read_dir(&self.path)? {
-            if let Ok(name) = entry?.file_name().into_string() {
-                names.push(name);
-            }
-        }
-        Ok(names)
+        self.0.names()
     }
 
     pub(super) fn read_file(&self, name: &str) -> io::Result<Option<File>> {
-        self.check_directory()?;
-        let path = self.child_path(name)?;
-        if let Some(meta) = optional(fs::symlink_metadata(&path))? {
-            check_file_metadata(&meta)?;
-        }
-        let open = OpenOptions::new()
-            .read(true)
-            // Keep `FILE_SHARE_DELETE` so `FileSecretStore::take` can rename an entry while
-            // holding its opened read handle.
-            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .security_qos_flags(SECURITY_ANONYMOUS)
-            .open(&path);
-        let Some(file) = optional(open)? else {
-            return Ok(None);
-        };
-        check_file(&file)?;
-        Ok(Some(file))
+        validate_entry_filename(name)?;
+        self.0.read_file(name)
     }
 
     pub(super) fn create_file(&self, name: &str) -> io::Result<File> {
-        self.check_directory()?;
-        let path = self.child_path(name)?;
-        let file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            // Exclusive access while staging and flushing temporary ciphertext files.
-            .share_mode(0)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .security_qos_flags(SECURITY_ANONYMOUS)
-            .open(&path)?;
-        check_file(&file)?;
-        Ok(file)
+        validate_entry_filename(name)?;
+        self.0.create_file(name)
     }
 
     pub(super) fn rename(&self, source: &str, target: &str) -> io::Result<()> {
-        self.check_directory()?;
-        let source_path = self.child_path(source)?;
-        let target_path = self.child_path(target)?;
-        check_regular_file_path(&source_path, false)?;
-        check_regular_file_path(&target_path, true)?;
-        fs::rename(&source_path, &target_path)
+        validate_entry_filename(source)?;
+        validate_entry_filename(target)?;
+        self.0.rename(source, target)
     }
 
     pub(super) fn link(&self, source: &str, target: &str) -> io::Result<()> {
-        self.check_directory()?;
-        let source_path = self.child_path(source)?;
-        let target_path = self.child_path(target)?;
-        check_regular_file_path(&source_path, false)?;
-        if check_regular_file_path(&target_path, true)? {
-            return Err(ErrorKind::AlreadyExists.into());
-        }
-        fs::hard_link(&source_path, &target_path)
+        validate_entry_filename(source)?;
+        validate_entry_filename(target)?;
+        self.0.link(source, target)
     }
 
     pub(super) fn remove(&self, name: &str) -> io::Result<bool> {
-        self.check_directory()?;
-        let path = self.child_path(name)?;
-        if !check_regular_file_path(&path, true)? {
-            return Ok(false);
-        }
-        Ok(optional(fs::remove_file(&path))?.is_some())
+        validate_entry_filename(name)?;
+        self.0.remove(name)
     }
 
-    // File data is flushed before replacement. std has no Windows directory fsync.
+    // File data is flushed before replacement. Windows has no directory fsync API.
     #[allow(clippy::unnecessary_wraps, clippy::unused_self)]
     pub(super) fn sync(&self) -> io::Result<()> {
         Ok(())
     }
-}
-
-fn open_directory_handle(directory: &Path) -> io::Result<File> {
-    let handle = OpenOptions::new()
-        // Data access (`FILE_LIST_DIRECTORY`) is required: Windows skips share-mode checks for
-        // handles opened with only attribute access, so a `FILE_READ_ATTRIBUTES`-only handle
-        // would block nothing. With it, omitting `FILE_SHARE_DELETE` makes any later open for
-        // `DELETE` (needed to rename, delete or replace the directory) fail while held.
-        .access_mode(FILE_LIST_DIRECTORY | FILE_TRAVERSE | FILE_READ_ATTRIBUTES)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
-        .security_qos_flags(SECURITY_ANONYMOUS)
-        .open(directory)?;
-    check_directory_handle(&handle)?;
-    Ok(handle)
-}
-
-fn check_directory_metadata(metadata: &Metadata) -> io::Result<()> {
-    let attrs = metadata.file_attributes();
-    if !metadata.is_dir()
-        || metadata.file_type().is_symlink()
-        || attrs & FILE_ATTRIBUTE_DIRECTORY == 0
-        || attrs & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DEVICE) != 0
-    {
-        return Err(ErrorKind::PermissionDenied.into());
-    }
-    Ok(())
-}
-
-fn check_directory_handle(handle: &File) -> io::Result<Metadata> {
-    let metadata = handle.metadata()?;
-    check_directory_metadata(&metadata)?;
-    Ok(metadata)
-}
-
-fn check_file_metadata(metadata: &Metadata) -> io::Result<()> {
-    let attrs = metadata.file_attributes();
-    if !metadata.is_file()
-        || metadata.file_type().is_symlink()
-        || attrs & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_DEVICE)
-            != 0
-    {
-        return Err(ErrorKind::PermissionDenied.into());
-    }
-    Ok(())
-}
-
-fn check_file(file: &File) -> io::Result<()> {
-    let metadata = file.metadata()?;
-    check_file_metadata(&metadata)
-}
-
-fn check_regular_file_path(path: &Path, allow_missing: bool) -> io::Result<bool> {
-    let Some(meta) = optional(fs::symlink_metadata(path))? else {
-        return if allow_missing {
-            Ok(false)
-        } else {
-            Err(ErrorKind::NotFound.into())
-        };
-    };
-    check_file_metadata(&meta)?;
-    let open = OpenOptions::new()
-        .access_mode(FILE_READ_ATTRIBUTES)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .security_qos_flags(SECURITY_ANONYMOUS)
-        .open(path);
-    let Some(handle) = optional(open)? else {
-        return if allow_missing {
-            Ok(false)
-        } else {
-            Err(ErrorKind::NotFound.into())
-        };
-    };
-    check_file(&handle)?;
-    Ok(true)
 }

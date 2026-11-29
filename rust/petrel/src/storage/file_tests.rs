@@ -201,6 +201,62 @@ async fn insecure_permissions_and_symlinks_fail_closed() {
     assert!(FileSecretStore::open(alias.join("nested"), &KEY).is_err());
 }
 
+#[cfg(windows)]
+#[tokio::test]
+async fn windows_insecure_acl_and_junctions_fail_closed() {
+    use std::process::Command;
+
+    let root = tempfile::tempdir().unwrap();
+    let base = root.path().canonicalize().unwrap();
+    let path = base.join("store");
+    let store = FileSecretStore::open(&path, &KEY).unwrap();
+    store
+        .put("interop", "swift-token", b"credential")
+        .await
+        .unwrap();
+
+    let strip_verbatim = |p: &Path| {
+        let s = p.to_str().unwrap();
+        s.strip_prefix(r"\\?\").unwrap_or(s).to_owned()
+    };
+
+    // NTFS junction to the store directory (and paths through it) must fail closed.
+    let junction = base.join("junction");
+    let mklink = Command::new("cmd")
+        .args([
+            "/C",
+            "mklink",
+            "/J",
+            &strip_verbatim(&junction),
+            &strip_verbatim(&path),
+        ])
+        .status()
+        .unwrap();
+    assert!(mklink.success());
+    assert!(FileSecretStore::open(&junction, &KEY).is_err());
+    assert!(FileSecretStore::open(junction.join("nested"), &KEY).is_err());
+    let _ = fs::remove_dir(&junction);
+
+    // Granting Everyone (*S-1-1-0) read access on an entry file must fail closed.
+    let credential = path.join("aW50ZXJvcC5zd2lmdC10b2tlbg");
+    let widen_file = Command::new("icacls")
+        .args([&strip_verbatim(&credential), "/grant", "*S-1-1-0:R"])
+        .status()
+        .unwrap();
+    assert!(widen_file.success());
+    assert!(store.get("interop", "swift-token").await.is_err());
+    assert!(FileSecretStore::open(&path, &KEY).is_err());
+
+    // Granting Everyone (*S-1-1-0) read access on the store directory itself must fail closed.
+    let widen_dir = Command::new("icacls")
+        .args([&strip_verbatim(&path), "/grant", "*S-1-1-0:R"])
+        .status()
+        .unwrap();
+    assert!(widen_dir.success());
+    assert!(store.put("interop", "other", b"blocked").await.is_err());
+    assert!(FileSecretStore::open(&path, &KEY).is_err());
+}
+
 #[tokio::test]
 async fn reads_swift_file_encrypted_store_fixture() {
     // The owning Swift FileEncryptedStore generated these bytes with KEY.
