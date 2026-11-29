@@ -531,14 +531,7 @@ impl OAuthLexiconResolving for CachingOAuthLexiconResolver {
                         );
                         return Self::decode_cached(&key, entry);
                     }
-                    let mut neg = self.negative_until.lock().await;
-                    Self::insert_bounded_deadline(
-                        &mut neg,
-                        key,
-                        now + self.negative_ttl_secs,
-                        now,
-                        self.max_backoff_entries,
-                    );
+                    // SV-07: Never negative-cache transient errors or turn Err into Ok(NotFound).
                     Err(err)
                 }
             }
@@ -826,6 +819,23 @@ fn scope_set_covers_token(set: &ScopeSet, token: &str) -> bool {
     }
 }
 
+pub(crate) fn intersect_scope_sets(old_set: &ScopeSet, new_set: &ScopeSet) -> BTreeSet<String> {
+    let old_atoms = decompose_atomic_scopes(old_set);
+    let new_atoms = decompose_atomic_scopes(new_set);
+    let mut intersection = BTreeSet::new();
+    for atom in &old_atoms {
+        if scope_set_covers_token(new_set, atom) {
+            intersection.insert(atom.clone());
+        }
+    }
+    for atom in &new_atoms {
+        if scope_set_covers_token(old_set, atom) {
+            intersection.insert(atom.clone());
+        }
+    }
+    intersection
+}
+
 pub(crate) fn reconcile_refreshed_include_scopes(
     old_expanded: &ScopeSet,
     new_expanded: &ScopeSet,
@@ -849,17 +859,7 @@ pub(crate) fn reconcile_refreshed_include_scopes(
 
     // Intersection of old and new concrete grants: applies all shrinks (including wildcard
     // narrowing) while refusing all growth (including wildcard widening).
-    let mut intersection: BTreeSet<String> = BTreeSet::new();
-    for atom in &old_atoms {
-        if scope_set_covers_token(new_expanded, atom) {
-            intersection.insert(atom.clone());
-        }
-    }
-    for atom in &new_atoms {
-        if scope_set_covers_token(old_expanded, atom) {
-            intersection.insert(atom.clone());
-        }
-    }
+    let intersection = intersect_scope_sets(old_expanded, new_expanded);
 
     match policy {
         IncludeRefreshGrowthPolicy::Apply => IncludeRefreshReconciliation {

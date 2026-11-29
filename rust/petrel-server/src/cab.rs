@@ -21,7 +21,7 @@ use crate::http::{OAuthHttpHeaders, OAuthHttpRequest, OAuthHttpResponse};
 use crate::jose::{OAuthCompactJwt, OAuthJsonWebKey, OAuthJsonWebKeySet, OAuthSigningKey};
 use crate::support::{
     ConstantTime, DigestPurpose, OAuthClock, OAuthKeyedDigest, OAuthRandomSource, StrictJson,
-    SystemOAuthClock, SystemOAuthRandomSource,
+    SystemOAuthClock, SystemOAuthRandomSource, raw_url_has_userinfo,
 };
 
 /// Maximum JSON or form request body size accepted by CAB enrollment and assertion endpoints (16 KiB).
@@ -147,7 +147,7 @@ impl CabServerConfig {
             rate_limit_window_secs: 60,
             rate_limit_max_keys: 10_000,
             #[cfg(any(test, feature = "test-support"))]
-            allow_loopback_http_for_testing: true,
+            allow_loopback_http_for_testing: false,
         }
     }
 
@@ -1611,6 +1611,11 @@ impl CabServerCore {
     }
 
     fn check_audience(&self, aud: &str) -> Result<(), CabRequestError> {
+        if raw_url_has_userinfo(aud) {
+            return Err(CabRequestError::invalid_request(
+                "aud must not contain userinfo",
+            ));
+        }
         let Ok(url) = Url::parse(aud) else {
             return Err(CabRequestError::invalid_request("aud must be a valid URL"));
         };
@@ -1725,6 +1730,11 @@ fn is_cab_json_content_type(headers: &OAuthHttpHeaders) -> bool {
 }
 
 fn validate_cab_base_url(raw: &str, allow_loopback_http: bool) -> Result<String, OAuthServerError> {
+    if raw_url_has_userinfo(raw) {
+        return Err(OAuthServerError::InvalidIdentifier(
+            "CAB public_base_url must not contain userinfo".into(),
+        ));
+    }
     let url = Url::parse(raw).map_err(|_| {
         OAuthServerError::InvalidIdentifier("CAB public_base_url must be a valid URL".into())
     })?;
@@ -1753,6 +1763,11 @@ fn validate_cab_base_url(raw: &str, allow_loopback_http: bool) -> Result<String,
 }
 
 fn validate_cab_client_id(raw: &str, allow_loopback_http: bool) -> Result<(), OAuthServerError> {
+    if raw_url_has_userinfo(raw) {
+        return Err(OAuthServerError::InvalidIdentifier(
+            "CAB client_id must not contain userinfo".into(),
+        ));
+    }
     if !allow_loopback_http {
         let _ = validate_discoverable_client_id(raw)?;
         return Ok(());

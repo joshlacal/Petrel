@@ -1637,7 +1637,14 @@ async fn sv08_sv13_sv17_va05_cab_cors_strict_json_url_validation_keystore_and_fa
         .await;
     assert_eq!(dup_mint.status, 400);
 
-    // 3. SV-17: CabServerCore rejects non-HTTPS / userinfo / query / fragment public_base_url & client_id.
+    // 3. SV-17 + LB-10 + SV-05: CabServerConfig defaults allow_loopback_http_for_testing to false,
+    // and CabServerCore rejects non-HTTPS / userinfo (incl. empty `@`) / query / fragment URLs.
+    let default_cfg =
+        CabServerConfig::new("http://127.0.0.1:8080", "http://127.0.0.1:8080/client.json");
+    assert!(
+        !default_cfg.allow_loopback_http_for_testing,
+        "allow_loopback_http_for_testing must default to false even under test-support"
+    );
     let k1 = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, Some("k1".into())).unwrap();
     let ks = CabKeyStore::new(vec![k1.clone()], "k1").unwrap();
     for (base, cid, allow_loopback) in [
@@ -1649,6 +1656,16 @@ async fn sv08_sv13_sv17_va05_cab_cors_strict_json_url_validation_keystore_and_fa
         (
             "https://user:pass@cab.example.com",
             "https://cab.example.com/client.json",
+            true,
+        ),
+        (
+            "https://@cab.example.com",
+            "https://cab.example.com/client.json",
+            true,
+        ),
+        (
+            "https://cab.example.com",
+            "https://@cab.example.com/client.json",
             true,
         ),
         (

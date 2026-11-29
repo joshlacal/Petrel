@@ -20,6 +20,7 @@ use crate::store::{
 };
 use crate::support::{
     ConstantTime, DigestPurpose, OAuthClock, OAuthKeyedDigest, StrictJson, SystemOAuthClock,
+    raw_url_has_userinfo,
 };
 
 /// Classification of an AT Protocol OAuth client.
@@ -122,14 +123,18 @@ impl OAuthClientMetadata {
     /// RFC 8252 / AT Protocol OAuth profile (matching Swift `OAuthClientMetadata.matchesRedirectURI`).
     /// All other clients require an exact URI match.
     pub fn matches_redirect_uri(&self, requested_redirect_uri: &str) -> bool {
-        if Url::parse(&self.client_id).is_ok_and(|url| is_loopback_client_url(&url)) {
+        if raw_url_has_userinfo(requested_redirect_uri) {
+            return false;
+        }
+        if !raw_url_has_userinfo(&self.client_id)
+            && Url::parse(&self.client_id).is_ok_and(|url| is_loopback_client_url(&url))
+        {
             let Ok(requested) = Url::parse(requested_redirect_uri) else {
                 return false;
             };
-            return self
-                .redirect_uris
-                .iter()
-                .any(|registered| matches_loopback_redirect(registered, &requested));
+            return self.redirect_uris.iter().any(|registered| {
+                matches_loopback_redirect(registered, requested_redirect_uri, &requested)
+            });
         }
         self.redirect_uris
             .iter()
@@ -174,7 +179,8 @@ impl OAuthClientMetadata {
         let client_url = Url::parse(&self.client_id).map_err(|_| {
             OAuthServerError::InvalidIdentifier("client_id must be a valid URL".into())
         })?;
-        let is_loopback_client = is_loopback_client_url(&client_url);
+        let is_loopback_client =
+            !raw_url_has_userinfo(&self.client_id) && is_loopback_client_url(&client_url);
 
         if is_loopback_client {
             if self.client_uri.is_some() {
@@ -190,6 +196,11 @@ impl OAuthClientMetadata {
         }
 
         for uri in &self.redirect_uris {
+            if raw_url_has_userinfo(uri) {
+                return Err(OAuthServerError::Malformed(
+                    "redirect_uri must not contain userinfo".into(),
+                ));
+            }
             let parsed = Url::parse(uri)
                 .map_err(|_| OAuthServerError::Malformed("invalid redirect_uri".into()))?;
             if parsed.fragment().is_some() || uri.contains('#') {
@@ -198,7 +209,7 @@ impl OAuthClientMetadata {
                 ));
             }
             if is_loopback_client {
-                if !is_loopback_redirect(&parsed) {
+                if !is_loopback_redirect(uri, &parsed) {
                     return Err(OAuthServerError::Malformed(
                         "loopback client redirect_uri must use 127.0.0.1 or [::1]".into(),
                     ));
@@ -255,6 +266,11 @@ impl OAuthClientMetadata {
                     }
                     (Some(_), None) => {}
                     (None, Some(uri)) => {
+                        if raw_url_has_userinfo(uri) {
+                            return Err(OAuthServerError::Malformed(
+                                "jwks_uri must not contain userinfo".into(),
+                            ));
+                        }
                         let parsed = Url::parse(uri).map_err(|_| {
                             OAuthServerError::Malformed("jwks_uri is not a valid URL".into())
                         })?;
@@ -266,6 +282,7 @@ impl OAuthClientMetadata {
                         if !parsed.username().is_empty()
                             || parsed.password().is_some()
                             || parsed.fragment().is_some()
+                            || uri.contains('#')
                         {
                             return Err(OAuthServerError::Malformed(
                                 "jwks_uri must not contain userinfo or fragment".into(),
@@ -313,6 +330,11 @@ fn is_private_or_local_hostname(host: &str) -> bool {
 
 /// Validates a discoverable AT Protocol OAuth `client_id` URL per the OAuth profile / TS reference.
 pub(crate) fn validate_discoverable_client_id(raw: &str) -> Result<Url, OAuthServerError> {
+    if raw_url_has_userinfo(raw) {
+        return Err(OAuthServerError::InvalidIdentifier(
+            "discoverable client_id must not contain userinfo".into(),
+        ));
+    }
     let url = Url::parse(raw)
         .map_err(|_| OAuthServerError::InvalidIdentifier("client_id must be a valid URL".into()))?;
     if url.scheme() != "https" {
@@ -389,6 +411,11 @@ fn is_parent_path(parent: &str, child: &str) -> bool {
 }
 
 fn validate_client_uri(raw: &str, client_url: &Url) -> Result<(), OAuthServerError> {
+    if raw_url_has_userinfo(raw) {
+        return Err(OAuthServerError::Malformed(
+            "client_uri must not contain userinfo".into(),
+        ));
+    }
     let uri = Url::parse(raw)
         .map_err(|_| OAuthServerError::Malformed("client_uri must be a valid URL".into()))?;
     if uri.scheme() != "https" {
@@ -430,7 +457,8 @@ fn validate_https_redirect_uri(raw: &str, redirect: &Url) -> Result<(), OAuthSer
             "redirect_uri must use https".into(),
         ));
     }
-    if !redirect.username().is_empty() || redirect.password().is_some() {
+    if raw_url_has_userinfo(raw) || !redirect.username().is_empty() || redirect.password().is_some()
+    {
         return Err(OAuthServerError::Malformed(
             "https redirect_uri must not contain userinfo".into(),
         ));
@@ -469,8 +497,10 @@ fn loopback_host(host: Option<&str>) -> Option<&str> {
     }
 }
 
-fn is_loopback_redirect(url: &Url) -> bool {
-    url.scheme() == "http"
+fn is_loopback_redirect(raw: &str, url: &Url) -> bool {
+    !raw_url_has_userinfo(raw)
+        && !raw.contains('#')
+        && url.scheme() == "http"
         && url.username().is_empty()
         && url.password().is_none()
         && url.fragment().is_none()
@@ -478,11 +508,13 @@ fn is_loopback_redirect(url: &Url) -> bool {
         && loopback_host(url.host_str()).is_some()
 }
 
-fn matches_loopback_redirect(registered_uri: &str, requested: &Url) -> bool {
+fn matches_loopback_redirect(registered_uri: &str, requested_uri: &str, requested: &Url) -> bool {
     let Ok(registered) = Url::parse(registered_uri) else {
         return false;
     };
-    if !is_loopback_redirect(&registered) || !is_loopback_redirect(requested) {
+    if !is_loopback_redirect(registered_uri, &registered)
+        || !is_loopback_redirect(requested_uri, requested)
+    {
         return false;
     }
     registered.scheme() == requested.scheme()
@@ -505,7 +537,7 @@ fn validate_redirect_for_application_type(
             validate_https_redirect_uri(raw_uri, redirect)?;
         }
         OAuthApplicationType::Native => {
-            if is_loopback_redirect(redirect) {
+            if is_loopback_redirect(raw_uri, redirect) {
                 return Ok(());
             }
             if redirect.scheme() == "https" {
@@ -622,11 +654,13 @@ pub fn synthesize_loopback_client(
     if url.scheme() != "http" || url.host_str() != Some("localhost") {
         return Ok(None);
     }
-    if url.port().is_some()
+    if raw_url_has_userinfo(client_id)
+        || url.port().is_some()
         || !url.username().is_empty()
         || url.password().is_some()
         || !matches!(url.path(), "/" | "")
         || url.fragment().is_some()
+        || client_id.contains('#')
     {
         return Err(OAuthServerError::InvalidIdentifier(
             "loopback client_id must be http://localhost without port, path, or fragment".into(),
@@ -1135,6 +1169,11 @@ impl OAuthClientMetadataLoader {
                 "remote metadata transport must enforce SSRF connection pinning".into(),
             ));
         }
+        if raw_url_has_userinfo(client_id) {
+            return Err(OAuthServerError::InvalidIdentifier(
+                "client_id must not contain userinfo".into(),
+            ));
+        }
         let url = if self.policy.address_policy.allows_loopback() {
             Url::parse(client_id).map_err(|_| {
                 OAuthServerError::InvalidIdentifier("client_id must be a valid URL".into())
@@ -1162,7 +1201,17 @@ impl OAuthClientMetadataLoader {
             Ok(resp) if resp.status == 304 => {
                 if let Some(mut entry) = cached {
                     let directive = parse_cache_control(&resp.headers, self.default_ttl_secs);
-                    if !directive.no_store {
+                    if directive.no_store {
+                        let invalidated = OAuthCachedClientMetadata {
+                            client_id: client_id.to_owned(),
+                            raw_json: Vec::new(),
+                            fetched_at_secs: now,
+                            expires_at_secs: now,
+                            stale_until_secs: now,
+                            etag: None,
+                        };
+                        let _ = self.cache.put_cached_metadata(invalidated).await;
+                    } else {
                         entry.fetched_at_secs = now;
                         entry.expires_at_secs = now + directive.ttl_secs;
                         entry.stale_until_secs = now + self.stale_ttl_secs;
@@ -1190,7 +1239,19 @@ impl OAuthClientMetadataLoader {
                     }
                 };
                 let directive = parse_cache_control(&resp.headers, self.default_ttl_secs);
-                if !directive.no_store {
+                if directive.no_store {
+                    if cached.is_some() {
+                        let invalidated = OAuthCachedClientMetadata {
+                            client_id: client_id.to_owned(),
+                            raw_json: Vec::new(),
+                            fetched_at_secs: now,
+                            expires_at_secs: now,
+                            stale_until_secs: now,
+                            etag: None,
+                        };
+                        let _ = self.cache.put_cached_metadata(invalidated).await;
+                    }
+                } else {
                     let entry = OAuthCachedClientMetadata {
                         client_id: client_id.to_owned(),
                         raw_json: resp.body,
@@ -1270,6 +1331,11 @@ impl OAuthClientMetadataLoader {
         if !self.transport.pins_connections() {
             return Err(OAuthServerError::Unavailable(
                 "remote metadata transport must enforce SSRF connection pinning".into(),
+            ));
+        }
+        if raw_url_has_userinfo(uri) {
+            return Err(OAuthServerError::Malformed(
+                "jwks_uri must not contain userinfo".into(),
             ));
         }
         let url = Url::parse(uri)

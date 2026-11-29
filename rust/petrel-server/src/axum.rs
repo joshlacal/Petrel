@@ -1287,10 +1287,11 @@ impl XrpcRouteOptions {
 /// token's `lxm` claim to that NSID exactly as typed [`XrpcRouter`] routes do.
 ///
 /// Use this for routes merged via [`XrpcRouter::merge_router`] (or any plain [`Router`]) that
-/// authenticate with [`ServiceAuth`]: without it they fall back to the state's default policy,
-/// which by default ([`ServiceAuthMethodPolicy::Optional`]) accepts tokens with no `lxm`. The
-/// binding defaults to [`XrpcLxmBinding::Required`]; layer an [`XrpcLxmBinding`] extension
-/// (or use [`XrpcRouter::with_lxm_binding`]) to override it.
+/// authenticate with [`ServiceAuth`]: without it they fall back to the state's policy, which
+/// defaults to [`ServiceAuthMethodPolicy::MatchRoute`] (matching the `/xrpc/<nsid>` path segment
+/// and failing closed on non-`/xrpc/...` paths) or whatever was configured via
+/// [`ServiceAuthState::with_policy`]. The binding defaults to [`XrpcLxmBinding::Required`]; layer
+/// an [`XrpcLxmBinding`] extension (or use [`XrpcRouter::with_lxm_binding`]) to override it.
 ///
 /// ```ignore
 /// let route = bind_xrpc_route_nsid(get(handler), "com.example.getThing");

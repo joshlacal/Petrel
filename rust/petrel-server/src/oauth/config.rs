@@ -200,6 +200,11 @@ pub(crate) fn normalize_and_validate_issuer(
     raw: &str,
     allow_http_loopback: bool,
 ) -> Result<String, OAuthServerError> {
+    if crate::support::raw_url_has_userinfo(raw) {
+        return Err(OAuthServerError::InvalidIdentifier(
+            "issuer must not contain userinfo".into(),
+        ));
+    }
     let url = Url::parse(raw)
         .map_err(|_| OAuthServerError::InvalidIdentifier("issuer must be a valid URL".into()))?;
     let host = url
@@ -219,7 +224,7 @@ pub(crate) fn normalize_and_validate_issuer(
             "issuer must not contain userinfo".into(),
         ));
     }
-    if url.query().is_some() || url.fragment().is_some() {
+    if url.query().is_some() || url.fragment().is_some() || raw.contains('?') || raw.contains('#') {
         return Err(OAuthServerError::InvalidIdentifier(
             "issuer must not contain query or fragment".into(),
         ));

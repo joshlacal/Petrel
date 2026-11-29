@@ -1664,25 +1664,35 @@ impl OAuthAuthorizationServer {
                         .permission_sets
                         .iter()
                         .map(|pinned| {
-                            let filtered = pinned
-                                .expanded_scopes
-                                .iter()
-                                .filter(|tok| match AtProtoScope::parse(tok) {
-                                    Ok(parsed) => {
-                                        reconciled.effective_expanded.covers_scope(&parsed)
-                                    }
-                                    Err(_) => {
-                                        reconciled.effective_expanded.raw_scopes().contains(*tok)
-                                    }
-                                })
-                                .cloned()
-                                .collect();
+                            let old_set = ScopeSet::from_raw_scopes(
+                                pinned.expanded_scopes.iter().cloned().collect(),
+                            );
+                            let reconciled_scopes: Vec<String> = if let Some(resolved_set) =
+                                resolved
+                                    .permission_sets
+                                    .iter()
+                                    .find(|candidate| candidate.scope == pinned.scope)
+                            {
+                                let next_set = ScopeSet::from_raw_scopes(
+                                    resolved_set.expanded_scopes.iter().cloned().collect(),
+                                );
+                                crate::lexicon::intersect_scope_sets(&old_set, &next_set)
+                                    .into_iter()
+                                    .collect()
+                            } else {
+                                crate::lexicon::intersect_scope_sets(
+                                    &old_set,
+                                    &reconciled.effective_expanded,
+                                )
+                                .into_iter()
+                                .collect()
+                            };
                             OAuthPinnedPermissionSet {
                                 scope: pinned.scope.clone(),
                                 nsid: pinned.nsid.clone(),
                                 cid: pinned.cid.clone(),
                                 source_did: pinned.source_did.clone(),
-                                expanded_scopes: filtered,
+                                expanded_scopes: reconciled_scopes,
                             }
                         })
                         .collect()
@@ -1690,10 +1700,35 @@ impl OAuthAuthorizationServer {
             }
         };
 
-        let changed = !reconciled.removed_scopes.is_empty()
+        let (pending_scope_upgrade, pending_upgrade_changed) = match (
+            reconciled.pending_upgrade,
+            existing.pending_scope_upgrade.as_ref(),
+        ) {
+            (Some(mut next), Some(prev))
+                if next.added_scopes == prev.added_scopes
+                    && next.candidate_expanded_scope == prev.candidate_expanded_scope
+                    && next.candidate_permission_sets == prev.candidate_permission_sets =>
+            {
+                next.detected_at_secs = prev.detected_at_secs;
+                (Some(next), false)
+            }
+            (next, prev) => {
+                let is_changed = next.is_some() != prev.is_some() || next.is_some();
+                (next, is_changed)
+            }
+        };
+
+        let effective_changed = !reconciled.removed_scopes.is_empty()
             || !reconciled.applied_added_scopes.is_empty()
-            || !reconciled.pending_added_scopes.is_empty()
             || effective_permission_sets != existing.permission_sets;
+        let changed = match policy {
+            IncludeRefreshGrowthPolicy::Apply | IncludeRefreshGrowthPolicy::Pinned => {
+                effective_changed
+            }
+            IncludeRefreshGrowthPolicy::RequireReconsent => {
+                effective_changed || pending_upgrade_changed
+            }
+        };
 
         let event = changed.then(|| OAuthPermissionChangeEvent {
             session_id: existing.session_id.clone(),
@@ -1711,7 +1746,7 @@ impl OAuthAuthorizationServer {
         let update = OAuthRefreshedScopeUpdate {
             expanded_scope: Some(reconciled.effective_expanded.scope_string()),
             permission_sets: effective_permission_sets,
-            pending_scope_upgrade: reconciled.pending_upgrade,
+            pending_scope_upgrade,
             permissions_updated_at_secs: changed.then_some(now),
         };
         Ok((Some(update), event))

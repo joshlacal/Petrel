@@ -3866,13 +3866,20 @@ async fn sv08_sv15_sv17_va01_headers_www_auth_store_limits_stateless_aud_and_deb
         "conflicting DID on existing device_account must fail with Unauthorized, got {conflict_da:?}"
     );
 
-    // 5. SV-17: issuer canonicalization & Stateless verifier rejects empty expected_audience
+    // 5. SV-17 + SV-05: issuer canonicalization, empty-userinfo `@` rejection, & Stateless verifier rejects empty expected_audience
     let canon_cfg = OAuthAuthorizationServerConfiguration::new(
         "HTTPS://AUTH.EXAMPLE.COM:443/auth/",
         vec![7_u8; 32],
     )
     .unwrap();
     assert_eq!(canon_cfg.issuer, "https://auth.example.com/auth");
+    assert!(
+        OAuthAuthorizationServerConfiguration::new("https://@auth.example.com", vec![7_u8; 32])
+            .is_err()
+    );
+    assert!(
+        OAuthDpopProofValidator::normalize_htu("https://@auth.example.com/oauth/token").is_err()
+    );
 
     let empty_aud_verifier = OAuthResourceServerVerifier::new(
         OAuthResourceVerificationMode::Stateless {

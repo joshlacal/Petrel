@@ -1254,28 +1254,57 @@ async fn caching_resolver_honors_negative_backoff_when_expired_cache_entry_exist
     ));
     assert_eq!(upstream.calls.load(Ordering::SeqCst), 1);
 
-    // Expire past `stale_until_secs` while upstream is down -> records negative backoff even though
-    // `get_cached_lexicon` still returns `Some(entry)`.
+    // SV-07: Expire past `stale_until_secs` while upstream has a transient outage -> returns Err
+    // and MUST NOT negative-cache the transient failure or turn it into Ok(NotFound).
     clock.advance(200);
     upstream.failing.store(true, Ordering::SeqCst);
     assert!(resolver.resolve("app.example.authBasic").await.is_err());
     assert_eq!(upstream.calls.load(Ordering::SeqCst), 2);
+    assert!(
+        resolver.resolve("app.example.authBasic").await.is_err(),
+        "transient failure must not be converted into cached NotFound"
+    );
+    assert_eq!(upstream.calls.load(Ordering::SeqCst), 3);
 
-    // Subsequent calls within `negative_ttl_secs` must short-circuit without calling `upstream`.
+    // Uncached transient failure also retries immediately on recovery (never cached).
+    assert!(resolver.resolve("app.example.brandNew").await.is_err());
+    assert_eq!(upstream.calls.load(Ordering::SeqCst), 4);
+    upstream.failing.store(false, Ordering::SeqCst);
+    assert!(
+        matches!(
+            resolver.resolve("app.example.authBasic").await,
+            Ok(OAuthLexiconResolution::Resolved(_))
+        ),
+        "must recover immediately without waiting for negative_ttl_secs"
+    );
+    assert_eq!(upstream.calls.load(Ordering::SeqCst), 5);
+
+    // Genuine upstream NotFound after stale_until_secs DOES honor negative backoff even though
+    // `get_cached_lexicon` still returns `Some(entry)`.
+    clock.advance(200);
+    upstream.docs.lock().await.remove("app.example.authBasic");
     assert_eq!(
         resolver.resolve("app.example.authBasic").await.unwrap(),
         OAuthLexiconResolution::NotFound
     );
-    assert_eq!(upstream.calls.load(Ordering::SeqCst), 2);
+    assert_eq!(upstream.calls.load(Ordering::SeqCst), 6);
+    assert_eq!(
+        resolver.resolve("app.example.authBasic").await.unwrap(),
+        OAuthLexiconResolution::NotFound
+    );
+    assert_eq!(upstream.calls.load(Ordering::SeqCst), 6);
 
-    // After negative backoff lapses and upstream recovers, upstream is called and cache refreshes.
-    upstream.failing.store(false, Ordering::SeqCst);
+    // After negative backoff lapses and upstream republishes, cache refreshes.
+    upstream.docs.lock().await.insert(
+        "app.example.authBasic".into(),
+        OAuthLexiconResolution::Resolved(Box::new(basic_doc)),
+    );
     clock.advance(301);
     assert!(matches!(
         resolver.resolve("app.example.authBasic").await,
         Ok(OAuthLexiconResolution::Resolved(_))
     ));
-    assert_eq!(upstream.calls.load(Ordering::SeqCst), 3);
+    assert_eq!(upstream.calls.load(Ordering::SeqCst), 7);
 }
 
 #[tokio::test]
@@ -1832,20 +1861,245 @@ async fn sv07_no_live_resource_resolution_pinned_cids_and_refresh_growth_policie
                 assert!(sess2.pending_scope_upgrade.is_none());
             }
         }
-        let events = observer.events.lock().unwrap();
-        assert_eq!(events.len(), 1, "observer must fire on permission change");
-        assert_eq!(events[0].policy, policy);
-        assert_ne!(events[0].removed_scopes.len(), 0);
-        match policy {
-            IncludeRefreshGrowthPolicy::Apply => {
-                assert_ne!(events[0].applied_added_scopes.len(), 0);
-                assert_eq!(events[0].pending_added_scopes.len(), 0);
-            }
-            IncludeRefreshGrowthPolicy::RequireReconsent | IncludeRefreshGrowthPolicy::Pinned => {
-                assert_eq!(events[0].applied_added_scopes.len(), 0);
-                assert_ne!(events[0].pending_added_scopes.len(), 0);
+        {
+            let events = observer.events.lock().unwrap();
+            assert_eq!(events.len(), 1, "observer must fire on permission change");
+            assert_eq!(events[0].policy, policy);
+            assert_ne!(events[0].removed_scopes.len(), 0);
+            match policy {
+                IncludeRefreshGrowthPolicy::Apply => {
+                    assert_ne!(events[0].applied_added_scopes.len(), 0);
+                    assert_eq!(events[0].pending_added_scopes.len(), 0);
+                }
+                IncludeRefreshGrowthPolicy::RequireReconsent
+                | IncludeRefreshGrowthPolicy::Pinned => {
+                    assert_eq!(events[0].applied_added_scopes.len(), 0);
+                    assert_ne!(events[0].pending_added_scopes.len(), 0);
+                }
             }
         }
+
+        // SV-07: Second refresh with UNCHANGED upstream must NOT fire spurious observer events
+        // or bump permissions_updated_at_secs / pending_scope_upgrade.detected_at_secs.
+        let prev_updated_at = sess2.permissions_updated_at_secs;
+        let prev_detected_at = sess2
+            .pending_scope_upgrade
+            .as_ref()
+            .map(|u| u.detected_at_secs);
+        clock.advance(25);
+        let unchanged_refresh = client
+            .send_post(
+                "/oauth/token",
+                &[
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", &tok2.refresh_token),
+                ],
+            )
+            .await;
+        assert_eq!(unchanged_refresh.status, 200);
+        let tok3: common::TokenResponse = serde_json::from_slice(&unchanged_refresh.body).unwrap();
+        let at3_digest = digest.digest_str(
+            &tok3.access_token,
+            petrel_server::support::DigestPurpose::AccessToken,
+        );
+        let sess3 = store
+            .lookup_by_access_token_digest(&at3_digest)
+            .await
+            .unwrap()
+            .expect("3rd refreshed session");
+        assert_eq!(
+            observer.events.lock().unwrap().len(),
+            1,
+            "{policy:?}: unchanged refresh must not emit spurious permission-change event"
+        );
+        assert_eq!(
+            sess3.permissions_updated_at_secs, prev_updated_at,
+            "{policy:?}: unchanged refresh must not bump permissions_updated_at_secs"
+        );
+        assert_eq!(
+            sess3
+                .pending_scope_upgrade
+                .as_ref()
+                .map(|u| u.detected_at_secs),
+            prev_detected_at,
+            "{policy:?}: unchanged refresh must preserve pending_scope_upgrade.detected_at_secs"
+        );
+    }
+
+    // 3b. SV-07 wildcard narrowing + simultaneous growth under RequireReconsent/Pinned keeps
+    // narrowed concrete scope inside `effective_permission_sets[0].expanded_scopes`.
+    {
+        let wildcard_doc = OAuthLexiconDocument::from_json(
+            "app.example.wild",
+            Some("bafy-wild-v1".into()),
+            Some("did:plc:lexauthority1234567890".into()),
+            serde_json::to_vec(&serde_json::json!({
+                "lexicon": 1,
+                "id": "app.example.wild",
+                "defs": {
+                    "main": {
+                        "type": "permission-set",
+                        "title": "Wildcard Perm",
+                        "permissions": [{
+                            "type": "permission",
+                            "resource": "repo",
+                            "collection": ["app.example.post"]
+                        }]
+                    }
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let narrowed_plus_growth = OAuthLexiconDocument::from_json(
+            "app.example.wild",
+            Some("bafy-wild-v2".into()),
+            Some("did:plc:lexauthority1234567890".into()),
+            serde_json::to_vec(&serde_json::json!({
+                "lexicon": 1,
+                "id": "app.example.wild",
+                "defs": {
+                    "main": {
+                        "type": "permission-set",
+                        "title": "Wildcard Perm",
+                        "permissions": [
+                            {
+                                "type": "permission",
+                                "resource": "repo",
+                                "collection": ["app.example.post"],
+                                "action": ["create"]
+                            },
+                            {
+                                "type": "permission",
+                                "resource": "repo",
+                                "collection": ["app.example.like"],
+                                "action": ["create"]
+                            }
+                        ]
+                    }
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let upstream = Arc::new(MutableUpstream::new(HashMap::from([(
+            "app.example.wild".into(),
+            OAuthLexiconResolution::Resolved(Box::new(wildcard_doc)),
+        )])));
+        let scope_resolver: Arc<dyn OAuthLexiconScopeResolution> =
+            Arc::new(PetrelOAuthScopeResolver::new(upstream.clone()));
+        let clock = Arc::new(TestClock::new(1_700_000_000));
+        let random = Arc::new(common::TestRandom::new());
+        let store = Arc::new(InMemoryOAuthStore::new());
+        let clients = Arc::new(petrel_server::clients::StaticOAuthClientResolver::new());
+        let client_id = "https://wild.example.com/client.json";
+        let redirect = "https://wild.example.com/cb";
+        clients
+            .register(OAuthResolvedClientMetadata {
+                kind: OAuthClientKind::Discoverable,
+                metadata: OAuthClientMetadata {
+                    client_id: client_id.to_owned(),
+                    client_name: Some("Wild App".to_owned()),
+                    client_uri: None,
+                    logo_uri: None,
+                    tos_uri: None,
+                    policy_uri: None,
+                    application_type: OAuthApplicationType::Web,
+                    grant_types: vec!["authorization_code".into(), "refresh_token".into()],
+                    response_types: vec!["code".into()],
+                    redirect_uris: vec![redirect.into()],
+                    scope: Some("atproto include:app.example.wild".into()),
+                    token_endpoint_auth_method: OAuthTokenEndpointAuthMethod::None,
+                    token_endpoint_auth_signing_alg: None,
+                    dpop_bound_access_tokens: true,
+                    jwks_uri: None,
+                    jwks: None,
+                },
+                key_set: None,
+            })
+            .await;
+        let mut cfg =
+            OAuthAuthorizationServerConfiguration::new(common::TEST_ISSUER, vec![9_u8; 32])
+                .unwrap();
+        cfg.include_refresh_growth_policy = IncludeRefreshGrowthPolicy::RequireReconsent;
+        let server = OAuthAuthorizationServer::with_dependencies(
+            cfg,
+            OAuthServerStores::from_unified(store.clone()),
+            Arc::new(common::TestAccounts::with_alice_and_bob()),
+            clients.clone(),
+            Some(scope_resolver),
+            Arc::new(DefaultOAuthHtmlRenderer),
+            clock.clone(),
+            random.clone(),
+        )
+        .unwrap();
+        let harness = TestServer {
+            issuer: common::TEST_ISSUER.to_owned(),
+            clock: clock.clone(),
+            random,
+            store: store.clone(),
+            clients,
+            lexicons: Arc::new(petrel_server::lexicon::StaticOAuthLexiconResolver::new()),
+            confidential_key: petrel_server::jose::OAuthSigningKey::generate(
+                petrel_server::jose::OAuthJwsAlgorithm::Es256,
+                Some("unused".into()),
+            )
+            .unwrap(),
+            server,
+        };
+        let mut client = TestClient::web(&harness);
+        client.client_id = client_id.to_owned();
+        client.redirect_uri = redirect.to_owned();
+        let tok1 = client
+            .sign_in(
+                common::ALICE_HANDLE,
+                "alice-password",
+                "atproto include:app.example.wild",
+            )
+            .await;
+
+        upstream.docs.lock().await.insert(
+            "app.example.wild".into(),
+            OAuthLexiconResolution::Resolved(Box::new(narrowed_plus_growth)),
+        );
+        clock.advance(10);
+        let refresh = client
+            .send_post(
+                "/oauth/token",
+                &[
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", &tok1.refresh_token),
+                ],
+            )
+            .await;
+        assert_eq!(refresh.status, 200);
+        let tok2: common::TokenResponse = serde_json::from_slice(&refresh.body).unwrap();
+        let digest = OAuthKeyedDigest::new(vec![9_u8; 32]).unwrap();
+        let at2_digest = digest.digest_str(
+            &tok2.access_token,
+            petrel_server::support::DigestPurpose::AccessToken,
+        );
+        let sess2 = store
+            .lookup_by_access_token_digest(&at2_digest)
+            .await
+            .unwrap()
+            .expect("narrowed session");
+        assert!(
+            sess2.permission_sets[0]
+                .expanded_scopes
+                .iter()
+                .any(|s| s == "repo:app.example.post?action=create"),
+            "narrowed wildcard concrete scope must be retained in pinned audit metadata: {:?}",
+            sess2.permission_sets[0].expanded_scopes
+        );
+        assert!(
+            !sess2.permission_sets[0]
+                .expanded_scopes
+                .iter()
+                .any(|s| s.contains("app.example.like")),
+            "unconsented growth must not appear in pinned audit metadata: {:?}",
+            sess2.permission_sets[0].expanded_scopes
+        );
     }
 
     // 4. Fail-closed: an OAuthSession with `include:` and `expanded_scope: None` MUST be rejected

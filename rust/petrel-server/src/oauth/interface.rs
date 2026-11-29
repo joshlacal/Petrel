@@ -238,6 +238,9 @@ fn is_safe_csp_source_token(token: &str) -> bool {
 }
 
 fn form_action_source(redirect_uri: &str) -> Option<String> {
+    if crate::support::raw_url_has_userinfo(redirect_uri) {
+        return None;
+    }
     let url = url::Url::parse(redirect_uri).ok()?;
     if !url.username().is_empty() || url.password().is_some() || url.fragment().is_some() {
         return None;

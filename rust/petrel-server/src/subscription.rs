@@ -619,7 +619,7 @@ where
         let path = format!("/xrpc/{}", Sub::NSID);
         let conn_slots = config
             .max_connections
-            .map(|limit| Arc::new(Semaphore::new(limit)));
+            .map(|limit| Arc::new(Semaphore::new(limit.min(Semaphore::MAX_PERMITS))));
         let route = get(
             move |State(state): State<S>,
                   auth: A,

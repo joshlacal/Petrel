@@ -34,7 +34,9 @@ where
     let (data_tx, data_rx) = mpsc::channel(config.buffer_capacity.max(1));
     let (ctrl_tx, ctrl_rx) = mpsc::channel(CONTROL_CAPACITY);
     let shared = Arc::new(Shared::default());
-    let max_buffered_bytes = config.max_buffered_bytes.max(1);
+    let max_buffered_bytes = config
+        .max_buffered_bytes
+        .clamp(1, Semaphore::MAX_PERMITS.min(u32::MAX as usize));
     let byte_budget = Arc::new(Semaphore::new(max_buffered_bytes));
     let sink = SubscriptionSink::<Sub>::new(
         data_tx,

@@ -504,6 +504,11 @@ impl OAuthDpopProofValidator {
 
     /// Normalizes a request URL per RFC 9449 §4.2 / RFC 3986 (`scheme://host[:non_default_port]/path`, empty path -> `/`, stripping query and fragment).
     pub fn normalize_htu(raw: &str) -> Result<String, OAuthServerError> {
+        if crate::support::raw_url_has_userinfo(raw) {
+            return Err(OAuthServerError::Malformed(
+                "DPoP htu must not contain userinfo".into(),
+            ));
+        }
         let mut parsed = Url::parse(raw)
             .map_err(|_| OAuthServerError::Malformed("DPoP htu is not a valid URL".into()))?;
         if !matches!(parsed.scheme(), "http" | "https") {

@@ -676,9 +676,10 @@ fn sv05_client_metadata_redirect_uri_client_uri_and_client_id_rules() {
         );
     }
 
-    // Strict https:// redirect_uri rejections (userinfo, localhost, .local/.internal, IP, fragment, port 0)
+    // Strict https:// redirect_uri rejections (userinfo including empty `@`, localhost, .local/.internal, IP, fragment, port 0)
     for bad_redirect in [
         "https://user:pass@other.example.com/cb",
+        "https://@other.example.com/cb",
         "https://localhost/cb",
         "https://sub.localhost/cb",
         "https://box.local/cb",
@@ -769,6 +770,7 @@ fn sv05_client_metadata_redirect_uri_client_uri_and_client_id_rules() {
         "https://app.example.com/other",
         "https://app.example.com/oauth/sub",
         "https://user@app.example.com/",
+        "https://@app.example.com/",
         "https://app.example.com/#frag",
         "http://app.example.com/",
     ] {
@@ -799,6 +801,7 @@ fn sv05_client_metadata_redirect_uri_client_uri_and_client_id_rules() {
         "https://app.example.com/client.json?x=1",
         "https://app.example.com/client.json#f",
         "https://user@app.example.com/client.json",
+        "https://@app.example.com/client.json",
         "https://app.example.com:8443/client.json",
         "https://app.example.com:443/client.json",
     ] {
@@ -808,6 +811,44 @@ fn sv05_client_metadata_redirect_uri_client_uri_and_client_id_rules() {
             "expected discoverable client_id rejection for {bad_cid}"
         );
     }
+
+    // Empty-userinfo `@` rejected on jwks_uri, loopback client_id, and loopback redirect_uri
+    let bad_jwks_doc = serde_json::json!({
+        "client_id": "https://app.example.com/oauth/client.json",
+        "application_type": "web",
+        "grant_types": ["authorization_code"],
+        "response_types": ["code"],
+        "redirect_uris": ["https://app.example.com/cb"],
+        "scope": "atproto",
+        "token_endpoint_auth_method": "private_key_jwt",
+        "token_endpoint_auth_signing_alg": "ES256",
+        "dpop_bound_access_tokens": true,
+        "jwks_uri": "https://@app.example.com/jwks.json"
+    })
+    .to_string();
+    assert!(
+        OAuthClientMetadata::decode_validated(
+            "https://app.example.com/oauth/client.json",
+            bad_jwks_doc.as_bytes()
+        )
+        .is_err()
+    );
+    assert!(
+        petrel_server::clients::synthesize_loopback_client("http://@localhost").is_err(),
+        "empty-userinfo loopback client_id must be rejected"
+    );
+    assert!(
+        petrel_server::clients::synthesize_loopback_client(
+            "http://localhost?redirect_uri=http%3A%2F%2F%40127.0.0.1%2Fcb"
+        )
+        .is_err(),
+        "empty-userinfo loopback redirect_uri must be rejected"
+    );
+    let loopback_meta = petrel_server::clients::synthesize_loopback_client("http://localhost")
+        .unwrap()
+        .unwrap()
+        .metadata;
+    assert!(!loopback_meta.matches_redirect_uri("http://@127.0.0.1/"));
 }
 
 /// SV-11: extended SSRF ranges, localhost blocking, test-mode HTTP restricted to loopback only,
@@ -1028,5 +1069,68 @@ async fn sv11_ssrf_ranges_transport_pinning_content_type_no_store_and_404_evicti
     assert!(
         loader.resolve(client_id).await.is_err(),
         "404 on jwks_uri must NOT fall back to stale cached JWKS"
+    );
+
+    // SV-11: Cache-Control: no-store on a previously cached metadata entry MUST invalidate the
+    // stale entry so a subsequent 500 cannot resurrect stale metadata.
+    let ns_cid = "https://nostore-evict.example.com/client.json";
+    let ns_doc = serde_json::to_vec(&serde_json::json!({
+        "client_id": ns_cid,
+        "application_type": "web",
+        "grant_types": ["authorization_code"],
+        "response_types": ["code"],
+        "redirect_uris": ["https://nostore-evict.example.com/cb"],
+        "scope": "atproto",
+        "token_endpoint_auth_method": "none",
+        "dpop_bound_access_tokens": true
+    }))
+    .unwrap();
+    let mut cacheable = OAuthHttpHeaders::default();
+    cacheable.set("Content-Type", "application/json");
+    cacheable.set("ETag", "\"v1\"");
+    let mut no_store_200 = OAuthHttpHeaders::default();
+    no_store_200.set("Content-Type", "application/json");
+    no_store_200.set("Cache-Control", "no-store");
+    transport
+        .push(
+            ns_cid,
+            OAuthRemoteFetchResponse {
+                status: 200,
+                headers: cacheable,
+                body: ns_doc.clone(),
+            },
+        )
+        .await;
+    assert!(loader.resolve(ns_cid).await.is_ok());
+    assert!(cache.get_cached_metadata(ns_cid).await.unwrap().is_some());
+
+    // Expire TTL, origin switches to Cache-Control: no-store -> must invalidate stale entry.
+    clock.advance(400);
+    transport
+        .push(
+            ns_cid,
+            OAuthRemoteFetchResponse {
+                status: 200,
+                headers: no_store_200,
+                body: ns_doc,
+            },
+        )
+        .await;
+    assert!(loader.resolve(ns_cid).await.is_ok());
+
+    // Next fetch sees 500 -> MUST fail instead of resurrecting stale cached metadata!
+    transport
+        .push(
+            ns_cid,
+            OAuthRemoteFetchResponse {
+                status: 500,
+                headers: OAuthHttpHeaders::default(),
+                body: Vec::new(),
+            },
+        )
+        .await;
+    assert!(
+        loader.resolve(ns_cid).await.is_err(),
+        "500 after Cache-Control: no-store must NOT resurrect stale cached metadata"
     );
 }

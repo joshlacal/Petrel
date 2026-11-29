@@ -326,3 +326,17 @@ impl<'de> Visitor<'de> for StrictVisitor {
         Ok(())
     }
 }
+
+/// Returns `true` if `raw` contains an `@` in its authority section (including empty userinfo
+/// such as `https://@example.com/path`, which `url::Url::parse` normalizes to `username() == ""`
+/// and `password() == None`).
+pub(crate) fn raw_url_has_userinfo(raw: &str) -> bool {
+    let Some((_, after_scheme)) = raw.split_once("://") else {
+        return false;
+    };
+    let authority = after_scheme
+        .split(['/', '\\', '?', '#'])
+        .next()
+        .unwrap_or("");
+    authority.contains('@')
+}
