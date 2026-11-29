@@ -811,6 +811,106 @@ async fn did_document_service_auth_key_resolver_works() {
     ));
 }
 
+#[test]
+fn did_document_service_auth_resolver_rejects_foreign_controller_and_foreign_key_id() {
+    use petrel_crypto::{ATProtoKeypair, K256Keypair, P256Keypair, ServiceAuthError};
+
+    let foreign_did = "did:plc:zzzzzzzzzzzzzzzzzzzzzzzz";
+    let foreign_key = P256Keypair::generate().unwrap();
+    let owner_key = K256Keypair::generate().unwrap();
+
+    // 1. A document whose sole `#atproto` verification method has a foreign controller is rejected.
+    let foreign_only_doc: DidDocument = serde_json::from_value(serde_json::json!({
+        "id": DID,
+        "verificationMethod": [
+            {
+                "id": format!("{DID}#atproto"),
+                "type": "Multikey",
+                "controller": foreign_did,
+                "publicKeyMultibase": foreign_key.multikey()
+            }
+        ]
+    }))
+    .unwrap();
+    assert!(matches!(
+        DidDocumentServiceAuthKeyResolver::signing_key_in_document(
+            &foreign_only_doc,
+            DID,
+            "#atproto"
+        ),
+        Err(ServiceAuthError::KeyResolutionFailed { .. })
+    ));
+
+    // 2. A foreign-controlled or malformed entry before the owner's `#atproto` entry is skipped,
+    //    and foreign DID-prefixed `key_id`s are rejected even if `controller == DID`.
+    let mixed_doc: DidDocument = serde_json::from_value(serde_json::json!({
+        "id": DID,
+        "verificationMethod": [
+            {
+                "id": "#atproto",
+                "type": "Multikey",
+                "controller": foreign_did,
+                "publicKeyMultibase": foreign_key.multikey()
+            },
+            {
+                "id": format!("{foreign_did}#atproto"),
+                "type": "Multikey",
+                "controller": DID,
+                "publicKeyMultibase": foreign_key.multikey()
+            },
+            {
+                "id": format!("{DID}#atproto"),
+                "type": "Multikey",
+                "controller": DID,
+                "publicKeyMultibase": owner_key.multikey()
+            }
+        ]
+    }))
+    .unwrap();
+
+    assert_eq!(
+        &DidDocumentServiceAuthKeyResolver::signing_key_in_document(&mixed_doc, DID, "#atproto")
+            .unwrap(),
+        owner_key.public_key()
+    );
+    assert_eq!(
+        &DidDocumentServiceAuthKeyResolver::signing_key_in_document(
+            &mixed_doc,
+            DID,
+            &format!("{DID}#atproto")
+        )
+        .unwrap(),
+        owner_key.public_key()
+    );
+    assert_eq!(
+        &DidDocumentServiceAuthKeyResolver::signing_key_in_document(&mixed_doc, DID, "atproto")
+            .unwrap(),
+        owner_key.public_key()
+    );
+
+    for bad_key_id in [
+        format!("{foreign_did}#atproto"),
+        foreign_did.to_owned(),
+        DID.to_owned(),
+        String::new(),
+        "#".to_owned(),
+        format!("{DID}#"),
+        "#atproto#extra".to_owned(),
+    ] {
+        assert!(
+            matches!(
+                DidDocumentServiceAuthKeyResolver::signing_key_in_document(
+                    &mixed_doc,
+                    DID,
+                    &bad_key_id
+                ),
+                Err(ServiceAuthError::KeyResolutionFailed { .. })
+            ),
+            "expected rejection for key_id={bad_key_id:?}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn identity_resolver_picks_up_rotated_service_auth_key() {
     use petrel_crypto::{

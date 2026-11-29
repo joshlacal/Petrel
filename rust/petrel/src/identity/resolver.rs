@@ -928,19 +928,7 @@ impl<D: DnsResolver, C: IdentityCache> ServiceAuthKeyResolver for IdentityResolv
                     key_id: key_id.to_owned(),
                     reason: error.to_string(),
                 })?;
-            let key = document.verification_key(key_id).map_err(|error| {
-                ServiceAuthError::KeyResolutionFailed {
-                    did: did.to_owned(),
-                    key_id: key_id.to_owned(),
-                    reason: error.to_string(),
-                }
-            })?;
-            key.to_public_key()
-                .map_err(|error| ServiceAuthError::KeyResolutionFailed {
-                    did: did.to_owned(),
-                    key_id: key_id.to_owned(),
-                    reason: error.to_string(),
-                })
+            DidDocumentServiceAuthKeyResolver::signing_key_in_document(&document, did, key_id)
         })
     }
 }
@@ -987,7 +975,9 @@ impl DidDocumentServiceAuthKeyResolver {
         }
     }
 
-    /// Reads the verification key published under `key_id` out of `document`.
+    /// Reads the verification key published under `key_id` out of `document`, verifying
+    /// `document.id == did`, rejecting foreign DID-prefixed or malformed key IDs, and
+    /// enforcing `verificationMethod.controller == document.id` via [`DidDocument::verification_key`].
     pub fn signing_key_in_document(
         document: &DidDocument,
         did: &str,
@@ -1001,19 +991,40 @@ impl DidDocumentServiceAuthKeyResolver {
         if document.id.as_str() != did {
             return Err(failure(format!("DID document is for {}", document.id)));
         }
-        let full_id = format!("{did}{key_id}");
-        let method = document
-            .verification_methods
-            .iter()
-            .find(|method| method.id == key_id || method.id == full_id)
-            .ok_or_else(|| failure(format!("DID document has no verification method {key_id}")))?;
-        PublicKey::from_verification_method(&method.kind, &method.public_key_multibase).map_err(
-            |error| {
-                failure(format!(
-                    "verification method {key_id} does not hold a P-256 or K-256 key ({error})"
-                ))
-            },
-        )
+        let fragment = service_auth_key_fragment(did, key_id).ok_or_else(|| {
+            failure(format!(
+                "verification method id {key_id} is not a valid fragment for {did}"
+            ))
+        })?;
+        document
+            .verification_key(fragment)
+            .map_err(|error| failure(error.to_string()))?
+            .to_public_key()
+            .map_err(|error| failure(error.to_string()))
+    }
+}
+
+fn service_auth_key_fragment<'a>(did: &str, key_id: &'a str) -> Option<&'a str> {
+    let valid_fragment_body = |frag: &str| {
+        !frag.is_empty()
+            && !frag.contains(['#', '?', '/'])
+            && !frag
+                .bytes()
+                .any(|byte| byte.is_ascii_whitespace() || byte.is_ascii_control())
+    };
+    if let Some(frag) = key_id.strip_prefix('#') {
+        return valid_fragment_body(frag).then_some(key_id);
+    }
+    if let Some((prefix, frag)) = key_id.split_once('#') {
+        if prefix == did && valid_fragment_body(frag) {
+            return Some(&key_id[did.len()..]);
+        }
+        return None;
+    }
+    if !key_id.contains(':') && valid_fragment_body(key_id) {
+        Some(key_id)
+    } else {
+        None
     }
 }
 
