@@ -35,7 +35,8 @@ sync_namespace() {
 }
 
 sync_namespace "$ATPROTO_SOURCE" com/atproto \
-  --exclude='/space/' --exclude='/memberspace/' --exclude='/managedspace/' --exclude='/personalspace/'
+  --exclude='/space/' --exclude='/memberspace/' --exclude='/managedspace/' --exclude='/personalspace/' \
+  --exclude='/server/reserveKemKey.json'
 sync_namespace "$ATPROTO_SOURCE" tools/ozone
 sync_namespace "$BSKY_SOURCE" app/bsky
 sync_namespace "$BSKY_SOURCE" chat/bsky
