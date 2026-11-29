@@ -8,7 +8,7 @@ use std::task::{Context, Poll};
 
 use petrel::identity::{SigningCurve, SigningKey};
 use petrel::rt::BoxFuture;
-use petrel_core::{Cid, Did, Nsid, RecordKey};
+use petrel_core::{Cid, Did, Nsid, RecordKey, Tid};
 use petrel_crypto::{ATProtoKeyCurve, PublicKey};
 use petrel_repo::{
     BlockSource, BlockStoreError, CARError, CommitCodec, FixedSigningKey, InMemoryBlockStore,
@@ -28,6 +28,14 @@ const DEFAULT_MAX_MST_ENTRIES_PER_NODE: usize = 2_048;
 /// Default [`LexiconRepoProofVerifier`] validating `com.atproto.sync.getRecord` CAR responses
 /// against the authority DID's `#atproto` signing key (P-256 / secp256k1 via `petrel-crypto`
 /// with low-S enforcement) and verifying the bounded MST inclusion proof via `petrel-repo`.
+///
+/// # Rollback / Replay Security Note
+///
+/// Stateless CAR proof verification proves that the record was included in *some* commit signed by
+/// the authority's `#atproto` key, **not** that the commit is the repository's latest head. A
+/// compromised PDS or relay can replay an older signed commit (rollback attack) unless the caller
+/// persists a monotonic high-water `commit.rev` (`Tid`) per `(authority_did, nsid)` and enforces it
+/// via [`Self::verify_with_repository_min_rev`] or [`Self::verify_record_proof_with_min_rev`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DefaultLexiconRepoProofVerifier {
     car_bytes: usize,
@@ -130,6 +138,10 @@ impl DefaultLexiconRepoProofVerifier {
     /// Verify `car_bytes` using `petrel_repo` CAR/commit/MST verification with all configured
     /// bounds enforced (including `max_mst_nodes` and `max_mst_entries_per_node`), preserving
     /// the underlying [`VerifiedRecordProof`] and [`RepositoryError`].
+    ///
+    /// Note: this stateless helper does not enforce a minimum commit revision (`rev`). Callers
+    /// defending against compromised-PDS rollback should persist the verified `commit.rev` high-water
+    /// mark and call [`Self::verify_with_repository_min_rev`].
     pub fn verify_with_repository(
         &self,
         car_bytes: &[u8],
@@ -137,6 +149,23 @@ impl DefaultLexiconRepoProofVerifier {
         collection: &Nsid,
         rkey: &RecordKey,
         public_key: &PublicKey,
+    ) -> Result<VerifiedRecordProof, RepositoryError> {
+        self.verify_with_repository_min_rev(car_bytes, did, collection, rkey, public_key, None)
+    }
+
+    /// Verify `car_bytes` with optional monotonic revision enforcement (`commit.rev >= min_rev`).
+    ///
+    /// When `min_rev` is `Some(floor)` and the signed commit's `rev` is strictly older than
+    /// `floor`, returns [`RepositoryError::ProofFailure`] to block compromised-PDS rollback to an
+    /// earlier signed repository state.
+    pub fn verify_with_repository_min_rev(
+        &self,
+        car_bytes: &[u8],
+        did: &Did,
+        collection: &Nsid,
+        rkey: &RecordKey,
+        public_key: &PublicKey,
+        min_rev: Option<&Tid>,
     ) -> Result<VerifiedRecordProof, RepositoryError> {
         if self.max_blocks == 0 || self.block_bytes == 0 || self.mst_nodes == 0 {
             return Err(LimitError::InvalidConfiguration(
@@ -174,6 +203,15 @@ impl DefaultLexiconRepoProofVerifier {
             )
             .await?;
 
+            if let Some(floor) = min_rev
+                && commit.rev.inner() < floor
+            {
+                return Err(RepositoryError::ProofFailure(format!(
+                    "signed commit rev {} is older than required minimum rev {}",
+                    commit.rev, floor
+                )));
+            }
+
             let mst_options = MstOptions {
                 key_syntax: MstKeySyntax::StrictAtProto,
                 policy,
@@ -185,7 +223,7 @@ impl DefaultLexiconRepoProofVerifier {
             let bounded_source = BoundedMstBlockSource {
                 inner: &store,
                 max_nodes: verifier.mst_nodes,
-                max_entries_per_node: verifier.mst_entries_per_node,
+                max_entries_per_node: verifier.max_entries_per_node(),
                 seen_nodes: AtomicUsize::new(0),
             };
             let proven = MstProof::verify_membership(
@@ -231,6 +269,43 @@ impl DefaultLexiconRepoProofVerifier {
             })
         })
     }
+
+    const fn max_entries_per_node(&self) -> usize {
+        self.mst_entries_per_node
+    }
+
+    /// Verify a `com.atproto.sync.getRecord` CAR proof and enforce an optional monotonic
+    /// `min_rev` floor (`commit.rev >= min_rev`), returning both the verified record and the
+    /// verified commit revision [`Tid`] so callers can persist the new high-water mark.
+    pub fn verify_record_proof_with_min_rev(
+        &self,
+        car_bytes: &[u8],
+        did: &Did,
+        collection: &Nsid,
+        rkey: &RecordKey,
+        signing_key: &SigningKey,
+        min_rev: Option<&Tid>,
+    ) -> Result<(VerifiedLexiconRecord, Tid), LexiconResolutionError> {
+        let public_key = Self::crypto_public_key(signing_key)?;
+        let proven = self
+            .verify_with_repository_min_rev(car_bytes, did, collection, rkey, &public_key, min_rev)
+            .map_err(map_repository_error)?;
+
+        let Some(record) = proven.record else {
+            return Err(proof_err(
+                "record is provably absent from signed repository MST",
+            ));
+        };
+
+        let rev = Tid::from(proven.commit.rev);
+        Ok((
+            VerifiedLexiconRecord {
+                cid: record.cid,
+                record_cbor: record.bytes,
+            },
+            rev,
+        ))
+    }
 }
 
 impl Default for DefaultLexiconRepoProofVerifier {
@@ -248,21 +323,15 @@ impl LexiconRepoProofVerifier for DefaultLexiconRepoProofVerifier {
         rkey: &RecordKey,
         signing_key: &SigningKey,
     ) -> Result<VerifiedLexiconRecord, LexiconResolutionError> {
-        let public_key = Self::crypto_public_key(signing_key)?;
-        let proven = self
-            .verify_with_repository(car_bytes, did, collection, rkey, &public_key)
-            .map_err(map_repository_error)?;
-
-        let Some(record) = proven.record else {
-            return Err(proof_err(
-                "record is provably absent from signed repository MST",
-            ));
-        };
-
-        Ok(VerifiedLexiconRecord {
-            cid: record.cid,
-            record_cbor: record.bytes,
-        })
+        let (record, _rev) = self.verify_record_proof_with_min_rev(
+            car_bytes,
+            did,
+            collection,
+            rkey,
+            signing_key,
+            None,
+        )?;
+        Ok(record)
     }
 }
 

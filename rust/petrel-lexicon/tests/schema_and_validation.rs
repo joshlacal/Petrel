@@ -919,3 +919,232 @@ fn record_key_literal_preserves_inner_literal_prefix() {
             .is_err()
     );
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn lb08_schema_depth_cap_in_parser_and_schema_validator() {
+    use petrel_lexicon::{LexArray, LexString, LexiconDefinition, MAX_SCHEMA_DEPTH};
+
+    // 1) JSON parser rejects LexiconDoc deeper than MAX_SCHEMA_DEPTH without stack overflow.
+    let mut nested_json = serde_json::json!({ "type": "string" });
+    for _ in 0..=(MAX_SCHEMA_DEPTH + 2) {
+        nested_json = serde_json::json!({ "type": "array", "items": nested_json });
+    }
+    let deep_doc_json = serde_json::json!({
+        "lexicon": 1,
+        "id": "com.example.deepParse",
+        "defs": { "main": nested_json }
+    })
+    .to_string();
+    assert!(LexiconDoc::from_json_bytes(deep_doc_json.as_bytes()).is_err());
+
+    // 2) Hand-built deeply nested AST is rejected cleanly by schema::validate_definition.
+    let mut def = LexiconDefinition::String(LexString {
+        description: None,
+        format: None,
+        default: None,
+        const_value: None,
+        enum_values: None,
+        known_values: None,
+        min_length: None,
+        max_length: None,
+        min_graphemes: None,
+        max_graphemes: None,
+    });
+    for _ in 0..=(MAX_SCHEMA_DEPTH + 2) {
+        def = LexiconDefinition::Array(LexArray {
+            description: None,
+            items: Box::new(def),
+            min_length: None,
+            max_length: None,
+        });
+    }
+    let mut defs = BTreeMap::new();
+    defs.insert("main".to_owned(), def);
+    let deep_ast = LexiconDoc {
+        lexicon: 1,
+        id: "com.example.deepAst".to_owned(),
+        revision: None,
+        description: None,
+        defs,
+    };
+    assert!(matches!(
+        deep_ast.validate(LexiconSchemaOptions::strict()),
+        Err(LexiconSchemaError::InvalidConstraint { .. })
+    ));
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn lb08_validate_params_object_preserves_depth() {
+    use petrel_lexicon::{LexObject, LexString, LexXrpcParameters, LexiconDefinition};
+
+    let mut inner_props = BTreeMap::new();
+    inner_props.insert(
+        "p".to_owned(),
+        LexiconDefinition::String(LexString {
+            description: None,
+            format: None,
+            default: None,
+            const_value: None,
+            enum_values: None,
+            known_values: None,
+            min_length: None,
+            max_length: None,
+            min_graphemes: None,
+            max_graphemes: None,
+        }),
+    );
+    let params_def = LexiconDefinition::Params(LexXrpcParameters {
+        kind: Some("params".to_owned()),
+        description: None,
+        required: None,
+        properties: inner_props,
+    });
+    let mut outer_props = BTreeMap::new();
+    outer_props.insert("nested".to_owned(), params_def);
+    let outer_obj = LexiconDefinition::Object(LexObject {
+        kind: Some("object".to_owned()),
+        description: None,
+        required: None,
+        nullable: None,
+        properties: outer_props,
+    });
+    let mut cat_defs = BTreeMap::new();
+    cat_defs.insert("wrap".to_owned(), outer_obj);
+    let doc = LexiconDoc {
+        lexicon: 1,
+        id: "com.example.paramsDepth".to_owned(),
+        revision: None,
+        description: None,
+        defs: cat_defs,
+    };
+    let mut catalog = LexiconCatalog::new();
+    catalog.add(doc, LexiconSchemaOptions::strict()).unwrap();
+
+    let mut inner_val = BTreeMap::new();
+    inner_val.insert("p".to_owned(), Value::String("ok".to_owned()));
+    let mut outer_val = BTreeMap::new();
+    outer_val.insert("nested".to_owned(), Value::Object(inner_val));
+    let val = Value::Object(outer_val);
+
+    // Depth path: outer object (0) -> Params (1) -> validate_params_object (2) -> prop "p" (3).
+    let tight = LexiconValidationOptions {
+        maximum_depth: 2,
+        ..LexiconValidationOptions::standard()
+    };
+    assert!(matches!(
+        catalog.validate_value("com.example.paramsDepth", "wrap", &val, tight),
+        Err(LexiconValidationError::DepthExceeded { limit: 2, .. })
+    ));
+    let sufficient = LexiconValidationOptions {
+        maximum_depth: 3,
+        ..LexiconValidationOptions::standard()
+    };
+    assert!(
+        catalog
+            .validate_value("com.example.paramsDepth", "wrap", &val, sufficient)
+            .is_ok()
+    );
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn lb12_validate_cid_link_requires_blessed_and_blob_accept_strict_mime() {
+    let schema_json = br#"{
+        "lexicon": 1,
+        "id": "com.example.lb12",
+        "defs": {
+            "main": {
+                "type": "record",
+                "key": "tid",
+                "record": {
+                    "type": "object",
+                    "properties": {
+                        "link": { "type": "cid-link" },
+                        "media": { "type": "blob", "accept": ["image/*"] }
+                    }
+                }
+            }
+        }
+    }"#;
+    let doc = LexiconDoc::from_json_bytes(schema_json).unwrap();
+    let mut catalog = LexiconCatalog::new();
+    catalog.add(doc, LexiconSchemaOptions::strict()).unwrap();
+
+    // Unblessed CIDv1 (dag-pb codec 0x70 instead of blessed raw 0x55 / dag-cbor 0x71) fails validate_cid_link.
+    let mut raw_unblessed = vec![0x01, 0x70, 0x12, 0x20];
+    raw_unblessed.extend_from_slice(&[0xab; 32]);
+    let unblessed_cid = petrel_core::Cid::from_bytes(&raw_unblessed).unwrap();
+    assert!(!unblessed_cid.is_blessed());
+    let mut rec = BTreeMap::new();
+    rec.insert(
+        "$type".to_owned(),
+        Value::String("com.example.lb12".to_owned()),
+    );
+    rec.insert("link".to_owned(), Value::Link(unblessed_cid));
+    assert!(matches!(
+        catalog.validate_record_value(
+            "com.example.lb12",
+            &Value::Object(rec),
+            None,
+            LexiconValidationOptions::standard(),
+        ),
+        Err(LexiconValidationError::ConstraintViolation { ref path, .. }) if path == "/link"
+    ));
+
+    // Malformed blob MIME types ("image/", "image/\r\nfoo") are rejected even against "image/*".
+    let blessed_raw =
+        petrel_core::Cid::parse("bafkreiclp443lavogvhj3d2ob2cxbfuscni2k5jk7bebjzg7khl3esabwq")
+            .unwrap();
+    for bad_mime in ["image/", "image/\r\nfoo"] {
+        let mut blob_map = BTreeMap::new();
+        blob_map.insert("$type".to_owned(), Value::String("blob".to_owned()));
+        blob_map.insert("ref".to_owned(), Value::Link(blessed_raw.clone()));
+        blob_map.insert("mimeType".to_owned(), Value::String(bad_mime.to_owned()));
+        blob_map.insert("size".to_owned(), Value::Integer(12));
+        let mut rec = BTreeMap::new();
+        rec.insert(
+            "$type".to_owned(),
+            Value::String("com.example.lb12".to_owned()),
+        );
+        rec.insert("media".to_owned(), Value::Object(blob_map));
+        assert!(
+            matches!(
+                catalog.validate_record_value(
+                    "com.example.lb12",
+                    &Value::Object(rec),
+                    None,
+                    LexiconValidationOptions::standard(),
+                ),
+                Err(LexiconValidationError::BlobValidation { .. })
+            ),
+            "expected bad blob mime {bad_mime:?} to fail validation"
+        );
+    }
+
+    // Schema validator rejects malformed accept patterns like "image/" or "image/\r\nfoo".
+    for bad_pattern in ["image/", "image/\r\nfoo"] {
+        let bad_schema = serde_json::json!({
+            "lexicon": 1,
+            "id": "com.example.badAccept",
+            "defs": {
+                "main": {
+                    "type": "object",
+                    "properties": {
+                        "media": { "type": "blob", "accept": [bad_pattern] }
+                    }
+                }
+            }
+        })
+        .to_string();
+        let bad_doc = LexiconDoc::from_json_bytes(bad_schema.as_bytes()).unwrap();
+        assert!(
+            matches!(
+                bad_doc.validate(LexiconSchemaOptions::strict()),
+                Err(LexiconSchemaError::InvalidConstraint { .. })
+            ),
+            "expected invalid accept pattern {bad_pattern:?} to fail schema validation"
+        );
+    }
+}

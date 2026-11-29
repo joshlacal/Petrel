@@ -9,6 +9,9 @@ use thiserror::Error;
 use crate::format::LexStringFormat;
 use crate::value::LexValue;
 
+/// Maximum schema nesting depth accepted during Lexicon parsing and static schema validation.
+pub const MAX_SCHEMA_DEPTH: usize = 64;
+
 /// Errors returned when decoding or encoding a [`LexiconDoc`].
 #[derive(Debug, Error)]
 pub enum LexiconCodingError {
@@ -18,7 +21,7 @@ pub enum LexiconCodingError {
 }
 
 /// Top-level AT Protocol Lexicon document.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LexiconDoc {
     /// Lexicon specification version (always `1` in v1 schemas).
     pub lexicon: i64,
@@ -32,6 +35,13 @@ pub struct LexiconDoc {
     pub description: Option<String>,
     /// Map of definition name (`"main"` or named fragment) to schema definition.
     pub defs: BTreeMap<String, LexiconDefinition>,
+}
+
+impl<'de> Deserialize<'de> for LexiconDoc {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = serde_json::Value::deserialize(deserializer)?;
+        parse_lexicon_doc(&raw).map_err(serde::de::Error::custom)
+    }
 }
 
 impl LexiconDoc {
@@ -217,51 +227,6 @@ impl LexiconDefinition {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "type")]
-enum KnownLexiconDefinition {
-    #[serde(rename = "record")]
-    Record(LexRecord),
-    #[serde(rename = "query")]
-    Query(LexXrpcQuery),
-    #[serde(rename = "procedure")]
-    Procedure(LexXrpcProcedure),
-    #[serde(rename = "subscription")]
-    Subscription(LexXrpcSubscription),
-    #[serde(rename = "permission-set")]
-    PermissionSet(LexPermissionSet),
-    #[serde(rename = "space")]
-    Space(LexSpace),
-    #[serde(rename = "object")]
-    Object(LexObject),
-    #[serde(rename = "array")]
-    Array(LexArray),
-    #[serde(rename = "string")]
-    String(LexString),
-    #[serde(rename = "integer")]
-    Integer(LexInteger),
-    #[serde(rename = "boolean")]
-    Boolean(LexBoolean),
-    #[serde(rename = "bytes")]
-    Bytes(LexBytes),
-    #[serde(rename = "blob")]
-    Blob(LexBlob),
-    #[serde(rename = "cid-link")]
-    CidLink(LexCidLink),
-    #[serde(rename = "token")]
-    Token(LexToken),
-    #[serde(rename = "unknown")]
-    Unknown(LexUnknown),
-    #[serde(rename = "null")]
-    Null(LexNull),
-    #[serde(rename = "ref")]
-    Ref(LexRef),
-    #[serde(rename = "union")]
-    Union(LexRefUnion),
-    #[serde(rename = "params")]
-    Params(LexXrpcParameters),
-}
-
 #[derive(Serialize)]
 #[serde(tag = "type")]
 enum KnownLexiconDefinitionRef<'a> {
@@ -346,44 +311,502 @@ impl Serialize for LexiconDefinition {
 impl<'de> Deserialize<'de> for LexiconDefinition {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let raw = serde_json::Value::deserialize(deserializer)?;
-        let kind = raw
-            .get("type")
-            .and_then(serde_json::Value::as_str)
-            .map(str::to_owned)
-            .ok_or_else(|| serde::de::Error::missing_field("type"))?;
+        parse_definition(&raw, 0).map_err(serde::de::Error::custom)
+    }
+}
 
-        match kind.as_str() {
-            "record" | "query" | "procedure" | "subscription" | "permission-set" | "space"
-            | "object" | "array" | "string" | "integer" | "boolean" | "bytes" | "blob"
-            | "cid-link" | "token" | "unknown" | "null" | "ref" | "union" | "params" => {
-                let known: KnownLexiconDefinition =
-                    serde_json::from_value(raw).map_err(serde::de::Error::custom)?;
-                Ok(match known {
-                    KnownLexiconDefinition::Record(v) => Self::Record(v),
-                    KnownLexiconDefinition::Query(v) => Self::Query(v),
-                    KnownLexiconDefinition::Procedure(v) => Self::Procedure(v),
-                    KnownLexiconDefinition::Subscription(v) => Self::Subscription(v),
-                    KnownLexiconDefinition::PermissionSet(v) => Self::PermissionSet(v),
-                    KnownLexiconDefinition::Space(v) => Self::Space(v),
-                    KnownLexiconDefinition::Object(v) => Self::Object(v),
-                    KnownLexiconDefinition::Array(v) => Self::Array(v),
-                    KnownLexiconDefinition::String(v) => Self::String(v),
-                    KnownLexiconDefinition::Integer(v) => Self::Integer(v),
-                    KnownLexiconDefinition::Boolean(v) => Self::Boolean(v),
-                    KnownLexiconDefinition::Bytes(v) => Self::Bytes(v),
-                    KnownLexiconDefinition::Blob(v) => Self::Blob(v),
-                    KnownLexiconDefinition::CidLink(v) => Self::CidLink(v),
-                    KnownLexiconDefinition::Token(v) => Self::Token(v),
-                    KnownLexiconDefinition::Unknown(v) => Self::Unknown(v),
-                    KnownLexiconDefinition::Null(v) => Self::Null(v),
-                    KnownLexiconDefinition::Ref(v) => Self::Ref(v),
-                    KnownLexiconDefinition::Union(v) => Self::Union(v),
-                    KnownLexiconDefinition::Params(v) => Self::Params(v),
-                })
+fn check_schema_depth(depth: usize) -> Result<(), String> {
+    if depth > MAX_SCHEMA_DEPTH {
+        Err(format!(
+            "lexicon schema nesting depth exceeds maximum of {MAX_SCHEMA_DEPTH}"
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn expect_object<'a>(
+    raw: &'a serde_json::Value,
+    context: &str,
+) -> Result<&'a serde_json::Map<String, serde_json::Value>, String> {
+    raw.as_object()
+        .ok_or_else(|| format!("expected JSON object for {context}"))
+}
+
+fn req_str(
+    map: &serde_json::Map<String, serde_json::Value>,
+    field: &str,
+) -> Result<String, String> {
+    match map.get(field) {
+        Some(serde_json::Value::String(s)) => Ok(s.clone()),
+        Some(_) => Err(format!("field `{field}` must be a string")),
+        None => Err(format!("missing field `{field}`")),
+    }
+}
+
+fn opt_str(
+    map: &serde_json::Map<String, serde_json::Value>,
+    field: &str,
+) -> Result<Option<String>, String> {
+    match map.get(field) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(s)) => Ok(Some(s.clone())),
+        Some(_) => Err(format!("field `{field}` must be a string")),
+    }
+}
+
+fn req_i64(map: &serde_json::Map<String, serde_json::Value>, field: &str) -> Result<i64, String> {
+    match map.get(field) {
+        Some(v) => v
+            .as_i64()
+            .ok_or_else(|| format!("field `{field}` must be an integer")),
+        None => Err(format!("missing field `{field}`")),
+    }
+}
+
+fn opt_i64(
+    map: &serde_json::Map<String, serde_json::Value>,
+    field: &str,
+) -> Result<Option<i64>, String> {
+    match map.get(field) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(v) => v
+            .as_i64()
+            .map(Some)
+            .ok_or_else(|| format!("field `{field}` must be an integer")),
+    }
+}
+
+fn opt_bool(
+    map: &serde_json::Map<String, serde_json::Value>,
+    field: &str,
+) -> Result<Option<bool>, String> {
+    match map.get(field) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Bool(b)) => Ok(Some(*b)),
+        Some(_) => Err(format!("field `{field}` must be a boolean")),
+    }
+}
+
+fn opt_string_vec(
+    map: &serde_json::Map<String, serde_json::Value>,
+    field: &str,
+) -> Result<Option<Vec<String>>, String> {
+    match map.get(field) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Array(items)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                let s = item
+                    .as_str()
+                    .ok_or_else(|| format!("field `{field}` elements must be strings"))?;
+                out.push(s.to_owned());
             }
-            _ => Ok(Self::Unsupported { kind }),
+            Ok(Some(out))
+        }
+        Some(_) => Err(format!("field `{field}` must be an array of strings")),
+    }
+}
+
+fn opt_i64_vec(
+    map: &serde_json::Map<String, serde_json::Value>,
+    field: &str,
+) -> Result<Option<Vec<i64>>, String> {
+    match map.get(field) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Array(items)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                let n = item
+                    .as_i64()
+                    .ok_or_else(|| format!("field `{field}` elements must be integers"))?;
+                out.push(n);
+            }
+            Ok(Some(out))
+        }
+        Some(_) => Err(format!("field `{field}` must be an array of integers")),
+    }
+}
+
+fn opt_string_map(
+    map: &serde_json::Map<String, serde_json::Value>,
+    field: &str,
+) -> Result<Option<BTreeMap<String, String>>, String> {
+    match map.get(field) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Object(entries)) => {
+            let mut out = BTreeMap::new();
+            for (k, v) in entries {
+                let s = v
+                    .as_str()
+                    .ok_or_else(|| format!("field `{field}` values must be strings"))?;
+                out.insert(k.clone(), s.to_owned());
+            }
+            Ok(Some(out))
+        }
+        Some(_) => Err(format!("field `{field}` must be a string map")),
+    }
+}
+
+fn parse_lexicon_doc(raw: &serde_json::Value) -> Result<LexiconDoc, String> {
+    let map = expect_object(raw, "LexiconDoc")?;
+    let lexicon = req_i64(map, "lexicon")?;
+    let id = req_str(map, "id")?;
+    let revision = opt_i64(map, "revision")?;
+    let description = opt_str(map, "description")?;
+    let defs_raw = map
+        .get("defs")
+        .ok_or_else(|| "missing field `defs`".to_owned())?;
+    let defs_map = expect_object(defs_raw, "defs")?;
+    let mut defs = BTreeMap::new();
+    for (name, def_val) in defs_map {
+        defs.insert(name.clone(), parse_definition(def_val, 0)?);
+    }
+    Ok(LexiconDoc {
+        lexicon,
+        id,
+        revision,
+        description,
+        defs,
+    })
+}
+
+fn parse_definition(raw: &serde_json::Value, depth: usize) -> Result<LexiconDefinition, String> {
+    check_schema_depth(depth)?;
+    let map = expect_object(raw, "LexiconDefinition")?;
+    let kind = req_str(map, "type")?;
+    match kind.as_str() {
+        "record" => Ok(LexiconDefinition::Record(parse_record(map, depth)?)),
+        "query" => Ok(LexiconDefinition::Query(parse_query(map, depth)?)),
+        "procedure" => Ok(LexiconDefinition::Procedure(parse_procedure(map, depth)?)),
+        "subscription" => Ok(LexiconDefinition::Subscription(parse_subscription(
+            map, depth,
+        )?)),
+        "permission-set" => Ok(LexiconDefinition::PermissionSet(parse_permission_set(map)?)),
+        "space" => Ok(LexiconDefinition::Space(parse_space(map)?)),
+        "object" => Ok(LexiconDefinition::Object(parse_object_map(map, depth)?)),
+        "array" => Ok(LexiconDefinition::Array(parse_array(map, depth)?)),
+        "string" => Ok(LexiconDefinition::String(parse_string(map)?)),
+        "integer" => Ok(LexiconDefinition::Integer(parse_integer(map)?)),
+        "boolean" => Ok(LexiconDefinition::Boolean(parse_boolean(map)?)),
+        "bytes" => Ok(LexiconDefinition::Bytes(parse_bytes(map)?)),
+        "blob" => Ok(LexiconDefinition::Blob(parse_blob(map)?)),
+        "cid-link" => Ok(LexiconDefinition::CidLink(LexCidLink {
+            description: opt_str(map, "description")?,
+        })),
+        "token" => Ok(LexiconDefinition::Token(LexToken {
+            description: opt_str(map, "description")?,
+        })),
+        "unknown" => {
+            let default = match map.get("default") {
+                None | Some(serde_json::Value::Null) => None,
+                Some(v) => Some(
+                    serde_json::from_value::<LexValue>(v.clone())
+                        .map_err(|err| format!("invalid `default` value: {err}"))?,
+                ),
+            };
+            Ok(LexiconDefinition::Unknown(LexUnknown {
+                description: opt_str(map, "description")?,
+                default,
+            }))
+        }
+        "null" => Ok(LexiconDefinition::Null(LexNull {
+            description: opt_str(map, "description")?,
+        })),
+        "ref" => Ok(LexiconDefinition::Ref(LexRef {
+            description: opt_str(map, "description")?,
+            target: req_str(map, "ref")?,
+        })),
+        "union" => Ok(LexiconDefinition::Union(LexRefUnion {
+            description: opt_str(map, "description")?,
+            refs: opt_string_vec(map, "refs")?.unwrap_or_default(),
+            closed: opt_bool(map, "closed")?,
+        })),
+        "params" => Ok(LexiconDefinition::Params(parse_params_map(map, depth)?)),
+        _ => Ok(LexiconDefinition::Unsupported { kind }),
+    }
+}
+
+fn parse_record(
+    map: &serde_json::Map<String, serde_json::Value>,
+    depth: usize,
+) -> Result<LexRecord, String> {
+    let record_raw = map
+        .get("record")
+        .ok_or_else(|| "missing field `record`".to_owned())?;
+    let record_map = expect_object(record_raw, "record.record")?;
+    Ok(LexRecord {
+        description: opt_str(map, "description")?,
+        key: opt_str(map, "key")?.map(|s| LexRecordKeyType::parse(&s)),
+        record: parse_object_map(record_map, depth + 1)?,
+    })
+}
+
+fn parse_space(map: &serde_json::Map<String, serde_json::Value>) -> Result<LexSpace, String> {
+    Ok(LexSpace {
+        description: opt_str(map, "description")?,
+        key: opt_str(map, "key")?.map(|s| LexRecordKeyType::parse(&s)),
+        title: opt_str(map, "title")?,
+        title_lang: opt_string_map(map, "title:lang")?,
+        collections: opt_string_vec(map, "collections")?,
+    })
+}
+
+fn parse_query(
+    map: &serde_json::Map<String, serde_json::Value>,
+    depth: usize,
+) -> Result<LexXrpcQuery, String> {
+    Ok(LexXrpcQuery {
+        description: opt_str(map, "description")?,
+        parameters: parse_opt_params(map, depth + 1)?,
+        output: parse_opt_xrpc_body(map, "output", depth + 1)?,
+        errors: parse_opt_xrpc_errors(map)?,
+    })
+}
+
+fn parse_procedure(
+    map: &serde_json::Map<String, serde_json::Value>,
+    depth: usize,
+) -> Result<LexXrpcProcedure, String> {
+    Ok(LexXrpcProcedure {
+        description: opt_str(map, "description")?,
+        parameters: parse_opt_params(map, depth + 1)?,
+        input: parse_opt_xrpc_body(map, "input", depth + 1)?,
+        output: parse_opt_xrpc_body(map, "output", depth + 1)?,
+        errors: parse_opt_xrpc_errors(map)?,
+    })
+}
+
+fn parse_subscription(
+    map: &serde_json::Map<String, serde_json::Value>,
+    depth: usize,
+) -> Result<LexXrpcSubscription, String> {
+    let message = match map.get("message") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(v) => {
+            let msg_map = expect_object(v, "message")?;
+            let schema = match msg_map.get("schema") {
+                None | Some(serde_json::Value::Null) => None,
+                Some(schema_val) => Some(Box::new(parse_definition(schema_val, depth + 1)?)),
+            };
+            Some(LexXrpcSubscriptionMessage {
+                description: opt_str(msg_map, "description")?,
+                schema,
+            })
+        }
+    };
+    Ok(LexXrpcSubscription {
+        description: opt_str(map, "description")?,
+        parameters: parse_opt_params(map, depth + 1)?,
+        message,
+        errors: parse_opt_xrpc_errors(map)?,
+    })
+}
+
+fn parse_opt_params(
+    map: &serde_json::Map<String, serde_json::Value>,
+    depth: usize,
+) -> Result<Option<LexXrpcParameters>, String> {
+    match map.get("parameters") {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(v) => {
+            let params_map = expect_object(v, "parameters")?;
+            Ok(Some(parse_params_map(params_map, depth)?))
         }
     }
+}
+
+fn parse_params_map(
+    map: &serde_json::Map<String, serde_json::Value>,
+    depth: usize,
+) -> Result<LexXrpcParameters, String> {
+    check_schema_depth(depth)?;
+    let properties = parse_properties_map(map, depth + 1)?;
+    Ok(LexXrpcParameters {
+        kind: opt_str(map, "type")?,
+        description: opt_str(map, "description")?,
+        required: opt_string_vec(map, "required")?,
+        properties,
+    })
+}
+
+fn parse_opt_xrpc_body(
+    map: &serde_json::Map<String, serde_json::Value>,
+    field: &str,
+    depth: usize,
+) -> Result<Option<LexXrpcBody>, String> {
+    match map.get(field) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(v) => {
+            let body_map = expect_object(v, field)?;
+            let schema = match body_map.get("schema") {
+                None | Some(serde_json::Value::Null) => None,
+                Some(schema_val) => Some(Box::new(parse_definition(schema_val, depth)?)),
+            };
+            Ok(Some(LexXrpcBody {
+                description: opt_str(body_map, "description")?,
+                encoding: req_str(body_map, "encoding")?,
+                schema,
+            }))
+        }
+    }
+}
+
+fn parse_opt_xrpc_errors(
+    map: &serde_json::Map<String, serde_json::Value>,
+) -> Result<Option<Vec<LexXrpcError>>, String> {
+    match map.get("errors") {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Array(items)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                let err_map = expect_object(item, "errors[]")?;
+                out.push(LexXrpcError {
+                    name: req_str(err_map, "name")?,
+                    description: opt_str(err_map, "description")?,
+                });
+            }
+            Ok(Some(out))
+        }
+        Some(_) => Err("field `errors` must be an array".to_owned()),
+    }
+}
+
+fn parse_permission_set(
+    map: &serde_json::Map<String, serde_json::Value>,
+) -> Result<LexPermissionSet, String> {
+    let permissions = match map.get("permissions") {
+        None | Some(serde_json::Value::Null) => Vec::new(),
+        Some(serde_json::Value::Array(items)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                let pmap = expect_object(item, "permissions[]")?;
+                out.push(LexPermission {
+                    kind: opt_str(pmap, "type")?,
+                    resource: req_str(pmap, "resource")?,
+                    collection: opt_string_vec(pmap, "collection")?,
+                    action: opt_string_vec(pmap, "action")?,
+                    lxm: opt_string_vec(pmap, "lxm")?,
+                    aud: opt_str(pmap, "aud")?,
+                    inherit_aud: opt_bool(pmap, "inheritAud")?,
+                    accept: opt_string_vec(pmap, "accept")?,
+                    attr: opt_str(pmap, "attr")?,
+                    space_type: opt_str(pmap, "spaceType")?,
+                    authority: opt_str(pmap, "authority")?,
+                    skey: opt_str(pmap, "skey")?,
+                    manage: opt_string_vec(pmap, "manage")?,
+                });
+            }
+            out
+        }
+        Some(_) => return Err("field `permissions` must be an array".to_owned()),
+    };
+    Ok(LexPermissionSet {
+        description: opt_str(map, "description")?,
+        title: opt_str(map, "title")?,
+        title_lang: opt_string_map(map, "title:lang")?,
+        detail: opt_str(map, "detail")?,
+        detail_lang: opt_string_map(map, "detail:lang")?,
+        permissions,
+    })
+}
+
+fn parse_properties_map(
+    map: &serde_json::Map<String, serde_json::Value>,
+    child_depth: usize,
+) -> Result<BTreeMap<String, LexiconDefinition>, String> {
+    match map.get("properties") {
+        None | Some(serde_json::Value::Null) => Ok(BTreeMap::new()),
+        Some(serde_json::Value::Object(props)) => {
+            let mut out = BTreeMap::new();
+            for (k, v) in props {
+                out.insert(k.clone(), parse_definition(v, child_depth)?);
+            }
+            Ok(out)
+        }
+        Some(_) => Err("field `properties` must be an object".to_owned()),
+    }
+}
+
+fn parse_object_map(
+    map: &serde_json::Map<String, serde_json::Value>,
+    depth: usize,
+) -> Result<LexObject, String> {
+    check_schema_depth(depth)?;
+    let properties = parse_properties_map(map, depth + 1)?;
+    Ok(LexObject {
+        kind: opt_str(map, "type")?,
+        description: opt_str(map, "description")?,
+        required: opt_string_vec(map, "required")?,
+        nullable: opt_string_vec(map, "nullable")?,
+        properties,
+    })
+}
+
+fn parse_array(
+    map: &serde_json::Map<String, serde_json::Value>,
+    depth: usize,
+) -> Result<LexArray, String> {
+    let items_raw = map
+        .get("items")
+        .ok_or_else(|| "missing field `items`".to_owned())?;
+    let items = Box::new(parse_definition(items_raw, depth + 1)?);
+    Ok(LexArray {
+        description: opt_str(map, "description")?,
+        items,
+        min_length: opt_i64(map, "minLength")?,
+        max_length: opt_i64(map, "maxLength")?,
+    })
+}
+
+fn parse_string(map: &serde_json::Map<String, serde_json::Value>) -> Result<LexString, String> {
+    Ok(LexString {
+        description: opt_str(map, "description")?,
+        format: opt_str(map, "format")?.map(|s| LexStringFormat::parse(&s)),
+        default: opt_str(map, "default")?,
+        const_value: opt_str(map, "const")?,
+        enum_values: opt_string_vec(map, "enum")?,
+        known_values: opt_string_vec(map, "knownValues")?,
+        min_length: opt_i64(map, "minLength")?,
+        max_length: opt_i64(map, "maxLength")?,
+        min_graphemes: opt_i64(map, "minGraphemes")?,
+        max_graphemes: opt_i64(map, "maxGraphemes")?,
+    })
+}
+
+fn parse_integer(map: &serde_json::Map<String, serde_json::Value>) -> Result<LexInteger, String> {
+    Ok(LexInteger {
+        description: opt_str(map, "description")?,
+        default: opt_i64(map, "default")?,
+        const_value: opt_i64(map, "const")?,
+        enum_values: opt_i64_vec(map, "enum")?,
+        minimum: opt_i64(map, "minimum")?,
+        maximum: opt_i64(map, "maximum")?,
+    })
+}
+
+fn parse_boolean(map: &serde_json::Map<String, serde_json::Value>) -> Result<LexBoolean, String> {
+    Ok(LexBoolean {
+        description: opt_str(map, "description")?,
+        default: opt_bool(map, "default")?,
+        const_value: opt_bool(map, "const")?,
+    })
+}
+
+fn parse_bytes(map: &serde_json::Map<String, serde_json::Value>) -> Result<LexBytes, String> {
+    Ok(LexBytes {
+        description: opt_str(map, "description")?,
+        min_length: opt_i64(map, "minLength")?,
+        max_length: opt_i64(map, "maxLength")?,
+    })
+}
+
+fn parse_blob(map: &serde_json::Map<String, serde_json::Value>) -> Result<LexBlob, String> {
+    Ok(LexBlob {
+        description: opt_str(map, "description")?,
+        accept: opt_string_vec(map, "accept")?,
+        max_size: opt_i64(map, "maxSize")?,
+    })
 }
 
 /// `"record"` schema definition.

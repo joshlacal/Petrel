@@ -24,12 +24,17 @@ pub struct ParseOptions {
     pub require_raw_blob_cids: bool,
     /// When `true`, all CID links must be "blessed" ATProto CIDv1s (`sha2-256`, `raw` or `dag-cbor`).
     pub require_blessed_cids: bool,
+    /// When `true`, `$bytes` base64 payloads must have zero trailing bits (canonical unpadded
+    /// base64). Disabled in [`Self::standard()`] for compatibility with official ATProto interop
+    /// fixtures (`record-data-valid.json` `"$bytes": "123"`), enabled in [`Self::strict()`].
+    pub require_canonical_base64: bool,
 }
 
 impl ParseOptions {
     /// Standard AT Protocol Lexicon Data Model options (`maximum_depth: 128`,
     /// `max_nodes: 100_000`, `max_container_elements: 65_536`,
-    /// `require_raw_blob_cids: false`, `require_blessed_cids: true`).
+    /// `require_raw_blob_cids: false`, `require_blessed_cids: true`,
+    /// `require_canonical_base64: false`).
     pub const fn standard() -> Self {
         Self {
             maximum_depth: 128,
@@ -37,10 +42,12 @@ impl ParseOptions {
             max_container_elements: 65_536,
             require_raw_blob_cids: false,
             require_blessed_cids: true,
+            require_canonical_base64: false,
         }
     }
 
-    /// Strict options also requiring `raw` (`0x55`) codec CIDs on blob references.
+    /// Strict options requiring `raw` (`0x55`) codec CIDs on blob references and canonical
+    /// zero-trailing-bit base64 on `$bytes` payloads.
     pub const fn strict() -> Self {
         Self {
             maximum_depth: 128,
@@ -48,6 +55,7 @@ impl ParseOptions {
             max_container_elements: 65_536,
             require_raw_blob_cids: true,
             require_blessed_cids: true,
+            require_canonical_base64: true,
         }
     }
 }
@@ -234,11 +242,17 @@ impl LexBlobRef {
             });
         }
         let mime_type = match object.get("mimeType") {
-            Some(Value::String(mime)) if !mime.is_empty() => mime.clone(),
-            Some(Value::String(_)) => {
+            Some(Value::String(mime)) if is_valid_mime_type(mime) => mime.clone(),
+            Some(Value::String(mime)) if mime.is_empty() => {
                 return Err(LexValueError::InvalidObject {
                     path: path.child("mimeType"),
                     message: "blob 'mimeType' must be non-empty".to_owned(),
+                });
+            }
+            Some(Value::String(mime)) => {
+                return Err(LexValueError::InvalidObject {
+                    path: path.child("mimeType"),
+                    message: format!("blob 'mimeType' {mime:?} is not a valid RFC 9110 media type"),
                 });
             }
             Some(_) => {
@@ -616,12 +630,11 @@ fn validate_object_special_markers(
                 message: "$bytes value must be a base64 string".to_owned(),
             });
         };
-        let decoded = decode_strict_unpadded_base64(encoded).map_err(|msg| {
-            LexValueError::InvalidBytesEncoding {
+        let decoded = decode_strict_unpadded_base64(encoded, options.require_canonical_base64)
+            .map_err(|msg| LexValueError::InvalidBytesEncoding {
                 path: path.child("$bytes"),
                 message: msg,
-            }
-        })?;
+            })?;
         return Ok(Some(Value::Bytes(decoded)));
     }
 
@@ -686,14 +699,126 @@ const UNPAD_DECODER: base64::engine::GeneralPurpose = base64::engine::GeneralPur
         .with_decode_allow_trailing_bits(true),
 );
 
-fn decode_strict_unpadded_base64(input: &str) -> Result<Vec<u8>, String> {
+const STRICT_UNPAD_DECODER: base64::engine::GeneralPurpose = base64::engine::GeneralPurpose::new(
+    &base64::alphabet::STANDARD,
+    base64::engine::GeneralPurposeConfig::new()
+        .with_decode_padding_mode(base64::engine::DecodePaddingMode::RequireNone)
+        .with_decode_allow_trailing_bits(false),
+);
+
+/// RFC 9110 §5.6.2 `tchar`.
+pub(crate) fn is_http_token_char(b: u8) -> bool {
+    b.is_ascii_alphanumeric()
+        || matches!(
+            b,
+            b'!' | b'#'
+                | b'$'
+                | b'%'
+                | b'&'
+                | b'\''
+                | b'*'
+                | b'+'
+                | b'-'
+                | b'.'
+                | b'^'
+                | b'_'
+                | b'`'
+                | b'|'
+                | b'~'
+        )
+}
+
+/// RFC 9110 §5.6.2 `token = 1*tchar`.
+pub(crate) fn is_http_token(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(is_http_token_char)
+}
+
+/// Validates RFC 9110 `media-type = type "/" subtype *( OWS ";" OWS parameter )`,
+/// requiring strict `token "/" token` for the media type and rejecting control characters
+/// (including CR/LF) or malformed parameter syntax.
+pub(crate) fn is_valid_mime_type(mime: &str) -> bool {
+    let (base, rest) = match mime.split_once(';') {
+        Some((b, r)) => (b, Some(r)),
+        None => (mime, None),
+    };
+    let Some((media_type, subtype)) = base.split_once('/') else {
+        return false;
+    };
+    if !is_http_token(media_type) || !is_http_token(subtype) {
+        return false;
+    }
+    let Some(params) = rest else {
+        return true;
+    };
+    // Reject CR/LF/NUL/CTL anywhere in parameters.
+    if params
+        .bytes()
+        .any(|b| (b < 0x20 && b != b'\t') || b == 0x7F)
+    {
+        return false;
+    }
+    for raw_param in params.split(';') {
+        let param = raw_param.trim_matches([' ', '\t']);
+        let Some((name, val)) = param.split_once('=') else {
+            return false;
+        };
+        if !is_http_token(name) {
+            return false;
+        }
+        if is_http_token(val) {
+            continue;
+        }
+        // RFC 9110 quoted-string: DQUOTE *( qdtext / quoted-pair ) DQUOTE
+        let Some(inner) = val.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
+            return false;
+        };
+        let bytes = inner.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'\\' => {
+                    i += 1;
+                    let Some(&escaped) = bytes.get(i) else {
+                        return false;
+                    };
+                    if !matches!(escaped, b'\t' | 0x20..=0x7E | 0x80..=0xFF) {
+                        return false;
+                    }
+                    i += 1;
+                }
+                b'"' => return false,
+                b'\t' | 0x20..=0x7E | 0x80..=0xFF => i += 1,
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+/// Validates a Lexicon blob `accept` pattern: `"*"`, `"*/*"`, `<token> "/*"`, or `<token> "/" <token>`.
+pub(crate) fn is_valid_mime_accept_pattern(pattern: &str) -> bool {
+    if pattern == "*" || pattern == "*/*" {
+        return true;
+    }
+    let Some((media_type, subtype)) = pattern.split_once('/') else {
+        return false;
+    };
+    is_http_token(media_type) && is_http_token(subtype)
+}
+
+fn decode_strict_unpadded_base64(input: &str, require_canonical: bool) -> Result<Vec<u8>, String> {
     if input.contains('=') {
         return Err("unpadded base64 must not include '=' padding".to_owned());
     }
     if input.bytes().any(|b| b.is_ascii_whitespace()) {
         return Err("base64 must not contain whitespace".to_owned());
     }
-    UNPAD_DECODER
+    let decoder = if require_canonical {
+        &STRICT_UNPAD_DECODER
+    } else {
+        &UNPAD_DECODER
+    };
+    decoder
         .decode(input.as_bytes())
         .map_err(|err| err.to_string())
 }

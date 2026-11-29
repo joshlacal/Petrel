@@ -478,3 +478,88 @@ fn parse_options_enforce_node_and_container_budgets_in_json_and_cbor() {
         Err(LexValueError::InvalidCbor { .. } | LexValueError::NodeLimitExceeded { .. })
     ));
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn lb11_base64_trailing_bits_gated_on_strict_parse_options() {
+    // Interop vector `"$bytes": "123"` has non-zero trailing bits (0b11).
+    let non_canonical = br#"{"$bytes":"123"}"#;
+    let standard = LexValue::from_json_bytes(non_canonical, ParseOptions::standard())
+        .expect("standard() remains compatible with record-data-valid.json");
+    assert_eq!(standard.inner(), &Value::Bytes(vec![0xd7, 0x6d]));
+
+    // strict() rejects non-zero trailing bits ("123", "AB", "AC", "AD") while accepting canonical ("120", "AA").
+    for bad in [
+        br#"{"$bytes":"123"}"#.as_slice(),
+        br#"{"$bytes":"AB"}"#,
+        br#"{"$bytes":"AC"}"#,
+        br#"{"$bytes":"AD"}"#,
+    ] {
+        assert!(
+            matches!(
+                LexValue::from_json_bytes(bad, ParseOptions::strict()),
+                Err(LexValueError::InvalidBytesEncoding { .. })
+            ),
+            "expected strict() to reject non-canonical base64 {}",
+            String::from_utf8_lossy(bad)
+        );
+    }
+    let canonical = LexValue::from_json_bytes(br#"{"$bytes":"AA"}"#, ParseOptions::strict())
+        .expect("canonical base64 accepted in strict()");
+    assert_eq!(canonical.inner(), &Value::Bytes(vec![0x00]));
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn lb12_blob_ref_enforces_rfc9110_mime_syntax() {
+    let valid_cid = "bafkreiclp443lavogvhj3d2ob2cxbfuscni2k5jk7bebjzg7khl3esabwq";
+    for ok_mime in [
+        "image/png",
+        "image/svg+xml",
+        "application/vnd.example+json",
+        "text/plain; charset=utf-8",
+        "text/plain; charset=\"utf-8\"",
+        "*/*",
+    ] {
+        let json = serde_json::json!({
+            "$type": "blob",
+            "ref": { "$link": valid_cid },
+            "mimeType": ok_mime,
+            "size": 10
+        })
+        .to_string();
+        assert!(
+            LexValue::from_json_bytes(json.as_bytes(), ParseOptions::strict()).is_ok(),
+            "expected valid mimeType {ok_mime:?} to pass"
+        );
+    }
+
+    for bad_mime in [
+        "",
+        "image",
+        "image/",
+        "/png",
+        "image/\r\nfoo",
+        "image/png\r\nX-Injected: 1",
+        "image/png/extra",
+        "image/png ",
+        " image/png",
+        "text/plain; badparam",
+        "text/plain; charset=utf-8\r\n",
+    ] {
+        let json = serde_json::json!({
+            "$type": "blob",
+            "ref": { "$link": valid_cid },
+            "mimeType": bad_mime,
+            "size": 10
+        })
+        .to_string();
+        assert!(
+            matches!(
+                LexValue::from_json_bytes(json.as_bytes(), ParseOptions::standard()),
+                Err(LexValueError::InvalidObject { .. })
+            ),
+            "expected malformed mimeType {bad_mime:?} to be rejected"
+        );
+    }
+}
