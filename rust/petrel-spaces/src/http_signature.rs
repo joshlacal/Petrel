@@ -4,22 +4,26 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use http::HeaderMap;
 use petrel_core::Did;
-use petrel_crypto::{ATProtoSignatureVerificationOptions, PublicKey};
+use petrel_crypto::{
+    ATProtoSignatureVerificationOptions, P256DIDKey, PublicKey, curve::ATProtoKeyCurve,
+};
 use url::Url;
 
 use crate::error::{Result, SpaceError};
 use crate::sf::{
-    DuplicatePolicy, SfBareItem, SfItem, SfMember, escape_sf_string, parse_dictionary,
+    DuplicatePolicy, SfBareItem, SfDictionary, SfItem, SfMember, escape_sf_string, parse_dictionary,
 };
 use crate::tokens::{
-    CredentialClaims, SigningKeyPair, SigningKeyResolver, parse_and_validate_credential_offline,
-    verify_parsed_credential_with_resolver,
+    CredentialClaims, JwtAlgorithm, SigningKeyPair, SigningKeyResolver,
+    parse_and_validate_credential_offline, verify_parsed_credential_with_resolver,
 };
 
-/// RFC 9421 signature label for ATProto space credential presentations.
+/// Default RFC 9421 signature label emitted by Petrel for ATProto space credential presentations.
 pub const SPACE_SIGNATURE_LABEL: &str = "atproto-space-credential";
-/// RFC 9421 signature tag for ATProto space credential presentations.
+/// RFC 9421 signature tag identifying ATProto space credential presentations.
 pub const SPACE_SIGNATURE_TAG: &str = "atproto-space-credential";
+/// RFC 9421 signature algorithm name for ATProto space credential presentations.
+pub const SPACE_SIGNATURE_ALG: &str = "ecdsa-p256-sha256";
 /// Authorization scheme prefix for space credentials.
 pub const SPACE_AUTH_SCHEME: &str = "Atproto-Space-Credential";
 /// Audience HTTP header name (lowercase canonical).
@@ -205,6 +209,11 @@ pub fn sign_credential_request_with_params(
             "nonce must be 1..={MAX_NONCE_BYTES} bytes"
         )));
     }
+    if proof_key.algorithm() != JwtAlgorithm::ES256 {
+        return Err(SpaceError::InvalidKeyMaterial(
+            "credential proof key must be a P-256 key (ecdsa-p256-sha256)".into(),
+        ));
+    }
     let _ = Did::parse(audience_did).map_err(|e| SpaceError::InvalidDid(e.to_string()))?;
 
     let authorization = format!("{SPACE_AUTH_SCHEME} {credential_jwt}");
@@ -352,24 +361,24 @@ pub fn verify_http_signature_against_key(
         });
     }
 
-    let sig_input_dict = parse_dictionary(signature_input_header, DuplicatePolicy::OverwriteLast)?;
-    let member = sig_input_dict.get(SPACE_SIGNATURE_LABEL).ok_or_else(|| {
-        SpaceError::InvalidSignatureHeader(format!(
-            "missing '{SPACE_SIGNATURE_LABEL}' in Signature-Input"
-        ))
+    let _ = P256DIDKey::parse(cnf_did_key).map_err(|e| {
+        SpaceError::InvalidKeyMaterial(format!("cnf.kid must be a P-256 did:key: {e}"))
     })?;
-    let (items, params) = match member {
-        SfMember::InnerList(items, params) => (items, params),
-        SfMember::Item(_) => {
-            return Err(SpaceError::InvalidSignatureHeader(
-                "Signature-Input member must be an inner list".into(),
-            ));
-        }
-    };
+    let cnf_key = PublicKey::from_did_key(cnf_did_key)
+        .map_err(|e| SpaceError::InvalidKeyMaterial(format!("invalid cnf.kid: {e}")))?;
+    if cnf_key.curve() != ATProtoKeyCurve::P256 {
+        return Err(SpaceError::InvalidKeyMaterial(
+            "cnf.kid must be a P-256 did:key".into(),
+        ));
+    }
 
-    validate_covered_components(items)?;
+    let sig_input_dict = parse_dictionary(signature_input_header, DuplicatePolicy::OverwriteLast)?;
+    let selected = find_credential_signature_member(&sig_input_dict)?;
+
+    validate_covered_components(selected.items)?;
     let (created, expires, nonce) = validate_signature_params(
-        params,
+        selected.params,
+        cnf_did_key,
         now_secs,
         max_age_secs,
         max_clock_skew_secs,
@@ -378,12 +387,10 @@ pub fn verify_http_signature_against_key(
 
     let sig_dict = parse_dictionary(signature_header, DuplicatePolicy::OverwriteLast)?;
     let sig_item = sig_dict
-        .get(SPACE_SIGNATURE_LABEL)
+        .get(selected.label)
         .and_then(SfMember::as_item)
         .ok_or_else(|| {
-            SpaceError::InvalidSignatureHeader(format!(
-                "missing '{SPACE_SIGNATURE_LABEL}' in Signature"
-            ))
+            SpaceError::InvalidSignatureHeader(format!("missing '{}' in Signature", selected.label))
         })?;
     if !sig_item.params.is_empty() {
         return Err(SpaceError::InvalidSignatureHeader(
@@ -393,16 +400,16 @@ pub fn verify_http_signature_against_key(
     let sig_bytes = sig_item.bare.as_bytes().ok_or_else(|| {
         SpaceError::InvalidSignatureHeader("Signature value must be a byte sequence".into())
     })?;
+    if sig_bytes.len() != 64 {
+        return Err(SpaceError::InvalidSignature);
+    }
 
-    let sig_params_line = member.format();
+    let sig_params_line = selected.member.format();
     let base = build_signature_base(
         authorization_header.trim(),
         audience_header.trim(),
         &sig_params_line,
     );
-
-    let cnf_key = PublicKey::from_did_key(cnf_did_key)
-        .map_err(|e| SpaceError::InvalidKeyMaterial(format!("invalid cnf.kid: {e}")))?;
 
     if !cnf_key.is_valid_signature(
         sig_bytes,
@@ -451,11 +458,57 @@ fn joined_header_str(headers: &HeaderMap, name: &str) -> Result<String> {
     Ok(parts.join(", "))
 }
 
+struct SelectedCredentialSignature<'a> {
+    label: &'a str,
+    member: &'a SfMember,
+    items: &'a [SfItem],
+    params: &'a [(String, SfBareItem)],
+}
+
+fn find_credential_signature_member(
+    dict: &SfDictionary,
+) -> Result<SelectedCredentialSignature<'_>> {
+    let mut matched = None;
+    for (lbl, mem) in &dict.entries {
+        if let SfMember::InnerList(items, params) = mem
+            && params
+                .iter()
+                .rev()
+                .find(|(k, _)| k == "tag")
+                .and_then(|(_, v)| v.as_string_strict())
+                == Some(SPACE_SIGNATURE_TAG)
+        {
+            if matched.is_some() {
+                return Err(SpaceError::InvalidSignatureHeader(format!(
+                    "multiple Signature-Input members with tag=\"{SPACE_SIGNATURE_TAG}\""
+                )));
+            }
+            matched = Some(SelectedCredentialSignature {
+                label: lbl.as_str(),
+                member: mem,
+                items: items.as_slice(),
+                params: params.as_slice(),
+            });
+        }
+    }
+    matched.ok_or_else(|| {
+        SpaceError::InvalidSignatureHeader(format!(
+            "missing Signature-Input member with tag=\"{SPACE_SIGNATURE_TAG}\""
+        ))
+    })
+}
+
 pub(crate) fn extract_space_credential_jwt(header_value: &str) -> Result<&str> {
     let trimmed = header_value.trim();
-    let rest = trimmed.strip_prefix(SPACE_AUTH_SCHEME).ok_or_else(|| {
+    let prefix = trimmed.get(..SPACE_AUTH_SCHEME.len()).ok_or_else(|| {
         SpaceError::Unauthorized("expected Atproto-Space-Credential scheme".into())
     })?;
+    if !prefix.eq_ignore_ascii_case(SPACE_AUTH_SCHEME) {
+        return Err(SpaceError::Unauthorized(
+            "expected Atproto-Space-Credential scheme".into(),
+        ));
+    }
+    let rest = &trimmed[SPACE_AUTH_SCHEME.len()..];
     if !rest.starts_with(' ') {
         return Err(SpaceError::Unauthorized(
             "malformed Atproto-Space-Credential Authorization header".into(),
@@ -501,6 +554,7 @@ fn validate_covered_components(items: &[SfItem]) -> Result<()> {
 
 fn validate_signature_params(
     params: &[(String, SfBareItem)],
+    cnf_did_key: &str,
     now_secs: i64,
     max_age_secs: i64,
     max_clock_skew_secs: i64,
@@ -550,6 +604,24 @@ fn validate_signature_params(
                 }
                 nonce = Some(s.to_owned());
             }
+            "alg" => {
+                let s = v.as_string_strict().ok_or_else(|| {
+                    SpaceError::InvalidSignatureHeader("alg parameter must be a string".into())
+                })?;
+                if s != SPACE_SIGNATURE_ALG {
+                    return Err(SpaceError::InvalidSignatureHeader(format!(
+                        "signature algorithm must be {SPACE_SIGNATURE_ALG}, got '{s}'"
+                    )));
+                }
+            }
+            "keyid" => {
+                let s = v.as_string_strict().ok_or_else(|| {
+                    SpaceError::InvalidSignatureHeader("keyid parameter must be a string".into())
+                })?;
+                if s != cnf_did_key {
+                    return Err(SpaceError::KeyMismatch);
+                }
+            }
             "tag" => {
                 let s = v.as_string_strict().ok_or_else(|| {
                     SpaceError::InvalidSignatureHeader("tag parameter must be a string".into())
@@ -561,10 +633,9 @@ fn validate_signature_params(
                 }
                 tag_ok = true;
             }
-            other => {
-                return Err(SpaceError::InvalidSignatureHeader(format!(
-                    "disallowed or unknown signature parameter '{other}'"
-                )));
+            _ => {
+                // Proposal 0016 / RFC 9421: ignore unknown parameters while keeping them covered
+                // in the serialized `@signature-params` line.
             }
         }
     }

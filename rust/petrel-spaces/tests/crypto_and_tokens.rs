@@ -1290,3 +1290,291 @@ fn star_enforces_frame_order_size_and_record_shape() {
     let large_record = sample_record_value(&"x".repeat(1024 * 1024));
     assert!(write_star_repo(&space, &repo, &rev, &[(first_path, &large_record)]).is_err());
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[allow(clippy::too_many_lines)]
+#[test]
+fn sp_new_01_rfc9421_ts_tag_selection_optional_params_case_scheme_and_p256_cnf() {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+    use petrel_spaces::{
+        inspect_credential_token_unverified, mint_delegation_token_with_cnf,
+        verify_credential_headers, verify_http_signature_against_key,
+    };
+
+    let space = sample_space();
+    let host = Did::parse("did:web:ds.catbird.blue").unwrap();
+    let user = Did::parse("did:plc:ewvi7nxzyoun6zhxrhs64oiz").unwrap();
+    let audience = "did:plc:targetpds11111111111111";
+    let now = 1_800_000_000_i64;
+
+    let host_kp = SigningKeyPair::generate_p256().unwrap();
+    let proof_p256 = SigningKeyPair::generate_p256().unwrap();
+    let proof_kid = proof_p256.did_key().unwrap();
+    let other_p256 = SigningKeyPair::generate_p256().unwrap();
+    let other_kid = other_p256.did_key().unwrap();
+    let k256_kp = SigningKeyPair::generate_k256().unwrap();
+    let k256_kid = k256_kp.did_key().unwrap();
+
+    let mut resolver = StaticDidResolver::new();
+    resolver.insert_keypair(&host, &host_kp, None);
+
+    let cred = mint_credential_token(
+        &host_kp,
+        &host,
+        &space,
+        &proof_kid,
+        now,
+        now + 600,
+        Some("jti-sp-new-01"),
+        None,
+    )
+    .unwrap();
+
+    let sign_raw = |auth_hdr: &str, aud_hdr: &str, label: &str, params: &str| -> (String, String) {
+        let base = format!(
+            "\"authorization\": {}\n\"atproto-space-audience\": {}\n\"@signature-params\": {params}",
+            auth_hdr.trim(),
+            aud_hdr.trim()
+        );
+        let raw_sig = proof_p256.sign(base.as_bytes()).unwrap();
+        let sig_input = format!("{label}={params}");
+        let sig = format!("{label}=:{}:", BASE64_STANDARD.encode(&raw_sig));
+        (sig_input, sig)
+    };
+
+    let auth_canonical = format!("Atproto-Space-Credential {cred}");
+
+    // 1. Bluesky TS-style `sig=("authorization" "atproto-space-audience");tag="atproto-space-credential"`
+    let ts_params = r#"("authorization" "atproto-space-audience");tag="atproto-space-credential""#;
+    let (ts_sig_input, ts_sig) = sign_raw(&auth_canonical, audience, "sig", ts_params);
+    let verified_ts = block_on(verify_credential_headers(
+        &auth_canonical,
+        audience,
+        &ts_sig_input,
+        &ts_sig,
+        audience,
+        now + 10,
+        300,
+        60,
+        512,
+        &resolver,
+    ))
+    .unwrap();
+    assert_eq!(verified_ts.claims.jti, "jti-sp-new-01");
+    assert_eq!(verified_ts.nonce, None);
+    assert_eq!(verified_ts.created, None);
+
+    // 2. Intermediary relabeling + co-existing unrelated RFC 9421 signature member succeeds.
+    let (relabeled_in, relabeled_sig) = sign_raw(&auth_canonical, audience, "proxy_s1", ts_params);
+    let multi_sig_input = format!(r#"edge=("date");tag="cdn-edge", {relabeled_in}"#);
+    let multi_sig = format!("edge=:AAAA:, {relabeled_sig}");
+    assert!(
+        block_on(verify_credential_headers(
+            &auth_canonical,
+            audience,
+            &multi_sig_input,
+            &multi_sig,
+            audience,
+            now + 10,
+            300,
+            60,
+            512,
+            &resolver,
+        ))
+        .is_ok()
+    );
+
+    // Duplicate members with tag="atproto-space-credential" MUST be rejected.
+    let dup_tag_input = format!("{ts_sig_input}, {relabeled_in}");
+    let dup_tag_sig = format!("{ts_sig}, {relabeled_sig}");
+    assert!(matches!(
+        verify_http_signature_against_key(
+            &auth_canonical,
+            audience,
+            &dup_tag_input,
+            &dup_tag_sig,
+            audience,
+            &proof_kid,
+            now + 10,
+            300,
+            60,
+            512,
+        ),
+        Err(SpaceError::InvalidSignatureHeader(_))
+    ));
+
+    // 3. Optional alg="ecdsa-p256-sha256", keyid="<cnf.kid>", and unknown RFC 9421 parameters.
+    let full_params = format!(
+        r#"("authorization" "atproto-space-audience");alg="ecdsa-p256-sha256";keyid="{proof_kid}";tag="atproto-space-credential";custom="opaque";ver=2"#
+    );
+    let (full_in, full_sig) = sign_raw(&auth_canonical, audience, "sig", &full_params);
+    assert!(
+        verify_http_signature_against_key(
+            &auth_canonical,
+            audience,
+            &full_in,
+            &full_sig,
+            audience,
+            &proof_kid,
+            now + 10,
+            300,
+            60,
+            512,
+        )
+        .is_ok()
+    );
+
+    // Wrong `alg` rejected.
+    let bad_alg_params = r#"("authorization" "atproto-space-audience");alg="ecdsa-p384-sha384";tag="atproto-space-credential""#;
+    let (bad_alg_in, bad_alg_sig) = sign_raw(&auth_canonical, audience, "sig", bad_alg_params);
+    assert!(matches!(
+        verify_http_signature_against_key(
+            &auth_canonical,
+            audience,
+            &bad_alg_in,
+            &bad_alg_sig,
+            audience,
+            &proof_kid,
+            now + 10,
+            300,
+            60,
+            512,
+        ),
+        Err(SpaceError::InvalidSignatureHeader(_))
+    ));
+
+    // Mismatched `keyid` rejected with KeyMismatch.
+    let bad_kid_params = format!(
+        r#"("authorization" "atproto-space-audience");keyid="{other_kid}";tag="atproto-space-credential""#
+    );
+    let (bad_kid_in, bad_kid_sig) = sign_raw(&auth_canonical, audience, "sig", &bad_kid_params);
+    assert!(matches!(
+        verify_http_signature_against_key(
+            &auth_canonical,
+            audience,
+            &bad_kid_in,
+            &bad_kid_sig,
+            audience,
+            &proof_kid,
+            now + 10,
+            300,
+            60,
+            512,
+        ),
+        Err(SpaceError::KeyMismatch)
+    ));
+
+    // 4. Case-insensitive `Atproto-Space-Credential` scheme preserving raw Authorization bytes.
+    let auth_lower = format!("atproto-space-credential {cred}");
+    let (lower_in, lower_sig) = sign_raw(&auth_lower, audience, "sig", ts_params);
+    assert!(
+        block_on(verify_credential_headers(
+            &auth_lower,
+            audience,
+            &lower_in,
+            &lower_sig,
+            audience,
+            now + 10,
+            300,
+            60,
+            512,
+            &resolver,
+        ))
+        .is_ok()
+    );
+    // Signing canonical case but sending lowercase header MUST fail signature verification
+    // (raw header bytes are signed without case normalization).
+    assert!(matches!(
+        verify_http_signature_against_key(
+            &auth_lower,
+            audience,
+            &ts_sig_input,
+            &ts_sig,
+            audience,
+            &proof_kid,
+            now + 10,
+            300,
+            60,
+            512,
+        ),
+        Err(SpaceError::InvalidSignature)
+    ));
+
+    // 5. K-256 `did:key` MUST be rejected for `cnf.kid` everywhere (mint, inspect, verify, HTTP sig).
+    assert!(matches!(
+        mint_credential_token(
+            &host_kp,
+            &host,
+            &space,
+            &k256_kid,
+            now,
+            now + 600,
+            Some("jti-k256"),
+            None,
+        ),
+        Err(SpaceError::InvalidKeyMaterial(_))
+    ));
+    assert!(matches!(
+        mint_delegation_token_with_cnf(
+            &host_kp,
+            &user,
+            &host,
+            &space,
+            Some(&k256_kid),
+            now,
+            now + 60,
+            Some("del-k256"),
+            None,
+        ),
+        Err(SpaceError::InvalidKeyMaterial(_))
+    ));
+    assert!(matches!(
+        sign_credential_request(&cred, &k256_kp, audience, now, None),
+        Err(SpaceError::InvalidKeyMaterial(_))
+    ));
+    assert!(matches!(
+        verify_http_signature_against_key(
+            &auth_canonical,
+            audience,
+            &ts_sig_input,
+            &ts_sig,
+            audience,
+            &k256_kid,
+            now + 10,
+            300,
+            60,
+            512,
+        ),
+        Err(SpaceError::InvalidKeyMaterial(_))
+    ));
+
+    // Hand-crafted credential JWT containing a K-256 cnf.kid must be rejected on inspect and verify.
+    let hdr_b64 = petrel_crypto::JWTBase64URL::encode(
+        br##"{"alg":"ES256","typ":"atproto-space-credential+jwt","kid":"#atproto"}"##,
+    );
+    let claims_json = serde_json::json!({
+        "iss": host.as_str(),
+        "sub": space.as_str(),
+        "iat": now,
+        "exp": now + 600,
+        "jti": "jti-k256-raw",
+        "cnf": { "kid": k256_kid }
+    });
+    let payload_b64 =
+        petrel_crypto::JWTBase64URL::encode(&serde_json::to_vec(&claims_json).unwrap());
+    let signing_input = format!("{hdr_b64}.{payload_b64}");
+    let sig = host_kp.sign(signing_input.as_bytes()).unwrap();
+    let k256_cred = format!(
+        "{signing_input}.{}",
+        petrel_crypto::JWTBase64URL::encode(&sig)
+    );
+    assert!(matches!(
+        inspect_credential_token_unverified(&k256_cred),
+        Err(SpaceError::InvalidKeyMaterial(_))
+    ));
+    assert!(matches!(
+        block_on(verify_credential_token(&k256_cred, now + 5, &resolver)),
+        Err(SpaceError::InvalidKeyMaterial(_))
+    ));
+}

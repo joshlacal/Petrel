@@ -32,9 +32,9 @@ pub use host::{
 };
 pub use http_signature::{
     MAX_HTTP_SIGNATURE_AGE_SECS, MAX_HTTP_SIGNATURE_SKEW_SECS, MAX_NONCE_BYTES,
-    SPACE_AUDIENCE_HEADER, SPACE_AUTH_SCHEME, SPACE_SIGNATURE_LABEL, SPACE_SIGNATURE_TAG,
-    SpaceRequestHeaders, VerifiedHttpSignature, VerifiedSpaceHeaders, derive_audience,
-    did_web_from_url, sign_credential_request, sign_credential_request_minimal,
+    SPACE_AUDIENCE_HEADER, SPACE_AUTH_SCHEME, SPACE_SIGNATURE_ALG, SPACE_SIGNATURE_LABEL,
+    SPACE_SIGNATURE_TAG, SpaceRequestHeaders, VerifiedHttpSignature, VerifiedSpaceHeaders,
+    derive_audience, did_web_from_url, sign_credential_request, sign_credential_request_minimal,
     sign_credential_request_with_params, verify_credential_headers, verify_credential_request,
     verify_credential_request_with_window, verify_http_signature_against_key,
 };

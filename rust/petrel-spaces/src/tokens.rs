@@ -3,7 +3,8 @@
 use petrel_core::{Did, SpaceRef};
 use petrel_crypto::{
     ATProtoCrypto, ATProtoJWTVerificationKey, ATProtoSignatureVerificationOptions, Hex,
-    JWTBase64URL, K256Keypair, P256Keypair, PublicKey, StrictJSON,
+    JWTBase64URL, K256Keypair, P256DIDKey, P256Keypair, PublicKey, StrictJSON,
+    curve::ATProtoKeyCurve,
     rt::{BoxFuture, MaybeSend, MaybeSync},
 };
 use serde::{Deserialize, Serialize};
@@ -777,8 +778,17 @@ fn validate_time_bounds(iat: i64, exp: i64, now_secs: i64, max_lifetime_secs: i6
 }
 
 fn validate_did_key(did_key: &str) -> Result<PublicKey> {
-    PublicKey::from_did_key(did_key)
-        .map_err(|e| SpaceError::InvalidKeyMaterial(format!("invalid cnf.kid {did_key}: {e}")))
+    let _ = P256DIDKey::parse(did_key).map_err(|e| {
+        SpaceError::InvalidKeyMaterial(format!("cnf.kid must be a P-256 did:key ({did_key}): {e}"))
+    })?;
+    let key = PublicKey::from_did_key(did_key)
+        .map_err(|e| SpaceError::InvalidKeyMaterial(format!("invalid cnf.kid {did_key}: {e}")))?;
+    if key.curve() != ATProtoKeyCurve::P256 {
+        return Err(SpaceError::InvalidKeyMaterial(format!(
+            "cnf.kid must be a P-256 did:key ({did_key})"
+        )));
+    }
+    Ok(key)
 }
 
 fn parse_did_or_did_url(raw: &str) -> Result<Did> {
