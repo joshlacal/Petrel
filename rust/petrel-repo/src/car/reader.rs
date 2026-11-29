@@ -1118,6 +1118,20 @@ fn traverse_mst_node(
             }));
         }
         state.visited_record_count = state.visited_record_count.saturating_add(1);
+        // Retained keys count against the same budget as record bytes: each key
+        // is kept in `record_cids` and (as collection + rkey) in `collections`,
+        // so many near-maximum keys over a tiny shared record must not retain
+        // far more memory than the import cap allows.
+        state.materialized_record_bytes = state
+            .materialized_record_bytes
+            .saturating_add(entry.key.len().saturating_mul(2));
+        if state.materialized_record_bytes > state.max_materialized_record_bytes {
+            return Err(CARReaderError::Limit(LimitError::Exceeded {
+                kind: LimitKind::ImportCarBytes,
+                observed: state.materialized_record_bytes,
+                limit: state.max_materialized_record_bytes,
+            }));
+        }
         if let Some(record_bytes) = blocks.get(&entry.value) {
             state.materialized_record_bytes = state
                 .materialized_record_bytes
