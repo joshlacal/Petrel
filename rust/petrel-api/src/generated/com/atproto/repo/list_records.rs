@@ -166,6 +166,7 @@ pub struct Record {
 
 impl Record {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.repo.listRecords#record";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "value"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, value: petrel_core::Value) -> Self {
         Self {
@@ -175,6 +176,26 @@ impl Record {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("value", &self.value)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Record {
@@ -183,7 +204,7 @@ impl petrel_core::ToValue for Record {
         writer.field("uri", &self.uri)?;
         writer.field("cid", &self.cid)?;
         writer.field("value", &self.value)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -196,7 +217,7 @@ impl Record {
             uri: reader.required("uri")?,
             cid: reader.required("cid")?,
             value: reader.required("value")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

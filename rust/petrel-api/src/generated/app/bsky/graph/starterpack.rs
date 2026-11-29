@@ -20,6 +20,7 @@ pub struct Starterpack {
 
 impl Starterpack {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.starterpack";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["name", "description", "descriptionFacets", "list", "feeds", "createdAt"];
 
     pub fn new(name: String, list: petrel_core::AtUri, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -31,6 +32,50 @@ impl Starterpack {
             created_at,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `description` and removes any degraded raw `"description"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description(&mut self) {
+        self.description = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "description");
+    }
+
+    /// Clears `description_facets` and removes any degraded raw `"descriptionFacets"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description_facets(&mut self) {
+        self.description_facets = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "descriptionFacets");
+    }
+
+    /// Clears `feeds` and removes any degraded raw `"feeds"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_feeds(&mut self) {
+        self.feeds = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "feeds");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("app.bsky.graph.starterpack");
+        writer.field("name", &self.name)?;
+        writer.optional("description", &self.description)?;
+        writer.optional("descriptionFacets", &self.description_facets)?;
+        writer.field("list", &self.list)?;
+        writer.optional("feeds", &self.feeds)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -64,7 +109,7 @@ impl Starterpack {
             list: reader.required("list")?,
             feeds: reader.optional("feeds")?,
             created_at: reader.required("createdAt")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -115,6 +160,7 @@ pub struct FeedItem {
 
 impl FeedItem {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.starterpack#feedItem";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri"];
 
     pub fn new(uri: petrel_core::AtUri) -> Self {
         Self {
@@ -122,13 +168,31 @@ impl FeedItem {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for FeedItem {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("uri", &self.uri)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -139,7 +203,7 @@ impl FeedItem {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             uri: reader.required("uri")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

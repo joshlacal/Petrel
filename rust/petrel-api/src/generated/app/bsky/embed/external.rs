@@ -13,6 +13,7 @@ pub struct External {
 
 impl External {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["external"];
 
     pub fn new(external: ExternalDef) -> Self {
         Self {
@@ -20,13 +21,31 @@ impl External {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("external", &self.external)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for External {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("external", &self.external)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -37,7 +56,7 @@ impl External {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             external: reader.required("external")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -93,6 +112,7 @@ pub struct ExternalDef {
 
 impl ExternalDef {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#external";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "title", "description", "thumb", "associatedRefs"];
 
     pub fn new(uri: petrel_core::Uri, title: String, description: String) -> Self {
         Self {
@@ -104,6 +124,42 @@ impl ExternalDef {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `thumb` and removes any degraded raw `"thumb"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_thumb(&mut self) {
+        self.thumb = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "thumb");
+    }
+
+    /// Clears `associated_refs` and removes any degraded raw `"associatedRefs"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_refs(&mut self) {
+        self.associated_refs = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedRefs");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("title", &self.title)?;
+        writer.field("description", &self.description)?;
+        writer.optional("thumb", &self.thumb)?;
+        writer.optional("associatedRefs", &self.associated_refs)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ExternalDef {
@@ -114,7 +170,7 @@ impl petrel_core::ToValue for ExternalDef {
         writer.field("description", &self.description)?;
         writer.optional("thumb", &self.thumb)?;
         writer.optional("associatedRefs", &self.associated_refs)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -129,7 +185,7 @@ impl ExternalDef {
             description: reader.required("description")?,
             thumb: reader.optional("thumb")?,
             associated_refs: reader.optional("associatedRefs")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -180,6 +236,7 @@ pub struct View {
 
 impl View {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#view";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["external"];
 
     pub fn new(external: ViewExternal) -> Self {
         Self {
@@ -187,13 +244,31 @@ impl View {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("external", &self.external)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for View {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("external", &self.external)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -204,7 +279,7 @@ impl View {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             external: reader.required("external")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -270,6 +345,7 @@ pub struct ViewExternal {
 
 impl ViewExternal {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewExternal";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "title", "description", "thumb", "createdAt", "updatedAt", "readingTime", "labels", "source", "associatedRefs", "associatedProfiles"];
 
     pub fn new(uri: petrel_core::Uri, title: String, description: String) -> Self {
         Self {
@@ -287,6 +363,90 @@ impl ViewExternal {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `thumb` and removes any degraded raw `"thumb"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_thumb(&mut self) {
+        self.thumb = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "thumb");
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `reading_time` and removes any degraded raw `"readingTime"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reading_time(&mut self) {
+        self.reading_time = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "readingTime");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `source` and removes any degraded raw `"source"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_source(&mut self) {
+        self.source = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "source");
+    }
+
+    /// Clears `associated_refs` and removes any degraded raw `"associatedRefs"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_refs(&mut self) {
+        self.associated_refs = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedRefs");
+    }
+
+    /// Clears `associated_profiles` and removes any degraded raw `"associatedProfiles"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_profiles(&mut self) {
+        self.associated_profiles = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedProfiles");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("title", &self.title)?;
+        writer.field("description", &self.description)?;
+        writer.optional("thumb", &self.thumb)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.optional("readingTime", &self.reading_time)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("source", &self.source)?;
+        writer.optional("associatedRefs", &self.associated_refs)?;
+        writer.optional("associatedProfiles", &self.associated_profiles)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewExternal {
@@ -303,7 +463,7 @@ impl petrel_core::ToValue for ViewExternal {
         writer.optional("source", &self.source)?;
         writer.optional("associatedRefs", &self.associated_refs)?;
         writer.optional("associatedProfiles", &self.associated_profiles)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -324,7 +484,7 @@ impl ViewExternal {
             source: reader.optional("source")?,
             associated_refs: reader.optional("associatedRefs")?,
             associated_profiles: reader.optional("associatedProfiles")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -382,6 +542,7 @@ pub struct ViewExternalSource {
 
 impl ViewExternalSource {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewExternalSource";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "icon", "title", "description", "theme"];
 
     pub fn new(uri: petrel_core::Uri, title: String) -> Self {
         Self {
@@ -393,6 +554,49 @@ impl ViewExternalSource {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `icon` and removes any degraded raw `"icon"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_icon(&mut self) {
+        self.icon = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "icon");
+    }
+
+    /// Clears `description` and removes any degraded raw `"description"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description(&mut self) {
+        self.description = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "description");
+    }
+
+    /// Clears `theme` and removes any degraded raw `"theme"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_theme(&mut self) {
+        self.theme = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "theme");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.optional("icon", &self.icon)?;
+        writer.field("title", &self.title)?;
+        writer.optional("description", &self.description)?;
+        writer.optional("theme", &self.theme)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewExternalSource {
@@ -403,7 +607,7 @@ impl petrel_core::ToValue for ViewExternalSource {
         writer.field("title", &self.title)?;
         writer.optional("description", &self.description)?;
         writer.optional("theme", &self.theme)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -418,7 +622,7 @@ impl ViewExternalSource {
             title: reader.required("title")?,
             description: reader.optional("description")?,
             theme: reader.optional("theme")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -473,6 +677,7 @@ pub struct ViewExternalSourceTheme {
 
 impl ViewExternalSourceTheme {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewExternalSourceTheme";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["backgroundRGB", "foregroundRGB", "accentRGB", "accentForegroundRGB"];
 
     pub fn new() -> Self {
         Self {
@@ -482,6 +687,55 @@ impl ViewExternalSourceTheme {
             accent_foreground_rgb: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `background_rgb` and removes any degraded raw `"backgroundRGB"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_background_rgb(&mut self) {
+        self.background_rgb = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "backgroundRGB");
+    }
+
+    /// Clears `foreground_rgb` and removes any degraded raw `"foregroundRGB"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_foreground_rgb(&mut self) {
+        self.foreground_rgb = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "foregroundRGB");
+    }
+
+    /// Clears `accent_rgb` and removes any degraded raw `"accentRGB"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_accent_rgb(&mut self) {
+        self.accent_rgb = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "accentRGB");
+    }
+
+    /// Clears `accent_foreground_rgb` and removes any degraded raw `"accentForegroundRGB"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_accent_foreground_rgb(&mut self) {
+        self.accent_foreground_rgb = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "accentForegroundRGB");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("backgroundRGB", &self.background_rgb)?;
+        writer.optional("foregroundRGB", &self.foreground_rgb)?;
+        writer.optional("accentRGB", &self.accent_rgb)?;
+        writer.optional("accentForegroundRGB", &self.accent_foreground_rgb)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -498,7 +752,7 @@ impl petrel_core::ToValue for ViewExternalSourceTheme {
         writer.optional("foregroundRGB", &self.foreground_rgb)?;
         writer.optional("accentRGB", &self.accent_rgb)?;
         writer.optional("accentForegroundRGB", &self.accent_foreground_rgb)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -512,7 +766,7 @@ impl ViewExternalSourceTheme {
             foreground_rgb: reader.optional("foregroundRGB")?,
             accent_rgb: reader.optional("accentRGB")?,
             accent_foreground_rgb: reader.optional("accentForegroundRGB")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -566,6 +820,7 @@ pub struct ColorRGB {
 
 impl ColorRGB {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#colorRGB";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["r", "g", "b"];
 
     pub fn new(r: i64, g: i64, b: i64) -> Self {
         Self {
@@ -575,6 +830,26 @@ impl ColorRGB {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("r", &self.r)?;
+        writer.field("g", &self.g)?;
+        writer.field("b", &self.b)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ColorRGB {
@@ -583,7 +858,7 @@ impl petrel_core::ToValue for ColorRGB {
         writer.field("r", &self.r)?;
         writer.field("g", &self.g)?;
         writer.field("b", &self.b)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -596,7 +871,7 @@ impl ColorRGB {
             r: reader.required("r")?,
             g: reader.required("g")?,
             b: reader.required("b")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -660,6 +935,7 @@ pub struct ViewArticle {
 
 impl ViewArticle {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewArticle";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "image", "publisher", "readingTime", "likeCount", "likers"];
 
     pub fn new(uri: petrel_core::Uri, title: String, description: String) -> Self {
         Self {
@@ -679,6 +955,106 @@ impl ViewArticle {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `associated_refs` and removes any degraded raw `"associatedRefs"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_refs(&mut self) {
+        self.associated_refs = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedRefs");
+    }
+
+    /// Clears `associated_profiles` and removes any degraded raw `"associatedProfiles"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_profiles(&mut self) {
+        self.associated_profiles = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedProfiles");
+    }
+
+    /// Clears `image` and removes any degraded raw `"image"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_image(&mut self) {
+        self.image = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "image");
+    }
+
+    /// Clears `publisher` and removes any degraded raw `"publisher"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_publisher(&mut self) {
+        self.publisher = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "publisher");
+    }
+
+    /// Clears `reading_time` and removes any degraded raw `"readingTime"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reading_time(&mut self) {
+        self.reading_time = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "readingTime");
+    }
+
+    /// Clears `like_count` and removes any degraded raw `"likeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_like_count(&mut self) {
+        self.like_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "likeCount");
+    }
+
+    /// Clears `likers` and removes any degraded raw `"likers"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_likers(&mut self) {
+        self.likers = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "likers");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("title", &self.title)?;
+        writer.field("description", &self.description)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("associatedRefs", &self.associated_refs)?;
+        writer.optional("associatedProfiles", &self.associated_profiles)?;
+        writer.optional("image", &self.image)?;
+        writer.optional("publisher", &self.publisher)?;
+        writer.optional("readingTime", &self.reading_time)?;
+        writer.optional("likeCount", &self.like_count)?;
+        writer.optional("likers", &self.likers)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewArticle {
@@ -697,7 +1073,7 @@ impl petrel_core::ToValue for ViewArticle {
         writer.optional("readingTime", &self.reading_time)?;
         writer.optional("likeCount", &self.like_count)?;
         writer.optional("likers", &self.likers)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -720,7 +1096,7 @@ impl ViewArticle {
             reading_time: reader.optional("readingTime")?,
             like_count: reader.optional("likeCount")?,
             likers: reader.optional("likers")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -784,6 +1160,7 @@ pub struct ViewArticlePublication {
 
 impl ViewArticlePublication {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewArticlePublication";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "logo", "image", "theme", "subscriptionCount", "subscribers"];
 
     pub fn new(uri: petrel_core::Uri, title: String, description: String) -> Self {
         Self {
@@ -803,6 +1180,106 @@ impl ViewArticlePublication {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `associated_refs` and removes any degraded raw `"associatedRefs"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_refs(&mut self) {
+        self.associated_refs = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedRefs");
+    }
+
+    /// Clears `associated_profiles` and removes any degraded raw `"associatedProfiles"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_profiles(&mut self) {
+        self.associated_profiles = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedProfiles");
+    }
+
+    /// Clears `logo` and removes any degraded raw `"logo"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_logo(&mut self) {
+        self.logo = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "logo");
+    }
+
+    /// Clears `image` and removes any degraded raw `"image"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_image(&mut self) {
+        self.image = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "image");
+    }
+
+    /// Clears `theme` and removes any degraded raw `"theme"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_theme(&mut self) {
+        self.theme = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "theme");
+    }
+
+    /// Clears `subscription_count` and removes any degraded raw `"subscriptionCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subscription_count(&mut self) {
+        self.subscription_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subscriptionCount");
+    }
+
+    /// Clears `subscribers` and removes any degraded raw `"subscribers"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subscribers(&mut self) {
+        self.subscribers = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subscribers");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("title", &self.title)?;
+        writer.field("description", &self.description)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("associatedRefs", &self.associated_refs)?;
+        writer.optional("associatedProfiles", &self.associated_profiles)?;
+        writer.optional("logo", &self.logo)?;
+        writer.optional("image", &self.image)?;
+        writer.optional("theme", &self.theme)?;
+        writer.optional("subscriptionCount", &self.subscription_count)?;
+        writer.optional("subscribers", &self.subscribers)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewArticlePublication {
@@ -821,7 +1298,7 @@ impl petrel_core::ToValue for ViewArticlePublication {
         writer.optional("theme", &self.theme)?;
         writer.optional("subscriptionCount", &self.subscription_count)?;
         writer.optional("subscribers", &self.subscribers)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -844,7 +1321,7 @@ impl ViewArticlePublication {
             theme: reader.optional("theme")?,
             subscription_count: reader.optional("subscriptionCount")?,
             subscribers: reader.optional("subscribers")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -902,6 +1379,7 @@ pub struct ViewArticlePublicationTheme {
 
 impl ViewArticlePublicationTheme {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewArticlePublicationTheme";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["background", "foreground", "accent", "accentForeground"];
 
     pub fn new() -> Self {
         Self {
@@ -911,6 +1389,55 @@ impl ViewArticlePublicationTheme {
             accent_foreground: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `background` and removes any degraded raw `"background"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_background(&mut self) {
+        self.background = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "background");
+    }
+
+    /// Clears `foreground` and removes any degraded raw `"foreground"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_foreground(&mut self) {
+        self.foreground = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "foreground");
+    }
+
+    /// Clears `accent` and removes any degraded raw `"accent"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_accent(&mut self) {
+        self.accent = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "accent");
+    }
+
+    /// Clears `accent_foreground` and removes any degraded raw `"accentForeground"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_accent_foreground(&mut self) {
+        self.accent_foreground = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "accentForeground");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("background", &self.background)?;
+        writer.optional("foreground", &self.foreground)?;
+        writer.optional("accent", &self.accent)?;
+        writer.optional("accentForeground", &self.accent_foreground)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -927,7 +1454,7 @@ impl petrel_core::ToValue for ViewArticlePublicationTheme {
         writer.optional("foreground", &self.foreground)?;
         writer.optional("accent", &self.accent)?;
         writer.optional("accentForeground", &self.accent_foreground)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -941,7 +1468,7 @@ impl ViewArticlePublicationTheme {
             foreground: reader.optional("foreground")?,
             accent: reader.optional("accent")?,
             accent_foreground: reader.optional("accentForeground")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1004,6 +1531,7 @@ pub struct ViewGallery {
 
 impl ViewGallery {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewGallery";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "items", "likeCount", "likers"];
 
     pub fn new(uri: petrel_core::Uri, title: String, description: String, items: Vec<ViewGalleryItems>) -> Self {
         Self {
@@ -1021,6 +1549,83 @@ impl ViewGallery {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `associated_refs` and removes any degraded raw `"associatedRefs"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_refs(&mut self) {
+        self.associated_refs = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedRefs");
+    }
+
+    /// Clears `associated_profiles` and removes any degraded raw `"associatedProfiles"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_profiles(&mut self) {
+        self.associated_profiles = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedProfiles");
+    }
+
+    /// Clears `like_count` and removes any degraded raw `"likeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_like_count(&mut self) {
+        self.like_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "likeCount");
+    }
+
+    /// Clears `likers` and removes any degraded raw `"likers"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_likers(&mut self) {
+        self.likers = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "likers");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("title", &self.title)?;
+        writer.field("description", &self.description)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("associatedRefs", &self.associated_refs)?;
+        writer.optional("associatedProfiles", &self.associated_profiles)?;
+        writer.field("items", &self.items)?;
+        writer.optional("likeCount", &self.like_count)?;
+        writer.optional("likers", &self.likers)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewGallery {
@@ -1037,7 +1642,7 @@ impl petrel_core::ToValue for ViewGallery {
         writer.field("items", &self.items)?;
         writer.optional("likeCount", &self.like_count)?;
         writer.optional("likers", &self.likers)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1058,7 +1663,7 @@ impl ViewGallery {
             items: reader.required("items")?,
             like_count: reader.optional("likeCount")?,
             likers: reader.optional("likers")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1115,6 +1720,7 @@ pub struct ViewGalleryImage {
 
 impl ViewGalleryImage {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewGalleryImage";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["thumbnail", "fullsize", "alt", "aspectRatio"];
 
     pub fn new(thumbnail: petrel_core::Uri, fullsize: petrel_core::Uri) -> Self {
         Self {
@@ -1125,6 +1731,41 @@ impl ViewGalleryImage {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `alt` and removes any degraded raw `"alt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_alt(&mut self) {
+        self.alt = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "alt");
+    }
+
+    /// Clears `aspect_ratio` and removes any degraded raw `"aspectRatio"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_aspect_ratio(&mut self) {
+        self.aspect_ratio = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "aspectRatio");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("thumbnail", &self.thumbnail)?;
+        writer.field("fullsize", &self.fullsize)?;
+        writer.optional("alt", &self.alt)?;
+        writer.optional("aspectRatio", &self.aspect_ratio)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewGalleryImage {
@@ -1134,7 +1775,7 @@ impl petrel_core::ToValue for ViewGalleryImage {
         writer.field("fullsize", &self.fullsize)?;
         writer.optional("alt", &self.alt)?;
         writer.optional("aspectRatio", &self.aspect_ratio)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1148,7 +1789,7 @@ impl ViewGalleryImage {
             fullsize: reader.required("fullsize")?,
             alt: reader.optional("alt")?,
             aspect_ratio: reader.optional("aspectRatio")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1211,6 +1852,7 @@ pub struct ViewLivestream {
 
 impl ViewLivestream {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewLivestream";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "image", "active", "startedAt", "endedAt"];
 
     pub fn new(uri: petrel_core::Uri, title: String, description: String, active: bool) -> Self {
         Self {
@@ -1229,6 +1871,91 @@ impl ViewLivestream {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `associated_refs` and removes any degraded raw `"associatedRefs"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_refs(&mut self) {
+        self.associated_refs = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedRefs");
+    }
+
+    /// Clears `associated_profiles` and removes any degraded raw `"associatedProfiles"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated_profiles(&mut self) {
+        self.associated_profiles = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedProfiles");
+    }
+
+    /// Clears `image` and removes any degraded raw `"image"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_image(&mut self) {
+        self.image = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "image");
+    }
+
+    /// Clears `started_at` and removes any degraded raw `"startedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_started_at(&mut self) {
+        self.started_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "startedAt");
+    }
+
+    /// Clears `ended_at` and removes any degraded raw `"endedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_ended_at(&mut self) {
+        self.ended_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "endedAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("title", &self.title)?;
+        writer.field("description", &self.description)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("associatedRefs", &self.associated_refs)?;
+        writer.optional("associatedProfiles", &self.associated_profiles)?;
+        writer.optional("image", &self.image)?;
+        writer.field("active", &self.active)?;
+        writer.optional("startedAt", &self.started_at)?;
+        writer.optional("endedAt", &self.ended_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewLivestream {
@@ -1246,7 +1973,7 @@ impl petrel_core::ToValue for ViewLivestream {
         writer.field("active", &self.active)?;
         writer.optional("startedAt", &self.started_at)?;
         writer.optional("endedAt", &self.ended_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1268,7 +1995,7 @@ impl ViewLivestream {
             active: reader.required("active")?,
             started_at: reader.optional("startedAt")?,
             ended_at: reader.optional("endedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -155,6 +155,7 @@ pub struct StarterPackWithMembership {
 
 impl StarterPackWithMembership {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["starterPack", "listItem"];
 
     pub fn new(starter_pack: crate::generated::app::bsky::graph::defs::StarterPackView) -> Self {
         Self {
@@ -163,6 +164,32 @@ impl StarterPackWithMembership {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `list_item` and removes any degraded raw `"listItem"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_list_item(&mut self) {
+        self.list_item = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "listItem");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("starterPack", &self.starter_pack)?;
+        writer.optional("listItem", &self.list_item)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for StarterPackWithMembership {
@@ -170,7 +197,7 @@ impl petrel_core::ToValue for StarterPackWithMembership {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("starterPack", &self.starter_pack)?;
         writer.optional("listItem", &self.list_item)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -182,7 +209,7 @@ impl StarterPackWithMembership {
         Ok(Self {
             starter_pack: reader.required("starterPack")?,
             list_item: reader.optional("listItem")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

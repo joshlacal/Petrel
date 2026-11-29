@@ -133,6 +133,7 @@ pub struct EventConvoFirstMessage {
 
 impl EventConvoFirstMessage {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["convoId", "createdAt", "messageId", "recipients", "rev", "user"];
 
     pub fn new(convo_id: String, created_at: petrel_core::Datetime, recipients: Vec<petrel_core::Did>, rev: String, user: petrel_core::Did) -> Self {
         Self {
@@ -145,6 +146,36 @@ impl EventConvoFirstMessage {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `message_id` and removes any degraded raw `"messageId"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_message_id(&mut self) {
+        self.message_id = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "messageId");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("messageId", &self.message_id)?;
+        writer.field("recipients", &self.recipients)?;
+        writer.field("rev", &self.rev)?;
+        writer.field("user", &self.user)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventConvoFirstMessage {
@@ -156,7 +187,7 @@ impl petrel_core::ToValue for EventConvoFirstMessage {
         writer.field("recipients", &self.recipients)?;
         writer.field("rev", &self.rev)?;
         writer.field("user", &self.user)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -172,7 +203,7 @@ impl EventConvoFirstMessage {
             recipients: reader.required("recipients")?,
             rev: reader.required("rev")?,
             user: reader.required("user")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -238,6 +269,7 @@ pub struct EventGroupChatCreated {
 
 impl EventGroupChatCreated {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "initialMemberDids", "ownerDid", "rev"];
 
     pub fn new(actor_did: petrel_core::Did, convo_created_at: petrel_core::Datetime, convo_id: String, created_at: petrel_core::Datetime, group_member_count: i64, group_name: String, initial_member_dids: Vec<petrel_core::Did>, owner_did: petrel_core::Did, rev: String) -> Self {
         Self {
@@ -253,6 +285,32 @@ impl EventGroupChatCreated {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actorDid", &self.actor_did)?;
+        writer.field("convoCreatedAt", &self.convo_created_at)?;
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("groupMemberCount", &self.group_member_count)?;
+        writer.field("groupName", &self.group_name)?;
+        writer.field("initialMemberDids", &self.initial_member_dids)?;
+        writer.field("ownerDid", &self.owner_did)?;
+        writer.field("rev", &self.rev)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventGroupChatCreated {
@@ -267,7 +325,7 @@ impl petrel_core::ToValue for EventGroupChatCreated {
         writer.field("initialMemberDids", &self.initial_member_dids)?;
         writer.field("ownerDid", &self.owner_did)?;
         writer.field("rev", &self.rev)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -286,7 +344,7 @@ impl EventGroupChatCreated {
             initial_member_dids: reader.required("initialMemberDids")?,
             owner_did: reader.required("ownerDid")?,
             rev: reader.required("rev")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -355,6 +413,7 @@ pub struct EventGroupChatMemberAdded {
 
 impl EventGroupChatMemberAdded {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "ownerDid", "requestMembersCount", "rev", "subjectDid", "subjectFollowsOwner"];
 
     pub fn new(actor_did: petrel_core::Did, convo_created_at: petrel_core::Datetime, convo_id: String, created_at: petrel_core::Datetime, group_member_count: i64, group_name: String, owner_did: petrel_core::Did, request_members_count: i64, rev: String, subject_did: petrel_core::Did, subject_follows_owner: bool) -> Self {
         Self {
@@ -372,6 +431,34 @@ impl EventGroupChatMemberAdded {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actorDid", &self.actor_did)?;
+        writer.field("convoCreatedAt", &self.convo_created_at)?;
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("groupMemberCount", &self.group_member_count)?;
+        writer.field("groupName", &self.group_name)?;
+        writer.field("ownerDid", &self.owner_did)?;
+        writer.field("requestMembersCount", &self.request_members_count)?;
+        writer.field("rev", &self.rev)?;
+        writer.field("subjectDid", &self.subject_did)?;
+        writer.field("subjectFollowsOwner", &self.subject_follows_owner)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventGroupChatMemberAdded {
@@ -388,7 +475,7 @@ impl petrel_core::ToValue for EventGroupChatMemberAdded {
         writer.field("rev", &self.rev)?;
         writer.field("subjectDid", &self.subject_did)?;
         writer.field("subjectFollowsOwner", &self.subject_follows_owner)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -409,7 +496,7 @@ impl EventGroupChatMemberAdded {
             rev: reader.required("rev")?,
             subject_did: reader.required("subjectDid")?,
             subject_follows_owner: reader.required("subjectFollowsOwner")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -476,6 +563,7 @@ pub struct EventGroupChatMemberJoined {
 
 impl EventGroupChatMemberJoined {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "joinLinkCode", "ownerDid", "rev", "subjectFollowsOwner"];
 
     pub fn new(actor_did: petrel_core::Did, convo_created_at: petrel_core::Datetime, convo_id: String, created_at: petrel_core::Datetime, group_member_count: i64, group_name: String, join_link_code: String, owner_did: petrel_core::Did, rev: String, subject_follows_owner: bool) -> Self {
         Self {
@@ -492,6 +580,33 @@ impl EventGroupChatMemberJoined {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actorDid", &self.actor_did)?;
+        writer.field("convoCreatedAt", &self.convo_created_at)?;
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("groupMemberCount", &self.group_member_count)?;
+        writer.field("groupName", &self.group_name)?;
+        writer.field("joinLinkCode", &self.join_link_code)?;
+        writer.field("ownerDid", &self.owner_did)?;
+        writer.field("rev", &self.rev)?;
+        writer.field("subjectFollowsOwner", &self.subject_follows_owner)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventGroupChatMemberJoined {
@@ -507,7 +622,7 @@ impl petrel_core::ToValue for EventGroupChatMemberJoined {
         writer.field("ownerDid", &self.owner_did)?;
         writer.field("rev", &self.rev)?;
         writer.field("subjectFollowsOwner", &self.subject_follows_owner)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -527,7 +642,7 @@ impl EventGroupChatMemberJoined {
             owner_did: reader.required("ownerDid")?,
             rev: reader.required("rev")?,
             subject_follows_owner: reader.required("subjectFollowsOwner")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -594,6 +709,7 @@ pub struct EventGroupChatJoinRequest {
 
 impl EventGroupChatJoinRequest {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "joinLinkCode", "ownerDid", "rev", "subjectFollowsOwner"];
 
     pub fn new(actor_did: petrel_core::Did, convo_created_at: petrel_core::Datetime, convo_id: String, created_at: petrel_core::Datetime, group_member_count: i64, group_name: String, join_link_code: String, owner_did: petrel_core::Did, rev: String, subject_follows_owner: bool) -> Self {
         Self {
@@ -610,6 +726,33 @@ impl EventGroupChatJoinRequest {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actorDid", &self.actor_did)?;
+        writer.field("convoCreatedAt", &self.convo_created_at)?;
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("groupMemberCount", &self.group_member_count)?;
+        writer.field("groupName", &self.group_name)?;
+        writer.field("joinLinkCode", &self.join_link_code)?;
+        writer.field("ownerDid", &self.owner_did)?;
+        writer.field("rev", &self.rev)?;
+        writer.field("subjectFollowsOwner", &self.subject_follows_owner)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventGroupChatJoinRequest {
@@ -625,7 +768,7 @@ impl petrel_core::ToValue for EventGroupChatJoinRequest {
         writer.field("ownerDid", &self.owner_did)?;
         writer.field("rev", &self.rev)?;
         writer.field("subjectFollowsOwner", &self.subject_follows_owner)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -645,7 +788,7 @@ impl EventGroupChatJoinRequest {
             owner_did: reader.required("ownerDid")?,
             rev: reader.required("rev")?,
             subject_follows_owner: reader.required("subjectFollowsOwner")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -710,6 +853,7 @@ pub struct EventGroupChatJoinRequestApproved {
 
 impl EventGroupChatJoinRequestApproved {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "ownerDid", "rev", "subjectDid"];
 
     pub fn new(actor_did: petrel_core::Did, convo_created_at: petrel_core::Datetime, convo_id: String, created_at: petrel_core::Datetime, group_member_count: i64, group_name: String, owner_did: petrel_core::Did, rev: String, subject_did: petrel_core::Did) -> Self {
         Self {
@@ -725,6 +869,32 @@ impl EventGroupChatJoinRequestApproved {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actorDid", &self.actor_did)?;
+        writer.field("convoCreatedAt", &self.convo_created_at)?;
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("groupMemberCount", &self.group_member_count)?;
+        writer.field("groupName", &self.group_name)?;
+        writer.field("ownerDid", &self.owner_did)?;
+        writer.field("rev", &self.rev)?;
+        writer.field("subjectDid", &self.subject_did)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventGroupChatJoinRequestApproved {
@@ -739,7 +909,7 @@ impl petrel_core::ToValue for EventGroupChatJoinRequestApproved {
         writer.field("ownerDid", &self.owner_did)?;
         writer.field("rev", &self.rev)?;
         writer.field("subjectDid", &self.subject_did)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -758,7 +928,7 @@ impl EventGroupChatJoinRequestApproved {
             owner_did: reader.required("ownerDid")?,
             rev: reader.required("rev")?,
             subject_did: reader.required("subjectDid")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -823,6 +993,7 @@ pub struct EventGroupChatJoinRequestRejected {
 
 impl EventGroupChatJoinRequestRejected {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "ownerDid", "rev", "subjectDid"];
 
     pub fn new(actor_did: petrel_core::Did, convo_created_at: petrel_core::Datetime, convo_id: String, created_at: petrel_core::Datetime, group_member_count: i64, group_name: String, owner_did: petrel_core::Did, rev: String, subject_did: petrel_core::Did) -> Self {
         Self {
@@ -838,6 +1009,32 @@ impl EventGroupChatJoinRequestRejected {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actorDid", &self.actor_did)?;
+        writer.field("convoCreatedAt", &self.convo_created_at)?;
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("groupMemberCount", &self.group_member_count)?;
+        writer.field("groupName", &self.group_name)?;
+        writer.field("ownerDid", &self.owner_did)?;
+        writer.field("rev", &self.rev)?;
+        writer.field("subjectDid", &self.subject_did)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventGroupChatJoinRequestRejected {
@@ -852,7 +1049,7 @@ impl petrel_core::ToValue for EventGroupChatJoinRequestRejected {
         writer.field("ownerDid", &self.owner_did)?;
         writer.field("rev", &self.rev)?;
         writer.field("subjectDid", &self.subject_did)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -871,7 +1068,7 @@ impl EventGroupChatJoinRequestRejected {
             owner_did: reader.required("ownerDid")?,
             rev: reader.required("rev")?,
             subject_did: reader.required("subjectDid")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -937,6 +1134,7 @@ pub struct EventChatAccepted {
 
 impl EventChatAccepted {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventChatAccepted";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "method", "ownerDid", "rev"];
 
     pub fn new(actor_did: petrel_core::Did, convo_created_at: petrel_core::Datetime, convo_id: String, created_at: petrel_core::Datetime, method: String, rev: String) -> Self {
         Self {
@@ -952,6 +1150,53 @@ impl EventChatAccepted {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `group_member_count` and removes any degraded raw `"groupMemberCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_group_member_count(&mut self) {
+        self.group_member_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "groupMemberCount");
+    }
+
+    /// Clears `group_name` and removes any degraded raw `"groupName"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_group_name(&mut self) {
+        self.group_name = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "groupName");
+    }
+
+    /// Clears `owner_did` and removes any degraded raw `"ownerDid"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_owner_did(&mut self) {
+        self.owner_did = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ownerDid");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actorDid", &self.actor_did)?;
+        writer.field("convoCreatedAt", &self.convo_created_at)?;
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("groupMemberCount", &self.group_member_count)?;
+        writer.optional("groupName", &self.group_name)?;
+        writer.field("method", &self.method)?;
+        writer.optional("ownerDid", &self.owner_did)?;
+        writer.field("rev", &self.rev)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventChatAccepted {
@@ -966,7 +1211,7 @@ impl petrel_core::ToValue for EventChatAccepted {
         writer.field("method", &self.method)?;
         writer.optional("ownerDid", &self.owner_did)?;
         writer.field("rev", &self.rev)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -985,7 +1230,7 @@ impl EventChatAccepted {
             method: reader.required("method")?,
             owner_did: reader.optional("ownerDid")?,
             rev: reader.required("rev")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1052,6 +1297,7 @@ pub struct EventGroupChatMemberLeft {
 
 impl EventGroupChatMemberLeft {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "leaveMethod", "ownerDid", "rev", "subjectDid"];
 
     pub fn new(actor_did: petrel_core::Did, convo_created_at: petrel_core::Datetime, convo_id: String, created_at: petrel_core::Datetime, group_member_count: i64, group_name: String, leave_method: String, owner_did: petrel_core::Did, rev: String, subject_did: petrel_core::Did) -> Self {
         Self {
@@ -1068,6 +1314,33 @@ impl EventGroupChatMemberLeft {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actorDid", &self.actor_did)?;
+        writer.field("convoCreatedAt", &self.convo_created_at)?;
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("groupMemberCount", &self.group_member_count)?;
+        writer.field("groupName", &self.group_name)?;
+        writer.field("leaveMethod", &self.leave_method)?;
+        writer.field("ownerDid", &self.owner_did)?;
+        writer.field("rev", &self.rev)?;
+        writer.field("subjectDid", &self.subject_did)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventGroupChatMemberLeft {
@@ -1083,7 +1356,7 @@ impl petrel_core::ToValue for EventGroupChatMemberLeft {
         writer.field("ownerDid", &self.owner_did)?;
         writer.field("rev", &self.rev)?;
         writer.field("subjectDid", &self.subject_did)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1103,7 +1376,7 @@ impl EventGroupChatMemberLeft {
             owner_did: reader.required("ownerDid")?,
             rev: reader.required("rev")?,
             subject_did: reader.required("subjectDid")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1181,6 +1454,7 @@ pub struct EventGroupChatUpdated {
 
 impl EventGroupChatUpdated {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "joinLinkCode", "joinLinkFollowersOnly", "joinLinkRequiresApproval", "lockReason", "newName", "oldName", "ownerDid", "rev", "updateType"];
 
     pub fn new(actor_did: petrel_core::Did, convo_created_at: petrel_core::Datetime, convo_id: String, created_at: petrel_core::Datetime, group_member_count: i64, group_name: String, owner_did: petrel_core::Did, rev: String, update_type: String) -> Self {
         Self {
@@ -1202,6 +1476,80 @@ impl EventGroupChatUpdated {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `join_link_code` and removes any degraded raw `"joinLinkCode"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_join_link_code(&mut self) {
+        self.join_link_code = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "joinLinkCode");
+    }
+
+    /// Clears `join_link_followers_only` and removes any degraded raw `"joinLinkFollowersOnly"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_join_link_followers_only(&mut self) {
+        self.join_link_followers_only = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "joinLinkFollowersOnly");
+    }
+
+    /// Clears `join_link_requires_approval` and removes any degraded raw `"joinLinkRequiresApproval"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_join_link_requires_approval(&mut self) {
+        self.join_link_requires_approval = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "joinLinkRequiresApproval");
+    }
+
+    /// Clears `lock_reason` and removes any degraded raw `"lockReason"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_lock_reason(&mut self) {
+        self.lock_reason = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lockReason");
+    }
+
+    /// Clears `new_name` and removes any degraded raw `"newName"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_new_name(&mut self) {
+        self.new_name = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "newName");
+    }
+
+    /// Clears `old_name` and removes any degraded raw `"oldName"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_old_name(&mut self) {
+        self.old_name = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "oldName");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actorDid", &self.actor_did)?;
+        writer.field("convoCreatedAt", &self.convo_created_at)?;
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("groupMemberCount", &self.group_member_count)?;
+        writer.field("groupName", &self.group_name)?;
+        writer.optional("joinLinkCode", &self.join_link_code)?;
+        writer.optional("joinLinkFollowersOnly", &self.join_link_followers_only)?;
+        writer.optional("joinLinkRequiresApproval", &self.join_link_requires_approval)?;
+        writer.optional("lockReason", &self.lock_reason)?;
+        writer.optional("newName", &self.new_name)?;
+        writer.optional("oldName", &self.old_name)?;
+        writer.field("ownerDid", &self.owner_did)?;
+        writer.field("rev", &self.rev)?;
+        writer.field("updateType", &self.update_type)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventGroupChatUpdated {
@@ -1222,7 +1570,7 @@ impl petrel_core::ToValue for EventGroupChatUpdated {
         writer.field("ownerDid", &self.owner_did)?;
         writer.field("rev", &self.rev)?;
         writer.field("updateType", &self.update_type)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1247,7 +1595,7 @@ impl EventGroupChatUpdated {
             owner_did: reader.required("ownerDid")?,
             rev: reader.required("rev")?,
             update_type: reader.required("updateType")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1304,6 +1652,7 @@ pub struct EventRateLimitExceeded {
 
 impl EventRateLimitExceeded {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actorDid", "createdAt", "endpoint", "rev"];
 
     pub fn new(actor_did: petrel_core::Did, created_at: petrel_core::Datetime, endpoint: String, rev: String) -> Self {
         Self {
@@ -1314,6 +1663,27 @@ impl EventRateLimitExceeded {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actorDid", &self.actor_did)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("endpoint", &self.endpoint)?;
+        writer.field("rev", &self.rev)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for EventRateLimitExceeded {
@@ -1323,7 +1693,7 @@ impl petrel_core::ToValue for EventRateLimitExceeded {
         writer.field("createdAt", &self.created_at)?;
         writer.field("endpoint", &self.endpoint)?;
         writer.field("rev", &self.rev)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1337,7 +1707,7 @@ impl EventRateLimitExceeded {
             created_at: reader.required("createdAt")?,
             endpoint: reader.required("endpoint")?,
             rev: reader.required("rev")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

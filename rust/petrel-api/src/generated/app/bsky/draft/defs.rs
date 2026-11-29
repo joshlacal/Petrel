@@ -14,6 +14,7 @@ pub struct DraftWithId {
 
 impl DraftWithId {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftWithId";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "draft"];
 
     pub fn new(id: petrel_core::Tid, draft: Draft) -> Self {
         Self {
@@ -22,6 +23,25 @@ impl DraftWithId {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("draft", &self.draft)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DraftWithId {
@@ -29,7 +49,7 @@ impl petrel_core::ToValue for DraftWithId {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("id", &self.id)?;
         writer.field("draft", &self.draft)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -41,7 +61,7 @@ impl DraftWithId {
         Ok(Self {
             id: reader.required("id")?,
             draft: reader.required("draft")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -104,6 +124,7 @@ pub struct Draft {
 
 impl Draft {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draft";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["deviceId", "deviceName", "posts", "langs", "postgateEmbeddingRules", "threadgateAllow"];
 
     pub fn new(posts: Vec<DraftPost>) -> Self {
         Self {
@@ -116,6 +137,64 @@ impl Draft {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `device_id` and removes any degraded raw `"deviceId"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_device_id(&mut self) {
+        self.device_id = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "deviceId");
+    }
+
+    /// Clears `device_name` and removes any degraded raw `"deviceName"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_device_name(&mut self) {
+        self.device_name = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "deviceName");
+    }
+
+    /// Clears `langs` and removes any degraded raw `"langs"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_langs(&mut self) {
+        self.langs = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "langs");
+    }
+
+    /// Clears `postgate_embedding_rules` and removes any degraded raw `"postgateEmbeddingRules"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_postgate_embedding_rules(&mut self) {
+        self.postgate_embedding_rules = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "postgateEmbeddingRules");
+    }
+
+    /// Clears `threadgate_allow` and removes any degraded raw `"threadgateAllow"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_threadgate_allow(&mut self) {
+        self.threadgate_allow = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "threadgateAllow");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("deviceId", &self.device_id)?;
+        writer.optional("deviceName", &self.device_name)?;
+        writer.field("posts", &self.posts)?;
+        writer.optional("langs", &self.langs)?;
+        writer.optional("postgateEmbeddingRules", &self.postgate_embedding_rules)?;
+        writer.optional("threadgateAllow", &self.threadgate_allow)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Draft {
@@ -127,7 +206,7 @@ impl petrel_core::ToValue for Draft {
         writer.optional("langs", &self.langs)?;
         writer.optional("postgateEmbeddingRules", &self.postgate_embedding_rules)?;
         writer.optional("threadgateAllow", &self.threadgate_allow)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -143,7 +222,7 @@ impl Draft {
             langs: reader.optional("langs")?,
             postgate_embedding_rules: reader.optional("postgateEmbeddingRules")?,
             threadgate_allow: reader.optional("threadgateAllow")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -203,6 +282,7 @@ pub struct DraftPost {
 
 impl DraftPost {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftPost";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["text", "labels", "embedImages", "embedGallery", "embedVideos", "embedExternals", "embedRecords"];
 
     pub fn new(text: String) -> Self {
         Self {
@@ -216,6 +296,72 @@ impl DraftPost {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `embed_images` and removes any degraded raw `"embedImages"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_embed_images(&mut self) {
+        self.embed_images = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "embedImages");
+    }
+
+    /// Clears `embed_gallery` and removes any degraded raw `"embedGallery"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_embed_gallery(&mut self) {
+        self.embed_gallery = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "embedGallery");
+    }
+
+    /// Clears `embed_videos` and removes any degraded raw `"embedVideos"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_embed_videos(&mut self) {
+        self.embed_videos = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "embedVideos");
+    }
+
+    /// Clears `embed_externals` and removes any degraded raw `"embedExternals"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_embed_externals(&mut self) {
+        self.embed_externals = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "embedExternals");
+    }
+
+    /// Clears `embed_records` and removes any degraded raw `"embedRecords"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_embed_records(&mut self) {
+        self.embed_records = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "embedRecords");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("text", &self.text)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("embedImages", &self.embed_images)?;
+        writer.optional("embedGallery", &self.embed_gallery)?;
+        writer.optional("embedVideos", &self.embed_videos)?;
+        writer.optional("embedExternals", &self.embed_externals)?;
+        writer.optional("embedRecords", &self.embed_records)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DraftPost {
@@ -228,7 +374,7 @@ impl petrel_core::ToValue for DraftPost {
         writer.optional("embedVideos", &self.embed_videos)?;
         writer.optional("embedExternals", &self.embed_externals)?;
         writer.optional("embedRecords", &self.embed_records)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -245,7 +391,7 @@ impl DraftPost {
             embed_videos: reader.optional("embedVideos")?,
             embed_externals: reader.optional("embedExternals")?,
             embed_records: reader.optional("embedRecords")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -303,6 +449,7 @@ pub struct DraftView {
 
 impl DraftView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "draft", "createdAt", "updatedAt"];
 
     pub fn new(id: petrel_core::Tid, draft: Draft, created_at: petrel_core::Datetime, updated_at: petrel_core::Datetime) -> Self {
         Self {
@@ -313,6 +460,27 @@ impl DraftView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("draft", &self.draft)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("updatedAt", &self.updated_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DraftView {
@@ -322,7 +490,7 @@ impl petrel_core::ToValue for DraftView {
         writer.field("draft", &self.draft)?;
         writer.field("createdAt", &self.created_at)?;
         writer.field("updatedAt", &self.updated_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -336,7 +504,7 @@ impl DraftView {
             draft: reader.required("draft")?,
             created_at: reader.required("createdAt")?,
             updated_at: reader.required("updatedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -388,6 +556,7 @@ pub struct DraftEmbedLocalRef {
 
 impl DraftEmbedLocalRef {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftEmbedLocalRef";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["path"];
 
     pub fn new(path: String) -> Self {
         Self {
@@ -395,13 +564,31 @@ impl DraftEmbedLocalRef {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("path", &self.path)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DraftEmbedLocalRef {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("path", &self.path)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -412,7 +599,7 @@ impl DraftEmbedLocalRef {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             path: reader.required("path")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -464,6 +651,7 @@ pub struct DraftEmbedCaption {
 
 impl DraftEmbedCaption {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftEmbedCaption";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["lang", "content"];
 
     pub fn new(lang: petrel_core::Language, content: String) -> Self {
         Self {
@@ -472,6 +660,25 @@ impl DraftEmbedCaption {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("lang", &self.lang)?;
+        writer.field("content", &self.content)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DraftEmbedCaption {
@@ -479,7 +686,7 @@ impl petrel_core::ToValue for DraftEmbedCaption {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("lang", &self.lang)?;
         writer.field("content", &self.content)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -491,7 +698,7 @@ impl DraftEmbedCaption {
         Ok(Self {
             lang: reader.required("lang")?,
             content: reader.required("content")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -542,6 +749,7 @@ pub struct DraftEmbedGallery {
 
 impl DraftEmbedGallery {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftEmbedGallery";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["items"];
 
     pub fn new(items: DraftEmbedGalleryItems) -> Self {
         Self {
@@ -549,13 +757,31 @@ impl DraftEmbedGallery {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("items", &self.items)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DraftEmbedGallery {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("items", &self.items)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -566,7 +792,7 @@ impl DraftEmbedGallery {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             items: reader.required("items")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -621,6 +847,7 @@ pub struct DraftEmbedImage {
 
 impl DraftEmbedImage {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftEmbedImage";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["localRef", "alt"];
 
     pub fn new(local_ref: DraftEmbedLocalRef) -> Self {
         Self {
@@ -629,6 +856,32 @@ impl DraftEmbedImage {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `alt` and removes any degraded raw `"alt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_alt(&mut self) {
+        self.alt = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "alt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("localRef", &self.local_ref)?;
+        writer.optional("alt", &self.alt)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DraftEmbedImage {
@@ -636,7 +889,7 @@ impl petrel_core::ToValue for DraftEmbedImage {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("localRef", &self.local_ref)?;
         writer.optional("alt", &self.alt)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -648,7 +901,7 @@ impl DraftEmbedImage {
         Ok(Self {
             local_ref: reader.required("localRef")?,
             alt: reader.optional("alt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -701,6 +954,7 @@ pub struct DraftEmbedVideo {
 
 impl DraftEmbedVideo {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftEmbedVideo";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["localRef", "alt", "captions"];
 
     pub fn new(local_ref: DraftEmbedLocalRef) -> Self {
         Self {
@@ -710,6 +964,40 @@ impl DraftEmbedVideo {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `alt` and removes any degraded raw `"alt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_alt(&mut self) {
+        self.alt = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "alt");
+    }
+
+    /// Clears `captions` and removes any degraded raw `"captions"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_captions(&mut self) {
+        self.captions = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "captions");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("localRef", &self.local_ref)?;
+        writer.optional("alt", &self.alt)?;
+        writer.optional("captions", &self.captions)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DraftEmbedVideo {
@@ -718,7 +1006,7 @@ impl petrel_core::ToValue for DraftEmbedVideo {
         writer.field("localRef", &self.local_ref)?;
         writer.optional("alt", &self.alt)?;
         writer.optional("captions", &self.captions)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -731,7 +1019,7 @@ impl DraftEmbedVideo {
             local_ref: reader.required("localRef")?,
             alt: reader.optional("alt")?,
             captions: reader.optional("captions")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -782,6 +1070,7 @@ pub struct DraftEmbedExternal {
 
 impl DraftEmbedExternal {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftEmbedExternal";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri"];
 
     pub fn new(uri: petrel_core::Uri) -> Self {
         Self {
@@ -789,13 +1078,31 @@ impl DraftEmbedExternal {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DraftEmbedExternal {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("uri", &self.uri)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -806,7 +1113,7 @@ impl DraftEmbedExternal {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             uri: reader.required("uri")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -857,6 +1164,7 @@ pub struct DraftEmbedRecord {
 
 impl DraftEmbedRecord {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftEmbedRecord";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["record"];
 
     pub fn new(record: crate::generated::com::atproto::repo::strong_ref::StrongRef) -> Self {
         Self {
@@ -864,13 +1172,31 @@ impl DraftEmbedRecord {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("record", &self.record)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DraftEmbedRecord {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("record", &self.record)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -881,7 +1207,7 @@ impl DraftEmbedRecord {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             record: reader.required("record")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

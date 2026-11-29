@@ -112,7 +112,7 @@ impl serde::Serialize for Input {
 
 impl<'de> serde::Deserialize<'de> for Input {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        petrel_core::serde_bridge::deserialize(deserializer)
+        petrel_core::serde_bridge::deserialize_strict(deserializer)
     }
 }
 
@@ -233,6 +233,7 @@ pub struct OutputObject {
 
 impl OutputObject {
     pub const TYPE_IDENTIFIER: &'static str = "example.lexicon.procedure#OutputObject";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["a", "b"];
 
     pub fn new() -> Self {
         Self {
@@ -240,6 +241,39 @@ impl OutputObject {
             b: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `a` and removes any degraded raw `"a"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_a(&mut self) {
+        self.a = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "a");
+    }
+
+    /// Clears `b` and removes any degraded raw `"b"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_b(&mut self) {
+        self.b = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "b");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("a", &self.a)?;
+        writer.optional("b", &self.b)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -254,7 +288,7 @@ impl petrel_core::ToValue for OutputObject {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("a", &self.a)?;
         writer.optional("b", &self.b)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -266,7 +300,7 @@ impl OutputObject {
         Ok(Self {
             a: reader.optional("a")?,
             b: reader.optional("b")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

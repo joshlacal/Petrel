@@ -49,6 +49,7 @@ pub struct Record {
 
 impl Record {
     pub const TYPE_IDENTIFIER: &'static str = "example.lexicon.record";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["boolean", "integer", "string", "nullableString", "bytes", "cid-link", "blob", "unknown", "array", "object", "ref", "union", "formats", "constInteger", "defaultInteger", "enumInteger", "rangeInteger", "lenString", "graphemeString", "enumString", "knownString", "sizeBytes", "lenArray", "sizeBlob", "acceptBlob", "closedUnion"];
 
     pub fn new(integer: i64) -> Self {
         Self {
@@ -80,6 +81,224 @@ impl Record {
             closed_union: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `boolean` and removes any degraded raw `"boolean"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_boolean(&mut self) {
+        self.boolean = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "boolean");
+    }
+
+    /// Clears `string` and removes any degraded raw `"string"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_string(&mut self) {
+        self.string = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "string");
+    }
+
+    /// Clears `nullable_string` and removes any degraded raw `"nullableString"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_nullable_string(&mut self) {
+        self.nullable_string = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "nullableString");
+    }
+
+    /// Clears `bytes` and removes any degraded raw `"bytes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_bytes(&mut self) {
+        self.bytes = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "bytes");
+    }
+
+    /// Clears `cid_link` and removes any degraded raw `"cid-link"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_cid_link(&mut self) {
+        self.cid_link = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "cid-link");
+    }
+
+    /// Clears `blob` and removes any degraded raw `"blob"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_blob(&mut self) {
+        self.blob = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "blob");
+    }
+
+    /// Clears `unknown` and removes any degraded raw `"unknown"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_unknown(&mut self) {
+        self.unknown = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "unknown");
+    }
+
+    /// Clears `array` and removes any degraded raw `"array"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_array(&mut self) {
+        self.array = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "array");
+    }
+
+    /// Clears `object` and removes any degraded raw `"object"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_object(&mut self) {
+        self.object = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "object");
+    }
+
+    /// Clears `r#ref` and removes any degraded raw `"ref"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_ref(&mut self) {
+        self.r#ref = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ref");
+    }
+
+    /// Clears `union` and removes any degraded raw `"union"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_union(&mut self) {
+        self.union = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "union");
+    }
+
+    /// Clears `formats` and removes any degraded raw `"formats"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_formats(&mut self) {
+        self.formats = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "formats");
+    }
+
+    /// Clears `const_integer` and removes any degraded raw `"constInteger"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_const_integer(&mut self) {
+        self.const_integer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "constInteger");
+    }
+
+    /// Clears `default_integer` and removes any degraded raw `"defaultInteger"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_default_integer(&mut self) {
+        self.default_integer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "defaultInteger");
+    }
+
+    /// Clears `enum_integer` and removes any degraded raw `"enumInteger"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_enum_integer(&mut self) {
+        self.enum_integer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "enumInteger");
+    }
+
+    /// Clears `range_integer` and removes any degraded raw `"rangeInteger"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_range_integer(&mut self) {
+        self.range_integer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "rangeInteger");
+    }
+
+    /// Clears `len_string` and removes any degraded raw `"lenString"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_len_string(&mut self) {
+        self.len_string = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lenString");
+    }
+
+    /// Clears `grapheme_string` and removes any degraded raw `"graphemeString"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_grapheme_string(&mut self) {
+        self.grapheme_string = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "graphemeString");
+    }
+
+    /// Clears `enum_string` and removes any degraded raw `"enumString"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_enum_string(&mut self) {
+        self.enum_string = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "enumString");
+    }
+
+    /// Clears `known_string` and removes any degraded raw `"knownString"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_known_string(&mut self) {
+        self.known_string = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "knownString");
+    }
+
+    /// Clears `size_bytes` and removes any degraded raw `"sizeBytes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_size_bytes(&mut self) {
+        self.size_bytes = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "sizeBytes");
+    }
+
+    /// Clears `len_array` and removes any degraded raw `"lenArray"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_len_array(&mut self) {
+        self.len_array = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lenArray");
+    }
+
+    /// Clears `size_blob` and removes any degraded raw `"sizeBlob"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_size_blob(&mut self) {
+        self.size_blob = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "sizeBlob");
+    }
+
+    /// Clears `accept_blob` and removes any degraded raw `"acceptBlob"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_accept_blob(&mut self) {
+        self.accept_blob = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "acceptBlob");
+    }
+
+    /// Clears `closed_union` and removes any degraded raw `"closedUnion"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closed_union(&mut self) {
+        self.closed_union = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closedUnion");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("example.lexicon.record");
+        writer.optional("boolean", &self.boolean)?;
+        writer.field("integer", &self.integer)?;
+        writer.optional("string", &self.string)?;
+        writer.optional_nullable("nullableString", &self.nullable_string)?;
+        writer.optional("bytes", &self.bytes)?;
+        writer.optional("cid-link", &self.cid_link)?;
+        writer.optional("blob", &self.blob)?;
+        writer.optional("unknown", &self.unknown)?;
+        writer.optional("array", &self.array)?;
+        writer.optional("object", &self.object)?;
+        writer.optional("ref", &self.r#ref)?;
+        writer.optional("union", &self.union)?;
+        writer.optional("formats", &self.formats)?;
+        writer.optional("constInteger", &self.const_integer)?;
+        writer.optional("defaultInteger", &self.default_integer)?;
+        writer.optional("enumInteger", &self.enum_integer)?;
+        writer.optional("rangeInteger", &self.range_integer)?;
+        writer.optional("lenString", &self.len_string)?;
+        writer.optional("graphemeString", &self.grapheme_string)?;
+        writer.optional("enumString", &self.enum_string)?;
+        writer.optional("knownString", &self.known_string)?;
+        writer.optional("sizeBytes", &self.size_bytes)?;
+        writer.optional("lenArray", &self.len_array)?;
+        writer.optional("sizeBlob", &self.size_blob)?;
+        writer.optional("acceptBlob", &self.accept_blob)?;
+        writer.optional("closedUnion", &self.closed_union)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -153,7 +372,7 @@ impl Record {
             size_blob: reader.optional("sizeBlob")?,
             accept_blob: reader.optional("acceptBlob")?,
             closed_union: reader.optional("closedUnion")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -226,6 +445,7 @@ pub struct StringFormats {
 
 impl StringFormats {
     pub const TYPE_IDENTIFIER: &'static str = "example.lexicon.record#stringFormats";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "handle", "atidentifier", "nsid", "aturi", "cid", "datetime", "language", "uri", "tid", "recordkey"];
 
     pub fn new() -> Self {
         Self {
@@ -242,6 +462,111 @@ impl StringFormats {
             recordkey: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `did` and removes any degraded raw `"did"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_did(&mut self) {
+        self.did = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "did");
+    }
+
+    /// Clears `handle` and removes any degraded raw `"handle"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_handle(&mut self) {
+        self.handle = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "handle");
+    }
+
+    /// Clears `atidentifier` and removes any degraded raw `"atidentifier"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_atidentifier(&mut self) {
+        self.atidentifier = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "atidentifier");
+    }
+
+    /// Clears `nsid` and removes any degraded raw `"nsid"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_nsid(&mut self) {
+        self.nsid = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "nsid");
+    }
+
+    /// Clears `aturi` and removes any degraded raw `"aturi"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_aturi(&mut self) {
+        self.aturi = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "aturi");
+    }
+
+    /// Clears `cid` and removes any degraded raw `"cid"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_cid(&mut self) {
+        self.cid = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "cid");
+    }
+
+    /// Clears `datetime` and removes any degraded raw `"datetime"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_datetime(&mut self) {
+        self.datetime = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "datetime");
+    }
+
+    /// Clears `language` and removes any degraded raw `"language"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_language(&mut self) {
+        self.language = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "language");
+    }
+
+    /// Clears `uri` and removes any degraded raw `"uri"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_uri(&mut self) {
+        self.uri = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "uri");
+    }
+
+    /// Clears `tid` and removes any degraded raw `"tid"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_tid(&mut self) {
+        self.tid = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "tid");
+    }
+
+    /// Clears `recordkey` and removes any degraded raw `"recordkey"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_recordkey(&mut self) {
+        self.recordkey = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "recordkey");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("did", &self.did)?;
+        writer.optional("handle", &self.handle)?;
+        writer.optional("atidentifier", &self.atidentifier)?;
+        writer.optional("nsid", &self.nsid)?;
+        writer.optional("aturi", &self.aturi)?;
+        writer.optional("cid", &self.cid)?;
+        writer.optional("datetime", &self.datetime)?;
+        writer.optional("language", &self.language)?;
+        writer.optional("uri", &self.uri)?;
+        writer.optional("tid", &self.tid)?;
+        writer.optional("recordkey", &self.recordkey)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -265,7 +590,7 @@ impl petrel_core::ToValue for StringFormats {
         writer.optional("uri", &self.uri)?;
         writer.optional("tid", &self.tid)?;
         writer.optional("recordkey", &self.recordkey)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -286,7 +611,7 @@ impl StringFormats {
             uri: reader.optional("uri")?,
             tid: reader.optional("tid")?,
             recordkey: reader.optional("recordkey")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -342,6 +667,7 @@ pub struct DemoObject {
 
 impl DemoObject {
     pub const TYPE_IDENTIFIER: &'static str = "example.lexicon.record#demoObject";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["a", "b"];
 
     pub fn new() -> Self {
         Self {
@@ -349,6 +675,39 @@ impl DemoObject {
             b: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `a` and removes any degraded raw `"a"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_a(&mut self) {
+        self.a = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "a");
+    }
+
+    /// Clears `b` and removes any degraded raw `"b"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_b(&mut self) {
+        self.b = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "b");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("a", &self.a)?;
+        writer.optional("b", &self.b)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -363,7 +722,7 @@ impl petrel_core::ToValue for DemoObject {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("a", &self.a)?;
         writer.optional("b", &self.b)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -375,7 +734,7 @@ impl DemoObject {
         Ok(Self {
             a: reader.optional("a")?,
             b: reader.optional("b")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -428,6 +787,7 @@ pub struct DemoObjectTwo {
 
 impl DemoObjectTwo {
     pub const TYPE_IDENTIFIER: &'static str = "example.lexicon.record#demoObjectTwo";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["c", "d"];
 
     pub fn new() -> Self {
         Self {
@@ -435,6 +795,39 @@ impl DemoObjectTwo {
             d: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `c` and removes any degraded raw `"c"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_c(&mut self) {
+        self.c = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "c");
+    }
+
+    /// Clears `d` and removes any degraded raw `"d"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_d(&mut self) {
+        self.d = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "d");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("c", &self.c)?;
+        writer.optional("d", &self.d)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -449,7 +842,7 @@ impl petrel_core::ToValue for DemoObjectTwo {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("c", &self.c)?;
         writer.optional("d", &self.d)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -461,7 +854,7 @@ impl DemoObjectTwo {
         Ok(Self {
             c: reader.optional("c")?,
             d: reader.optional("d")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -514,6 +907,7 @@ pub struct RecordObject {
 
 impl RecordObject {
     pub const TYPE_IDENTIFIER: &'static str = "example.lexicon.record#RecordObject";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["a", "b"];
 
     pub fn new() -> Self {
         Self {
@@ -521,6 +915,39 @@ impl RecordObject {
             b: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `a` and removes any degraded raw `"a"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_a(&mut self) {
+        self.a = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "a");
+    }
+
+    /// Clears `b` and removes any degraded raw `"b"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_b(&mut self) {
+        self.b = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "b");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("a", &self.a)?;
+        writer.optional("b", &self.b)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -535,7 +962,7 @@ impl petrel_core::ToValue for RecordObject {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("a", &self.a)?;
         writer.optional("b", &self.b)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -547,7 +974,7 @@ impl RecordObject {
         Ok(Self {
             a: reader.optional("a")?,
             b: reader.optional("b")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -710,6 +1137,16 @@ impl petrel_core::FromValue for RecordEnumString {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "fish" => Ok(Self::Fish),
+            "tree" => Ok(Self::Tree),
+            "rock" => Ok(Self::Rock),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for RecordEnumString"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for RecordEnumString {
@@ -720,10 +1157,12 @@ impl petrel_core::xrpc::QueryValue for RecordEnumString {
 
 impl petrel_core::xrpc::FromQueryValue for RecordEnumString {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "fish" => Ok(Self::Fish),
+            "tree" => Ok(Self::Tree),
+            "rock" => Ok(Self::Rock),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for RecordEnumString"))),
+        }
     }
 }
 

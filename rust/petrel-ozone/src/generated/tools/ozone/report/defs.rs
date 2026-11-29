@@ -137,6 +137,7 @@ pub struct ReportAssignment {
 
 impl ReportAssignment {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#reportAssignment";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "moderator", "assignedAt"];
 
     pub fn new(did: petrel_core::Did, assigned_at: petrel_core::Datetime) -> Self {
         Self {
@@ -146,6 +147,33 @@ impl ReportAssignment {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `moderator` and removes any degraded raw `"moderator"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_moderator(&mut self) {
+        self.moderator = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "moderator");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.optional("moderator", &self.moderator)?;
+        writer.field("assignedAt", &self.assigned_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ReportAssignment {
@@ -154,7 +182,7 @@ impl petrel_core::ToValue for ReportAssignment {
         writer.field("did", &self.did)?;
         writer.optional("moderator", &self.moderator)?;
         writer.field("assignedAt", &self.assigned_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -167,7 +195,7 @@ impl ReportAssignment {
             did: reader.required("did")?,
             moderator: reader.optional("moderator")?,
             assigned_at: reader.required("assignedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -267,6 +295,7 @@ pub struct ReportView {
 
 impl ReportView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#reportView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "eventId", "status", "subject", "reportType", "priorityLevel", "priorityScore", "priorityTargetMinutes", "resolutionTimeSec", "priorityTargetMet", "reportedBy", "reporter", "comment", "createdAt", "updatedAt", "queuedAt", "actionEventIds", "actions", "actionNote", "subjectStatus", "relatedReportCount", "assignment", "queue", "isMuted", "isAutomated"];
 
     pub fn new(id: i64, event_id: i64, status: String, subject: crate::generated::tools::ozone::moderation::defs::SubjectView, report_type: petrel_api::generated::com::atproto::moderation::defs::ReasonType, reported_by: petrel_core::Did, reporter: crate::generated::tools::ozone::moderation::defs::SubjectView, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -298,6 +327,167 @@ impl ReportView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `priority_level` and removes any degraded raw `"priorityLevel"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_priority_level(&mut self) {
+        self.priority_level = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "priorityLevel");
+    }
+
+    /// Clears `priority_score` and removes any degraded raw `"priorityScore"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_priority_score(&mut self) {
+        self.priority_score = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "priorityScore");
+    }
+
+    /// Clears `priority_target_minutes` and removes any degraded raw `"priorityTargetMinutes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_priority_target_minutes(&mut self) {
+        self.priority_target_minutes = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "priorityTargetMinutes");
+    }
+
+    /// Clears `resolution_time_sec` and removes any degraded raw `"resolutionTimeSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_resolution_time_sec(&mut self) {
+        self.resolution_time_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "resolutionTimeSec");
+    }
+
+    /// Clears `priority_target_met` and removes any degraded raw `"priorityTargetMet"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_priority_target_met(&mut self) {
+        self.priority_target_met = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "priorityTargetMet");
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `queued_at` and removes any degraded raw `"queuedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_queued_at(&mut self) {
+        self.queued_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "queuedAt");
+    }
+
+    /// Clears `action_event_ids` and removes any degraded raw `"actionEventIds"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_action_event_ids(&mut self) {
+        self.action_event_ids = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "actionEventIds");
+    }
+
+    /// Clears `actions` and removes any degraded raw `"actions"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_actions(&mut self) {
+        self.actions = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "actions");
+    }
+
+    /// Clears `action_note` and removes any degraded raw `"actionNote"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_action_note(&mut self) {
+        self.action_note = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "actionNote");
+    }
+
+    /// Clears `subject_status` and removes any degraded raw `"subjectStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_status(&mut self) {
+        self.subject_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectStatus");
+    }
+
+    /// Clears `related_report_count` and removes any degraded raw `"relatedReportCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_related_report_count(&mut self) {
+        self.related_report_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "relatedReportCount");
+    }
+
+    /// Clears `assignment` and removes any degraded raw `"assignment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_assignment(&mut self) {
+        self.assignment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "assignment");
+    }
+
+    /// Clears `queue` and removes any degraded raw `"queue"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_queue(&mut self) {
+        self.queue = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "queue");
+    }
+
+    /// Clears `is_muted` and removes any degraded raw `"isMuted"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_is_muted(&mut self) {
+        self.is_muted = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "isMuted");
+    }
+
+    /// Clears `is_automated` and removes any degraded raw `"isAutomated"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_is_automated(&mut self) {
+        self.is_automated = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "isAutomated");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("eventId", &self.event_id)?;
+        writer.field("status", &self.status)?;
+        writer.field("subject", &self.subject)?;
+        writer.field("reportType", &self.report_type)?;
+        writer.optional("priorityLevel", &self.priority_level)?;
+        writer.optional("priorityScore", &self.priority_score)?;
+        writer.optional("priorityTargetMinutes", &self.priority_target_minutes)?;
+        writer.optional("resolutionTimeSec", &self.resolution_time_sec)?;
+        writer.optional("priorityTargetMet", &self.priority_target_met)?;
+        writer.field("reportedBy", &self.reported_by)?;
+        writer.field("reporter", &self.reporter)?;
+        writer.optional("comment", &self.comment)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.optional("queuedAt", &self.queued_at)?;
+        writer.optional("actionEventIds", &self.action_event_ids)?;
+        writer.optional("actions", &self.actions)?;
+        writer.optional("actionNote", &self.action_note)?;
+        writer.optional("subjectStatus", &self.subject_status)?;
+        writer.optional("relatedReportCount", &self.related_report_count)?;
+        writer.optional("assignment", &self.assignment)?;
+        writer.optional("queue", &self.queue)?;
+        writer.optional("isMuted", &self.is_muted)?;
+        writer.optional("isAutomated", &self.is_automated)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ReportView {
@@ -328,7 +518,7 @@ impl petrel_core::ToValue for ReportView {
         writer.optional("queue", &self.queue)?;
         writer.optional("isMuted", &self.is_muted)?;
         writer.optional("isAutomated", &self.is_automated)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -363,7 +553,7 @@ impl ReportView {
             queue: reader.optional("queue")?,
             is_muted: reader.optional("isMuted")?,
             is_automated: reader.optional("isAutomated")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -416,12 +606,38 @@ pub struct QueueActivity {
 
 impl QueueActivity {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#queueActivity";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["previousStatus"];
 
     pub fn new() -> Self {
         Self {
             previous_status: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `previous_status` and removes any degraded raw `"previousStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_previous_status(&mut self) {
+        self.previous_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "previousStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("previousStatus", &self.previous_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -435,7 +651,7 @@ impl petrel_core::ToValue for QueueActivity {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("previousStatus", &self.previous_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -446,7 +662,7 @@ impl QueueActivity {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             previous_status: reader.optional("previousStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -499,12 +715,38 @@ pub struct AssignmentActivity {
 
 impl AssignmentActivity {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#assignmentActivity";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["previousStatus"];
 
     pub fn new() -> Self {
         Self {
             previous_status: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `previous_status` and removes any degraded raw `"previousStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_previous_status(&mut self) {
+        self.previous_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "previousStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("previousStatus", &self.previous_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -518,7 +760,7 @@ impl petrel_core::ToValue for AssignmentActivity {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("previousStatus", &self.previous_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -529,7 +771,7 @@ impl AssignmentActivity {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             previous_status: reader.optional("previousStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -584,6 +826,7 @@ pub struct UnassignmentActivity {
 
 impl UnassignmentActivity {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#unassignmentActivity";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["previousStatus", "nextStatus"];
 
     pub fn new() -> Self {
         Self {
@@ -591,6 +834,39 @@ impl UnassignmentActivity {
             next_status: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `previous_status` and removes any degraded raw `"previousStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_previous_status(&mut self) {
+        self.previous_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "previousStatus");
+    }
+
+    /// Clears `next_status` and removes any degraded raw `"nextStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_next_status(&mut self) {
+        self.next_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "nextStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("previousStatus", &self.previous_status)?;
+        writer.optional("nextStatus", &self.next_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -605,7 +881,7 @@ impl petrel_core::ToValue for UnassignmentActivity {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("previousStatus", &self.previous_status)?;
         writer.optional("nextStatus", &self.next_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -617,7 +893,7 @@ impl UnassignmentActivity {
         Ok(Self {
             previous_status: reader.optional("previousStatus")?,
             next_status: reader.optional("nextStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -670,12 +946,38 @@ pub struct EscalationActivity {
 
 impl EscalationActivity {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#escalationActivity";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["previousStatus"];
 
     pub fn new() -> Self {
         Self {
             previous_status: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `previous_status` and removes any degraded raw `"previousStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_previous_status(&mut self) {
+        self.previous_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "previousStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("previousStatus", &self.previous_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -689,7 +991,7 @@ impl petrel_core::ToValue for EscalationActivity {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("previousStatus", &self.previous_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -700,7 +1002,7 @@ impl EscalationActivity {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             previous_status: reader.optional("previousStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -753,12 +1055,38 @@ pub struct CloseActivity {
 
 impl CloseActivity {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#closeActivity";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["previousStatus"];
 
     pub fn new() -> Self {
         Self {
             previous_status: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `previous_status` and removes any degraded raw `"previousStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_previous_status(&mut self) {
+        self.previous_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "previousStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("previousStatus", &self.previous_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -772,7 +1100,7 @@ impl petrel_core::ToValue for CloseActivity {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("previousStatus", &self.previous_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -783,7 +1111,7 @@ impl CloseActivity {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             previous_status: reader.optional("previousStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -836,12 +1164,38 @@ pub struct ReopenActivity {
 
 impl ReopenActivity {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#reopenActivity";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["previousStatus"];
 
     pub fn new() -> Self {
         Self {
             previous_status: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `previous_status` and removes any degraded raw `"previousStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_previous_status(&mut self) {
+        self.previous_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "previousStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("previousStatus", &self.previous_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -855,7 +1209,7 @@ impl petrel_core::ToValue for ReopenActivity {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("previousStatus", &self.previous_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -866,7 +1220,7 @@ impl ReopenActivity {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             previous_status: reader.optional("previousStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -917,11 +1271,29 @@ pub struct NoteActivity {
 
 impl NoteActivity {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#noteActivity";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &[];
 
     pub fn new() -> Self {
         Self {
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -934,7 +1306,7 @@ impl Default for NoteActivity {
 impl petrel_core::ToValue for NoteActivity {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -944,7 +1316,7 @@ impl NoteActivity {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1017,6 +1389,7 @@ pub struct ReportActivityView {
 
 impl ReportActivityView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#reportActivityView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "reportId", "activity", "internalNote", "publicNote", "meta", "isAutomated", "createdBy", "moderator", "report", "createdAt"];
 
     pub fn new(id: i64, report_id: i64, activity: ReportActivityViewActivity, is_automated: bool, created_by: petrel_core::Did, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -1034,6 +1407,69 @@ impl ReportActivityView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `internal_note` and removes any degraded raw `"internalNote"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_internal_note(&mut self) {
+        self.internal_note = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "internalNote");
+    }
+
+    /// Clears `public_note` and removes any degraded raw `"publicNote"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_public_note(&mut self) {
+        self.public_note = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "publicNote");
+    }
+
+    /// Clears `meta` and removes any degraded raw `"meta"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_meta(&mut self) {
+        self.meta = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "meta");
+    }
+
+    /// Clears `moderator` and removes any degraded raw `"moderator"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_moderator(&mut self) {
+        self.moderator = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "moderator");
+    }
+
+    /// Clears `report` and removes any degraded raw `"report"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_report(&mut self) {
+        self.report = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "report");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("reportId", &self.report_id)?;
+        writer.field("activity", &self.activity)?;
+        writer.optional("internalNote", &self.internal_note)?;
+        writer.optional("publicNote", &self.public_note)?;
+        writer.optional("meta", &self.meta)?;
+        writer.field("isAutomated", &self.is_automated)?;
+        writer.field("createdBy", &self.created_by)?;
+        writer.optional("moderator", &self.moderator)?;
+        writer.optional("report", &self.report)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ReportActivityView {
@@ -1050,7 +1486,7 @@ impl petrel_core::ToValue for ReportActivityView {
         writer.optional("moderator", &self.moderator)?;
         writer.optional("report", &self.report)?;
         writer.field("createdAt", &self.created_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1071,7 +1507,7 @@ impl ReportActivityView {
             moderator: reader.optional("moderator")?,
             report: reader.optional("report")?,
             created_at: reader.required("createdAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1164,6 +1600,7 @@ pub struct LiveStats {
 
 impl LiveStats {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#liveStats";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["pendingCount", "closureTargetOverdueCount", "closureTargetMetCount", "closureTargetMissedCount", "closureTargetMetRate", "closedCount", "actionedCount", "acknowledgedCount", "escalatedCount", "inboundCount", "labelActionCount", "tagActionCount", "takedownActionCount", "ahtDurationSec", "ahtSampleCount", "resolutionDurationSec", "resolutionSampleCount", "actionRate", "avgHandlingTimeSec", "avgResolutionTimeSec", "lastUpdated"];
 
     pub fn new() -> Self {
         Self {
@@ -1190,6 +1627,191 @@ impl LiveStats {
             last_updated: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `pending_count` and removes any degraded raw `"pendingCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_pending_count(&mut self) {
+        self.pending_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "pendingCount");
+    }
+
+    /// Clears `closure_target_overdue_count` and removes any degraded raw `"closureTargetOverdueCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_overdue_count(&mut self) {
+        self.closure_target_overdue_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetOverdueCount");
+    }
+
+    /// Clears `closure_target_met_count` and removes any degraded raw `"closureTargetMetCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_met_count(&mut self) {
+        self.closure_target_met_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetMetCount");
+    }
+
+    /// Clears `closure_target_missed_count` and removes any degraded raw `"closureTargetMissedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_missed_count(&mut self) {
+        self.closure_target_missed_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetMissedCount");
+    }
+
+    /// Clears `closure_target_met_rate` and removes any degraded raw `"closureTargetMetRate"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_met_rate(&mut self) {
+        self.closure_target_met_rate = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetMetRate");
+    }
+
+    /// Clears `closed_count` and removes any degraded raw `"closedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closed_count(&mut self) {
+        self.closed_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closedCount");
+    }
+
+    /// Clears `actioned_count` and removes any degraded raw `"actionedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_actioned_count(&mut self) {
+        self.actioned_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "actionedCount");
+    }
+
+    /// Clears `acknowledged_count` and removes any degraded raw `"acknowledgedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_acknowledged_count(&mut self) {
+        self.acknowledged_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "acknowledgedCount");
+    }
+
+    /// Clears `escalated_count` and removes any degraded raw `"escalatedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_escalated_count(&mut self) {
+        self.escalated_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "escalatedCount");
+    }
+
+    /// Clears `inbound_count` and removes any degraded raw `"inboundCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_inbound_count(&mut self) {
+        self.inbound_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "inboundCount");
+    }
+
+    /// Clears `label_action_count` and removes any degraded raw `"labelActionCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_label_action_count(&mut self) {
+        self.label_action_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labelActionCount");
+    }
+
+    /// Clears `tag_action_count` and removes any degraded raw `"tagActionCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_tag_action_count(&mut self) {
+        self.tag_action_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "tagActionCount");
+    }
+
+    /// Clears `takedown_action_count` and removes any degraded raw `"takedownActionCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_takedown_action_count(&mut self) {
+        self.takedown_action_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "takedownActionCount");
+    }
+
+    /// Clears `aht_duration_sec` and removes any degraded raw `"ahtDurationSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_aht_duration_sec(&mut self) {
+        self.aht_duration_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ahtDurationSec");
+    }
+
+    /// Clears `aht_sample_count` and removes any degraded raw `"ahtSampleCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_aht_sample_count(&mut self) {
+        self.aht_sample_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ahtSampleCount");
+    }
+
+    /// Clears `resolution_duration_sec` and removes any degraded raw `"resolutionDurationSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_resolution_duration_sec(&mut self) {
+        self.resolution_duration_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "resolutionDurationSec");
+    }
+
+    /// Clears `resolution_sample_count` and removes any degraded raw `"resolutionSampleCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_resolution_sample_count(&mut self) {
+        self.resolution_sample_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "resolutionSampleCount");
+    }
+
+    /// Clears `action_rate` and removes any degraded raw `"actionRate"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_action_rate(&mut self) {
+        self.action_rate = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "actionRate");
+    }
+
+    /// Clears `avg_handling_time_sec` and removes any degraded raw `"avgHandlingTimeSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avg_handling_time_sec(&mut self) {
+        self.avg_handling_time_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avgHandlingTimeSec");
+    }
+
+    /// Clears `avg_resolution_time_sec` and removes any degraded raw `"avgResolutionTimeSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avg_resolution_time_sec(&mut self) {
+        self.avg_resolution_time_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avgResolutionTimeSec");
+    }
+
+    /// Clears `last_updated` and removes any degraded raw `"lastUpdated"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_updated(&mut self) {
+        self.last_updated = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastUpdated");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("pendingCount", &self.pending_count)?;
+        writer.optional("closureTargetOverdueCount", &self.closure_target_overdue_count)?;
+        writer.optional("closureTargetMetCount", &self.closure_target_met_count)?;
+        writer.optional("closureTargetMissedCount", &self.closure_target_missed_count)?;
+        writer.optional("closureTargetMetRate", &self.closure_target_met_rate)?;
+        writer.optional("closedCount", &self.closed_count)?;
+        writer.optional("actionedCount", &self.actioned_count)?;
+        writer.optional("acknowledgedCount", &self.acknowledged_count)?;
+        writer.optional("escalatedCount", &self.escalated_count)?;
+        writer.optional("inboundCount", &self.inbound_count)?;
+        writer.optional("labelActionCount", &self.label_action_count)?;
+        writer.optional("tagActionCount", &self.tag_action_count)?;
+        writer.optional("takedownActionCount", &self.takedown_action_count)?;
+        writer.optional("ahtDurationSec", &self.aht_duration_sec)?;
+        writer.optional("ahtSampleCount", &self.aht_sample_count)?;
+        writer.optional("resolutionDurationSec", &self.resolution_duration_sec)?;
+        writer.optional("resolutionSampleCount", &self.resolution_sample_count)?;
+        writer.optional("actionRate", &self.action_rate)?;
+        writer.optional("avgHandlingTimeSec", &self.avg_handling_time_sec)?;
+        writer.optional("avgResolutionTimeSec", &self.avg_resolution_time_sec)?;
+        writer.optional("lastUpdated", &self.last_updated)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -1223,7 +1845,7 @@ impl petrel_core::ToValue for LiveStats {
         writer.optional("avgHandlingTimeSec", &self.avg_handling_time_sec)?;
         writer.optional("avgResolutionTimeSec", &self.avg_resolution_time_sec)?;
         writer.optional("lastUpdated", &self.last_updated)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1254,7 +1876,7 @@ impl LiveStats {
             avg_handling_time_sec: reader.optional("avgHandlingTimeSec")?,
             avg_resolution_time_sec: reader.optional("avgResolutionTimeSec")?,
             last_updated: reader.optional("lastUpdated")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1349,6 +1971,7 @@ pub struct HistoricalStats {
 
 impl HistoricalStats {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#historicalStats";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["date", "computedAt", "pendingCount", "closureTargetOverdueCount", "closureTargetMetCount", "closureTargetMissedCount", "closureTargetMetRate", "closedCount", "actionedCount", "acknowledgedCount", "escalatedCount", "inboundCount", "labelActionCount", "tagActionCount", "takedownActionCount", "ahtDurationSec", "ahtSampleCount", "resolutionDurationSec", "resolutionSampleCount", "actionRate", "avgHandlingTimeSec", "avgResolutionTimeSec"];
 
     pub fn new(date: String) -> Self {
         Self {
@@ -1377,6 +2000,192 @@ impl HistoricalStats {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `computed_at` and removes any degraded raw `"computedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_computed_at(&mut self) {
+        self.computed_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "computedAt");
+    }
+
+    /// Clears `pending_count` and removes any degraded raw `"pendingCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_pending_count(&mut self) {
+        self.pending_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "pendingCount");
+    }
+
+    /// Clears `closure_target_overdue_count` and removes any degraded raw `"closureTargetOverdueCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_overdue_count(&mut self) {
+        self.closure_target_overdue_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetOverdueCount");
+    }
+
+    /// Clears `closure_target_met_count` and removes any degraded raw `"closureTargetMetCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_met_count(&mut self) {
+        self.closure_target_met_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetMetCount");
+    }
+
+    /// Clears `closure_target_missed_count` and removes any degraded raw `"closureTargetMissedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_missed_count(&mut self) {
+        self.closure_target_missed_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetMissedCount");
+    }
+
+    /// Clears `closure_target_met_rate` and removes any degraded raw `"closureTargetMetRate"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_met_rate(&mut self) {
+        self.closure_target_met_rate = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetMetRate");
+    }
+
+    /// Clears `closed_count` and removes any degraded raw `"closedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closed_count(&mut self) {
+        self.closed_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closedCount");
+    }
+
+    /// Clears `actioned_count` and removes any degraded raw `"actionedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_actioned_count(&mut self) {
+        self.actioned_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "actionedCount");
+    }
+
+    /// Clears `acknowledged_count` and removes any degraded raw `"acknowledgedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_acknowledged_count(&mut self) {
+        self.acknowledged_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "acknowledgedCount");
+    }
+
+    /// Clears `escalated_count` and removes any degraded raw `"escalatedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_escalated_count(&mut self) {
+        self.escalated_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "escalatedCount");
+    }
+
+    /// Clears `inbound_count` and removes any degraded raw `"inboundCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_inbound_count(&mut self) {
+        self.inbound_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "inboundCount");
+    }
+
+    /// Clears `label_action_count` and removes any degraded raw `"labelActionCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_label_action_count(&mut self) {
+        self.label_action_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labelActionCount");
+    }
+
+    /// Clears `tag_action_count` and removes any degraded raw `"tagActionCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_tag_action_count(&mut self) {
+        self.tag_action_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "tagActionCount");
+    }
+
+    /// Clears `takedown_action_count` and removes any degraded raw `"takedownActionCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_takedown_action_count(&mut self) {
+        self.takedown_action_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "takedownActionCount");
+    }
+
+    /// Clears `aht_duration_sec` and removes any degraded raw `"ahtDurationSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_aht_duration_sec(&mut self) {
+        self.aht_duration_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ahtDurationSec");
+    }
+
+    /// Clears `aht_sample_count` and removes any degraded raw `"ahtSampleCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_aht_sample_count(&mut self) {
+        self.aht_sample_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ahtSampleCount");
+    }
+
+    /// Clears `resolution_duration_sec` and removes any degraded raw `"resolutionDurationSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_resolution_duration_sec(&mut self) {
+        self.resolution_duration_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "resolutionDurationSec");
+    }
+
+    /// Clears `resolution_sample_count` and removes any degraded raw `"resolutionSampleCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_resolution_sample_count(&mut self) {
+        self.resolution_sample_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "resolutionSampleCount");
+    }
+
+    /// Clears `action_rate` and removes any degraded raw `"actionRate"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_action_rate(&mut self) {
+        self.action_rate = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "actionRate");
+    }
+
+    /// Clears `avg_handling_time_sec` and removes any degraded raw `"avgHandlingTimeSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avg_handling_time_sec(&mut self) {
+        self.avg_handling_time_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avgHandlingTimeSec");
+    }
+
+    /// Clears `avg_resolution_time_sec` and removes any degraded raw `"avgResolutionTimeSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avg_resolution_time_sec(&mut self) {
+        self.avg_resolution_time_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avgResolutionTimeSec");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("date", &self.date)?;
+        writer.optional("computedAt", &self.computed_at)?;
+        writer.optional("pendingCount", &self.pending_count)?;
+        writer.optional("closureTargetOverdueCount", &self.closure_target_overdue_count)?;
+        writer.optional("closureTargetMetCount", &self.closure_target_met_count)?;
+        writer.optional("closureTargetMissedCount", &self.closure_target_missed_count)?;
+        writer.optional("closureTargetMetRate", &self.closure_target_met_rate)?;
+        writer.optional("closedCount", &self.closed_count)?;
+        writer.optional("actionedCount", &self.actioned_count)?;
+        writer.optional("acknowledgedCount", &self.acknowledged_count)?;
+        writer.optional("escalatedCount", &self.escalated_count)?;
+        writer.optional("inboundCount", &self.inbound_count)?;
+        writer.optional("labelActionCount", &self.label_action_count)?;
+        writer.optional("tagActionCount", &self.tag_action_count)?;
+        writer.optional("takedownActionCount", &self.takedown_action_count)?;
+        writer.optional("ahtDurationSec", &self.aht_duration_sec)?;
+        writer.optional("ahtSampleCount", &self.aht_sample_count)?;
+        writer.optional("resolutionDurationSec", &self.resolution_duration_sec)?;
+        writer.optional("resolutionSampleCount", &self.resolution_sample_count)?;
+        writer.optional("actionRate", &self.action_rate)?;
+        writer.optional("avgHandlingTimeSec", &self.avg_handling_time_sec)?;
+        writer.optional("avgResolutionTimeSec", &self.avg_resolution_time_sec)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for HistoricalStats {
@@ -1404,7 +2213,7 @@ impl petrel_core::ToValue for HistoricalStats {
         writer.optional("actionRate", &self.action_rate)?;
         writer.optional("avgHandlingTimeSec", &self.avg_handling_time_sec)?;
         writer.optional("avgResolutionTimeSec", &self.avg_resolution_time_sec)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1436,7 +2245,7 @@ impl HistoricalStats {
             action_rate: reader.optional("actionRate")?,
             avg_handling_time_sec: reader.optional("avgHandlingTimeSec")?,
             avg_resolution_time_sec: reader.optional("avgResolutionTimeSec")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1494,6 +2303,7 @@ pub struct AssignmentView {
 
 impl AssignmentView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.report.defs#assignmentView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "did", "moderator", "queue", "reportId", "startAt", "endAt"];
 
     pub fn new(id: i64, did: petrel_core::Did, report_id: i64, start_at: petrel_core::Datetime) -> Self {
         Self {
@@ -1507,6 +2317,51 @@ impl AssignmentView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `moderator` and removes any degraded raw `"moderator"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_moderator(&mut self) {
+        self.moderator = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "moderator");
+    }
+
+    /// Clears `queue` and removes any degraded raw `"queue"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_queue(&mut self) {
+        self.queue = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "queue");
+    }
+
+    /// Clears `end_at` and removes any degraded raw `"endAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_end_at(&mut self) {
+        self.end_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "endAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("did", &self.did)?;
+        writer.optional("moderator", &self.moderator)?;
+        writer.optional("queue", &self.queue)?;
+        writer.field("reportId", &self.report_id)?;
+        writer.field("startAt", &self.start_at)?;
+        writer.optional("endAt", &self.end_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for AssignmentView {
@@ -1519,7 +2374,7 @@ impl petrel_core::ToValue for AssignmentView {
         writer.field("reportId", &self.report_id)?;
         writer.field("startAt", &self.start_at)?;
         writer.optional("endAt", &self.end_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1536,7 +2391,7 @@ impl AssignmentView {
             report_id: reader.required("reportId")?,
             start_at: reader.required("startAt")?,
             end_at: reader.optional("endAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

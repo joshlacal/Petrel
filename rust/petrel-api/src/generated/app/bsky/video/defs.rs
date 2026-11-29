@@ -21,6 +21,7 @@ pub struct JobStatus {
 
 impl JobStatus {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.video.defs#jobStatus";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["jobId", "did", "state", "progress", "blob", "error", "failureCode", "message"];
 
     pub fn new(job_id: String, did: petrel_core::Did, state: String) -> Self {
         Self {
@@ -35,6 +36,66 @@ impl JobStatus {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `progress` and removes any degraded raw `"progress"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_progress(&mut self) {
+        self.progress = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "progress");
+    }
+
+    /// Clears `blob` and removes any degraded raw `"blob"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_blob(&mut self) {
+        self.blob = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "blob");
+    }
+
+    /// Clears `error` and removes any degraded raw `"error"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_error(&mut self) {
+        self.error = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "error");
+    }
+
+    /// Clears `failure_code` and removes any degraded raw `"failureCode"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_failure_code(&mut self) {
+        self.failure_code = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "failureCode");
+    }
+
+    /// Clears `message` and removes any degraded raw `"message"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_message(&mut self) {
+        self.message = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "message");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("jobId", &self.job_id)?;
+        writer.field("did", &self.did)?;
+        writer.field("state", &self.state)?;
+        writer.optional("progress", &self.progress)?;
+        writer.optional("blob", &self.blob)?;
+        writer.optional("error", &self.error)?;
+        writer.optional("failureCode", &self.failure_code)?;
+        writer.optional("message", &self.message)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for JobStatus {
@@ -48,7 +109,7 @@ impl petrel_core::ToValue for JobStatus {
         writer.optional("error", &self.error)?;
         writer.optional("failureCode", &self.failure_code)?;
         writer.optional("message", &self.message)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -66,7 +127,7 @@ impl JobStatus {
             error: reader.optional("error")?,
             failure_code: reader.optional("failureCode")?,
             message: reader.optional("message")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

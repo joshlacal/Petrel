@@ -24,6 +24,7 @@ pub struct TemplateView {
 
 impl TemplateView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.communication.defs#templateView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "name", "subject", "contentMarkdown", "disabled", "lang", "lastUpdatedBy", "createdAt", "updatedAt"];
 
     pub fn new(id: String, name: String, content_markdown: String, disabled: bool, last_updated_by: petrel_core::Did, created_at: petrel_core::Datetime, updated_at: petrel_core::Datetime) -> Self {
         Self {
@@ -39,6 +40,46 @@ impl TemplateView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `subject` and removes any degraded raw `"subject"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject(&mut self) {
+        self.subject = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subject");
+    }
+
+    /// Clears `lang` and removes any degraded raw `"lang"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_lang(&mut self) {
+        self.lang = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lang");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("name", &self.name)?;
+        writer.optional("subject", &self.subject)?;
+        writer.field("contentMarkdown", &self.content_markdown)?;
+        writer.field("disabled", &self.disabled)?;
+        writer.optional("lang", &self.lang)?;
+        writer.field("lastUpdatedBy", &self.last_updated_by)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("updatedAt", &self.updated_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for TemplateView {
@@ -53,7 +94,7 @@ impl petrel_core::ToValue for TemplateView {
         writer.field("lastUpdatedBy", &self.last_updated_by)?;
         writer.field("createdAt", &self.created_at)?;
         writer.field("updatedAt", &self.updated_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -72,7 +113,7 @@ impl TemplateView {
             last_updated_by: reader.required("lastUpdatedBy")?,
             created_at: reader.required("createdAt")?,
             updated_at: reader.required("updatedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -20,6 +20,7 @@ pub struct Verification {
 
 impl Verification {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.verification";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["subject", "handle", "displayName", "createdAt"];
 
     pub fn new(subject: petrel_core::Did, handle: petrel_core::Handle, display_name: String, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -29,6 +30,27 @@ impl Verification {
             created_at,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("app.bsky.graph.verification");
+        writer.field("subject", &self.subject)?;
+        writer.field("handle", &self.handle)?;
+        writer.field("displayName", &self.display_name)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -58,7 +80,7 @@ impl Verification {
             handle: reader.required("handle")?,
             display_name: reader.required("displayName")?,
             created_at: reader.required("createdAt")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

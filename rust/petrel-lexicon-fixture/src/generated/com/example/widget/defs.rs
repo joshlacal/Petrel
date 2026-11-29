@@ -31,6 +31,7 @@ pub struct Gadget {
 
 impl Gadget {
     pub const TYPE_IDENTIFIER: &'static str = "com.example.widget.defs#gadget";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "meta", "parts", "bag", "head", "payload", "picture", "status", "grade", "kind", "retiredAt", "replacedBy", "attachment", "decision", "sizes", "extra"];
 
     pub fn new(id: petrel_core::Tid, meta: GadgetMeta, head: petrel_core::CidLink) -> Self {
         Self {
@@ -53,6 +54,130 @@ impl Gadget {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `parts` and removes any degraded raw `"parts"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_parts(&mut self) {
+        self.parts = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "parts");
+    }
+
+    /// Clears `bag` and removes any degraded raw `"bag"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_bag(&mut self) {
+        self.bag = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "bag");
+    }
+
+    /// Clears `payload` and removes any degraded raw `"payload"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_payload(&mut self) {
+        self.payload = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "payload");
+    }
+
+    /// Clears `picture` and removes any degraded raw `"picture"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_picture(&mut self) {
+        self.picture = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "picture");
+    }
+
+    /// Clears `status` and removes any degraded raw `"status"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_status(&mut self) {
+        self.status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "status");
+    }
+
+    /// Clears `grade` and removes any degraded raw `"grade"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_grade(&mut self) {
+        self.grade = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "grade");
+    }
+
+    /// Clears `kind` and removes any degraded raw `"kind"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_kind(&mut self) {
+        self.kind = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "kind");
+    }
+
+    /// Clears `retired_at` and removes any degraded raw `"retiredAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_retired_at(&mut self) {
+        self.retired_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "retiredAt");
+    }
+
+    /// Clears `replaced_by` and removes any degraded raw `"replacedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_replaced_by(&mut self) {
+        self.replaced_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "replacedBy");
+    }
+
+    /// Clears `attachment` and removes any degraded raw `"attachment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_attachment(&mut self) {
+        self.attachment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "attachment");
+    }
+
+    /// Clears `decision` and removes any degraded raw `"decision"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_decision(&mut self) {
+        self.decision = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "decision");
+    }
+
+    /// Clears `sizes` and removes any degraded raw `"sizes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_sizes(&mut self) {
+        self.sizes = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "sizes");
+    }
+
+    /// Clears `extra` and removes any degraded raw `"extra"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_extra(&mut self) {
+        self.extra = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "extra");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("meta", &self.meta)?;
+        writer.optional("parts", &self.parts)?;
+        writer.optional("bag", &self.bag)?;
+        writer.field("head", &self.head)?;
+        writer.optional("payload", &self.payload)?;
+        writer.optional("picture", &self.picture)?;
+        writer.optional("status", &self.status)?;
+        writer.optional("grade", &self.grade)?;
+        writer.optional("kind", &self.kind)?;
+        writer.optional_nullable("retiredAt", &self.retired_at)?;
+        writer.optional_nullable("replacedBy", &self.replaced_by)?;
+        writer.optional("attachment", &self.attachment)?;
+        writer.optional("decision", &self.decision)?;
+        writer.optional("sizes", &self.sizes)?;
+        writer.optional("extra", &self.extra)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Gadget {
@@ -74,7 +199,7 @@ impl petrel_core::ToValue for Gadget {
         writer.optional("decision", &self.decision)?;
         writer.optional("sizes", &self.sizes)?;
         writer.optional("extra", &self.extra)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -100,7 +225,7 @@ impl Gadget {
             decision: reader.optional("decision")?,
             sizes: reader.optional("sizes")?,
             extra: reader.optional("extra")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -151,6 +276,7 @@ pub struct GadgetRef {
 
 impl GadgetRef {
     pub const TYPE_IDENTIFIER: &'static str = "com.example.widget.defs#gadgetRef";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri"];
 
     pub fn new(uri: petrel_core::AtUri) -> Self {
         Self {
@@ -158,13 +284,31 @@ impl GadgetRef {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for GadgetRef {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("uri", &self.uri)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -175,7 +319,7 @@ impl GadgetRef {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             uri: reader.required("uri")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -226,12 +370,38 @@ pub struct Approved {
 
 impl Approved {
     pub const TYPE_IDENTIFIER: &'static str = "com.example.widget.defs#approved";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["by"];
 
     pub fn new() -> Self {
         Self {
             by: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `by` and removes any degraded raw `"by"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_by(&mut self) {
+        self.by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "by");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("by", &self.by)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -245,7 +415,7 @@ impl petrel_core::ToValue for Approved {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("by", &self.by)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -256,7 +426,7 @@ impl Approved {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             by: reader.optional("by")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -307,6 +477,7 @@ pub struct Rejected {
 
 impl Rejected {
     pub const TYPE_IDENTIFIER: &'static str = "com.example.widget.defs#rejected";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["reason"];
 
     pub fn new(reason: String) -> Self {
         Self {
@@ -314,13 +485,31 @@ impl Rejected {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("reason", &self.reason)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Rejected {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("reason", &self.reason)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -331,7 +520,7 @@ impl Rejected {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             reason: reader.required("reason")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -395,12 +584,38 @@ pub struct GadgetMetaOrigin {
 
 impl GadgetMetaOrigin {
     pub const TYPE_IDENTIFIER: &'static str = "com.example.widget.defs#GadgetMetaOrigin";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["country"];
 
     pub fn new() -> Self {
         Self {
             country: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `country` and removes any degraded raw `"country"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_country(&mut self) {
+        self.country = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "country");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("country", &self.country)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -414,7 +629,7 @@ impl petrel_core::ToValue for GadgetMetaOrigin {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("country", &self.country)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -425,7 +640,7 @@ impl GadgetMetaOrigin {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             country: reader.optional("country")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -480,6 +695,7 @@ pub struct GadgetMeta {
 
 impl GadgetMeta {
     pub const TYPE_IDENTIFIER: &'static str = "com.example.widget.defs#GadgetMeta";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["label", "weight", "origin"];
 
     pub fn new(label: String) -> Self {
         Self {
@@ -489,6 +705,40 @@ impl GadgetMeta {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `weight` and removes any degraded raw `"weight"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_weight(&mut self) {
+        self.weight = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "weight");
+    }
+
+    /// Clears `origin` and removes any degraded raw `"origin"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_origin(&mut self) {
+        self.origin = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "origin");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("label", &self.label)?;
+        writer.optional("weight", &self.weight)?;
+        writer.optional("origin", &self.origin)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for GadgetMeta {
@@ -497,7 +747,7 @@ impl petrel_core::ToValue for GadgetMeta {
         writer.field("label", &self.label)?;
         writer.optional("weight", &self.weight)?;
         writer.optional("origin", &self.origin)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -510,7 +760,7 @@ impl GadgetMeta {
             label: reader.required("label")?,
             weight: reader.optional("weight")?,
             origin: reader.optional("origin")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -562,6 +812,7 @@ pub struct GadgetParts {
 
 impl GadgetParts {
     pub const TYPE_IDENTIFIER: &'static str = "com.example.widget.defs#GadgetParts";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["sku", "quantity"];
 
     pub fn new(sku: String) -> Self {
         Self {
@@ -570,6 +821,32 @@ impl GadgetParts {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `quantity` and removes any degraded raw `"quantity"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_quantity(&mut self) {
+        self.quantity = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "quantity");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("sku", &self.sku)?;
+        writer.optional("quantity", &self.quantity)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for GadgetParts {
@@ -577,7 +854,7 @@ impl petrel_core::ToValue for GadgetParts {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("sku", &self.sku)?;
         writer.optional("quantity", &self.quantity)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -589,7 +866,7 @@ impl GadgetParts {
         Ok(Self {
             sku: reader.required("sku")?,
             quantity: reader.optional("quantity")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -921,6 +1198,16 @@ impl petrel_core::FromValue for Grade {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "a" => Ok(Self::A),
+            "b" => Ok(Self::B),
+            "c" => Ok(Self::C),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for Grade"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for Grade {
@@ -931,10 +1218,12 @@ impl petrel_core::xrpc::QueryValue for Grade {
 
 impl petrel_core::xrpc::FromQueryValue for Grade {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "a" => Ok(Self::A),
+            "b" => Ok(Self::B),
+            "c" => Ok(Self::C),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for Grade"))),
+        }
     }
 }
 

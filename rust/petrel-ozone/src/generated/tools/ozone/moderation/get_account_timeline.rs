@@ -160,6 +160,7 @@ pub struct TimelineItem {
 
 impl TimelineItem {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.getAccountTimeline#timelineItem";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["day", "summary"];
 
     pub fn new(day: String, summary: Vec<TimelineItemSummary>) -> Self {
         Self {
@@ -168,6 +169,25 @@ impl TimelineItem {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("day", &self.day)?;
+        writer.field("summary", &self.summary)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for TimelineItem {
@@ -175,7 +195,7 @@ impl petrel_core::ToValue for TimelineItem {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("day", &self.day)?;
         writer.field("summary", &self.summary)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -187,7 +207,7 @@ impl TimelineItem {
         Ok(Self {
             day: reader.required("day")?,
             summary: reader.required("summary")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -240,6 +260,7 @@ pub struct TimelineItemSummary {
 
 impl TimelineItemSummary {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.getAccountTimeline#timelineItemSummary";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["eventSubjectType", "eventType", "count"];
 
     pub fn new(event_subject_type: String, event_type: String, count: i64) -> Self {
         Self {
@@ -249,6 +270,26 @@ impl TimelineItemSummary {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("eventSubjectType", &self.event_subject_type)?;
+        writer.field("eventType", &self.event_type)?;
+        writer.field("count", &self.count)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for TimelineItemSummary {
@@ -257,7 +298,7 @@ impl petrel_core::ToValue for TimelineItemSummary {
         writer.field("eventSubjectType", &self.event_subject_type)?;
         writer.field("eventType", &self.event_type)?;
         writer.field("count", &self.count)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -270,7 +311,7 @@ impl TimelineItemSummary {
             event_subject_type: reader.required("eventSubjectType")?,
             event_type: reader.required("eventType")?,
             count: reader.required("count")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -128,6 +128,7 @@ pub struct Links {
 
 impl Links {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.server.describeServer#links";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["privacyPolicy", "termsOfService"];
 
     pub fn new() -> Self {
         Self {
@@ -135,6 +136,39 @@ impl Links {
             terms_of_service: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `privacy_policy` and removes any degraded raw `"privacyPolicy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_privacy_policy(&mut self) {
+        self.privacy_policy = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "privacyPolicy");
+    }
+
+    /// Clears `terms_of_service` and removes any degraded raw `"termsOfService"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_terms_of_service(&mut self) {
+        self.terms_of_service = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "termsOfService");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("privacyPolicy", &self.privacy_policy)?;
+        writer.optional("termsOfService", &self.terms_of_service)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -149,7 +183,7 @@ impl petrel_core::ToValue for Links {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("privacyPolicy", &self.privacy_policy)?;
         writer.optional("termsOfService", &self.terms_of_service)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -161,7 +195,7 @@ impl Links {
         Ok(Self {
             privacy_policy: reader.optional("privacyPolicy")?,
             terms_of_service: reader.optional("termsOfService")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -212,12 +246,38 @@ pub struct Contact {
 
 impl Contact {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.server.describeServer#contact";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["email"];
 
     pub fn new() -> Self {
         Self {
             email: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `email` and removes any degraded raw `"email"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_email(&mut self) {
+        self.email = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "email");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("email", &self.email)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -231,7 +291,7 @@ impl petrel_core::ToValue for Contact {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("email", &self.email)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -242,7 +302,7 @@ impl Contact {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             email: reader.optional("email")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

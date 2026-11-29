@@ -191,6 +191,7 @@ pub struct Notification {
 
 impl Notification {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.notification.listNotifications#notification";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "author", "reason", "reasonSubject", "record", "starterPack", "isRead", "indexedAt", "labels"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, author: crate::generated::app::bsky::actor::defs::ProfileView, reason: String, record: petrel_core::Value, is_read: bool, indexed_at: petrel_core::Datetime) -> Self {
         Self {
@@ -207,6 +208,54 @@ impl Notification {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `reason_subject` and removes any degraded raw `"reasonSubject"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reason_subject(&mut self) {
+        self.reason_subject = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "reasonSubject");
+    }
+
+    /// Clears `starter_pack` and removes any degraded raw `"starterPack"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_starter_pack(&mut self) {
+        self.starter_pack = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "starterPack");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("author", &self.author)?;
+        writer.field("reason", &self.reason)?;
+        writer.optional("reasonSubject", &self.reason_subject)?;
+        writer.field("record", &self.record)?;
+        writer.optional("starterPack", &self.starter_pack)?;
+        writer.field("isRead", &self.is_read)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.optional("labels", &self.labels)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Notification {
@@ -222,7 +271,7 @@ impl petrel_core::ToValue for Notification {
         writer.field("isRead", &self.is_read)?;
         writer.field("indexedAt", &self.indexed_at)?;
         writer.optional("labels", &self.labels)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -242,7 +291,7 @@ impl Notification {
             is_read: reader.required("isRead")?,
             indexed_at: reader.required("indexedAt")?,
             labels: reader.optional("labels")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

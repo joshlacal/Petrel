@@ -232,6 +232,7 @@ pub struct OpEntry {
 
 impl OpEntry {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.space.listRepoOps#opEntry";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["rev", "collection", "rkey", "cid", "prev", "value"];
 
     pub fn new(rev: petrel_core::Tid, collection: petrel_core::Nsid, rkey: petrel_core::RecordKey, cid: Option<petrel_core::CidString>, prev: Option<petrel_core::CidString>) -> Self {
         Self {
@@ -244,6 +245,36 @@ impl OpEntry {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `value` and removes any degraded raw `"value"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_value(&mut self) {
+        self.value = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "value");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("rev", &self.rev)?;
+        writer.field("collection", &self.collection)?;
+        writer.field("rkey", &self.rkey)?;
+        writer.required_nullable("cid", &self.cid)?;
+        writer.required_nullable("prev", &self.prev)?;
+        writer.optional("value", &self.value)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for OpEntry {
@@ -255,7 +286,7 @@ impl petrel_core::ToValue for OpEntry {
         writer.required_nullable("cid", &self.cid)?;
         writer.required_nullable("prev", &self.prev)?;
         writer.optional("value", &self.value)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -271,7 +302,7 @@ impl OpEntry {
             cid: reader.required_nullable("cid")?,
             prev: reader.required_nullable("prev")?,
             value: reader.optional("value")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

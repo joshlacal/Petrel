@@ -76,7 +76,7 @@ impl serde::Serialize for Input {
 
 impl<'de> serde::Deserialize<'de> for Input {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        petrel_core::serde_bridge::deserialize(deserializer)
+        petrel_core::serde_bridge::deserialize_strict(deserializer)
     }
 }
 
@@ -174,6 +174,7 @@ pub struct AccountCodes {
 
 impl AccountCodes {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.server.createInviteCodes#accountCodes";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["account", "codes"];
 
     pub fn new(account: String, codes: Vec<String>) -> Self {
         Self {
@@ -182,6 +183,25 @@ impl AccountCodes {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("account", &self.account)?;
+        writer.field("codes", &self.codes)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for AccountCodes {
@@ -189,7 +209,7 @@ impl petrel_core::ToValue for AccountCodes {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("account", &self.account)?;
         writer.field("codes", &self.codes)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -201,7 +221,7 @@ impl AccountCodes {
         Ok(Self {
             account: reader.required("account")?,
             codes: reader.required("codes")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

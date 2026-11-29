@@ -153,6 +153,7 @@ pub struct RelatedAccount {
 
 impl RelatedAccount {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.signature.findRelatedAccounts#relatedAccount";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["account", "similarities"];
 
     pub fn new(account: petrel_api::generated::com::atproto::admin::defs::AccountView) -> Self {
         Self {
@@ -161,6 +162,32 @@ impl RelatedAccount {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `similarities` and removes any degraded raw `"similarities"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_similarities(&mut self) {
+        self.similarities = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "similarities");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("account", &self.account)?;
+        writer.optional("similarities", &self.similarities)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RelatedAccount {
@@ -168,7 +195,7 @@ impl petrel_core::ToValue for RelatedAccount {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("account", &self.account)?;
         writer.optional("similarities", &self.similarities)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -180,7 +207,7 @@ impl RelatedAccount {
         Ok(Self {
             account: reader.required("account")?,
             similarities: reader.optional("similarities")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

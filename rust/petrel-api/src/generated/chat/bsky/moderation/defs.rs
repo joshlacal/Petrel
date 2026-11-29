@@ -15,6 +15,7 @@ pub struct ConvoView {
 
 impl ConvoView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.defs#convoView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "rev", "kind"];
 
     pub fn new(id: String, rev: String) -> Self {
         Self {
@@ -24,6 +25,33 @@ impl ConvoView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `kind` and removes any degraded raw `"kind"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_kind(&mut self) {
+        self.kind = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "kind");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("rev", &self.rev)?;
+        writer.optional("kind", &self.kind)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ConvoView {
@@ -32,7 +60,7 @@ impl petrel_core::ToValue for ConvoView {
         writer.field("id", &self.id)?;
         writer.field("rev", &self.rev)?;
         writer.optional("kind", &self.kind)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -45,7 +73,7 @@ impl ConvoView {
             id: reader.required("id")?,
             rev: reader.required("rev")?,
             kind: reader.optional("kind")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -96,11 +124,29 @@ pub struct DirectConvo {
 
 impl DirectConvo {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.defs#directConvo";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &[];
 
     pub fn new() -> Self {
         Self {
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -113,7 +159,7 @@ impl Default for DirectConvo {
 impl petrel_core::ToValue for DirectConvo {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -123,7 +169,7 @@ impl DirectConvo {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -186,6 +232,7 @@ pub struct GroupConvo {
 
 impl GroupConvo {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.moderation.defs#groupConvo";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["createdAt", "joinLink", "joinRequestCount", "lockStatus", "memberCount", "memberLimit", "name"];
 
     pub fn new(created_at: petrel_core::Datetime, join_request_count: i64, lock_status: crate::generated::chat::bsky::convo::defs::ConvoLockStatus, member_count: i64, member_limit: i64, name: String) -> Self {
         Self {
@@ -199,6 +246,37 @@ impl GroupConvo {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `join_link` and removes any degraded raw `"joinLink"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_join_link(&mut self) {
+        self.join_link = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "joinLink");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("joinLink", &self.join_link)?;
+        writer.field("joinRequestCount", &self.join_request_count)?;
+        writer.field("lockStatus", &self.lock_status)?;
+        writer.field("memberCount", &self.member_count)?;
+        writer.field("memberLimit", &self.member_limit)?;
+        writer.field("name", &self.name)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for GroupConvo {
@@ -211,7 +289,7 @@ impl petrel_core::ToValue for GroupConvo {
         writer.field("memberCount", &self.member_count)?;
         writer.field("memberLimit", &self.member_limit)?;
         writer.field("name", &self.name)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -228,7 +306,7 @@ impl GroupConvo {
             member_count: reader.required("memberCount")?,
             member_limit: reader.required("memberLimit")?,
             name: reader.required("name")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

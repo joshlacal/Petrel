@@ -39,6 +39,7 @@ pub struct Document {
 
 impl Document {
     pub const TYPE_IDENTIFIER: &'static str = "site.standard.document";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["bskyPostRef", "content", "contributors", "coverImage", "description", "labels", "links", "path", "publishedAt", "site", "tags", "textContent", "title", "updatedAt"];
 
     pub fn new(published_at: petrel_core::Datetime, site: petrel_core::Uri, title: String) -> Self {
         Self {
@@ -58,6 +59,114 @@ impl Document {
             updated_at: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `bsky_post_ref` and removes any degraded raw `"bskyPostRef"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_bsky_post_ref(&mut self) {
+        self.bsky_post_ref = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "bskyPostRef");
+    }
+
+    /// Clears `content` and removes any degraded raw `"content"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_content(&mut self) {
+        self.content = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "content");
+    }
+
+    /// Clears `contributors` and removes any degraded raw `"contributors"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_contributors(&mut self) {
+        self.contributors = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "contributors");
+    }
+
+    /// Clears `cover_image` and removes any degraded raw `"coverImage"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_cover_image(&mut self) {
+        self.cover_image = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "coverImage");
+    }
+
+    /// Clears `description` and removes any degraded raw `"description"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description(&mut self) {
+        self.description = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "description");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `links` and removes any degraded raw `"links"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_links(&mut self) {
+        self.links = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "links");
+    }
+
+    /// Clears `path` and removes any degraded raw `"path"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_path(&mut self) {
+        self.path = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "path");
+    }
+
+    /// Clears `tags` and removes any degraded raw `"tags"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_tags(&mut self) {
+        self.tags = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "tags");
+    }
+
+    /// Clears `text_content` and removes any degraded raw `"textContent"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_text_content(&mut self) {
+        self.text_content = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "textContent");
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("site.standard.document");
+        writer.optional("bskyPostRef", &self.bsky_post_ref)?;
+        writer.optional("content", &self.content)?;
+        writer.optional("contributors", &self.contributors)?;
+        writer.optional("coverImage", &self.cover_image)?;
+        writer.optional("description", &self.description)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("links", &self.links)?;
+        writer.optional("path", &self.path)?;
+        writer.field("publishedAt", &self.published_at)?;
+        writer.field("site", &self.site)?;
+        writer.optional("tags", &self.tags)?;
+        writer.optional("textContent", &self.text_content)?;
+        writer.field("title", &self.title)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -107,7 +216,7 @@ impl Document {
             text_content: reader.optional("textContent")?,
             title: reader.required("title")?,
             updated_at: reader.optional("updatedAt")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -160,6 +269,7 @@ pub struct Contributor {
 
 impl Contributor {
     pub const TYPE_IDENTIFIER: &'static str = "site.standard.document#contributor";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "displayName", "role"];
 
     pub fn new(did: petrel_core::Did) -> Self {
         Self {
@@ -169,6 +279,40 @@ impl Contributor {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `display_name` and removes any degraded raw `"displayName"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_display_name(&mut self) {
+        self.display_name = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "displayName");
+    }
+
+    /// Clears `role` and removes any degraded raw `"role"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_role(&mut self) {
+        self.role = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "role");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.optional("displayName", &self.display_name)?;
+        writer.optional("role", &self.role)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Contributor {
@@ -177,7 +321,7 @@ impl petrel_core::ToValue for Contributor {
         writer.field("did", &self.did)?;
         writer.optional("displayName", &self.display_name)?;
         writer.optional("role", &self.role)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -190,7 +334,7 @@ impl Contributor {
             did: reader.required("did")?,
             display_name: reader.optional("displayName")?,
             role: reader.optional("role")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

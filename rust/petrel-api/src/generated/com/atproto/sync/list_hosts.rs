@@ -160,6 +160,7 @@ pub struct Host {
 
 impl Host {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.sync.listHosts#host";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["hostname", "seq", "accountCount", "status"];
 
     pub fn new(hostname: String) -> Self {
         Self {
@@ -170,6 +171,48 @@ impl Host {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `seq` and removes any degraded raw `"seq"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_seq(&mut self) {
+        self.seq = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "seq");
+    }
+
+    /// Clears `account_count` and removes any degraded raw `"accountCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_account_count(&mut self) {
+        self.account_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "accountCount");
+    }
+
+    /// Clears `status` and removes any degraded raw `"status"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_status(&mut self) {
+        self.status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "status");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("hostname", &self.hostname)?;
+        writer.optional("seq", &self.seq)?;
+        writer.optional("accountCount", &self.account_count)?;
+        writer.optional("status", &self.status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Host {
@@ -179,7 +222,7 @@ impl petrel_core::ToValue for Host {
         writer.optional("seq", &self.seq)?;
         writer.optional("accountCount", &self.account_count)?;
         writer.optional("status", &self.status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -193,7 +236,7 @@ impl Host {
             seq: reader.optional("seq")?,
             account_count: reader.optional("accountCount")?,
             status: reader.optional("status")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

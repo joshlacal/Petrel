@@ -12,6 +12,7 @@ pub struct Preferences {
 
 impl Preferences {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.notification.defs#preferences";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["chat", "chatRequest"];
 
     pub fn new(chat: ChatPreference, chat_request: ChatPreference) -> Self {
         Self {
@@ -20,6 +21,25 @@ impl Preferences {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("chat", &self.chat)?;
+        writer.field("chatRequest", &self.chat_request)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Preferences {
@@ -27,7 +47,7 @@ impl petrel_core::ToValue for Preferences {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("chat", &self.chat)?;
         writer.field("chatRequest", &self.chat_request)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -39,7 +59,7 @@ impl Preferences {
         Ok(Self {
             chat: reader.required("chat")?,
             chat_request: reader.required("chatRequest")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -91,6 +111,7 @@ pub struct ChatPreference {
 
 impl ChatPreference {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.notification.defs#chatPreference";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["include", "push"];
 
     pub fn new(include: String, push: bool) -> Self {
         Self {
@@ -99,6 +120,25 @@ impl ChatPreference {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("include", &self.include)?;
+        writer.field("push", &self.push)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ChatPreference {
@@ -106,7 +146,7 @@ impl petrel_core::ToValue for ChatPreference {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("include", &self.include)?;
         writer.field("push", &self.push)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -118,7 +158,7 @@ impl ChatPreference {
         Ok(Self {
             include: reader.required("include")?,
             push: reader.required("push")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

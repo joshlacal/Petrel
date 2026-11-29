@@ -16,6 +16,7 @@ pub struct JoinLinkView {
 
 impl JoinLinkView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.group.defs#joinLinkView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["code", "enabledStatus", "requireApproval", "joinRule", "createdAt"];
 
     pub fn new(code: String, enabled_status: LinkEnabledStatus, require_approval: bool, join_rule: JoinRule, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -27,6 +28,28 @@ impl JoinLinkView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("code", &self.code)?;
+        writer.field("enabledStatus", &self.enabled_status)?;
+        writer.field("requireApproval", &self.require_approval)?;
+        writer.field("joinRule", &self.join_rule)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for JoinLinkView {
@@ -37,7 +60,7 @@ impl petrel_core::ToValue for JoinLinkView {
         writer.field("requireApproval", &self.require_approval)?;
         writer.field("joinRule", &self.join_rule)?;
         writer.field("createdAt", &self.created_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -52,7 +75,7 @@ impl JoinLinkView {
             require_approval: reader.required("requireApproval")?,
             join_rule: reader.required("joinRule")?,
             created_at: reader.required("createdAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -114,6 +137,7 @@ pub struct JoinLinkPreviewView {
 
 impl JoinLinkPreviewView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.group.defs#joinLinkPreviewView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["convoId", "code", "name", "owner", "memberCount", "memberLimit", "requireApproval", "joinRule", "convo", "viewer"];
 
     pub fn new(convo_id: String, code: String, name: String, owner: crate::generated::chat::bsky::actor::defs::ProfileViewBasic, member_count: i64, member_limit: i64, require_approval: bool, join_rule: JoinRule) -> Self {
         Self {
@@ -130,6 +154,47 @@ impl JoinLinkPreviewView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `convo` and removes any degraded raw `"convo"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_convo(&mut self) {
+        self.convo = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "convo");
+    }
+
+    /// Clears `viewer` and removes any degraded raw `"viewer"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_viewer(&mut self) {
+        self.viewer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewer");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("code", &self.code)?;
+        writer.field("name", &self.name)?;
+        writer.field("owner", &self.owner)?;
+        writer.field("memberCount", &self.member_count)?;
+        writer.field("memberLimit", &self.member_limit)?;
+        writer.field("requireApproval", &self.require_approval)?;
+        writer.field("joinRule", &self.join_rule)?;
+        writer.optional("convo", &self.convo)?;
+        writer.optional("viewer", &self.viewer)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for JoinLinkPreviewView {
@@ -145,7 +210,7 @@ impl petrel_core::ToValue for JoinLinkPreviewView {
         writer.field("joinRule", &self.join_rule)?;
         writer.optional("convo", &self.convo)?;
         writer.optional("viewer", &self.viewer)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -165,7 +230,7 @@ impl JoinLinkPreviewView {
             join_rule: reader.required("joinRule")?,
             convo: reader.optional("convo")?,
             viewer: reader.optional("viewer")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -217,6 +282,7 @@ pub struct DisabledJoinLinkPreviewView {
 
 impl DisabledJoinLinkPreviewView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.group.defs#disabledJoinLinkPreviewView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["code"];
 
     pub fn new(code: String) -> Self {
         Self {
@@ -224,13 +290,31 @@ impl DisabledJoinLinkPreviewView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("code", &self.code)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for DisabledJoinLinkPreviewView {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("code", &self.code)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -241,7 +325,7 @@ impl DisabledJoinLinkPreviewView {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             code: reader.required("code")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -293,6 +377,7 @@ pub struct InvalidJoinLinkPreviewView {
 
 impl InvalidJoinLinkPreviewView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.group.defs#invalidJoinLinkPreviewView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["code"];
 
     pub fn new(code: String) -> Self {
         Self {
@@ -300,13 +385,31 @@ impl InvalidJoinLinkPreviewView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("code", &self.code)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for InvalidJoinLinkPreviewView {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("code", &self.code)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -317,7 +420,7 @@ impl InvalidJoinLinkPreviewView {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             code: reader.required("code")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -368,12 +471,38 @@ pub struct JoinLinkViewerState {
 
 impl JoinLinkViewerState {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.group.defs#joinLinkViewerState";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["requestedAt"];
 
     pub fn new() -> Self {
         Self {
             requested_at: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `requested_at` and removes any degraded raw `"requestedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_requested_at(&mut self) {
+        self.requested_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "requestedAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("requestedAt", &self.requested_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -387,7 +516,7 @@ impl petrel_core::ToValue for JoinLinkViewerState {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("requestedAt", &self.requested_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -398,7 +527,7 @@ impl JoinLinkViewerState {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             requested_at: reader.optional("requestedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -452,6 +581,7 @@ pub struct JoinRequestView {
 
 impl JoinRequestView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.group.defs#joinRequestView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["convoId", "requestedBy", "requestedAt"];
 
     pub fn new(convo_id: String, requested_by: crate::generated::chat::bsky::actor::defs::ProfileViewBasic, requested_at: petrel_core::Datetime) -> Self {
         Self {
@@ -461,6 +591,26 @@ impl JoinRequestView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("requestedBy", &self.requested_by)?;
+        writer.field("requestedAt", &self.requested_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for JoinRequestView {
@@ -469,7 +619,7 @@ impl petrel_core::ToValue for JoinRequestView {
         writer.field("convoId", &self.convo_id)?;
         writer.field("requestedBy", &self.requested_by)?;
         writer.field("requestedAt", &self.requested_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -482,7 +632,7 @@ impl JoinRequestView {
             convo_id: reader.required("convoId")?,
             requested_by: reader.required("requestedBy")?,
             requested_at: reader.required("requestedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -539,6 +689,7 @@ pub struct JoinRequestConvoView {
 
 impl JoinRequestConvoView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.group.defs#joinRequestConvoView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["convoId", "name", "owner", "memberCount", "memberLimit", "viewer"];
 
     pub fn new(convo_id: String, name: String, owner: crate::generated::chat::bsky::actor::defs::ProfileViewBasic, member_count: i64, member_limit: i64, viewer: JoinLinkViewerState) -> Self {
         Self {
@@ -551,6 +702,29 @@ impl JoinRequestConvoView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("convoId", &self.convo_id)?;
+        writer.field("name", &self.name)?;
+        writer.field("owner", &self.owner)?;
+        writer.field("memberCount", &self.member_count)?;
+        writer.field("memberLimit", &self.member_limit)?;
+        writer.field("viewer", &self.viewer)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for JoinRequestConvoView {
@@ -562,7 +736,7 @@ impl petrel_core::ToValue for JoinRequestConvoView {
         writer.field("memberCount", &self.member_count)?;
         writer.field("memberLimit", &self.member_limit)?;
         writer.field("viewer", &self.viewer)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -578,7 +752,7 @@ impl JoinRequestConvoView {
             member_count: reader.required("memberCount")?,
             member_limit: reader.required("memberLimit")?,
             viewer: reader.required("viewer")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

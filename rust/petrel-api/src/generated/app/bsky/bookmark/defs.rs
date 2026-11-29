@@ -13,6 +13,7 @@ pub struct Bookmark {
 
 impl Bookmark {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.bookmark.defs#bookmark";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["subject"];
 
     pub fn new(subject: crate::generated::com::atproto::repo::strong_ref::StrongRef) -> Self {
         Self {
@@ -20,13 +21,31 @@ impl Bookmark {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("subject", &self.subject)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Bookmark {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("subject", &self.subject)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -37,7 +56,7 @@ impl Bookmark {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             subject: reader.required("subject")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -91,6 +110,7 @@ pub struct BookmarkView {
 
 impl BookmarkView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.bookmark.defs#bookmarkView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["subject", "createdAt", "item"];
 
     pub fn new(subject: crate::generated::com::atproto::repo::strong_ref::StrongRef, item: BookmarkViewItem) -> Self {
         Self {
@@ -100,6 +120,33 @@ impl BookmarkView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("subject", &self.subject)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.field("item", &self.item)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for BookmarkView {
@@ -108,7 +155,7 @@ impl petrel_core::ToValue for BookmarkView {
         writer.field("subject", &self.subject)?;
         writer.optional("createdAt", &self.created_at)?;
         writer.field("item", &self.item)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -121,7 +168,7 @@ impl BookmarkView {
             subject: reader.required("subject")?,
             created_at: reader.optional("createdAt")?,
             item: reader.required("item")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

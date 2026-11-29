@@ -29,6 +29,7 @@ pub struct Label {
 
 impl Label {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.label.defs#label";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["ver", "src", "uri", "cid", "val", "neg", "cts", "exp", "sig"];
 
     pub fn new(src: petrel_core::Did, uri: petrel_core::Uri, val: String, cts: petrel_core::Datetime) -> Self {
         Self {
@@ -44,6 +45,67 @@ impl Label {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `ver` and removes any degraded raw `"ver"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_ver(&mut self) {
+        self.ver = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ver");
+    }
+
+    /// Clears `cid` and removes any degraded raw `"cid"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_cid(&mut self) {
+        self.cid = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "cid");
+    }
+
+    /// Clears `neg` and removes any degraded raw `"neg"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_neg(&mut self) {
+        self.neg = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "neg");
+    }
+
+    /// Clears `exp` and removes any degraded raw `"exp"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_exp(&mut self) {
+        self.exp = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "exp");
+    }
+
+    /// Clears `sig` and removes any degraded raw `"sig"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_sig(&mut self) {
+        self.sig = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "sig");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("ver", &self.ver)?;
+        writer.field("src", &self.src)?;
+        writer.field("uri", &self.uri)?;
+        writer.optional("cid", &self.cid)?;
+        writer.field("val", &self.val)?;
+        writer.optional("neg", &self.neg)?;
+        writer.field("cts", &self.cts)?;
+        writer.optional("exp", &self.exp)?;
+        writer.optional("sig", &self.sig)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Label {
@@ -58,7 +120,7 @@ impl petrel_core::ToValue for Label {
         writer.field("cts", &self.cts)?;
         writer.optional("exp", &self.exp)?;
         writer.optional("sig", &self.sig)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -77,7 +139,7 @@ impl Label {
             cts: reader.required("cts")?,
             exp: reader.optional("exp")?,
             sig: reader.optional("sig")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -129,6 +191,7 @@ pub struct SelfLabels {
 
 impl SelfLabels {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.label.defs#selfLabels";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["values"];
 
     pub fn new(values: Vec<SelfLabel>) -> Self {
         Self {
@@ -136,13 +199,31 @@ impl SelfLabels {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("values", &self.values)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for SelfLabels {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("values", &self.values)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -153,7 +234,7 @@ impl SelfLabels {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             values: reader.required("values")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -206,6 +287,7 @@ pub struct SelfLabel {
 
 impl SelfLabel {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.label.defs#selfLabel";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["val"];
 
     pub fn new(val: String) -> Self {
         Self {
@@ -213,13 +295,31 @@ impl SelfLabel {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("val", &self.val)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for SelfLabel {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("val", &self.val)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -230,7 +330,7 @@ impl SelfLabel {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             val: reader.required("val")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -292,6 +392,7 @@ pub struct LabelValueDefinition {
 
 impl LabelValueDefinition {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.label.defs#labelValueDefinition";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["identifier", "severity", "blurs", "defaultSetting", "adultOnly", "locales"];
 
     pub fn new(identifier: String, severity: String, blurs: String, locales: Vec<LabelValueDefinitionStrings>) -> Self {
         Self {
@@ -304,6 +405,43 @@ impl LabelValueDefinition {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `default_setting` and removes any degraded raw `"defaultSetting"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_default_setting(&mut self) {
+        self.default_setting = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "defaultSetting");
+    }
+
+    /// Clears `adult_only` and removes any degraded raw `"adultOnly"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_adult_only(&mut self) {
+        self.adult_only = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "adultOnly");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("identifier", &self.identifier)?;
+        writer.field("severity", &self.severity)?;
+        writer.field("blurs", &self.blurs)?;
+        writer.optional("defaultSetting", &self.default_setting)?;
+        writer.optional("adultOnly", &self.adult_only)?;
+        writer.field("locales", &self.locales)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for LabelValueDefinition {
@@ -315,7 +453,7 @@ impl petrel_core::ToValue for LabelValueDefinition {
         writer.optional("defaultSetting", &self.default_setting)?;
         writer.optional("adultOnly", &self.adult_only)?;
         writer.field("locales", &self.locales)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -331,7 +469,7 @@ impl LabelValueDefinition {
             default_setting: reader.optional("defaultSetting")?,
             adult_only: reader.optional("adultOnly")?,
             locales: reader.required("locales")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -388,6 +526,7 @@ pub struct LabelValueDefinitionStrings {
 
 impl LabelValueDefinitionStrings {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.label.defs#labelValueDefinitionStrings";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["lang", "name", "description"];
 
     pub fn new(lang: petrel_core::Language, name: String, description: String) -> Self {
         Self {
@@ -397,6 +536,26 @@ impl LabelValueDefinitionStrings {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("lang", &self.lang)?;
+        writer.field("name", &self.name)?;
+        writer.field("description", &self.description)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for LabelValueDefinitionStrings {
@@ -405,7 +564,7 @@ impl petrel_core::ToValue for LabelValueDefinitionStrings {
         writer.field("lang", &self.lang)?;
         writer.field("name", &self.name)?;
         writer.field("description", &self.description)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -418,7 +577,7 @@ impl LabelValueDefinitionStrings {
             lang: reader.required("lang")?,
             name: reader.required("name")?,
             description: reader.required("description")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -103,6 +103,7 @@ pub struct Labels {
 
 impl Labels {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.label.subscribeLabels#labels";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["seq", "labels"];
 
     pub fn new(seq: i64, labels: Vec<crate::generated::com::atproto::label::defs::Label>) -> Self {
         Self {
@@ -111,6 +112,25 @@ impl Labels {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("seq", &self.seq)?;
+        writer.field("labels", &self.labels)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Labels {
@@ -118,7 +138,7 @@ impl petrel_core::ToValue for Labels {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("seq", &self.seq)?;
         writer.field("labels", &self.labels)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -130,7 +150,7 @@ impl Labels {
         Ok(Self {
             seq: reader.required("seq")?,
             labels: reader.required("labels")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -182,6 +202,7 @@ pub struct Info {
 
 impl Info {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.label.subscribeLabels#info";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["name", "message"];
 
     pub fn new(name: String) -> Self {
         Self {
@@ -190,6 +211,32 @@ impl Info {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `message` and removes any degraded raw `"message"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_message(&mut self) {
+        self.message = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "message");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("name", &self.name)?;
+        writer.optional("message", &self.message)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Info {
@@ -197,7 +244,7 @@ impl petrel_core::ToValue for Info {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("name", &self.name)?;
         writer.optional("message", &self.message)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -209,7 +256,7 @@ impl Info {
         Ok(Self {
             name: reader.required("name")?,
             message: reader.optional("message")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

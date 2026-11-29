@@ -26,6 +26,7 @@ pub struct Publication {
 
 impl Publication {
     pub const TYPE_IDENTIFIER: &'static str = "site.standard.publication";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["basicTheme", "description", "icon", "labels", "name", "preferences", "url"];
 
     pub fn new(name: String, url: petrel_core::Uri) -> Self {
         Self {
@@ -38,6 +39,65 @@ impl Publication {
             url,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `basic_theme` and removes any degraded raw `"basicTheme"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_basic_theme(&mut self) {
+        self.basic_theme = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "basicTheme");
+    }
+
+    /// Clears `description` and removes any degraded raw `"description"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description(&mut self) {
+        self.description = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "description");
+    }
+
+    /// Clears `icon` and removes any degraded raw `"icon"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_icon(&mut self) {
+        self.icon = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "icon");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `preferences` and removes any degraded raw `"preferences"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_preferences(&mut self) {
+        self.preferences = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "preferences");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("site.standard.publication");
+        writer.optional("basicTheme", &self.basic_theme)?;
+        writer.optional("description", &self.description)?;
+        writer.optional("icon", &self.icon)?;
+        writer.optional("labels", &self.labels)?;
+        writer.field("name", &self.name)?;
+        writer.optional("preferences", &self.preferences)?;
+        writer.field("url", &self.url)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -73,7 +133,7 @@ impl Publication {
             name: reader.required("name")?,
             preferences: reader.optional("preferences")?,
             url: reader.required("url")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -125,12 +185,38 @@ pub struct Preferences {
 
 impl Preferences {
     pub const TYPE_IDENTIFIER: &'static str = "site.standard.publication#preferences";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["showInDiscover"];
 
     pub fn new() -> Self {
         Self {
             show_in_discover: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `show_in_discover` and removes any degraded raw `"showInDiscover"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_show_in_discover(&mut self) {
+        self.show_in_discover = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "showInDiscover");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("showInDiscover", &self.show_in_discover)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -144,7 +230,7 @@ impl petrel_core::ToValue for Preferences {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("showInDiscover", &self.show_in_discover)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -155,7 +241,7 @@ impl Preferences {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             show_in_discover: reader.optional("showInDiscover")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

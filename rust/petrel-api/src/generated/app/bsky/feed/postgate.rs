@@ -19,6 +19,7 @@ pub struct Postgate {
 
 impl Postgate {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.postgate";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["createdAt", "post", "detachedEmbeddingUris", "embeddingRules"];
 
     pub fn new(created_at: petrel_core::Datetime, post: petrel_core::AtUri) -> Self {
         Self {
@@ -28,6 +29,41 @@ impl Postgate {
             embedding_rules: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `detached_embedding_uris` and removes any degraded raw `"detachedEmbeddingUris"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_detached_embedding_uris(&mut self) {
+        self.detached_embedding_uris = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "detachedEmbeddingUris");
+    }
+
+    /// Clears `embedding_rules` and removes any degraded raw `"embeddingRules"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_embedding_rules(&mut self) {
+        self.embedding_rules = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "embeddingRules");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("app.bsky.feed.postgate");
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("post", &self.post)?;
+        writer.optional("detachedEmbeddingUris", &self.detached_embedding_uris)?;
+        writer.optional("embeddingRules", &self.embedding_rules)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -57,7 +93,7 @@ impl Postgate {
             post: reader.required("post")?,
             detached_embedding_uris: reader.optional("detachedEmbeddingUris")?,
             embedding_rules: reader.optional("embeddingRules")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -108,11 +144,29 @@ pub struct DisableRule {
 
 impl DisableRule {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.postgate#disableRule";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &[];
 
     pub fn new() -> Self {
         Self {
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -125,7 +179,7 @@ impl Default for DisableRule {
 impl petrel_core::ToValue for DisableRule {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -135,7 +189,7 @@ impl DisableRule {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -10,11 +10,29 @@ pub struct RecordDeleted {
 
 impl RecordDeleted {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.notification.defs#recordDeleted";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &[];
 
     pub fn new() -> Self {
         Self {
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -27,7 +45,7 @@ impl Default for RecordDeleted {
 impl petrel_core::ToValue for RecordDeleted {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -37,7 +55,7 @@ impl RecordDeleted {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -90,6 +108,7 @@ pub struct ChatPreference {
 
 impl ChatPreference {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.notification.defs#chatPreference";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["include", "push"];
 
     pub fn new(include: String, push: bool) -> Self {
         Self {
@@ -98,6 +117,25 @@ impl ChatPreference {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("include", &self.include)?;
+        writer.field("push", &self.push)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ChatPreference {
@@ -105,7 +143,7 @@ impl petrel_core::ToValue for ChatPreference {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("include", &self.include)?;
         writer.field("push", &self.push)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -117,7 +155,7 @@ impl ChatPreference {
         Ok(Self {
             include: reader.required("include")?,
             push: reader.required("push")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -170,6 +208,7 @@ pub struct FilterablePreference {
 
 impl FilterablePreference {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.notification.defs#filterablePreference";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["include", "list", "push"];
 
     pub fn new(include: String, list: bool, push: bool) -> Self {
         Self {
@@ -179,6 +218,26 @@ impl FilterablePreference {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("include", &self.include)?;
+        writer.field("list", &self.list)?;
+        writer.field("push", &self.push)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for FilterablePreference {
@@ -187,7 +246,7 @@ impl petrel_core::ToValue for FilterablePreference {
         writer.field("include", &self.include)?;
         writer.field("list", &self.list)?;
         writer.field("push", &self.push)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -200,7 +259,7 @@ impl FilterablePreference {
             include: reader.required("include")?,
             list: reader.required("list")?,
             push: reader.required("push")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -252,6 +311,7 @@ pub struct Preference {
 
 impl Preference {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.notification.defs#preference";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["list", "push"];
 
     pub fn new(list: bool, push: bool) -> Self {
         Self {
@@ -260,6 +320,25 @@ impl Preference {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("list", &self.list)?;
+        writer.field("push", &self.push)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Preference {
@@ -267,7 +346,7 @@ impl petrel_core::ToValue for Preference {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("list", &self.list)?;
         writer.field("push", &self.push)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -279,7 +358,7 @@ impl Preference {
         Ok(Self {
             list: reader.required("list")?,
             push: reader.required("push")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -343,6 +422,7 @@ pub struct Preferences {
 
 impl Preferences {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.notification.defs#preferences";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["chat", "follow", "like", "likeViaRepost", "mention", "quote", "reply", "repost", "repostViaRepost", "starterpackJoined", "subscribedPost", "unverified", "verified"];
 
     pub fn new(chat: ChatPreference, follow: FilterablePreference, like: FilterablePreference, like_via_repost: FilterablePreference, mention: FilterablePreference, quote: FilterablePreference, reply: FilterablePreference, repost: FilterablePreference, repost_via_repost: FilterablePreference, starterpack_joined: Preference, subscribed_post: Preference, unverified: Preference, verified: Preference) -> Self {
         Self {
@@ -362,6 +442,36 @@ impl Preferences {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("chat", &self.chat)?;
+        writer.field("follow", &self.follow)?;
+        writer.field("like", &self.like)?;
+        writer.field("likeViaRepost", &self.like_via_repost)?;
+        writer.field("mention", &self.mention)?;
+        writer.field("quote", &self.quote)?;
+        writer.field("reply", &self.reply)?;
+        writer.field("repost", &self.repost)?;
+        writer.field("repostViaRepost", &self.repost_via_repost)?;
+        writer.field("starterpackJoined", &self.starterpack_joined)?;
+        writer.field("subscribedPost", &self.subscribed_post)?;
+        writer.field("unverified", &self.unverified)?;
+        writer.field("verified", &self.verified)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Preferences {
@@ -380,7 +490,7 @@ impl petrel_core::ToValue for Preferences {
         writer.field("subscribedPost", &self.subscribed_post)?;
         writer.field("unverified", &self.unverified)?;
         writer.field("verified", &self.verified)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -403,7 +513,7 @@ impl Preferences {
             subscribed_post: reader.required("subscribedPost")?,
             unverified: reader.required("unverified")?,
             verified: reader.required("verified")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -455,6 +565,7 @@ pub struct ActivitySubscription {
 
 impl ActivitySubscription {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.notification.defs#activitySubscription";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["post", "reply"];
 
     pub fn new(post: bool, reply: bool) -> Self {
         Self {
@@ -463,6 +574,25 @@ impl ActivitySubscription {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("post", &self.post)?;
+        writer.field("reply", &self.reply)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ActivitySubscription {
@@ -470,7 +600,7 @@ impl petrel_core::ToValue for ActivitySubscription {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("post", &self.post)?;
         writer.field("reply", &self.reply)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -482,7 +612,7 @@ impl ActivitySubscription {
         Ok(Self {
             post: reader.required("post")?,
             reply: reader.required("reply")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -535,6 +665,7 @@ pub struct SubjectActivitySubscription {
 
 impl SubjectActivitySubscription {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.notification.defs#subjectActivitySubscription";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["subject", "activitySubscription"];
 
     pub fn new(subject: petrel_core::Did, activity_subscription: ActivitySubscription) -> Self {
         Self {
@@ -543,6 +674,25 @@ impl SubjectActivitySubscription {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("subject", &self.subject)?;
+        writer.field("activitySubscription", &self.activity_subscription)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for SubjectActivitySubscription {
@@ -550,7 +700,7 @@ impl petrel_core::ToValue for SubjectActivitySubscription {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("subject", &self.subject)?;
         writer.field("activitySubscription", &self.activity_subscription)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -562,7 +712,7 @@ impl SubjectActivitySubscription {
         Ok(Self {
             subject: reader.required("subject")?,
             activity_subscription: reader.required("activitySubscription")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

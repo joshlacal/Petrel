@@ -95,7 +95,7 @@ impl serde::Serialize for Input {
 
 impl<'de> serde::Deserialize<'de> for Input {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        petrel_core::serde_bridge::deserialize(deserializer)
+        petrel_core::serde_bridge::deserialize_strict(deserializer)
     }
 }
 
@@ -217,6 +217,7 @@ pub struct Segment {
 
 impl Segment {
     pub const TYPE_IDENTIFIER: &'static str = "network.bsky.jetstream.planSnapshot#segment";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["name", "index", "checksum", "minSeq", "maxSeq", "mode", "blocks"];
 
     pub fn new(name: String, index: i64, checksum: String, min_seq: i64, max_seq: i64, mode: String) -> Self {
         Self {
@@ -230,6 +231,37 @@ impl Segment {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `blocks` and removes any degraded raw `"blocks"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_blocks(&mut self) {
+        self.blocks = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "blocks");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("name", &self.name)?;
+        writer.field("index", &self.index)?;
+        writer.field("checksum", &self.checksum)?;
+        writer.field("minSeq", &self.min_seq)?;
+        writer.field("maxSeq", &self.max_seq)?;
+        writer.field("mode", &self.mode)?;
+        writer.optional("blocks", &self.blocks)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Segment {
@@ -242,7 +274,7 @@ impl petrel_core::ToValue for Segment {
         writer.field("maxSeq", &self.max_seq)?;
         writer.field("mode", &self.mode)?;
         writer.optional("blocks", &self.blocks)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -259,7 +291,7 @@ impl Segment {
             max_seq: reader.required("maxSeq")?,
             mode: reader.required("mode")?,
             blocks: reader.optional("blocks")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -313,6 +345,7 @@ pub struct BlockRange {
 
 impl BlockRange {
     pub const TYPE_IDENTIFIER: &'static str = "network.bsky.jetstream.planSnapshot#blockRange";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["first", "last"];
 
     pub fn new(first: i64, last: i64) -> Self {
         Self {
@@ -321,6 +354,25 @@ impl BlockRange {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("first", &self.first)?;
+        writer.field("last", &self.last)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for BlockRange {
@@ -328,7 +380,7 @@ impl petrel_core::ToValue for BlockRange {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("first", &self.first)?;
         writer.field("last", &self.last)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -340,7 +392,7 @@ impl BlockRange {
         Ok(Self {
             first: reader.required("first")?,
             last: reader.required("last")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -395,6 +447,7 @@ pub struct Stats {
 
 impl Stats {
     pub const TYPE_IDENTIFIER: &'static str = "network.bsky.jetstream.planSnapshot#stats";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["segmentsExamined", "segmentsMatched", "blocksMatched", "entries"];
 
     pub fn new(segments_examined: i64, segments_matched: i64, blocks_matched: i64, entries: i64) -> Self {
         Self {
@@ -405,6 +458,27 @@ impl Stats {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("segmentsExamined", &self.segments_examined)?;
+        writer.field("segmentsMatched", &self.segments_matched)?;
+        writer.field("blocksMatched", &self.blocks_matched)?;
+        writer.field("entries", &self.entries)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Stats {
@@ -414,7 +488,7 @@ impl petrel_core::ToValue for Stats {
         writer.field("segmentsMatched", &self.segments_matched)?;
         writer.field("blocksMatched", &self.blocks_matched)?;
         writer.field("entries", &self.entries)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -428,7 +502,7 @@ impl Stats {
             segments_matched: reader.required("segmentsMatched")?,
             blocks_matched: reader.required("blocksMatched")?,
             entries: reader.required("entries")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -530,6 +604,17 @@ impl petrel_core::FromValue for InputKinds {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "commit" => Ok(Self::Commit),
+            "identity" => Ok(Self::Identity),
+            "account" => Ok(Self::Account),
+            "sync" => Ok(Self::Sync),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for InputKinds"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for InputKinds {
@@ -540,10 +625,13 @@ impl petrel_core::xrpc::QueryValue for InputKinds {
 
 impl petrel_core::xrpc::FromQueryValue for InputKinds {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "commit" => Ok(Self::Commit),
+            "identity" => Ok(Self::Identity),
+            "account" => Ok(Self::Account),
+            "sync" => Ok(Self::Sync),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for InputKinds"))),
+        }
     }
 }
 

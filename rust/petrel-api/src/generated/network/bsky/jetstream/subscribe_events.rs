@@ -161,6 +161,7 @@ pub struct Commit {
 
 impl Commit {
     pub const TYPE_IDENTIFIER: &'static str = "network.bsky.jetstream.subscribeEvents#commit";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["seq", "did", "time", "rev", "operation", "collection", "rkey", "record", "cid"];
 
     pub fn new(seq: i64, did: petrel_core::Did, time: petrel_core::Datetime, rev: petrel_core::Tid, operation: String, collection: petrel_core::Nsid, rkey: petrel_core::RecordKey) -> Self {
         Self {
@@ -176,6 +177,46 @@ impl Commit {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `record` and removes any degraded raw `"record"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_record(&mut self) {
+        self.record = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "record");
+    }
+
+    /// Clears `cid` and removes any degraded raw `"cid"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_cid(&mut self) {
+        self.cid = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "cid");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("seq", &self.seq)?;
+        writer.field("did", &self.did)?;
+        writer.field("time", &self.time)?;
+        writer.field("rev", &self.rev)?;
+        writer.field("operation", &self.operation)?;
+        writer.field("collection", &self.collection)?;
+        writer.field("rkey", &self.rkey)?;
+        writer.optional("record", &self.record)?;
+        writer.optional("cid", &self.cid)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Commit {
@@ -190,7 +231,7 @@ impl petrel_core::ToValue for Commit {
         writer.field("rkey", &self.rkey)?;
         writer.optional("record", &self.record)?;
         writer.optional("cid", &self.cid)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -209,7 +250,7 @@ impl Commit {
             rkey: reader.required("rkey")?,
             record: reader.optional("record")?,
             cid: reader.optional("cid")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -266,6 +307,7 @@ pub struct Identity {
 
 impl Identity {
     pub const TYPE_IDENTIFIER: &'static str = "network.bsky.jetstream.subscribeEvents#identity";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["seq", "did", "time", "identity"];
 
     pub fn new(seq: i64, did: petrel_core::Did, time: petrel_core::Datetime, identity: crate::generated::com::atproto::sync::subscribe_repos::Identity) -> Self {
         Self {
@@ -276,6 +318,27 @@ impl Identity {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("seq", &self.seq)?;
+        writer.field("did", &self.did)?;
+        writer.field("time", &self.time)?;
+        writer.field("identity", &self.identity)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Identity {
@@ -285,7 +348,7 @@ impl petrel_core::ToValue for Identity {
         writer.field("did", &self.did)?;
         writer.field("time", &self.time)?;
         writer.field("identity", &self.identity)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -299,7 +362,7 @@ impl Identity {
             did: reader.required("did")?,
             time: reader.required("time")?,
             identity: reader.required("identity")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -356,6 +419,7 @@ pub struct Account {
 
 impl Account {
     pub const TYPE_IDENTIFIER: &'static str = "network.bsky.jetstream.subscribeEvents#account";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["seq", "did", "time", "account"];
 
     pub fn new(seq: i64, did: petrel_core::Did, time: petrel_core::Datetime, account: crate::generated::com::atproto::sync::subscribe_repos::Account) -> Self {
         Self {
@@ -366,6 +430,27 @@ impl Account {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("seq", &self.seq)?;
+        writer.field("did", &self.did)?;
+        writer.field("time", &self.time)?;
+        writer.field("account", &self.account)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Account {
@@ -375,7 +460,7 @@ impl petrel_core::ToValue for Account {
         writer.field("did", &self.did)?;
         writer.field("time", &self.time)?;
         writer.field("account", &self.account)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -389,7 +474,7 @@ impl Account {
             did: reader.required("did")?,
             time: reader.required("time")?,
             account: reader.required("account")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -446,6 +531,7 @@ pub struct Sync {
 
 impl Sync {
     pub const TYPE_IDENTIFIER: &'static str = "network.bsky.jetstream.subscribeEvents#sync";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["seq", "did", "time", "sync"];
 
     pub fn new(seq: i64, did: petrel_core::Did, time: petrel_core::Datetime, sync: crate::generated::com::atproto::sync::subscribe_repos::Sync) -> Self {
         Self {
@@ -456,6 +542,27 @@ impl Sync {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("seq", &self.seq)?;
+        writer.field("did", &self.did)?;
+        writer.field("time", &self.time)?;
+        writer.field("sync", &self.sync)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Sync {
@@ -465,7 +572,7 @@ impl petrel_core::ToValue for Sync {
         writer.field("did", &self.did)?;
         writer.field("time", &self.time)?;
         writer.field("sync", &self.sync)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -479,7 +586,7 @@ impl Sync {
             did: reader.required("did")?,
             time: reader.required("time")?,
             sync: reader.required("sync")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -532,6 +639,7 @@ pub struct Info {
 
 impl Info {
     pub const TYPE_IDENTIFIER: &'static str = "network.bsky.jetstream.subscribeEvents#info";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["name", "message"];
 
     pub fn new(name: String) -> Self {
         Self {
@@ -540,6 +648,32 @@ impl Info {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `message` and removes any degraded raw `"message"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_message(&mut self) {
+        self.message = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "message");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("name", &self.name)?;
+        writer.optional("message", &self.message)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Info {
@@ -547,7 +681,7 @@ impl petrel_core::ToValue for Info {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("name", &self.name)?;
         writer.optional("message", &self.message)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -559,7 +693,7 @@ impl Info {
         Ok(Self {
             name: reader.required("name")?,
             message: reader.optional("message")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -661,6 +795,17 @@ impl petrel_core::FromValue for ParametersKinds {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "commit" => Ok(Self::Commit),
+            "identity" => Ok(Self::Identity),
+            "account" => Ok(Self::Account),
+            "sync" => Ok(Self::Sync),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for ParametersKinds"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for ParametersKinds {
@@ -671,10 +816,13 @@ impl petrel_core::xrpc::QueryValue for ParametersKinds {
 
 impl petrel_core::xrpc::FromQueryValue for ParametersKinds {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "commit" => Ok(Self::Commit),
+            "identity" => Ok(Self::Identity),
+            "account" => Ok(Self::Account),
+            "sync" => Ok(Self::Sync),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for ParametersKinds"))),
+        }
     }
 }
 

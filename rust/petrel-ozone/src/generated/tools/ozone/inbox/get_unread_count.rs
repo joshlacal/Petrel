@@ -137,6 +137,7 @@ pub struct UnreadCounts {
 
 impl UnreadCounts {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.inbox.getUnreadCount#unreadCounts";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["total", "reports", "subjects", "accountStatus"];
 
     pub fn new(total: i64) -> Self {
         Self {
@@ -147,6 +148,48 @@ impl UnreadCounts {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `reports` and removes any degraded raw `"reports"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reports(&mut self) {
+        self.reports = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "reports");
+    }
+
+    /// Clears `subjects` and removes any degraded raw `"subjects"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subjects(&mut self) {
+        self.subjects = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjects");
+    }
+
+    /// Clears `account_status` and removes any degraded raw `"accountStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_account_status(&mut self) {
+        self.account_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "accountStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("total", &self.total)?;
+        writer.optional("reports", &self.reports)?;
+        writer.optional("subjects", &self.subjects)?;
+        writer.optional("accountStatus", &self.account_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for UnreadCounts {
@@ -156,7 +199,7 @@ impl petrel_core::ToValue for UnreadCounts {
         writer.optional("reports", &self.reports)?;
         writer.optional("subjects", &self.subjects)?;
         writer.optional("accountStatus", &self.account_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -170,7 +213,7 @@ impl UnreadCounts {
             reports: reader.optional("reports")?,
             subjects: reader.optional("subjects")?,
             account_status: reader.optional("accountStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

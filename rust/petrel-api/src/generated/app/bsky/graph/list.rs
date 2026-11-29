@@ -21,6 +21,7 @@ pub struct List {
 
 impl List {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.list";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["purpose", "name", "description", "descriptionFacets", "avatar", "labels", "createdAt"];
 
     pub fn new(purpose: crate::generated::app::bsky::graph::defs::ListPurpose, name: String, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -33,6 +34,58 @@ impl List {
             created_at,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `description` and removes any degraded raw `"description"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description(&mut self) {
+        self.description = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "description");
+    }
+
+    /// Clears `description_facets` and removes any degraded raw `"descriptionFacets"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description_facets(&mut self) {
+        self.description_facets = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "descriptionFacets");
+    }
+
+    /// Clears `avatar` and removes any degraded raw `"avatar"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avatar(&mut self) {
+        self.avatar = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avatar");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("app.bsky.graph.list");
+        writer.field("purpose", &self.purpose)?;
+        writer.field("name", &self.name)?;
+        writer.optional("description", &self.description)?;
+        writer.optional("descriptionFacets", &self.description_facets)?;
+        writer.optional("avatar", &self.avatar)?;
+        writer.optional("labels", &self.labels)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -68,7 +121,7 @@ impl List {
             avatar: reader.optional("avatar")?,
             labels: reader.optional("labels")?,
             created_at: reader.required("createdAt")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

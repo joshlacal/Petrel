@@ -108,6 +108,7 @@ pub struct LiveNowConfig {
 
 impl LiveNowConfig {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.unspecced.getConfig#liveNowConfig";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "domains"];
 
     pub fn new(did: petrel_core::Did, domains: Vec<String>) -> Self {
         Self {
@@ -116,6 +117,25 @@ impl LiveNowConfig {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.field("domains", &self.domains)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for LiveNowConfig {
@@ -123,7 +143,7 @@ impl petrel_core::ToValue for LiveNowConfig {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("did", &self.did)?;
         writer.field("domains", &self.domains)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -135,7 +155,7 @@ impl LiveNowConfig {
         Ok(Self {
             did: reader.required("did")?,
             domains: reader.required("domains")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

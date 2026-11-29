@@ -83,7 +83,7 @@ impl serde::Serialize for Input {
 
 impl<'de> serde::Deserialize<'de> for Input {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        petrel_core::serde_bridge::deserialize(deserializer)
+        petrel_core::serde_bridge::deserialize_strict(deserializer)
     }
 }
 
@@ -230,6 +230,7 @@ pub struct Create {
 
 impl Create {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.repo.applyWrites#create";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["collection", "rkey", "value"];
 
     pub fn new(collection: petrel_core::Nsid, value: petrel_core::Value) -> Self {
         Self {
@@ -239,6 +240,33 @@ impl Create {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `rkey` and removes any degraded raw `"rkey"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_rkey(&mut self) {
+        self.rkey = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "rkey");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("collection", &self.collection)?;
+        writer.optional("rkey", &self.rkey)?;
+        writer.field("value", &self.value)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Create {
@@ -247,7 +275,7 @@ impl petrel_core::ToValue for Create {
         writer.field("collection", &self.collection)?;
         writer.optional("rkey", &self.rkey)?;
         writer.field("value", &self.value)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -260,7 +288,7 @@ impl Create {
             collection: reader.required("collection")?,
             rkey: reader.optional("rkey")?,
             value: reader.required("value")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -314,6 +342,7 @@ pub struct Update {
 
 impl Update {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.repo.applyWrites#update";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["collection", "rkey", "value"];
 
     pub fn new(collection: petrel_core::Nsid, rkey: petrel_core::RecordKey, value: petrel_core::Value) -> Self {
         Self {
@@ -323,6 +352,26 @@ impl Update {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("collection", &self.collection)?;
+        writer.field("rkey", &self.rkey)?;
+        writer.field("value", &self.value)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Update {
@@ -331,7 +380,7 @@ impl petrel_core::ToValue for Update {
         writer.field("collection", &self.collection)?;
         writer.field("rkey", &self.rkey)?;
         writer.field("value", &self.value)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -344,7 +393,7 @@ impl Update {
             collection: reader.required("collection")?,
             rkey: reader.required("rkey")?,
             value: reader.required("value")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -397,6 +446,7 @@ pub struct Delete {
 
 impl Delete {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.repo.applyWrites#delete";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["collection", "rkey"];
 
     pub fn new(collection: petrel_core::Nsid, rkey: petrel_core::RecordKey) -> Self {
         Self {
@@ -405,6 +455,25 @@ impl Delete {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("collection", &self.collection)?;
+        writer.field("rkey", &self.rkey)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Delete {
@@ -412,7 +481,7 @@ impl petrel_core::ToValue for Delete {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("collection", &self.collection)?;
         writer.field("rkey", &self.rkey)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -424,7 +493,7 @@ impl Delete {
         Ok(Self {
             collection: reader.required("collection")?,
             rkey: reader.required("rkey")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -477,6 +546,7 @@ pub struct CreateResult {
 
 impl CreateResult {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.repo.applyWrites#createResult";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "validationStatus"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString) -> Self {
         Self {
@@ -486,6 +556,33 @@ impl CreateResult {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `validation_status` and removes any degraded raw `"validationStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_validation_status(&mut self) {
+        self.validation_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "validationStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.optional("validationStatus", &self.validation_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for CreateResult {
@@ -494,7 +591,7 @@ impl petrel_core::ToValue for CreateResult {
         writer.field("uri", &self.uri)?;
         writer.field("cid", &self.cid)?;
         writer.optional("validationStatus", &self.validation_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -507,7 +604,7 @@ impl CreateResult {
             uri: reader.required("uri")?,
             cid: reader.required("cid")?,
             validation_status: reader.optional("validationStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -560,6 +657,7 @@ pub struct UpdateResult {
 
 impl UpdateResult {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.repo.applyWrites#updateResult";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "validationStatus"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString) -> Self {
         Self {
@@ -569,6 +667,33 @@ impl UpdateResult {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `validation_status` and removes any degraded raw `"validationStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_validation_status(&mut self) {
+        self.validation_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "validationStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.optional("validationStatus", &self.validation_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for UpdateResult {
@@ -577,7 +702,7 @@ impl petrel_core::ToValue for UpdateResult {
         writer.field("uri", &self.uri)?;
         writer.field("cid", &self.cid)?;
         writer.optional("validationStatus", &self.validation_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -590,7 +715,7 @@ impl UpdateResult {
             uri: reader.required("uri")?,
             cid: reader.required("cid")?,
             validation_status: reader.optional("validationStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -640,11 +765,29 @@ pub struct DeleteResult {
 
 impl DeleteResult {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.repo.applyWrites#deleteResult";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &[];
 
     pub fn new() -> Self {
         Self {
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -657,7 +800,7 @@ impl Default for DeleteResult {
 impl petrel_core::ToValue for DeleteResult {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -667,7 +810,7 @@ impl DeleteResult {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

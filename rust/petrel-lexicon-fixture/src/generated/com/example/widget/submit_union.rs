@@ -82,6 +82,6 @@ impl serde::Serialize for InputUnion {
 
 impl<'de> serde::Deserialize<'de> for InputUnion {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        petrel_core::serde_bridge::deserialize(deserializer)
+        petrel_core::serde_bridge::deserialize_strict(deserializer)
     }
 }

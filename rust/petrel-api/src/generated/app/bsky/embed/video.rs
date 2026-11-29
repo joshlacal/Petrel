@@ -20,6 +20,7 @@ pub struct Video {
 
 impl Video {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.video";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["video", "captions", "alt", "aspectRatio", "presentation"];
 
     pub fn new(video: petrel_core::Blob) -> Self {
         Self {
@@ -31,6 +32,56 @@ impl Video {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `captions` and removes any degraded raw `"captions"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_captions(&mut self) {
+        self.captions = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "captions");
+    }
+
+    /// Clears `alt` and removes any degraded raw `"alt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_alt(&mut self) {
+        self.alt = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "alt");
+    }
+
+    /// Clears `aspect_ratio` and removes any degraded raw `"aspectRatio"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_aspect_ratio(&mut self) {
+        self.aspect_ratio = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "aspectRatio");
+    }
+
+    /// Clears `presentation` and removes any degraded raw `"presentation"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_presentation(&mut self) {
+        self.presentation = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "presentation");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("video", &self.video)?;
+        writer.optional("captions", &self.captions)?;
+        writer.optional("alt", &self.alt)?;
+        writer.optional("aspectRatio", &self.aspect_ratio)?;
+        writer.optional("presentation", &self.presentation)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Video {
@@ -41,7 +92,7 @@ impl petrel_core::ToValue for Video {
         writer.optional("alt", &self.alt)?;
         writer.optional("aspectRatio", &self.aspect_ratio)?;
         writer.optional("presentation", &self.presentation)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -56,7 +107,7 @@ impl Video {
             alt: reader.optional("alt")?,
             aspect_ratio: reader.optional("aspectRatio")?,
             presentation: reader.optional("presentation")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -108,6 +159,7 @@ pub struct Caption {
 
 impl Caption {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.video#caption";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["lang", "file"];
 
     pub fn new(lang: petrel_core::Language, file: petrel_core::Blob) -> Self {
         Self {
@@ -116,6 +168,25 @@ impl Caption {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("lang", &self.lang)?;
+        writer.field("file", &self.file)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Caption {
@@ -123,7 +194,7 @@ impl petrel_core::ToValue for Caption {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("lang", &self.lang)?;
         writer.field("file", &self.file)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -135,7 +206,7 @@ impl Caption {
         Ok(Self {
             lang: reader.required("lang")?,
             file: reader.required("file")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -192,6 +263,7 @@ pub struct View {
 
 impl View {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.video#view";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["cid", "playlist", "thumbnail", "alt", "aspectRatio", "presentation"];
 
     pub fn new(cid: petrel_core::CidString, playlist: petrel_core::Uri) -> Self {
         Self {
@@ -204,6 +276,57 @@ impl View {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `thumbnail` and removes any degraded raw `"thumbnail"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_thumbnail(&mut self) {
+        self.thumbnail = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "thumbnail");
+    }
+
+    /// Clears `alt` and removes any degraded raw `"alt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_alt(&mut self) {
+        self.alt = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "alt");
+    }
+
+    /// Clears `aspect_ratio` and removes any degraded raw `"aspectRatio"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_aspect_ratio(&mut self) {
+        self.aspect_ratio = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "aspectRatio");
+    }
+
+    /// Clears `presentation` and removes any degraded raw `"presentation"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_presentation(&mut self) {
+        self.presentation = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "presentation");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("cid", &self.cid)?;
+        writer.field("playlist", &self.playlist)?;
+        writer.optional("thumbnail", &self.thumbnail)?;
+        writer.optional("alt", &self.alt)?;
+        writer.optional("aspectRatio", &self.aspect_ratio)?;
+        writer.optional("presentation", &self.presentation)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for View {
@@ -215,7 +338,7 @@ impl petrel_core::ToValue for View {
         writer.optional("alt", &self.alt)?;
         writer.optional("aspectRatio", &self.aspect_ratio)?;
         writer.optional("presentation", &self.presentation)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -231,7 +354,7 @@ impl View {
             alt: reader.optional("alt")?,
             aspect_ratio: reader.optional("aspectRatio")?,
             presentation: reader.optional("presentation")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

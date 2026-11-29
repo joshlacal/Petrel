@@ -15,6 +15,7 @@ pub struct State {
 
 impl State {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#state";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["lastInitiatedAt", "status", "access"];
 
     pub fn new(status: Status, access: Access) -> Self {
         Self {
@@ -24,6 +25,33 @@ impl State {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `last_initiated_at` and removes any degraded raw `"lastInitiatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_initiated_at(&mut self) {
+        self.last_initiated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastInitiatedAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("lastInitiatedAt", &self.last_initiated_at)?;
+        writer.field("status", &self.status)?;
+        writer.field("access", &self.access)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for State {
@@ -32,7 +60,7 @@ impl petrel_core::ToValue for State {
         writer.optional("lastInitiatedAt", &self.last_initiated_at)?;
         writer.field("status", &self.status)?;
         writer.field("access", &self.access)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -45,7 +73,7 @@ impl State {
             last_initiated_at: reader.optional("lastInitiatedAt")?,
             status: reader.required("status")?,
             access: reader.required("access")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -98,12 +126,38 @@ pub struct StateMetadata {
 
 impl StateMetadata {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#stateMetadata";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["accountCreatedAt"];
 
     pub fn new() -> Self {
         Self {
             account_created_at: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `account_created_at` and removes any degraded raw `"accountCreatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_account_created_at(&mut self) {
+        self.account_created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "accountCreatedAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("accountCreatedAt", &self.account_created_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -117,7 +171,7 @@ impl petrel_core::ToValue for StateMetadata {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("accountCreatedAt", &self.account_created_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -128,7 +182,7 @@ impl StateMetadata {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             account_created_at: reader.optional("accountCreatedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -180,6 +234,7 @@ pub struct Config {
 
 impl Config {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#config";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["regions"];
 
     pub fn new(regions: Vec<ConfigRegion>) -> Self {
         Self {
@@ -187,13 +242,31 @@ impl Config {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("regions", &self.regions)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Config {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("regions", &self.regions)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -204,7 +277,7 @@ impl Config {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             regions: reader.required("regions")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -267,6 +340,7 @@ pub struct ConfigRegion {
 
 impl ConfigRegion {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#configRegion";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["platforms", "countryCode", "regionCode", "minAccessAge", "additionalVerificationMethods", "rules"];
 
     pub fn new(country_code: String, min_access_age: i64, rules: Vec<ConfigRegionRules>) -> Self {
         Self {
@@ -279,6 +353,50 @@ impl ConfigRegion {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `platforms` and removes any degraded raw `"platforms"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_platforms(&mut self) {
+        self.platforms = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "platforms");
+    }
+
+    /// Clears `region_code` and removes any degraded raw `"regionCode"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_region_code(&mut self) {
+        self.region_code = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "regionCode");
+    }
+
+    /// Clears `additional_verification_methods` and removes any degraded raw `"additionalVerificationMethods"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_additional_verification_methods(&mut self) {
+        self.additional_verification_methods = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "additionalVerificationMethods");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("platforms", &self.platforms)?;
+        writer.field("countryCode", &self.country_code)?;
+        writer.optional("regionCode", &self.region_code)?;
+        writer.field("minAccessAge", &self.min_access_age)?;
+        writer.optional("additionalVerificationMethods", &self.additional_verification_methods)?;
+        writer.field("rules", &self.rules)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ConfigRegion {
@@ -290,7 +408,7 @@ impl petrel_core::ToValue for ConfigRegion {
         writer.field("minAccessAge", &self.min_access_age)?;
         writer.optional("additionalVerificationMethods", &self.additional_verification_methods)?;
         writer.field("rules", &self.rules)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -306,7 +424,7 @@ impl ConfigRegion {
             min_access_age: reader.required("minAccessAge")?,
             additional_verification_methods: reader.optional("additionalVerificationMethods")?,
             rules: reader.required("rules")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -358,6 +476,7 @@ pub struct ConfigRegionRuleDefault {
 
 impl ConfigRegionRuleDefault {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#configRegionRuleDefault";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["access"];
 
     pub fn new(access: Access) -> Self {
         Self {
@@ -365,13 +484,31 @@ impl ConfigRegionRuleDefault {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("access", &self.access)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ConfigRegionRuleDefault {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("access", &self.access)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -382,7 +519,7 @@ impl ConfigRegionRuleDefault {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             access: reader.required("access")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -436,6 +573,7 @@ pub struct ConfigRegionRuleIfDeclaredOverAge {
 
 impl ConfigRegionRuleIfDeclaredOverAge {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["age", "access"];
 
     pub fn new(age: i64, access: Access) -> Self {
         Self {
@@ -444,6 +582,25 @@ impl ConfigRegionRuleIfDeclaredOverAge {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("age", &self.age)?;
+        writer.field("access", &self.access)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ConfigRegionRuleIfDeclaredOverAge {
@@ -451,7 +608,7 @@ impl petrel_core::ToValue for ConfigRegionRuleIfDeclaredOverAge {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("age", &self.age)?;
         writer.field("access", &self.access)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -463,7 +620,7 @@ impl ConfigRegionRuleIfDeclaredOverAge {
         Ok(Self {
             age: reader.required("age")?,
             access: reader.required("access")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -517,6 +674,7 @@ pub struct ConfigRegionRuleIfDeclaredUnderAge {
 
 impl ConfigRegionRuleIfDeclaredUnderAge {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["age", "access"];
 
     pub fn new(age: i64, access: Access) -> Self {
         Self {
@@ -525,6 +683,25 @@ impl ConfigRegionRuleIfDeclaredUnderAge {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("age", &self.age)?;
+        writer.field("access", &self.access)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ConfigRegionRuleIfDeclaredUnderAge {
@@ -532,7 +709,7 @@ impl petrel_core::ToValue for ConfigRegionRuleIfDeclaredUnderAge {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("age", &self.age)?;
         writer.field("access", &self.access)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -544,7 +721,7 @@ impl ConfigRegionRuleIfDeclaredUnderAge {
         Ok(Self {
             age: reader.required("age")?,
             access: reader.required("access")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -598,6 +775,7 @@ pub struct ConfigRegionRuleIfAssuredOverAge {
 
 impl ConfigRegionRuleIfAssuredOverAge {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["age", "access"];
 
     pub fn new(age: i64, access: Access) -> Self {
         Self {
@@ -606,6 +784,25 @@ impl ConfigRegionRuleIfAssuredOverAge {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("age", &self.age)?;
+        writer.field("access", &self.access)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ConfigRegionRuleIfAssuredOverAge {
@@ -613,7 +810,7 @@ impl petrel_core::ToValue for ConfigRegionRuleIfAssuredOverAge {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("age", &self.age)?;
         writer.field("access", &self.access)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -625,7 +822,7 @@ impl ConfigRegionRuleIfAssuredOverAge {
         Ok(Self {
             age: reader.required("age")?,
             access: reader.required("access")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -679,6 +876,7 @@ pub struct ConfigRegionRuleIfAssuredUnderAge {
 
 impl ConfigRegionRuleIfAssuredUnderAge {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["age", "access"];
 
     pub fn new(age: i64, access: Access) -> Self {
         Self {
@@ -687,6 +885,25 @@ impl ConfigRegionRuleIfAssuredUnderAge {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("age", &self.age)?;
+        writer.field("access", &self.access)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ConfigRegionRuleIfAssuredUnderAge {
@@ -694,7 +911,7 @@ impl petrel_core::ToValue for ConfigRegionRuleIfAssuredUnderAge {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("age", &self.age)?;
         writer.field("access", &self.access)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -706,7 +923,7 @@ impl ConfigRegionRuleIfAssuredUnderAge {
         Ok(Self {
             age: reader.required("age")?,
             access: reader.required("access")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -760,6 +977,7 @@ pub struct ConfigRegionRuleIfAccountNewerThan {
 
 impl ConfigRegionRuleIfAccountNewerThan {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["date", "access"];
 
     pub fn new(date: petrel_core::Datetime, access: Access) -> Self {
         Self {
@@ -768,6 +986,25 @@ impl ConfigRegionRuleIfAccountNewerThan {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("date", &self.date)?;
+        writer.field("access", &self.access)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ConfigRegionRuleIfAccountNewerThan {
@@ -775,7 +1012,7 @@ impl petrel_core::ToValue for ConfigRegionRuleIfAccountNewerThan {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("date", &self.date)?;
         writer.field("access", &self.access)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -787,7 +1024,7 @@ impl ConfigRegionRuleIfAccountNewerThan {
         Ok(Self {
             date: reader.required("date")?,
             access: reader.required("access")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -841,6 +1078,7 @@ pub struct ConfigRegionRuleIfAccountOlderThan {
 
 impl ConfigRegionRuleIfAccountOlderThan {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["date", "access"];
 
     pub fn new(date: petrel_core::Datetime, access: Access) -> Self {
         Self {
@@ -849,6 +1087,25 @@ impl ConfigRegionRuleIfAccountOlderThan {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("date", &self.date)?;
+        writer.field("access", &self.access)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ConfigRegionRuleIfAccountOlderThan {
@@ -856,7 +1113,7 @@ impl petrel_core::ToValue for ConfigRegionRuleIfAccountOlderThan {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("date", &self.date)?;
         writer.field("access", &self.access)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -868,7 +1125,7 @@ impl ConfigRegionRuleIfAccountOlderThan {
         Ok(Self {
             date: reader.required("date")?,
             access: reader.required("access")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -941,6 +1198,7 @@ pub struct Event {
 
 impl Event {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.ageassurance.defs#event";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["createdAt", "attemptId", "status", "access", "countryCode", "regionCode", "email", "initIp", "initUa", "completeIp", "completeUa"];
 
     pub fn new(created_at: petrel_core::Datetime, attempt_id: String, status: String, access: String, country_code: String) -> Self {
         Self {
@@ -958,6 +1216,76 @@ impl Event {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `region_code` and removes any degraded raw `"regionCode"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_region_code(&mut self) {
+        self.region_code = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "regionCode");
+    }
+
+    /// Clears `email` and removes any degraded raw `"email"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_email(&mut self) {
+        self.email = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "email");
+    }
+
+    /// Clears `init_ip` and removes any degraded raw `"initIp"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_init_ip(&mut self) {
+        self.init_ip = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "initIp");
+    }
+
+    /// Clears `init_ua` and removes any degraded raw `"initUa"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_init_ua(&mut self) {
+        self.init_ua = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "initUa");
+    }
+
+    /// Clears `complete_ip` and removes any degraded raw `"completeIp"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_complete_ip(&mut self) {
+        self.complete_ip = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "completeIp");
+    }
+
+    /// Clears `complete_ua` and removes any degraded raw `"completeUa"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_complete_ua(&mut self) {
+        self.complete_ua = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "completeUa");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("attemptId", &self.attempt_id)?;
+        writer.field("status", &self.status)?;
+        writer.field("access", &self.access)?;
+        writer.field("countryCode", &self.country_code)?;
+        writer.optional("regionCode", &self.region_code)?;
+        writer.optional("email", &self.email)?;
+        writer.optional("initIp", &self.init_ip)?;
+        writer.optional("initUa", &self.init_ua)?;
+        writer.optional("completeIp", &self.complete_ip)?;
+        writer.optional("completeUa", &self.complete_ua)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Event {
@@ -974,7 +1302,7 @@ impl petrel_core::ToValue for Event {
         writer.optional("initUa", &self.init_ua)?;
         writer.optional("completeIp", &self.complete_ip)?;
         writer.optional("completeUa", &self.complete_ua)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -995,7 +1323,7 @@ impl Event {
             init_ua: reader.optional("initUa")?,
             complete_ip: reader.optional("completeIp")?,
             complete_ua: reader.optional("completeUa")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

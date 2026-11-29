@@ -19,6 +19,7 @@ pub struct ListViewBasic {
 
 impl ListViewBasic {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#listViewBasic";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "name", "purpose", "avatar", "listItemCount", "labels", "viewer", "indexedAt"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, name: String, purpose: ListPurpose) -> Self {
         Self {
@@ -34,6 +35,67 @@ impl ListViewBasic {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `avatar` and removes any degraded raw `"avatar"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avatar(&mut self) {
+        self.avatar = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avatar");
+    }
+
+    /// Clears `list_item_count` and removes any degraded raw `"listItemCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_list_item_count(&mut self) {
+        self.list_item_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "listItemCount");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `viewer` and removes any degraded raw `"viewer"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_viewer(&mut self) {
+        self.viewer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewer");
+    }
+
+    /// Clears `indexed_at` and removes any degraded raw `"indexedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_indexed_at(&mut self) {
+        self.indexed_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "indexedAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("name", &self.name)?;
+        writer.field("purpose", &self.purpose)?;
+        writer.optional("avatar", &self.avatar)?;
+        writer.optional("listItemCount", &self.list_item_count)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("viewer", &self.viewer)?;
+        writer.optional("indexedAt", &self.indexed_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ListViewBasic {
@@ -48,7 +110,7 @@ impl petrel_core::ToValue for ListViewBasic {
         writer.optional("labels", &self.labels)?;
         writer.optional("viewer", &self.viewer)?;
         writer.optional("indexedAt", &self.indexed_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -67,7 +129,7 @@ impl ListViewBasic {
             labels: reader.optional("labels")?,
             viewer: reader.optional("viewer")?,
             indexed_at: reader.optional("indexedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -129,6 +191,7 @@ pub struct ListView {
 
 impl ListView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#listView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "creator", "name", "purpose", "description", "descriptionFacets", "avatar", "listItemCount", "labels", "viewer", "indexedAt"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, creator: crate::generated::app::bsky::actor::defs::ProfileView, name: String, purpose: ListPurpose, indexed_at: petrel_core::Datetime) -> Self {
         Self {
@@ -147,6 +210,77 @@ impl ListView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `description` and removes any degraded raw `"description"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description(&mut self) {
+        self.description = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "description");
+    }
+
+    /// Clears `description_facets` and removes any degraded raw `"descriptionFacets"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description_facets(&mut self) {
+        self.description_facets = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "descriptionFacets");
+    }
+
+    /// Clears `avatar` and removes any degraded raw `"avatar"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avatar(&mut self) {
+        self.avatar = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avatar");
+    }
+
+    /// Clears `list_item_count` and removes any degraded raw `"listItemCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_list_item_count(&mut self) {
+        self.list_item_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "listItemCount");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `viewer` and removes any degraded raw `"viewer"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_viewer(&mut self) {
+        self.viewer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewer");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("creator", &self.creator)?;
+        writer.field("name", &self.name)?;
+        writer.field("purpose", &self.purpose)?;
+        writer.optional("description", &self.description)?;
+        writer.optional("descriptionFacets", &self.description_facets)?;
+        writer.optional("avatar", &self.avatar)?;
+        writer.optional("listItemCount", &self.list_item_count)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("viewer", &self.viewer)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ListView {
@@ -164,7 +298,7 @@ impl petrel_core::ToValue for ListView {
         writer.optional("labels", &self.labels)?;
         writer.optional("viewer", &self.viewer)?;
         writer.field("indexedAt", &self.indexed_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -186,7 +320,7 @@ impl ListView {
             labels: reader.optional("labels")?,
             viewer: reader.optional("viewer")?,
             indexed_at: reader.required("indexedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -240,6 +374,7 @@ pub struct ListItemView {
 
 impl ListItemView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#listItemView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "subject", "subjectOptedOut"];
 
     pub fn new(uri: petrel_core::AtUri, subject: crate::generated::app::bsky::actor::defs::ProfileView) -> Self {
         Self {
@@ -249,6 +384,33 @@ impl ListItemView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `subject_opted_out` and removes any degraded raw `"subjectOptedOut"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_opted_out(&mut self) {
+        self.subject_opted_out = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectOptedOut");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("subject", &self.subject)?;
+        writer.optional("subjectOptedOut", &self.subject_opted_out)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ListItemView {
@@ -257,7 +419,7 @@ impl petrel_core::ToValue for ListItemView {
         writer.field("uri", &self.uri)?;
         writer.field("subject", &self.subject)?;
         writer.optional("subjectOptedOut", &self.subject_opted_out)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -270,7 +432,7 @@ impl ListItemView {
             uri: reader.required("uri")?,
             subject: reader.required("subject")?,
             subject_opted_out: reader.optional("subjectOptedOut")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -331,6 +493,7 @@ pub struct StarterPackView {
 
 impl StarterPackView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#starterPackView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "record", "creator", "list", "listItemsSample", "feeds", "joinedWeekCount", "joinedAllTimeCount", "labels", "indexedAt"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, record: petrel_core::Value, creator: crate::generated::app::bsky::actor::defs::ProfileViewBasic, indexed_at: petrel_core::Datetime) -> Self {
         Self {
@@ -348,6 +511,76 @@ impl StarterPackView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `list` and removes any degraded raw `"list"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_list(&mut self) {
+        self.list = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "list");
+    }
+
+    /// Clears `list_items_sample` and removes any degraded raw `"listItemsSample"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_list_items_sample(&mut self) {
+        self.list_items_sample = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "listItemsSample");
+    }
+
+    /// Clears `feeds` and removes any degraded raw `"feeds"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_feeds(&mut self) {
+        self.feeds = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "feeds");
+    }
+
+    /// Clears `joined_week_count` and removes any degraded raw `"joinedWeekCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_joined_week_count(&mut self) {
+        self.joined_week_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "joinedWeekCount");
+    }
+
+    /// Clears `joined_all_time_count` and removes any degraded raw `"joinedAllTimeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_joined_all_time_count(&mut self) {
+        self.joined_all_time_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "joinedAllTimeCount");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("record", &self.record)?;
+        writer.field("creator", &self.creator)?;
+        writer.optional("list", &self.list)?;
+        writer.optional("listItemsSample", &self.list_items_sample)?;
+        writer.optional("feeds", &self.feeds)?;
+        writer.optional("joinedWeekCount", &self.joined_week_count)?;
+        writer.optional("joinedAllTimeCount", &self.joined_all_time_count)?;
+        writer.optional("labels", &self.labels)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for StarterPackView {
@@ -364,7 +597,7 @@ impl petrel_core::ToValue for StarterPackView {
         writer.optional("joinedAllTimeCount", &self.joined_all_time_count)?;
         writer.optional("labels", &self.labels)?;
         writer.field("indexedAt", &self.indexed_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -385,7 +618,7 @@ impl StarterPackView {
             joined_all_time_count: reader.optional("joinedAllTimeCount")?,
             labels: reader.optional("labels")?,
             indexed_at: reader.required("indexedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -444,6 +677,7 @@ pub struct StarterPackViewBasic {
 
 impl StarterPackViewBasic {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#starterPackViewBasic";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "record", "creator", "listItemCount", "joinedWeekCount", "joinedAllTimeCount", "labels", "indexedAt"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, record: petrel_core::Value, creator: crate::generated::app::bsky::actor::defs::ProfileViewBasic, indexed_at: petrel_core::Datetime) -> Self {
         Self {
@@ -459,6 +693,60 @@ impl StarterPackViewBasic {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `list_item_count` and removes any degraded raw `"listItemCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_list_item_count(&mut self) {
+        self.list_item_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "listItemCount");
+    }
+
+    /// Clears `joined_week_count` and removes any degraded raw `"joinedWeekCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_joined_week_count(&mut self) {
+        self.joined_week_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "joinedWeekCount");
+    }
+
+    /// Clears `joined_all_time_count` and removes any degraded raw `"joinedAllTimeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_joined_all_time_count(&mut self) {
+        self.joined_all_time_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "joinedAllTimeCount");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("record", &self.record)?;
+        writer.field("creator", &self.creator)?;
+        writer.optional("listItemCount", &self.list_item_count)?;
+        writer.optional("joinedWeekCount", &self.joined_week_count)?;
+        writer.optional("joinedAllTimeCount", &self.joined_all_time_count)?;
+        writer.optional("labels", &self.labels)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for StarterPackViewBasic {
@@ -473,7 +761,7 @@ impl petrel_core::ToValue for StarterPackViewBasic {
         writer.optional("joinedAllTimeCount", &self.joined_all_time_count)?;
         writer.optional("labels", &self.labels)?;
         writer.field("indexedAt", &self.indexed_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -492,7 +780,7 @@ impl StarterPackViewBasic {
             joined_all_time_count: reader.optional("joinedAllTimeCount")?,
             labels: reader.optional("labels")?,
             indexed_at: reader.required("indexedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -555,6 +843,7 @@ pub struct ListViewerState {
 
 impl ListViewerState {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#listViewerState";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["muted", "blocked", "referenceListOptOut"];
 
     pub fn new() -> Self {
         Self {
@@ -563,6 +852,47 @@ impl ListViewerState {
             reference_list_opt_out: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `muted` and removes any degraded raw `"muted"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_muted(&mut self) {
+        self.muted = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "muted");
+    }
+
+    /// Clears `blocked` and removes any degraded raw `"blocked"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_blocked(&mut self) {
+        self.blocked = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "blocked");
+    }
+
+    /// Clears `reference_list_opt_out` and removes any degraded raw `"referenceListOptOut"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reference_list_opt_out(&mut self) {
+        self.reference_list_opt_out = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "referenceListOptOut");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("muted", &self.muted)?;
+        writer.optional("blocked", &self.blocked)?;
+        writer.optional("referenceListOptOut", &self.reference_list_opt_out)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -578,7 +908,7 @@ impl petrel_core::ToValue for ListViewerState {
         writer.optional("muted", &self.muted)?;
         writer.optional("blocked", &self.blocked)?;
         writer.optional("referenceListOptOut", &self.reference_list_opt_out)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -591,7 +921,7 @@ impl ListViewerState {
             muted: reader.optional("muted")?,
             blocked: reader.optional("blocked")?,
             reference_list_opt_out: reader.optional("referenceListOptOut")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -644,6 +974,7 @@ pub struct NotFoundActor {
 
 impl NotFoundActor {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#notFoundActor";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["actor", "notFound"];
 
     pub fn new(actor: petrel_core::AtIdentifier, not_found: bool) -> Self {
         Self {
@@ -652,6 +983,25 @@ impl NotFoundActor {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("actor", &self.actor)?;
+        writer.field("notFound", &self.not_found)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for NotFoundActor {
@@ -659,7 +1009,7 @@ impl petrel_core::ToValue for NotFoundActor {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("actor", &self.actor)?;
         writer.field("notFound", &self.not_found)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -671,7 +1021,7 @@ impl NotFoundActor {
         Ok(Self {
             actor: reader.required("actor")?,
             not_found: reader.required("notFound")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -735,6 +1085,7 @@ pub struct Relationship {
 
 impl Relationship {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#relationship";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "following", "followedBy", "blocking", "blockedBy", "blockingByList", "blockedByList"];
 
     pub fn new(did: petrel_core::Did) -> Self {
         Self {
@@ -748,6 +1099,72 @@ impl Relationship {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `following` and removes any degraded raw `"following"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_following(&mut self) {
+        self.following = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "following");
+    }
+
+    /// Clears `followed_by` and removes any degraded raw `"followedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_followed_by(&mut self) {
+        self.followed_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "followedBy");
+    }
+
+    /// Clears `blocking` and removes any degraded raw `"blocking"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_blocking(&mut self) {
+        self.blocking = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "blocking");
+    }
+
+    /// Clears `blocked_by` and removes any degraded raw `"blockedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_blocked_by(&mut self) {
+        self.blocked_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "blockedBy");
+    }
+
+    /// Clears `blocking_by_list` and removes any degraded raw `"blockingByList"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_blocking_by_list(&mut self) {
+        self.blocking_by_list = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "blockingByList");
+    }
+
+    /// Clears `blocked_by_list` and removes any degraded raw `"blockedByList"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_blocked_by_list(&mut self) {
+        self.blocked_by_list = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "blockedByList");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.optional("following", &self.following)?;
+        writer.optional("followedBy", &self.followed_by)?;
+        writer.optional("blocking", &self.blocking)?;
+        writer.optional("blockedBy", &self.blocked_by)?;
+        writer.optional("blockingByList", &self.blocking_by_list)?;
+        writer.optional("blockedByList", &self.blocked_by_list)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Relationship {
@@ -760,7 +1177,7 @@ impl petrel_core::ToValue for Relationship {
         writer.optional("blockedBy", &self.blocked_by)?;
         writer.optional("blockingByList", &self.blocking_by_list)?;
         writer.optional("blockedByList", &self.blocked_by_list)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -777,7 +1194,7 @@ impl Relationship {
             blocked_by: reader.optional("blockedBy")?,
             blocking_by_list: reader.optional("blockingByList")?,
             blocked_by_list: reader.optional("blockedByList")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

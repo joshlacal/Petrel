@@ -218,6 +218,7 @@ pub struct Record {
 
 impl Record {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.space.listRecords#record";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["collection", "rkey", "cid", "value"];
 
     pub fn new(collection: petrel_core::Nsid, rkey: petrel_core::RecordKey, cid: petrel_core::CidString) -> Self {
         Self {
@@ -228,6 +229,34 @@ impl Record {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `value` and removes any degraded raw `"value"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_value(&mut self) {
+        self.value = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "value");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("collection", &self.collection)?;
+        writer.field("rkey", &self.rkey)?;
+        writer.field("cid", &self.cid)?;
+        writer.optional("value", &self.value)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Record {
@@ -237,7 +266,7 @@ impl petrel_core::ToValue for Record {
         writer.field("rkey", &self.rkey)?;
         writer.field("cid", &self.cid)?;
         writer.optional("value", &self.value)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -251,7 +280,7 @@ impl Record {
             rkey: reader.required("rkey")?,
             cid: reader.required("cid")?,
             value: reader.optional("value")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
