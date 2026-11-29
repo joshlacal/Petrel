@@ -28,7 +28,7 @@ pub use credential_manager::{
 pub use error::{Result, SpaceBlobLocator, SpaceError, constant_time_eq, parse_space_ref};
 pub use host::{
     HostedSpace, InMemorySpaceHostBackend, MAX_CREDENTIALS_PER_REVOCATION_NOTICE,
-    NotifyRegistration, SpaceHost, SpaceHostBackend, WriterState,
+    MAX_FUTURE_REPO_REV_SKEW_SECS, NotifyRegistration, SpaceHost, SpaceHostBackend, WriterState,
 };
 pub use http_signature::{
     MAX_HTTP_SIGNATURE_AGE_SECS, MAX_HTTP_SIGNATURE_SKEW_SECS, MAX_NONCE_BYTES,
@@ -49,20 +49,23 @@ pub use mac_header::{
     verify_record_mac,
 };
 pub use resolver::{
-    DEFAULT_DID_CACHE_MAX_ENTRIES, DEFAULT_DID_CACHE_TTL_SECS, DEFAULT_DID_NEGATIVE_CACHE_TTL_SECS,
-    DEFAULT_FORCE_REFRESH_COOLDOWN_SECS, DEFAULT_PLC_DIRECTORY_URL, SpaceAuthorityEndpoints,
-    SpaceDidDocument, SpaceDidResolver, SpaceDidService, SpaceHostResolver,
-    SpaceVerificationMethod, StaticDidResolver, did_document_url, extract_authority_endpoints,
-    extract_kem_key, extract_service_endpoint, extract_signing_key,
+    DEFAULT_DID_CACHE_MAX_ENTRIES, DEFAULT_DID_CACHE_TTL_SECS, DEFAULT_DID_DOCUMENT_MAX_BYTES,
+    DEFAULT_DID_NEGATIVE_CACHE_TTL_SECS, DEFAULT_FORCE_REFRESH_COOLDOWN_SECS,
+    DEFAULT_PLC_DIRECTORY_URL, SpaceAuthorityEndpoints, SpaceDidDocument, SpaceDidResolver,
+    SpaceDidService, SpaceHostResolver, SpaceVerificationMethod, StaticDidResolver,
+    did_document_url, extract_authority_endpoints, extract_kem_key, extract_service_endpoint,
+    extract_signing_key,
 };
 pub use set_hash::{
     LTHASH_BYTES, LtHash, SpaceSetHash, compute_dagcbor_cid, compute_inventory_element_hash,
     compute_record_element_hash, compute_set_hash,
 };
 pub use signature_replay::{
-    DEFAULT_REPLAY_CLOCK_SKEW_SECS, InMemorySignatureReplayCache, SignatureReplayStore,
-    check_presentation_replay, check_presentation_replay_for_signer, replay_key,
-    replay_key_for_signer, replay_window_end,
+    DEFAULT_MAX_ENTRIES_PER_ISSUER, DEFAULT_MAX_ENTRIES_PER_SIGNER, DEFAULT_MAX_ENTRIES_PER_SPACE,
+    DEFAULT_REPLAY_CLOCK_SKEW_SECS, DEFAULT_REPLAY_MAX_ENTRIES, InMemorySignatureReplayCache,
+    ReplayTenantScopes, SignatureReplayStore, capped_presentation_replay_window_end,
+    check_presentation_replay, check_presentation_replay_for_signer,
+    check_presentation_replay_scoped, replay_key, replay_key_for_signer, replay_window_end,
 };
 pub use star::{
     DEFAULT_MAX_ARCHIVE_BYTES, SAFE_INT_MAX, SAFE_INT_MIN, STAR_MAGIC, STAR_VERSION,

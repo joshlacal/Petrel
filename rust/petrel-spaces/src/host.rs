@@ -20,19 +20,24 @@ use petrel_api::generated::com::atproto::space::{
 };
 use petrel_core::{Bytes, Did, SpaceRef, Tid};
 use petrel_crypto::{
-    ATProtoCrypto, Hex, P256DIDKey,
+    ATProtoCrypto, ATProtoJWTVerificationKey, Hex, P256DIDKey,
     rt::{BoxFuture, MaybeSend, MaybeSync},
 };
 
 use crate::error::{Result, SpaceError, parse_space_ref};
-use crate::http_signature::{VerifiedSpaceHeaders, verify_credential_request};
+use crate::http_signature::{
+    MAX_HTTP_SIGNATURE_AGE_SECS, MAX_HTTP_SIGNATURE_SKEW_SECS, MAX_NONCE_BYTES,
+    VerifiedSpaceHeaders, extract_presentation_headers, extract_space_credential_jwt,
+    verify_http_signature_against_key,
+};
 use crate::signature_replay::{
-    DEFAULT_REPLAY_CLOCK_SKEW_SECS, InMemorySignatureReplayCache, SignatureReplayStore,
-    check_presentation_replay_for_signer,
+    DEFAULT_REPLAY_CLOCK_SKEW_SECS, InMemorySignatureReplayCache, ReplayTenantScopes,
+    SignatureReplayStore, check_presentation_replay_scoped,
 };
 use crate::tokens::{
     MAX_CREDENTIAL_LIFETIME_SECS, SigningKeyPair, SigningKeyResolver, generate_jti,
-    mint_credential_token, verify_delegation_token,
+    mint_credential_token, parse_and_validate_credential_offline, verify_delegation_token,
+    verify_parsed_credential_with_key,
 };
 
 /// Default credential TTL minted by a `SpaceHost` (15 minutes, matching spec cap).
@@ -40,6 +45,9 @@ pub const DEFAULT_CREDENTIAL_TTL_SECS: i64 = MAX_CREDENTIAL_LIFETIME_SECS;
 
 /// Maximum credential JTIs allowed per `com.atproto.space.notifyCredentialsRevoked` payload.
 pub const MAX_CREDENTIALS_PER_REVOCATION_NOTICE: usize = 100;
+
+/// Maximum future clock skew permitted for incoming `notifyRepoUpdate` `repo_rev` TIDs (5 minutes).
+pub const MAX_FUTURE_REPO_REV_SKEW_SECS: i64 = 300;
 
 /// Registered notification callback for a space syncer.
 #[derive(Clone, PartialEq, Eq)]
@@ -78,6 +86,7 @@ pub enum WriterState {
         repo: Did,
         space_rev: Tid,
         removed_at: i64,
+        last_repo_rev: Option<Tid>,
     },
 }
 
@@ -91,6 +100,13 @@ impl WriterState {
     pub fn space_rev(&self) -> &Tid {
         match self {
             Self::Active { space_rev, .. } | Self::Removed { space_rev, .. } => space_rev,
+        }
+    }
+
+    pub fn repo_rev(&self) -> Option<&Tid> {
+        match self {
+            Self::Active { repo_rev, .. } => Some(repo_rev),
+            Self::Removed { last_repo_rev, .. } => last_repo_rev.as_ref(),
         }
     }
 }
@@ -135,8 +151,9 @@ pub trait SpaceHostBackend: MaybeSend + MaybeSync {
         user: &'a Did,
     ) -> BoxFuture<'a, Result<Vec<String>>>;
 
-    /// Atomically verify `repo_rev` is strictly newer than any currently stored active `repo_rev`
-    /// for `(space, repo)`, record/update the writer state, and return the previous space-wide `space_rev`.
+    /// Atomically verify `repo_rev` is strictly newer than any previously recorded `repo_rev`
+    /// (whether currently active or previously removed) for `(space, repo)`, record/update the
+    /// writer state, and return the previous space-wide `space_rev`.
     fn upsert_writer<'a>(
         &'a self,
         space: &'a SpaceRef,
@@ -146,14 +163,16 @@ pub trait SpaceHostBackend: MaybeSend + MaybeSync {
         space_rev: &'a Tid,
     ) -> BoxFuture<'a, Result<Option<Tid>>>;
 
-    /// Mark a writer as removed and return the previous space-wide `space_rev`.
+    /// Mark an active writer as removed (preserving its monotonic `last_repo_rev`) and return
+    /// `Ok(Some(prev_space_rev))` if it was active, or `Ok(None)` as a clean no-op if the writer
+    /// is absent or already removed.
     fn remove_writer<'a>(
         &'a self,
         space: &'a SpaceRef,
         repo: &'a Did,
         space_rev: &'a Tid,
         now_secs: i64,
-    ) -> BoxFuture<'a, Result<Option<Tid>>>;
+    ) -> BoxFuture<'a, Result<Option<Option<Tid>>>>;
 
     fn list_writers<'a>(
         &'a self,
@@ -343,10 +362,7 @@ impl SpaceHostBackend for InMemorySpaceHostBackend {
                 .writers
                 .get(space)
                 .and_then(|map| map.get(repo))
-                .and_then(|state| match state {
-                    WriterState::Active { repo_rev: cur, .. } => Some(cur),
-                    WriterState::Removed { .. } => None,
-                });
+                .and_then(WriterState::repo_rev);
             if let Some(cur_rev) = existing_rev
                 && repo_rev.as_str() <= cur_rev.as_str()
             {
@@ -392,12 +408,16 @@ impl SpaceHostBackend for InMemorySpaceHostBackend {
         repo: &'a Did,
         space_rev: &'a Tid,
         now_secs: i64,
-    ) -> BoxFuture<'a, Result<Option<Tid>>> {
+    ) -> BoxFuture<'a, Result<Option<Option<Tid>>>> {
         Box::pin(async move {
             let mut guard = self
                 .state
                 .lock()
                 .map_err(|_| SpaceError::Storage("host backend mutex poisoned".into()))?;
+            let last_repo_rev = match guard.writers.get(space).and_then(|map| map.get(repo)) {
+                Some(WriterState::Active { repo_rev, .. }) => repo_rev.clone(),
+                Some(WriterState::Removed { .. }) | None => return Ok(None),
+            };
             if let Some(latest_space_rev) = guard.latest_space_rev.get(space)
                 && space_rev.as_str() <= latest_space_rev.as_str()
             {
@@ -419,9 +439,10 @@ impl SpaceHostBackend for InMemorySpaceHostBackend {
                     repo: repo.clone(),
                     space_rev: space_rev.clone(),
                     removed_at: now_secs,
+                    last_repo_rev: Some(last_repo_rev),
                 },
             );
-            Ok(prev)
+            Ok(Some(prev))
         })
     }
 
@@ -500,7 +521,9 @@ pub struct SpaceHost<
     signing_key: SigningKeyPair,
     backend: Arc<B>,
     did_resolver: Arc<R>,
-    replay_store: Arc<S>,
+    delegation_replay_store: Arc<S>,
+    attestation_replay_store: Arc<dyn SignatureReplayStore>,
+    presentation_replay_store: Arc<dyn SignatureReplayStore>,
     credential_ttl_secs: i64,
     require_presentation_nonce: bool,
 }
@@ -543,16 +566,20 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
         signing_key: SigningKeyPair,
         backend: Arc<B>,
         did_resolver: Arc<R>,
-        replay_store: Arc<S>,
+        delegation_replay_store: Arc<S>,
     ) -> Self {
         Self {
             host_did,
             signing_key,
             backend,
             did_resolver,
-            replay_store,
+            delegation_replay_store,
+            attestation_replay_store: Arc::new(InMemorySignatureReplayCache::default()),
+            presentation_replay_store: Arc::new(
+                InMemorySignatureReplayCache::default().without_per_issuer_limit(),
+            ),
             credential_ttl_secs: DEFAULT_CREDENTIAL_TTL_SECS,
-            require_presentation_nonce: true,
+            require_presentation_nonce: false,
         }
     }
 
@@ -562,12 +589,32 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
         self
     }
 
-    /// Require (`true`, default) or allow omitting RFC 9421 `nonce` on incoming credential
-    /// presentations verified by [`SpaceHost::verify_presentation`].
+    /// Require (`true`) or allow omitting (`false`, default per Proposal 0016 / TS / Go interop)
+    /// RFC 9421 `nonce` on incoming credential presentations verified by [`SpaceHost::verify_presentation`].
     #[must_use]
     pub fn with_require_presentation_nonce(mut self, require: bool) -> Self {
         self.require_presentation_nonce = require;
         self
+    }
+
+    /// Override the replay store used exclusively for optional presentation nonces, keeping it
+    /// isolated from delegation and client-attestation replay tracking.
+    #[must_use]
+    pub fn with_presentation_replay_store(mut self, store: Arc<dyn SignatureReplayStore>) -> Self {
+        self.presentation_replay_store = store;
+        self
+    }
+
+    /// Override the replay store used exclusively for single-use client attestation JTIs.
+    #[must_use]
+    pub fn with_attestation_replay_store(mut self, store: Arc<dyn SignatureReplayStore>) -> Self {
+        self.attestation_replay_store = store;
+        self
+    }
+
+    /// Access the client-attestation replay store (isolated from delegation and presentation caches).
+    pub fn attestation_replay_store(&self) -> &dyn SignatureReplayStore {
+        self.attestation_replay_store.as_ref()
     }
 
     pub fn host_did(&self) -> &Did {
@@ -647,12 +694,22 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
             });
         }
 
-        // Single-use delegation jti replay claim scoped to the delegating issuer DID.
-        let delegation_replay_key = format!("delegation\0{}\0{}", user.as_str(), claims.jti);
+        // Single-use delegation jti replay claim scoped to the delegating issuer DID and space.
+        let delegation_replay_key = format!("Space:delegation@{}\0{}", user.as_str(), claims.jti);
         let delegation_exp = claims.exp.saturating_add(DEFAULT_REPLAY_CLOCK_SKEW_SECS);
+        let delegation_scopes = ReplayTenantScopes {
+            signer: None,
+            issuer: Some(user.as_str()),
+            space: Some(space.as_str()),
+        };
         if !self
-            .replay_store
-            .check_and_record(&delegation_replay_key, delegation_exp, now_secs)
+            .delegation_replay_store
+            .check_and_record_scoped(
+                &delegation_replay_key,
+                delegation_scopes,
+                delegation_exp,
+                now_secs,
+            )
             .await?
         {
             return Err(SpaceError::TokenRejected {
@@ -725,7 +782,9 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
     }
 
     /// Verify an incoming RFC 9421 space credential presentation for `expected_space`,
-    /// enforcing host authority matching, replay protection, and revocation status.
+    /// enforcing host authority matching, offline PoP verification against `cnf.kid`,
+    /// direct local host-key signature verification (zero network DID resolution for
+    /// self-issued credentials), revocation status, and optional nonce replay protection.
     pub async fn verify_presentation(
         &self,
         headers: &HeaderMap,
@@ -733,15 +792,18 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
         now_secs: i64,
     ) -> Result<VerifiedSpaceHeaders> {
         self.ensure_hosted_by_self(expected_space)?;
-        let verified = verify_credential_request(
-            headers,
-            self.host_did.as_str(),
-            now_secs,
-            self.did_resolver.as_ref(),
-        )
-        .await?;
+        let (auth_raw, audience_raw, sig_input_raw, sig_raw) =
+            extract_presentation_headers(headers)?;
+        let credential_jwt = extract_space_credential_jwt(auth_raw)?;
+        let parsed = parse_and_validate_credential_offline(credential_jwt, now_secs)?;
 
-        let space = verified.claims.space_ref()?;
+        if parsed.iss != self.host_did {
+            return Err(SpaceError::Unauthorized(format!(
+                "credential issuer '{}' does not match host '{}'",
+                parsed.iss, self.host_did
+            )));
+        }
+        let space = parsed.claims.space_ref()?;
         self.ensure_hosted_by_self(&space)?;
         if &space != expected_space {
             return Err(SpaceError::InvalidSubject(format!(
@@ -749,9 +811,28 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
             )));
         }
 
+        // Validate Atproto-Space-Audience, RFC 9421 structure/timestamps, and offline cnf.kid PoP
+        // signature before verifying the host JWT signature or touching backend/replay state.
+        let sig = verify_http_signature_against_key(
+            auth_raw,
+            audience_raw,
+            &sig_input_raw,
+            &sig_raw,
+            self.host_did.as_str(),
+            &parsed.claims.cnf.kid,
+            now_secs,
+            MAX_HTTP_SIGNATURE_AGE_SECS,
+            MAX_HTTP_SIGNATURE_SKEW_SECS,
+            MAX_NONCE_BYTES,
+        )?;
+
+        // Self-issued credential: verify directly with the local host signing key (no DID fetch).
+        let local_key = ATProtoJWTVerificationKey::from_public_key(&self.signing_key.public_key());
+        verify_parsed_credential_with_key(&parsed, &local_key)?;
+
         if self
             .backend
-            .is_credential_revoked(&space, &verified.claims.jti)
+            .is_credential_revoked(&space, &parsed.claims.jti)
             .await?
         {
             return Err(SpaceError::Xrpc {
@@ -761,26 +842,35 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
             });
         }
 
-        if self.require_presentation_nonce && verified.nonce.is_none() {
+        if self.require_presentation_nonce && sig.nonce.is_none() {
             return Err(SpaceError::MissingHeader("Signature-Input nonce".into()));
         }
 
-        check_presentation_replay_for_signer(
-            self.replay_store.as_ref(),
-            &verified.claims.iss,
-            &verified.claims.cnf.kid,
-            verified.nonce.as_deref(),
-            verified.created,
-            verified.expires,
-            verified.claims.exp,
-            crate::http_signature::MAX_HTTP_SIGNATURE_AGE_SECS,
+        check_presentation_replay_scoped(
+            self.presentation_replay_store.as_ref(),
+            &parsed.claims.iss,
+            &parsed.claims.cnf.kid,
+            space.as_str(),
+            sig.nonce.as_deref(),
+            sig.created,
+            sig.expires,
+            parsed.claims.exp,
+            MAX_HTTP_SIGNATURE_AGE_SECS,
             DEFAULT_REPLAY_CLOCK_SKEW_SECS,
             DEFAULT_REPLAY_CLOCK_SKEW_SECS,
             now_secs,
         )
         .await?;
 
-        Ok(verified)
+        Ok(VerifiedSpaceHeaders {
+            credential_jwt: sig.credential_jwt,
+            claims: parsed.claims,
+            audience: sig.audience,
+            nonce: sig.nonce,
+            created: sig.created,
+            expires: sig.expires,
+            sig_params_line: sig.sig_params_line,
+        })
     }
 
     /// Handle `com.atproto.space.listWriters`.
@@ -830,13 +920,15 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
     }
 
     /// Handle `com.atproto.space.notifyRepoUpdate`, enforcing authenticated writer identity (`caller == input.repo`),
-    /// non-deleted space authorization, 32-byte commitment length, and monotonic `repo_rev`,
+    /// 32-byte commitment length, future-revision skew bound (`repo_rev <= now + 5m`, returning `400 FutureRev`),
+    /// non-deleted space authorization, and monotonic `repo_rev` (preserved across removal),
     /// returning an outbound `NotifySpaceUpdate` update variant (`RepoWrite` with `prev_space_rev`).
     pub async fn handle_notify_repo_update(
         &self,
         caller: &Did,
         input: &NotifyRepoUpdateInput,
         space_rev: Tid,
+        now_secs: i64,
     ) -> Result<InputUpdate> {
         let space = parse_space_ref(input.space.as_str())?;
         self.ensure_hosted_by_self(&space)?;
@@ -851,6 +943,21 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
                 "notifyRepoUpdate data must be 32 bytes, got {}",
                 input.data.0.len()
             )));
+        }
+        let max_allowed_secs = now_secs.saturating_add(MAX_FUTURE_REPO_REV_SKEW_SECS);
+        let max_allowed_micros = if max_allowed_secs <= 0 {
+            0_u64
+        } else {
+            u64::try_from(max_allowed_secs)
+                .unwrap_or(u64::MAX)
+                .saturating_mul(1_000_000)
+        };
+        if input.repo_rev.has_high_bit() || input.repo_rev.timestamp_micros() > max_allowed_micros {
+            return Err(SpaceError::Xrpc {
+                status: 400,
+                error: "FutureRev".to_owned(),
+                message: Some("Repo revision is in the future".to_owned()),
+            });
         }
         let hosted = self
             .backend
@@ -886,18 +993,26 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
         Ok(InputUpdate::RepoWrite(Box::new(write)))
     }
 
-    /// Handle `com.atproto.space.removeWriter`, enforcing authenticated space authority or self-removal
-    /// (`caller == space.space_did() || caller == input.repo`) on an active non-deleted space,
-    /// returning `RepoRemoved`.
+    /// Handle `com.atproto.space.removeWriter`, restricted strictly to the space authority
+    /// (`caller == space.space_did()`, matching Proposal 0016 & upstream `removeWriter.ts`) on an
+    /// active non-deleted space. Returns `Ok(Some(RepoRemoved))` when an active writer was removed
+    /// (preserving its monotonic `last_repo_rev`), or `Ok(None)` as a clean no-op when the target
+    /// repo is absent or already removed.
     pub async fn handle_remove_writer(
         &self,
         caller: &Did,
         input: &RemoveWriterInput,
         space_rev: Tid,
         now_secs: i64,
-    ) -> Result<InputUpdate> {
+    ) -> Result<Option<InputUpdate>> {
         let space = parse_space_ref(input.space.as_str())?;
         self.ensure_hosted_by_self(&space)?;
+        if caller != space.space_did() {
+            return Err(SpaceError::Forbidden(format!(
+                "removeWriter caller '{caller}' must be space authority '{}'",
+                space.space_did()
+            )));
+        }
         let hosted = self
             .backend
             .get_space(&space)
@@ -906,20 +1021,16 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
         if hosted.deleted {
             return Err(SpaceError::SpaceDeleted(space.as_str().to_owned()));
         }
-        if caller != space.space_did() && caller != &input.repo {
-            return Err(SpaceError::Forbidden(format!(
-                "removeWriter caller '{caller}' must be space authority '{}' or target repo '{}'",
-                space.space_did(),
-                input.repo
-            )));
-        }
-        let prev = self
+        let Some(prev) = self
             .backend
             .remove_writer(&space, &input.repo, &space_rev, now_secs)
-            .await?;
+            .await?
+        else {
+            return Ok(None);
+        };
         let mut removed = RepoRemoved::new(input.repo.clone(), space_rev);
         removed.prev_space_rev = prev;
-        Ok(InputUpdate::RepoRemoved(Box::new(removed)))
+        Ok(Some(InputUpdate::RepoRemoved(Box::new(removed))))
     }
 
     /// Handle `com.atproto.space.getSpace`.

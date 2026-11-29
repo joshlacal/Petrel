@@ -11,7 +11,7 @@ use petrel::net::{
 };
 use petrel_core::Did;
 use petrel_crypto::{
-    ATProtoJWTVerificationKey, JWTBase64URL, P256DIDKey, PLCDIDKeyCodec, PublicKey,
+    ATProtoJWTVerificationKey, JWTBase64URL, P256DIDKey, PLCDIDKeyCodec, PublicKey, StrictJSON,
     curve::ATProtoKeyCurve,
     rt::{BoxFuture, MaybeSend, MaybeSync},
 };
@@ -32,6 +32,8 @@ pub const DEFAULT_DID_NEGATIVE_CACHE_TTL_SECS: u64 = 15;
 pub const DEFAULT_FORCE_REFRESH_COOLDOWN_SECS: u64 = 10;
 /// Default maximum number of cached DID entries held in memory.
 pub const DEFAULT_DID_CACHE_MAX_ENTRIES: usize = 4_096;
+/// Maximum response body size accepted for DID document fetches (64 KiB).
+pub const DEFAULT_DID_DOCUMENT_MAX_BYTES: u64 = 64 * 1024;
 
 /// Resolved service endpoints and keys for a space's authority DID.
 #[derive(Debug, Clone)]
@@ -86,13 +88,16 @@ pub struct SpaceVerificationMethod {
 }
 
 impl SpaceDidDocument {
-    /// Parse a DID document from JSON bytes.
+    /// Parse a DID document from strict, duplicate-free JSON bytes.
     pub fn from_json_bytes(bytes: &[u8]) -> Result<Self> {
+        StrictJSON::validate(bytes).map_err(|e| {
+            SpaceError::DidResolutionFailed(format!("invalid DID document JSON: {e}"))
+        })?;
         serde_json::from_slice(bytes)
             .map_err(|e| SpaceError::DidResolutionFailed(format!("invalid DID document JSON: {e}")))
     }
 
-    /// Look up a service entry matching a fragment (`#atproto_space`, `#atproto_pds`, etc.) and optional type.
+    /// Look up a service entry matching a fragment (`#atproto_pds`, `#atproto_space`, etc.) and optional type.
     pub fn service(&self, fragment: &str, expected_type: Option<&str>) -> Option<&SpaceDidService> {
         self.services.iter().find(|svc| {
             self.matches_fragment(&svc.id, fragment)
@@ -100,11 +105,12 @@ impl SpaceDidDocument {
         })
     }
 
-    /// Look up a verification method matching a fragment (`#atproto`, `#atproto_kem`, etc.).
+    /// Look up a self-controlled verification method (`controller == doc.id`) matching a fragment
+    /// (`#atproto`, `#atproto_kem`, etc.).
     pub fn verification_method(&self, fragment: &str) -> Option<&SpaceVerificationMethod> {
         self.verification_methods
             .iter()
-            .find(|vm| self.matches_fragment(&vm.id, fragment))
+            .find(|vm| vm.controller == self.id && self.matches_fragment(&vm.id, fragment))
     }
 
     fn normalize_id_against_doc<'a>(&self, raw: &'a str) -> Option<&'a str> {
@@ -118,7 +124,7 @@ impl SpaceDidDocument {
             self.normalize_id_against_doc(target_id),
         ) {
             (Some(a), Some(b)) => a == b,
-            _ => raw_id == target_id,
+            _ => false,
         }
     }
 }
@@ -166,17 +172,17 @@ pub fn did_document_url(
     )))
 }
 
-/// Extract the space host endpoint URL (`#atproto_space` preferred, `#atproto_pds` fallback).
+/// Extract the space host endpoint URL (`#atproto_pds` preferred, legacy `#atproto_space` fallback).
 pub fn extract_service_endpoint(
     doc: &SpaceDidDocument,
     allow_http_localhost: bool,
 ) -> Result<(Url, String)> {
     let svc = doc
-        .service("#atproto_space", Some("AtprotoSpaceHost"))
-        .or_else(|| doc.service("#atproto_pds", Some("AtprotoPersonalDataServer")))
+        .service("#atproto_pds", Some("AtprotoPersonalDataServer"))
+        .or_else(|| doc.service("#atproto_space", Some("AtprotoSpaceHost")))
         .ok_or_else(|| {
             SpaceError::Configuration(format!(
-                "DID document for {} has neither #atproto_space nor #atproto_pds service",
+                "DID document for {} has neither #atproto_pds nor #atproto_space service",
                 doc.id
             ))
         })?;
@@ -195,20 +201,26 @@ pub fn extract_service_endpoint(
     Ok((url, svc.kind.clone()))
 }
 
-/// Extract a P-256 `did:key:` KEM key (`#atproto_kem`) from a DID document.
+/// Extract a self-controlled P-256 `did:key:` KEM key (`#atproto_kem`) from a DID document.
 pub fn extract_kem_key(doc: &SpaceDidDocument) -> Result<(String, String)> {
     let vm = doc.verification_method("#atproto_kem").ok_or_else(|| {
         SpaceError::SigningKeyNotFound(format!(
-            "{} missing #atproto_kem verificationMethod",
+            "{} missing self-controlled #atproto_kem verificationMethod",
             doc.id
         ))
     })?;
+    if vm.controller != doc.id {
+        return Err(SpaceError::InvalidKemKey(format!(
+            "#atproto_kem controller '{}' does not match DID '{}'",
+            vm.controller, doc.id
+        )));
+    }
     let did_key = verification_method_to_p256_kem_did_key(vm)?;
     Ok((vm.id.clone(), did_key))
 }
 
-/// Extract an ATProto JWT verification key (`#atproto` by default) from a DID document,
-/// rejecting `#atproto_kem` and key-agreement verification methods.
+/// Extract a self-controlled ATProto JWT verification key (`#atproto` by default) from a DID
+/// document, rejecting foreign controllers, `#atproto_kem`, and key-agreement verification methods.
 pub fn extract_signing_key(doc: &SpaceDidDocument, kid: &str) -> Result<ATProtoJWTVerificationKey> {
     if doc.normalize_id_against_doc(kid) == Some("#atproto_kem") || kid.ends_with("#atproto_kem") {
         return Err(SpaceError::Unauthorized(format!(
@@ -216,8 +228,17 @@ pub fn extract_signing_key(doc: &SpaceDidDocument, kid: &str) -> Result<ATProtoJ
         )));
     }
     let vm = doc.verification_method(kid).ok_or_else(|| {
-        SpaceError::SigningKeyNotFound(format!("{} missing {kid} verificationMethod", doc.id))
+        SpaceError::SigningKeyNotFound(format!(
+            "{} missing self-controlled {kid} verificationMethod",
+            doc.id
+        ))
     })?;
+    if vm.controller != doc.id {
+        return Err(SpaceError::Unauthorized(format!(
+            "verificationMethod '{}' controller '{}' does not match DID '{}'",
+            vm.id, vm.controller, doc.id
+        )));
+    }
     if doc.normalize_id_against_doc(&vm.id) == Some("#atproto_kem") {
         return Err(SpaceError::Unauthorized(format!(
             "cannot verify JWT signature with key-agreement method '{}'",
@@ -728,11 +749,16 @@ impl SpaceDidResolver for SpaceHostResolver {
                 .map_err(|e| SpaceError::DidResolutionFailed(e.to_string()))?;
             let _ = &mut req;
 
+            let mut send_options = SendOptions::new();
+            send_options.max_response_bytes = Some(DEFAULT_DID_DOCUMENT_MAX_BYTES);
+            send_options.anonymous = true;
+            send_options.allow_loopback = self.allow_http_localhost;
+
             let resp = match send_with_redirects(
                 self.transport.as_ref(),
                 req,
-                &SendOptions::new(),
-                RedirectPolicy::Follow,
+                &send_options,
+                RedirectPolicy::Never,
             )
             .await
             {

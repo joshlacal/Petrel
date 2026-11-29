@@ -12,7 +12,8 @@ use crate::sf::{
     DuplicatePolicy, SfBareItem, SfItem, SfMember, escape_sf_string, parse_dictionary,
 };
 use crate::tokens::{
-    CredentialClaims, SigningKeyPair, SigningKeyResolver, verify_credential_token,
+    CredentialClaims, SigningKeyPair, SigningKeyResolver, parse_and_validate_credential_offline,
+    verify_parsed_credential_with_resolver,
 };
 
 /// RFC 9421 signature label for ATProto space credential presentations.
@@ -244,6 +245,17 @@ pub async fn verify_credential_request<R: SigningKeyResolver + ?Sized>(
     .await
 }
 
+/// Extract the four raw RFC 9421 space credential presentation headers from a `HeaderMap`.
+pub(crate) fn extract_presentation_headers(
+    headers: &HeaderMap,
+) -> Result<(&str, &str, String, String)> {
+    let auth_raw = single_header_str(headers, "authorization")?;
+    let audience_raw = single_header_str(headers, SPACE_AUDIENCE_HEADER)?;
+    let sig_input_raw = joined_header_str(headers, "signature-input")?;
+    let sig_raw = joined_header_str(headers, "signature")?;
+    Ok((auth_raw, audience_raw, sig_input_raw, sig_raw))
+}
+
 /// Verify an incoming RFC 9421 space credential presentation with explicit freshness window bounds.
 pub async fn verify_credential_request_with_window<R: SigningKeyResolver + ?Sized>(
     headers: &HeaderMap,
@@ -254,10 +266,7 @@ pub async fn verify_credential_request_with_window<R: SigningKeyResolver + ?Size
     max_nonce_bytes: usize,
     resolver: &R,
 ) -> Result<VerifiedSpaceHeaders> {
-    let auth_raw = single_header_str(headers, "authorization")?;
-    let audience_raw = single_header_str(headers, SPACE_AUDIENCE_HEADER)?;
-    let sig_input_raw = joined_header_str(headers, "signature-input")?;
-    let sig_raw = joined_header_str(headers, "signature")?;
+    let (auth_raw, audience_raw, sig_input_raw, sig_raw) = extract_presentation_headers(headers)?;
 
     verify_credential_headers(
         auth_raw,
@@ -275,6 +284,10 @@ pub async fn verify_credential_request_with_window<R: SigningKeyResolver + ?Size
 }
 
 /// Verify RFC 9421 space credential presentation headers given raw header strings.
+///
+/// Performs all offline validation — JWT structure/claims/time bounds, `Atproto-Space-Audience`,
+/// RFC 9421 structure/timestamps, and offline `cnf.kid` proof-of-possession signature — BEFORE
+/// resolving the credential issuer's DID signing key via `resolver`.
 #[allow(clippy::too_many_arguments)]
 pub async fn verify_credential_headers<R: SigningKeyResolver + ?Sized>(
     authorization_header: &str,
@@ -289,23 +302,24 @@ pub async fn verify_credential_headers<R: SigningKeyResolver + ?Sized>(
     resolver: &R,
 ) -> Result<VerifiedSpaceHeaders> {
     let credential_jwt = extract_space_credential_jwt(authorization_header)?;
-    let claims = verify_credential_token(credential_jwt, now_secs, resolver).await?;
+    let parsed = parse_and_validate_credential_offline(credential_jwt, now_secs)?;
     let sig = verify_http_signature_against_key(
         authorization_header,
         audience_header,
         signature_input_header,
         signature_header,
         expected_audience,
-        &claims.cnf.kid,
+        &parsed.claims.cnf.kid,
         now_secs,
         max_age_secs,
         max_clock_skew_secs,
         max_nonce_bytes,
     )?;
+    verify_parsed_credential_with_resolver(&parsed, resolver).await?;
 
     Ok(VerifiedSpaceHeaders {
         credential_jwt: sig.credential_jwt,
-        claims,
+        claims: parsed.claims,
         audience: sig.audience,
         nonce: sig.nonce,
         created: sig.created,
@@ -437,7 +451,7 @@ fn joined_header_str(headers: &HeaderMap, name: &str) -> Result<String> {
     Ok(parts.join(", "))
 }
 
-fn extract_space_credential_jwt(header_value: &str) -> Result<&str> {
+pub(crate) fn extract_space_credential_jwt(header_value: &str) -> Result<&str> {
     let trimmed = header_value.trim();
     let rest = trimmed.strip_prefix(SPACE_AUTH_SCHEME).ok_or_else(|| {
         SpaceError::Unauthorized("expected Atproto-Space-Credential scheme".into())

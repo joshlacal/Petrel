@@ -193,8 +193,8 @@ fn host_resolver_did_document_urls_and_jwk_kem_extraction() {
     });
     let doc = SpaceDidDocument::from_json_bytes(&serde_json::to_vec(&doc_json).unwrap()).unwrap();
     let endpoints = extract_authority_endpoints(&doc, false).unwrap();
-    assert_eq!(endpoints.service_url.as_str(), "https://space.example.com/");
-    assert_eq!(endpoints.service_type, "AtprotoSpaceHost");
+    assert_eq!(endpoints.service_url.as_str(), "https://pds.example.com/");
+    assert_eq!(endpoints.service_type, "AtprotoPersonalDataServer");
     assert_eq!(endpoints.kem_key.as_deref(), Some(kem_did_key.as_str()));
     assert!(endpoints.signing_key.is_some());
     assert!(
@@ -204,6 +204,22 @@ fn host_resolver_did_document_urls_and_jwk_kem_extraction() {
         )
         .is_some()
     );
+    // Legacy #atproto_space still serves as fallback when #atproto_pds is absent
+    let legacy_svc_doc_json = serde_json::json!({
+        "id": "did:web:space.example.com",
+        "service": [
+            { "id": "#atproto_space", "type": "AtprotoSpaceHost", "serviceEndpoint": "https://space.example.com" }
+        ]
+    });
+    let legacy_svc_doc =
+        SpaceDidDocument::from_json_bytes(&serde_json::to_vec(&legacy_svc_doc_json).unwrap())
+            .unwrap();
+    let legacy_endpoints = extract_authority_endpoints(&legacy_svc_doc, false).unwrap();
+    assert_eq!(
+        legacy_endpoints.service_url.as_str(),
+        "https://space.example.com/"
+    );
+    assert_eq!(legacy_endpoints.service_type, "AtprotoSpaceHost");
 
     // Interchangeable relative (`#atproto`) vs absolute (`<did>#atproto`) matching
     assert!(petrel_spaces::extract_signing_key(&doc, "#atproto").is_ok());
@@ -535,6 +551,7 @@ fn end_to_end_space_host_and_sync_engine_full_lifecycle() {
             AtBytes(data.to_vec()),
         ),
         space_rev_1.clone(),
+        now,
     ))
     .unwrap();
 
@@ -862,8 +879,10 @@ fn end_to_end_space_host_and_sync_engine_full_lifecycle() {
     .unwrap();
     assert!(matches!(
         removed_update,
-        petrel_api::generated::com::atproto::space::notify_space_update::InputUpdate::RepoRemoved(
-            _
+        Some(
+            petrel_api::generated::com::atproto::space::notify_space_update::InputUpdate::RepoRemoved(
+                _
+            )
         )
     ));
 
@@ -932,6 +951,7 @@ fn host_tracks_space_wide_prev_space_rev_across_writers_and_removals() {
             AtBytes(empty_hash.clone()),
         ),
         r1.clone(),
+        now,
     ))
     .unwrap();
     match u1 {
@@ -948,6 +968,7 @@ fn host_tracks_space_wide_prev_space_rev_across_writers_and_removals() {
             AtBytes(empty_hash.clone()),
         ),
         r2.clone(),
+        now,
     ))
     .unwrap();
     match u2 {
@@ -964,6 +985,7 @@ fn host_tracks_space_wide_prev_space_rev_across_writers_and_removals() {
             AtBytes(empty_hash.clone()),
         ),
         r3.clone(),
+        now,
     ))
     .unwrap();
     match u3 {
@@ -979,7 +1001,7 @@ fn host_tracks_space_wide_prev_space_rev_across_writers_and_removals() {
     ))
     .unwrap();
     match u4 {
-        InputUpdate::RepoRemoved(rem) => assert_eq!(rem.prev_space_rev.as_ref(), Some(&r3)),
+        Some(InputUpdate::RepoRemoved(rem)) => assert_eq!(rem.prev_space_rev.as_ref(), Some(&r3)),
         other => panic!("unexpected update: {other:?}"),
     }
 
@@ -987,6 +1009,7 @@ fn host_tracks_space_wide_prev_space_rev_across_writers_and_removals() {
         &writer_a.clone(),
         &NotifyRepoUpdateInput::new(space, writer_a, writer_rev_3, AtBytes(empty_hash)),
         r5,
+        now,
     ))
     .unwrap();
     match u5 {
@@ -1412,6 +1435,7 @@ fn host_rejects_stale_and_duplicate_notify_repo_update() {
     let data_dup = vec![0x99_u8; 32];
     let data_new = vec![0x33_u8; 32];
 
+    let now = 1_800_000_000_i64;
     let ok1 = block_on(host.handle_notify_repo_update(
         &writer,
         &NotifyRepoUpdateInput::new(
@@ -1421,6 +1445,7 @@ fn host_rejects_stale_and_duplicate_notify_repo_update() {
             AtBytes(data_cur.clone()),
         ),
         s1.clone(),
+        now,
     ))
     .unwrap();
     match ok1 {
@@ -1433,6 +1458,7 @@ fn host_rejects_stale_and_duplicate_notify_repo_update() {
         &writer,
         &NotifyRepoUpdateInput::new(space.clone(), writer.clone(), rev_old, AtBytes(data_stale)),
         s2,
+        now,
     ))
     .unwrap_err();
     assert!(matches!(
@@ -1454,6 +1480,7 @@ fn host_rejects_stale_and_duplicate_notify_repo_update() {
             AtBytes(data_dup),
         ),
         s3,
+        now,
     ))
     .unwrap_err();
     assert!(matches!(
@@ -1481,6 +1508,7 @@ fn host_rejects_stale_and_duplicate_notify_repo_update() {
         &writer.clone(),
         &NotifyRepoUpdateInput::new(space, writer, rev_new, AtBytes(data_new)),
         s4,
+        now,
     ))
     .unwrap();
     match ok2 {
@@ -1974,8 +2002,12 @@ fn host_enforces_delegation_replay_cnf_binding_presentation_nonce_and_caller_aut
             .unwrap();
     }
 
-    let host =
-        SpaceHost::with_in_memory_replay(host_did.clone(), host_kp, backend.clone(), resolver);
+    let host = SpaceHost::with_in_memory_replay(
+        host_did.clone(),
+        host_kp.clone(),
+        backend.clone(),
+        resolver.clone(),
+    );
 
     // 1. Foreign space authority rejected on authorizeSpaceSync / verify_presentation / notify / remove.
     let foreign_del = mint_delegation_token(
@@ -2055,14 +2087,26 @@ fn host_enforces_delegation_replay_cnf_binding_presentation_nonce_and_caller_aut
     ))
     .unwrap();
 
-    // 3. Presentation requires nonce by default, rejects wrong target space, and scopes nonces per holder key.
+    // 3. Presentation omits nonce/created by default (Spec 0016 / TS / Go reuse), rejects wrong
+    //    target space, scopes optional nonces per holder key, and supports opt-in nonce enforcement.
     let min_hdrs =
         sign_credential_request_minimal(&auth_out_1.credential, &holder_kp_1, host_did.as_str())
             .unwrap();
     let mut min_map = HeaderMap::new();
     min_hdrs.apply_to_header_map(&mut min_map).unwrap();
+    // Minimal presentation without created/expires/nonce succeeds and may be reused repeatedly.
+    block_on(host.verify_presentation(&min_map, &space_a, now)).unwrap();
+    block_on(host.verify_presentation(&min_map, &space_a, now + 5)).unwrap();
+
+    let strict_nonce_host = SpaceHost::with_in_memory_replay(
+        host_did.clone(),
+        host_kp.clone(),
+        backend.clone(),
+        resolver.clone(),
+    )
+    .with_require_presentation_nonce(true);
     assert!(matches!(
-        block_on(host.verify_presentation(&min_map, &space_a, now)),
+        block_on(strict_nonce_host.verify_presentation(&min_map, &space_a, now)),
         Err(SpaceError::MissingHeader(_))
     ));
 
@@ -2106,6 +2150,7 @@ fn host_enforces_delegation_replay_cnf_binding_presentation_nonce_and_caller_aut
     // 4. notifyRepoUpdate and removeWriter enforce caller identity, 32B commitment, and deleted-space guard.
     let s1 = backend.next_space_rev(1_800_000_000_000_100).unwrap();
     let s2 = backend.next_space_rev(1_800_000_000_000_101).unwrap();
+    let s3 = backend.next_space_rev(1_800_000_000_000_102).unwrap();
     let r_rev = Tid::parse("3l2aaaaaaaaaa").unwrap();
     assert!(matches!(
         block_on(host.handle_notify_repo_update(
@@ -2117,6 +2162,7 @@ fn host_enforces_delegation_replay_cnf_binding_presentation_nonce_and_caller_aut
                 AtBytes(vec![0_u8; 32]),
             ),
             s1.clone(),
+            now,
         )),
         Err(SpaceError::Forbidden(_))
     ));
@@ -2130,6 +2176,7 @@ fn host_enforces_delegation_replay_cnf_binding_presentation_nonce_and_caller_aut
                 AtBytes(vec![0_u8; 31]),
             ),
             s1.clone(),
+            now,
         )),
         Err(SpaceError::MalformedPayload(_))
     ));
@@ -2142,14 +2189,60 @@ fn host_enforces_delegation_replay_cnf_binding_presentation_nonce_and_caller_aut
         )),
         Err(SpaceError::Forbidden(_))
     ));
-    // Self-removal by writer succeeds on active space.
-    block_on(host.handle_remove_writer(
+    // Non-authority self-removal by writer is forbidden (Spec 0016 / CR-03).
+    assert!(matches!(
+        block_on(host.handle_remove_writer(
+            &writer,
+            &RemoveWriterInput::new(space_a.clone(), writer.clone()),
+            s1.clone(),
+            now,
+        )),
+        Err(SpaceError::Forbidden(_))
+    ));
+    // Authority removing a writer that has never written is a clean no-op (no Removed row).
+    assert!(
+        block_on(host.handle_remove_writer(
+            &host_did,
+            &RemoveWriterInput::new(space_a.clone(), writer.clone()),
+            s1.clone(),
+            now,
+        ))
+        .unwrap()
+        .is_none()
+    );
+    // After writer writes, authority removal emits RepoRemoved and a repeat removal is a no-op.
+    block_on(host.handle_notify_repo_update(
         &writer,
-        &RemoveWriterInput::new(space_a.clone(), writer.clone()),
+        &NotifyRepoUpdateInput::new(
+            space_a.clone(),
+            writer.clone(),
+            r_rev.clone(),
+            AtBytes(vec![0_u8; 32]),
+        ),
         s1,
         now,
     ))
     .unwrap();
+    assert!(
+        block_on(host.handle_remove_writer(
+            &host_did,
+            &RemoveWriterInput::new(space_a.clone(), writer.clone()),
+            s2.clone(),
+            now,
+        ))
+        .unwrap()
+        .is_some()
+    );
+    assert!(
+        block_on(host.handle_remove_writer(
+            &host_did,
+            &RemoveWriterInput::new(space_a.clone(), writer.clone()),
+            s3.clone(),
+            now,
+        ))
+        .unwrap()
+        .is_none()
+    );
 
     // Deleted space rejects both notifyRepoUpdate and removeWriter.
     backend
@@ -2170,7 +2263,8 @@ fn host_enforces_delegation_replay_cnf_binding_presentation_nonce_and_caller_aut
                 r_rev,
                 AtBytes(vec![0_u8; 32]),
             ),
-            s2.clone(),
+            s3.clone(),
+            now,
         )),
         Err(SpaceError::SpaceDeleted(_))
     ));
@@ -2178,7 +2272,7 @@ fn host_enforces_delegation_replay_cnf_binding_presentation_nonce_and_caller_aut
         block_on(host.handle_remove_writer(
             &host_did,
             &RemoveWriterInput::new(space_a.clone(), writer),
-            s2,
+            s3,
             now,
         )),
         Err(SpaceError::SpaceDeleted(_))
@@ -2341,6 +2435,7 @@ fn host_rejects_non_increasing_space_rev_in_upsert_and_remove_writer() {
             AtBytes(vec![1_u8; 32]),
         ),
         s2.clone(),
+        now,
     ))
     .unwrap();
 
@@ -2355,6 +2450,7 @@ fn host_rejects_non_increasing_space_rev_in_upsert_and_remove_writer() {
                 AtBytes(vec![2_u8; 32]),
             ),
             stale.clone(),
+            now,
         ))
         .unwrap_err();
         assert!(
@@ -2398,6 +2494,7 @@ fn host_rejects_non_increasing_space_rev_in_upsert_and_remove_writer() {
             AtBytes(vec![2_u8; 32]),
         ),
         s3.clone(),
+        now,
     ))
     .unwrap();
     assert!(matches!(
@@ -2418,8 +2515,10 @@ fn host_rejects_non_increasing_space_rev_in_upsert_and_remove_writer() {
     .unwrap();
     assert!(matches!(
         rem_a,
-        petrel_api::generated::com::atproto::space::notify_space_update::InputUpdate::RepoRemoved(
-            r
+        Some(
+            petrel_api::generated::com::atproto::space::notify_space_update::InputUpdate::RepoRemoved(
+                r
+            )
         ) if r.prev_space_rev.as_ref() == Some(&s3)
     ));
 }
@@ -2709,4 +2808,870 @@ fn host_batches_revocation_notices_within_max_length_100() {
     // Subsequent revocation has no active credentials remaining.
     let after = block_on(host.revoke_user_credentials_and_build_notices(&space, &user)).unwrap();
     assert_eq!(after.len(), 0);
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
+#[allow(clippy::too_many_lines)]
+#[test]
+fn cr02_resolver_enforces_no_redirects_body_cap_strict_json_and_controller() {
+    use petrel_spaces::{
+        DEFAULT_DID_DOCUMENT_MAX_BYTES, SpaceDidResolver, extract_kem_key, extract_signing_key,
+    };
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    struct InspectingTransport {
+        last_max_bytes: Mutex<Option<u64>>,
+        last_anonymous: Mutex<Option<bool>>,
+        last_allow_loopback: Mutex<Option<bool>>,
+        redirect_target_hits: Arc<AtomicUsize>,
+        serve_oversized: Arc<AtomicBool>,
+        serve_duplicate_json: Arc<AtomicBool>,
+    }
+
+    impl HttpTransport for InspectingTransport {
+        fn send(
+            &self,
+            request: Request<Bytes>,
+            options: &SendOptions,
+        ) -> impl Future<Output = Result<Response<Bytes>, TransportError>> + petrel::rt::MaybeSend
+        {
+            *self.last_max_bytes.lock().unwrap() = options.max_response_bytes;
+            *self.last_anonymous.lock().unwrap() = Some(options.anonymous);
+            *self.last_allow_loopback.lock().unwrap() = Some(options.allow_loopback);
+            let uri = request.uri().to_string();
+            let resp = if uri == "https://redirect.example.com/.well-known/did.json" {
+                Ok(Response::builder()
+                    .status(302)
+                    .header("location", "https://evil.example.com/.well-known/did.json")
+                    .body(Bytes::new())
+                    .unwrap())
+            } else if uri == "https://evil.example.com/.well-known/did.json" {
+                self.redirect_target_hits.fetch_add(1, Ordering::SeqCst);
+                Ok(json_resp(
+                    200,
+                    &serde_json::json!({ "id": "did:web:redirect.example.com" }),
+                ))
+            } else if uri == "https://big.example.com/.well-known/did.json"
+                && self.serve_oversized.load(Ordering::SeqCst)
+            {
+                let limit = options.max_response_bytes.unwrap_or(10 * 1024 * 1024);
+                let body = vec![b' '; usize::try_from(DEFAULT_DID_DOCUMENT_MAX_BYTES).unwrap() + 1];
+                if body.len() as u64 > limit {
+                    Err(TransportError::Other(format!(
+                        "response {} bytes exceeds max_response_bytes {limit}",
+                        body.len()
+                    )))
+                } else {
+                    Ok(Response::builder()
+                        .status(200)
+                        .body(Bytes::from(body))
+                        .unwrap())
+                }
+            } else if uri == "https://dup.example.com/.well-known/did.json"
+                && self.serve_duplicate_json.load(Ordering::SeqCst)
+            {
+                Ok(Response::builder()
+                    .status(200)
+                    .header("content-type", "application/json")
+                    .body(Bytes::from_static(
+                        br#"{"id":"did:web:dup.example.com","id":"did:web:dup.example.com"}"#,
+                    ))
+                    .unwrap())
+            } else {
+                Ok(json_resp(
+                    200,
+                    &serde_json::json!({ "id": "did:web:ok.example.com" }),
+                ))
+            };
+            std::future::ready(resp)
+        }
+    }
+
+    let redirect_hits = Arc::new(AtomicUsize::new(0));
+    let transport_impl = Arc::new(InspectingTransport {
+        last_max_bytes: Mutex::new(None),
+        last_anonymous: Mutex::new(None),
+        last_allow_loopback: Mutex::new(None),
+        redirect_target_hits: redirect_hits.clone(),
+        serve_oversized: Arc::new(AtomicBool::new(true)),
+        serve_duplicate_json: Arc::new(AtomicBool::new(true)),
+    });
+    let transport: SharedTransport = transport_impl.clone();
+    let resolver = SpaceHostResolver::new(transport);
+
+    // 1. Redirects MUST NOT be followed (RedirectPolicy::Never).
+    let redir_did = Did::parse("did:web:redirect.example.com").unwrap();
+    let redir_err = block_on(resolver.resolve_did_document(&redir_did, false)).unwrap_err();
+    assert!(matches!(redir_err, SpaceError::DidResolutionFailed(_)));
+    assert_eq!(redirect_hits.load(Ordering::SeqCst), 0);
+    assert_eq!(
+        *transport_impl.last_max_bytes.lock().unwrap(),
+        Some(DEFAULT_DID_DOCUMENT_MAX_BYTES)
+    );
+    assert_eq!(*transport_impl.last_anonymous.lock().unwrap(), Some(true));
+    assert_eq!(
+        *transport_impl.last_allow_loopback.lock().unwrap(),
+        Some(false)
+    );
+
+    // 2. Oversized DID doc (> 64 KiB) rejected by SendOptions::max_response_bytes.
+    let big_did = Did::parse("did:web:big.example.com").unwrap();
+    assert!(block_on(resolver.resolve_did_document(&big_did, false)).is_err());
+
+    // 3. Duplicate JSON keys rejected by StrictJSON::validate.
+    let dup_did = Did::parse("did:web:dup.example.com").unwrap();
+    assert!(matches!(
+        block_on(resolver.resolve_did_document(&dup_did, false)),
+        Err(SpaceError::DidResolutionFailed(_))
+    ));
+    assert!(matches!(
+        SpaceDidDocument::from_json_bytes(
+            br#"{"id":"did:web:dup.example.com","service":[],"service":[]}"#
+        ),
+        Err(SpaceError::DidResolutionFailed(_))
+    ));
+
+    // 4. allow_http_localhost propagates into SendOptions::allow_loopback.
+    let dev_resolver =
+        SpaceHostResolver::new(transport_impl.clone()).with_allow_http_localhost(true);
+    let ok_did = Did::parse("did:web:ok.example.com").unwrap();
+    block_on(dev_resolver.resolve_did_document(&ok_did, false)).unwrap();
+    assert_eq!(
+        *transport_impl.last_allow_loopback.lock().unwrap(),
+        Some(true)
+    );
+
+    // 5. Foreign controller on #atproto and #atproto_kem is rejected, while a subsequent
+    //    self-controlled entry is selected.
+    let victim_kp = SigningKeyPair::generate_p256().unwrap();
+    let attacker_kp = SigningKeyPair::generate_p256().unwrap();
+    let (_, victim_kem) = generate_p256_keypair().unwrap();
+    let (_, attacker_kem) = generate_p256_keypair().unwrap();
+
+    let foreign_only_doc = SpaceDidDocument::from_json_bytes(
+        &serde_json::to_vec(&serde_json::json!({
+            "id": "did:web:victim.example.com",
+            "verificationMethod": [
+                {
+                    "id": "did:web:victim.example.com#atproto",
+                    "type": "Multikey",
+                    "controller": "did:web:attacker.example.com",
+                    "publicKeyMultibase": attacker_kp.did_key().unwrap().strip_prefix("did:key:").unwrap()
+                },
+                {
+                    "id": "did:web:victim.example.com#atproto_kem",
+                    "type": "Multikey",
+                    "controller": "did:web:attacker.example.com",
+                    "publicKeyMultibase": attacker_kem.strip_prefix("did:key:").unwrap()
+                }
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(matches!(
+        extract_signing_key(&foreign_only_doc, "#atproto"),
+        Err(SpaceError::SigningKeyNotFound(_))
+    ));
+    assert!(matches!(
+        extract_kem_key(&foreign_only_doc),
+        Err(SpaceError::SigningKeyNotFound(_))
+    ));
+
+    // Leading foreign entry skipped in favor of valid self-controlled key.
+    let mixed_doc = SpaceDidDocument::from_json_bytes(
+        &serde_json::to_vec(&serde_json::json!({
+            "id": "did:web:victim.example.com",
+            "verificationMethod": [
+                {
+                    "id": "did:web:victim.example.com#atproto",
+                    "type": "Multikey",
+                    "controller": "did:web:attacker.example.com",
+                    "publicKeyMultibase": attacker_kp.did_key().unwrap().strip_prefix("did:key:").unwrap()
+                },
+                {
+                    "id": "did:web:victim.example.com#atproto",
+                    "type": "Multikey",
+                    "controller": "did:web:victim.example.com",
+                    "publicKeyMultibase": victim_kp.did_key().unwrap().strip_prefix("did:key:").unwrap()
+                },
+                {
+                    "id": "did:web:victim.example.com#atproto_kem",
+                    "type": "Multikey",
+                    "controller": "did:web:attacker.example.com",
+                    "publicKeyMultibase": attacker_kem.strip_prefix("did:key:").unwrap()
+                },
+                {
+                    "id": "did:web:victim.example.com#atproto_kem",
+                    "type": "Multikey",
+                    "controller": "did:web:victim.example.com",
+                    "publicKeyMultibase": victim_kem.strip_prefix("did:key:").unwrap()
+                }
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let extracted_sig = extract_signing_key(&mixed_doc, "#atproto").unwrap();
+    assert_eq!(
+        extracted_sig.public_key().unwrap().did_key(),
+        victim_kp.did_key().unwrap()
+    );
+    let (_, extracted_kem) = extract_kem_key(&mixed_doc).unwrap();
+    assert_eq!(extracted_kem, victim_kem);
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
+#[allow(clippy::too_many_lines)]
+#[test]
+fn cr02_verify_presentation_and_headers_check_offline_before_did_resolution() {
+    use http::HeaderMap;
+    use petrel_crypto::ATProtoJWTVerificationKey;
+    use petrel_spaces::{
+        SigningKeyResolver, sign_credential_request, sign_credential_request_minimal,
+        verify_credential_headers,
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct CountingResolver {
+        inner: StaticDidResolver,
+        calls: Arc<AtomicUsize>,
+    }
+
+    impl SigningKeyResolver for CountingResolver {
+        fn resolve_signing_key<'a>(
+            &'a self,
+            did: &'a Did,
+            kid: &'a str,
+            force_refresh: bool,
+        ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<ATProtoJWTVerificationKey>>
+        {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            self.inner.resolve_signing_key(did, kid, force_refresh)
+        }
+    }
+
+    let now = 1_800_000_000_i64;
+    let host_did = Did::parse("did:web:host.example.com").unwrap();
+    let attacker_did = Did::parse("did:web:attacker.example.com").unwrap();
+    let space =
+        parse_space_ref("at:space/did:web:host.example.com/blue.catbird.mlsChat/3l2cr02space1")
+            .unwrap();
+    let other_space =
+        parse_space_ref("at:space/did:web:host.example.com/blue.catbird.mlsChat/3l2cr02space2")
+            .unwrap();
+    let attacker_space =
+        parse_space_ref("at:space/did:web:attacker.example.com/blue.catbird.mlsChat/3l2cr02atk01")
+            .unwrap();
+
+    let host_kp = SigningKeyPair::generate_p256().unwrap();
+    let attacker_kp = SigningKeyPair::generate_p256().unwrap();
+    let proof_kp = SigningKeyPair::generate_p256().unwrap();
+    let wrong_proof_kp = SigningKeyPair::generate_p256().unwrap();
+
+    let mut static_res = StaticDidResolver::new();
+    static_res.insert_keypair(&host_did, &host_kp, None);
+    static_res.insert_keypair(&attacker_did, &attacker_kp, None);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let resolver = Arc::new(CountingResolver {
+        inner: static_res,
+        calls: calls.clone(),
+    });
+
+    let backend = Arc::new(InMemorySpaceHostBackend::new());
+    let host = SpaceHost::with_in_memory_replay(
+        host_did.clone(),
+        host_kp.clone(),
+        backend,
+        resolver.clone(),
+    );
+
+    // Valid self-issued credential: SpaceHost::verify_presentation uses local host_kp directly (0 resolver calls).
+    let valid_cred = mint_credential_token(
+        &host_kp,
+        &host_did,
+        &space,
+        &proof_kp.did_key().unwrap(),
+        now,
+        now + 600,
+        Some("jti-cr02-valid"),
+        None,
+    )
+    .unwrap();
+    let valid_hdrs =
+        sign_credential_request_minimal(&valid_cred, &proof_kp, host_did.as_str()).unwrap();
+    let mut valid_map = HeaderMap::new();
+    valid_hdrs.apply_to_header_map(&mut valid_map).unwrap();
+    block_on(host.verify_presentation(&valid_map, &space, now)).unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+    // Foreign-issuer credential against SpaceHost: rejected offline with 0 resolver calls!
+    let foreign_cred = mint_credential_token(
+        &attacker_kp,
+        &attacker_did,
+        &attacker_space,
+        &proof_kp.did_key().unwrap(),
+        now,
+        now + 600,
+        Some("jti-cr02-foreign"),
+        None,
+    )
+    .unwrap();
+    let foreign_hdrs =
+        sign_credential_request_minimal(&foreign_cred, &proof_kp, host_did.as_str()).unwrap();
+    let mut foreign_map = HeaderMap::new();
+    foreign_hdrs.apply_to_header_map(&mut foreign_map).unwrap();
+    assert!(matches!(
+        block_on(host.verify_presentation(&foreign_map, &space, now)),
+        Err(SpaceError::Unauthorized(_))
+    ));
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+    // Wrong space sub: rejected offline with 0 resolver calls.
+    assert!(matches!(
+        block_on(host.verify_presentation(&valid_map, &other_space, now)),
+        Err(SpaceError::InvalidSubject(_))
+    ));
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+    // Standalone verify_credential_headers (e.g. repo PDS) MUST reject bad audience, stale
+    // timestamp, and bad cnf.kid PoP signature BEFORE touching SigningKeyResolver!
+    assert!(matches!(
+        block_on(verify_credential_headers(
+            &valid_hdrs.authorization,
+            "did:web:wrong-audience.example.com",
+            &valid_hdrs.signature_input,
+            &valid_hdrs.signature,
+            host_did.as_str(),
+            now,
+            300,
+            60,
+            512,
+            resolver.as_ref(),
+        )),
+        Err(SpaceError::InvalidAudience { .. })
+    ));
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+    let stale_hdrs =
+        sign_credential_request(&valid_cred, &proof_kp, host_did.as_str(), now - 1000, None)
+            .unwrap();
+    assert!(matches!(
+        block_on(verify_credential_headers(
+            &stale_hdrs.authorization,
+            &stale_hdrs.atproto_space_audience,
+            &stale_hdrs.signature_input,
+            &stale_hdrs.signature,
+            host_did.as_str(),
+            now,
+            300,
+            60,
+            512,
+            resolver.as_ref(),
+        )),
+        Err(SpaceError::InvalidTimestamp(_))
+    ));
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+    let bad_pop_hdrs =
+        sign_credential_request_minimal(&valid_cred, &wrong_proof_kp, host_did.as_str()).unwrap();
+    assert!(matches!(
+        block_on(verify_credential_headers(
+            &bad_pop_hdrs.authorization,
+            &bad_pop_hdrs.atproto_space_audience,
+            &bad_pop_hdrs.signature_input,
+            &bad_pop_hdrs.signature,
+            host_did.as_str(),
+            now,
+            300,
+            60,
+            512,
+            resolver.as_ref(),
+        )),
+        Err(SpaceError::InvalidSignature)
+    ));
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+    // Once all offline checks & PoP pass, verify_credential_headers resolves issuer DID once.
+    block_on(verify_credential_headers(
+        &valid_hdrs.authorization,
+        &valid_hdrs.atproto_space_audience,
+        &valid_hdrs.signature_input,
+        &valid_hdrs.signature,
+        host_did.as_str(),
+        now,
+        300,
+        60,
+        512,
+        resolver.as_ref(),
+    ))
+    .unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
+#[allow(clippy::too_many_lines)]
+#[test]
+fn cr03_remove_writer_preserves_monotonic_repo_rev_and_rejects_future_rev() {
+    use petrel_api::generated::com::atproto::space::{
+        list_writers::OutputRepos, notify_space_update::InputUpdate,
+    };
+    use petrel_spaces::MAX_FUTURE_REPO_REV_SKEW_SECS;
+
+    let now = 1_800_000_000_i64;
+    let host_did = Did::parse("did:web:host.example.com").unwrap();
+    let writer = Did::parse("did:plc:writer888888888888888888").unwrap();
+    let outsider = Did::parse("did:plc:outsider8888888888888888").unwrap();
+    let space =
+        parse_space_ref("at:space/did:web:host.example.com/blue.catbird.mlsChat/3l2cr03space1")
+            .unwrap();
+    let missing_space =
+        parse_space_ref("at:space/did:web:host.example.com/blue.catbird.mlsChat/3l2cr03miss01")
+            .unwrap();
+
+    let mut allowed_writers = HashSet::new();
+    allowed_writers.insert(writer.clone());
+
+    let backend = Arc::new(InMemorySpaceHostBackend::new());
+    backend
+        .put_space(petrel_spaces::HostedSpace {
+            space: space.clone(),
+            policy: OutputPolicy::MemberspacePolicy(Box::new(MemberspacePolicy::new())),
+            allowed_readers: HashSet::new(),
+            allowed_writers,
+            deleted: false,
+        })
+        .unwrap();
+
+    let host = SpaceHost::with_in_memory_replay(
+        host_did.clone(),
+        SigningKeyPair::generate_p256().unwrap(),
+        backend.clone(),
+        Arc::new(StaticDidResolver::new()),
+    );
+
+    let s1 = backend.next_space_rev(1_800_000_000_000_001).unwrap();
+    let s2 = backend.next_space_rev(1_800_000_000_000_002).unwrap();
+    let s3 = backend.next_space_rev(1_800_000_000_000_003).unwrap();
+    let s4 = backend.next_space_rev(1_800_000_000_000_004).unwrap();
+    let s5 = backend.next_space_rev(1_800_000_000_000_005).unwrap();
+
+    // Non-authority caller cannot probe missing vs existing space via removeWriter (uniform Forbidden).
+    assert!(matches!(
+        block_on(host.handle_remove_writer(
+            &outsider,
+            &RemoveWriterInput::new(missing_space, outsider.clone()),
+            s1.clone(),
+            now,
+        )),
+        Err(SpaceError::Forbidden(_))
+    ));
+    assert!(matches!(
+        block_on(host.handle_remove_writer(
+            &outsider,
+            &RemoveWriterInput::new(space.clone(), outsider.clone()),
+            s1.clone(),
+            now,
+        )),
+        Err(SpaceError::Forbidden(_))
+    ));
+
+    // Authority removing a non-member is a clean no-op: no Removed row created, space_rev not advanced.
+    assert!(
+        block_on(host.handle_remove_writer(
+            &host_did,
+            &RemoveWriterInput::new(space.clone(), outsider),
+            s1.clone(),
+            now,
+        ))
+        .unwrap()
+        .is_none()
+    );
+    assert_eq!(
+        block_on(host.handle_list_writers(&space, None, 10))
+            .unwrap()
+            .repos
+            .len(),
+        0
+    );
+
+    // FutureRev guard on notifyRepoUpdate: now + 300s accepted, now + 300s + 1us rejected with 400 FutureRev.
+    let exact_edge_micros = u64::try_from(now + MAX_FUTURE_REPO_REV_SKEW_SECS)
+        .unwrap()
+        .saturating_mul(1_000_000);
+    let rev_too_future = Tid::from_parts(exact_edge_micros + 1, 0).unwrap();
+    let future_err = block_on(host.handle_notify_repo_update(
+        &writer,
+        &NotifyRepoUpdateInput::new(
+            space.clone(),
+            writer.clone(),
+            rev_too_future,
+            AtBytes(vec![0xaa; 32]),
+        ),
+        s1.clone(),
+        now,
+    ))
+    .unwrap_err();
+    assert!(matches!(
+        future_err,
+        SpaceError::Xrpc {
+            status: 400,
+            ref error,
+            ..
+        } if error == "FutureRev"
+    ));
+
+    let rev_1 = Tid::from_parts(u64::try_from(now - 20).unwrap() * 1_000_000, 0).unwrap();
+    let rev_2 = Tid::from_parts(u64::try_from(now - 10).unwrap() * 1_000_000, 0).unwrap();
+    let rev_3 = Tid::from_parts(exact_edge_micros, 0).unwrap();
+
+    // Writer publishes rev_2, then authority removes writer.
+    let u1 = block_on(host.handle_notify_repo_update(
+        &writer,
+        &NotifyRepoUpdateInput::new(
+            space.clone(),
+            writer.clone(),
+            rev_2.clone(),
+            AtBytes(vec![0x11; 32]),
+        ),
+        s1.clone(),
+        now,
+    ))
+    .unwrap();
+    assert!(matches!(u1, InputUpdate::RepoWrite(w) if w.prev_space_rev.is_none()));
+
+    let rem = block_on(host.handle_remove_writer(
+        &host_did,
+        &RemoveWriterInput::new(space.clone(), writer.clone()),
+        s2.clone(),
+        now,
+    ))
+    .unwrap();
+    assert!(matches!(
+        rem,
+        Some(InputUpdate::RepoRemoved(r)) if r.prev_space_rev.as_ref() == Some(&s1)
+    ));
+
+    // Re-publishing an older (rev_1) or equal (rev_2) repo_rev MUST still fail with 409 StaleRepoRev!
+    for stale_rev in [rev_1, rev_2] {
+        let err = block_on(host.handle_notify_repo_update(
+            &writer,
+            &NotifyRepoUpdateInput::new(
+                space.clone(),
+                writer.clone(),
+                stale_rev,
+                AtBytes(vec![0x22; 32]),
+            ),
+            s3.clone(),
+            now,
+        ))
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            SpaceError::Xrpc {
+                status: 409,
+                ref error,
+                ..
+            } if error == "StaleRepoRev"
+        ));
+    }
+
+    // Re-publishing with strictly newer rev_3 (exact +5m edge) re-activates writer cleanly.
+    let reactivated = block_on(host.handle_notify_repo_update(
+        &writer,
+        &NotifyRepoUpdateInput::new(
+            space.clone(),
+            writer.clone(),
+            rev_3.clone(),
+            AtBytes(vec![0x33; 32]),
+        ),
+        s4.clone(),
+        now,
+    ))
+    .unwrap();
+    assert!(matches!(
+        reactivated,
+        InputUpdate::RepoWrite(w) if w.prev_space_rev.as_ref() == Some(&s2)
+    ));
+    let listed = block_on(host.handle_list_writers(&space, None, 10)).unwrap();
+    assert_eq!(listed.repos.len(), 1);
+    assert!(matches!(
+        &listed.repos[0],
+        OutputRepos::RepoWrite(w) if w.repo == writer && w.repo_rev == rev_3 && w.space_rev == s4
+    ));
+    let _ = s5;
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
+#[allow(clippy::too_many_lines)]
+#[test]
+fn cr04_replay_isolation_per_tenant_429_quotas_and_capped_nonce_retention() {
+    use http::HeaderMap;
+    use petrel_spaces::{
+        InMemorySignatureReplayCache, capped_presentation_replay_window_end,
+        sign_credential_request_minimal, sign_credential_request_with_params,
+    };
+
+    let now = 1_800_000_000_i64;
+    let host_did = Did::parse("did:web:host.example.com").unwrap();
+    let reader_a = Did::parse("did:plc:readeraaaaaaaaaaaaaaaaaa").unwrap();
+    let reader_b = Did::parse("did:plc:readerbbbbbbbbbbbbbbbbbb").unwrap();
+    let space_a =
+        parse_space_ref("at:space/did:web:host.example.com/blue.catbird.mlsChat/3l2cr04spacea")
+            .unwrap();
+    let space_b =
+        parse_space_ref("at:space/did:web:host.example.com/blue.catbird.mlsChat/3l2cr04spaceb")
+            .unwrap();
+
+    let host_kp = SigningKeyPair::generate_p256().unwrap();
+    let alice_kp = SigningKeyPair::generate_p256().unwrap();
+    let bob_kp = SigningKeyPair::generate_p256().unwrap();
+    let signer_1 = SigningKeyPair::generate_p256().unwrap();
+    let signer_2 = SigningKeyPair::generate_p256().unwrap();
+    let signer_3 = SigningKeyPair::generate_p256().unwrap();
+
+    let mut resolver = StaticDidResolver::new();
+    resolver.insert_keypair(&host_did, &host_kp, None);
+    resolver.insert_keypair(&reader_a, &alice_kp, None);
+    resolver.insert_keypair(&reader_b, &bob_kp, None);
+
+    let backend = Arc::new(InMemorySpaceHostBackend::new());
+    let mut readers = HashSet::new();
+    readers.insert(reader_a.clone());
+    readers.insert(reader_b.clone());
+    for space in [&space_a, &space_b] {
+        backend
+            .put_space(petrel_spaces::HostedSpace {
+                space: space.clone(),
+                policy: OutputPolicy::MemberspacePolicy(Box::new(MemberspacePolicy::new())),
+                allowed_readers: readers.clone(),
+                allowed_writers: HashSet::new(),
+                deleted: false,
+            })
+            .unwrap();
+    }
+
+    let delegation_cache = Arc::new(
+        InMemorySignatureReplayCache::new(100)
+            .with_per_issuer_limit(2)
+            .with_per_space_limit(10),
+    );
+    let presentation_cache = Arc::new(
+        InMemorySignatureReplayCache::new(100)
+            .with_per_signer_limit(2)
+            .with_per_space_limit(3)
+            .without_per_issuer_limit(),
+    );
+
+    let host = SpaceHost::new(
+        host_did.clone(),
+        host_kp.clone(),
+        backend,
+        Arc::new(resolver),
+        delegation_cache,
+    )
+    .with_presentation_replay_store(presentation_cache);
+
+    // 1. Verify capped_presentation_replay_window_end caps optional nonce retention at min(cred.exp, now + 300).
+    assert_eq!(
+        capped_presentation_replay_window_end(None, None, now + 900, 300, 60, 60, now),
+        now + 300
+    );
+    assert_eq!(
+        capped_presentation_replay_window_end(None, None, now + 120, 300, 60, 60, now),
+        now + 120
+    );
+
+    // 2. Mint credentials for signer_1 (space_a), signer_2 (space_a), signer_3 (space_b).
+    let cred_1 = mint_credential_token(
+        &host_kp,
+        &host_did,
+        &space_a,
+        &signer_1.did_key().unwrap(),
+        now,
+        now + 900,
+        Some("jti-cr04-1"),
+        None,
+    )
+    .unwrap();
+    let cred_2 = mint_credential_token(
+        &host_kp,
+        &host_did,
+        &space_a,
+        &signer_2.did_key().unwrap(),
+        now,
+        now + 900,
+        Some("jti-cr04-2"),
+        None,
+    )
+    .unwrap();
+    let cred_3 = mint_credential_token(
+        &host_kp,
+        &host_did,
+        &space_b,
+        &signer_3.did_key().unwrap(),
+        now,
+        now + 900,
+        Some("jti-cr04-3"),
+        None,
+    )
+    .unwrap();
+
+    // Minimal presentation (no created, no expires, no nonce) succeeds repeatedly (Spec 0016 / TS / Go).
+    let minimal = sign_credential_request_minimal(&cred_1, &signer_1, host_did.as_str()).unwrap();
+    let mut min_map = HeaderMap::new();
+    minimal.apply_to_header_map(&mut min_map).unwrap();
+    for _ in 0..5 {
+        block_on(host.verify_presentation(&min_map, &space_a, now)).unwrap();
+    }
+
+    // Signer 1 sends 2 nonces (omitting created/expires) -> fills signer_1's per-signer quota (2).
+    for n in ["n1", "n2"] {
+        let hdrs = sign_credential_request_with_params(
+            &cred_1,
+            &signer_1,
+            host_did.as_str(),
+            None,
+            None,
+            Some(n),
+        )
+        .unwrap();
+        let mut map = HeaderMap::new();
+        hdrs.apply_to_header_map(&mut map).unwrap();
+        block_on(host.verify_presentation(&map, &space_a, now)).unwrap();
+    }
+    // 3rd nonce from signer_1 hits per-signer quota -> 429 TooManyRequests (NOT 500 Storage!).
+    let third_hdrs = sign_credential_request_with_params(
+        &cred_1,
+        &signer_1,
+        host_did.as_str(),
+        None,
+        None,
+        Some("n3"),
+    )
+    .unwrap();
+    let mut third_map = HeaderMap::new();
+    third_hdrs.apply_to_header_map(&mut third_map).unwrap();
+    let err_signer = block_on(host.verify_presentation(&third_map, &space_a, now)).unwrap_err();
+    assert!(matches!(
+        err_signer,
+        SpaceError::TooManyRequests {
+            retry_after: Some(_)
+        }
+    ));
+    assert_eq!(err_signer.http_status(), 429);
+
+    // Signer 2 in space_a can still submit 1 nonce (reaching space_a's per-space quota = 3);
+    // 2nd nonce from signer_2 hits per-space quota -> 429 TooManyRequests!
+    let hdrs_s2_1 = sign_credential_request_with_params(
+        &cred_2,
+        &signer_2,
+        host_did.as_str(),
+        None,
+        None,
+        Some("s2-1"),
+    )
+    .unwrap();
+    let mut map_s2_1 = HeaderMap::new();
+    hdrs_s2_1.apply_to_header_map(&mut map_s2_1).unwrap();
+    block_on(host.verify_presentation(&map_s2_1, &space_a, now)).unwrap();
+
+    let hdrs_s2_2 = sign_credential_request_with_params(
+        &cred_2,
+        &signer_2,
+        host_did.as_str(),
+        None,
+        None,
+        Some("s2-2"),
+    )
+    .unwrap();
+    let mut map_s2_2 = HeaderMap::new();
+    hdrs_s2_2.apply_to_header_map(&mut map_s2_2).unwrap();
+    let err_space = block_on(host.verify_presentation(&map_s2_2, &space_a, now)).unwrap_err();
+    assert!(matches!(err_space, SpaceError::TooManyRequests { .. }));
+    assert_eq!(err_space.http_status(), 429);
+
+    // Signer 3 in space_b is completely unaffected by space_a exhaustion!
+    let other_space_hdrs = sign_credential_request_with_params(
+        &cred_3,
+        &signer_3,
+        host_did.as_str(),
+        None,
+        None,
+        Some("s3-1"),
+    )
+    .unwrap();
+    let mut other_space_map = HeaderMap::new();
+    other_space_hdrs
+        .apply_to_header_map(&mut other_space_map)
+        .unwrap();
+    block_on(host.verify_presentation(&other_space_map, &space_b, now)).unwrap();
+
+    // 3. Presentation nonce exhaustion does NOT block delegation verification (isolated replay caches),
+    //    and delegation per-issuer quota returns 429 while other users proceed cleanly.
+    for jti in ["del-a-1", "del-a-2"] {
+        let del = mint_delegation_token(
+            &alice_kp,
+            &reader_a,
+            &host_did,
+            &space_a,
+            now,
+            now + 60,
+            Some(jti),
+            None,
+        )
+        .unwrap();
+        block_on(host.handle_authorize_space_sync(
+            &AuthorizeSpaceSyncInput::new(space_a.clone(), signer_1.did_key().unwrap()),
+            Some(&del),
+            now,
+        ))
+        .unwrap();
+    }
+    let alice_third_del = mint_delegation_token(
+        &alice_kp,
+        &reader_a,
+        &host_did,
+        &space_a,
+        now,
+        now + 60,
+        Some("del-a-3"),
+        None,
+    )
+    .unwrap();
+    let del_err = block_on(host.handle_authorize_space_sync(
+        &AuthorizeSpaceSyncInput::new(space_a.clone(), signer_1.did_key().unwrap()),
+        Some(&alice_third_del),
+        now,
+    ))
+    .unwrap_err();
+    assert!(matches!(del_err, SpaceError::TooManyRequests { .. }));
+    assert_eq!(del_err.http_status(), 429);
+
+    // reader_b is unaffected by reader_a's per-issuer delegation quota.
+    let bob_first_del = mint_delegation_token(
+        &bob_kp,
+        &reader_b,
+        &host_did,
+        &space_a,
+        now,
+        now + 60,
+        Some("del-b-1"),
+        None,
+    )
+    .unwrap();
+    block_on(host.handle_authorize_space_sync(
+        &AuthorizeSpaceSyncInput::new(space_a.clone(), signer_2.did_key().unwrap()),
+        Some(&bob_first_del),
+        now,
+    ))
+    .unwrap();
+
+    // 4. Optional presentation nonces submitted without created/expires expire after now + 300s
+    //    (even though cred.exp is now + 900s), freeing signer_1's quota at now + 301!
+    block_on(host.verify_presentation(&third_map, &space_a, now + 301)).unwrap();
 }

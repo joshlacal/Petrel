@@ -491,13 +491,22 @@ pub async fn verify_delegation_token<R: SigningKeyResolver + ?Sized>(
     Ok(claims)
 }
 
-/// Verify a space credential JWT (`atproto-space-credential+jwt`), enforcing Nov 24 `at:space/`
-/// subject, `cnf.kid`, time bounds, lifetime limit (`<= 900s`), and issuer ECDSA signature.
-pub async fn verify_credential_token<R: SigningKeyResolver + ?Sized>(
+/// Parsed, offline-validated space credential JWT awaiting cryptographic issuer verification.
+pub(crate) struct ParsedCredentialToken {
+    pub(crate) header: JwtHeader,
+    pub(crate) claims: CredentialClaims,
+    pub(crate) iss: Did,
+    pub(crate) kid: String,
+    pub(crate) signing_input: Vec<u8>,
+    pub(crate) sig: Vec<u8>,
+}
+
+/// Parse and validate all offline structural, authority, `kid`, `cnf.kid`, `jti`, and time-bound
+/// checks on a space credential JWT without touching the network or resolving any DID.
+pub(crate) fn parse_and_validate_credential_offline(
     token: &str,
     now_secs: i64,
-    resolver: &R,
-) -> Result<CredentialClaims> {
+) -> Result<ParsedCredentialToken> {
     let (header, claims, signing_input, sig) = parse_jwt_parts::<CredentialClaims>(token)?;
     if header.typ != CREDENTIAL_JWT_TYP {
         return Err(SpaceError::UnsupportedTokenType(header.typ));
@@ -524,10 +533,57 @@ pub async fn verify_credential_token<R: SigningKeyResolver + ?Sized>(
         now_secs,
         MAX_CREDENTIAL_LIFETIME_SECS,
     )?;
+    let kid = validate_atproto_signing_kid(header.kid.as_deref(), &iss, "credential")?.to_owned();
+    Ok(ParsedCredentialToken {
+        header,
+        claims,
+        iss,
+        kid,
+        signing_input,
+        sig,
+    })
+}
 
-    let kid = validate_atproto_signing_kid(header.kid.as_deref(), &iss, "credential")?;
-    verify_with_single_refresh(resolver, &iss, kid, &header.alg, &signing_input, &sig).await?;
-    Ok(claims)
+/// Verify an already-parsed credential token's signature directly against a known verification key
+/// (zero network DID resolution).
+pub(crate) fn verify_parsed_credential_with_key(
+    parsed: &ParsedCredentialToken,
+    key: &ATProtoJWTVerificationKey,
+) -> Result<()> {
+    if verify_jwt_signature(key, &parsed.sig, &parsed.signing_input, &parsed.header.alg)? {
+        Ok(())
+    } else {
+        Err(SpaceError::InvalidSignature)
+    }
+}
+
+/// Verify an already-parsed credential token's signature using a `SigningKeyResolver` with
+/// single-refresh key rotation support.
+pub(crate) async fn verify_parsed_credential_with_resolver<R: SigningKeyResolver + ?Sized>(
+    parsed: &ParsedCredentialToken,
+    resolver: &R,
+) -> Result<()> {
+    verify_with_single_refresh(
+        resolver,
+        &parsed.iss,
+        &parsed.kid,
+        &parsed.header.alg,
+        &parsed.signing_input,
+        &parsed.sig,
+    )
+    .await
+}
+
+/// Verify a space credential JWT (`atproto-space-credential+jwt`), enforcing Nov 24 `at:space/`
+/// subject, `cnf.kid`, time bounds, lifetime limit (`<= 900s`), and issuer ECDSA signature.
+pub async fn verify_credential_token<R: SigningKeyResolver + ?Sized>(
+    token: &str,
+    now_secs: i64,
+    resolver: &R,
+) -> Result<CredentialClaims> {
+    let parsed = parse_and_validate_credential_offline(token, now_secs)?;
+    verify_parsed_credential_with_resolver(&parsed, resolver).await?;
+    Ok(parsed.claims)
 }
 
 /// Verify a client attestation JWT (`atproto-client-attestation+jwt`).
