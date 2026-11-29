@@ -38,11 +38,11 @@ use super::{
     RefreshFailureKind,
 };
 use crate::{
-    account::{AccountError, AccountManager},
+    account::{AccountError, AccountManager, RemoteRevocation},
     net::{RedirectPolicy, SendOptions, SharedTransport, TransportError, send_with_redirects},
     oauth::{Account, OAuthIdentityResolver},
     rt::BoxFuture,
-    storage::StoreError,
+    storage::{SessionStore, StoreError},
     xrpc::{AuthCtx, AuthError, AuthProvider, UnauthorizedAction},
 };
 
@@ -250,7 +250,6 @@ pub struct LegacyPasswordStrategy {
     next_refresh_generation: AtomicU64,
     active_refreshes: Mutex<HashMap<Did, ActiveRefreshEntry>>,
     account_statuses: Mutex<HashMap<Did, AccountStatus>>,
-    lifecycle_lock: Mutex<()>,
 }
 
 impl fmt::Debug for LegacyPasswordStrategy {
@@ -283,7 +282,6 @@ impl LegacyPasswordStrategy {
             next_refresh_generation: AtomicU64::new(1),
             active_refreshes: Mutex::new(HashMap::new()),
             account_statuses: Mutex::new(HashMap::new()),
-            lifecycle_lock: Mutex::new(()),
         }
     }
 
@@ -541,7 +539,11 @@ impl LegacyPasswordStrategy {
         account.authorization_server = None;
         account.expected_issuer = None;
 
-        let lifecycle = self.lifecycle_lock.lock().await;
+        let lifecycle = self
+            .account_manager
+            .credential_lifecycle_lock()
+            .lock()
+            .await;
         self.save_session(&session).await?;
         self.account_manager.add_account(&account).await?;
         self.account_manager
@@ -633,7 +635,11 @@ impl LegacyPasswordStrategy {
     }
 
     pub(crate) async fn logout_preserving_switch(&self) -> Result<bool, PasswordAuthError> {
-        let _lifecycle = self.lifecycle_lock.lock().await;
+        let _lifecycle = self
+            .account_manager
+            .credential_lifecycle_lock()
+            .lock()
+            .await;
         let Some(did) = self.account_manager.current_did().await? else {
             return Ok(true);
         };
@@ -669,39 +675,13 @@ impl LegacyPasswordStrategy {
     }
 
     async fn delete_server_session(&self, refresh_jwt: &str, pds_url: &Url) -> bool {
-        let mut url = pds_url.clone();
-        let Ok(mut segments) = url.path_segments_mut() else {
-            return false;
-        };
-        segments
-            .pop_if_empty()
-            .extend(["xrpc", delete_session::NSID]);
-        drop(segments);
+        delete_server_session(&self.transport, self.allow_loopback, refresh_jwt, pds_url).await
+    }
 
-        let Ok(request) = Request::builder()
-            .method(Method::POST)
-            .uri(url.as_str())
-            .header(AUTHORIZATION, format!("Bearer {refresh_jwt}"))
-            .body(Bytes::new())
-        else {
-            return false;
-        };
-
-        let send_opts = SendOptions {
-            allow_loopback: self.allow_loopback,
-            anonymous: false,
-            ..SendOptions::new()
-        };
-        match send_with_redirects(
-            self.transport.as_ref(),
-            request,
-            &send_opts,
-            RedirectPolicy::Never,
-        )
-        .await
-        {
-            Ok(resp) => resp.status() == StatusCode::OK,
-            Err(_) => false,
+    /// Best-effort revocation of a refresh token minted by a refresh that was then discarded.
+    async fn revoke_discarded_refresh(&self, refresh_jwt: &str, pds: &str) {
+        if let Ok(pds_url) = Url::parse(pds) {
+            let _ = self.delete_server_session(refresh_jwt, &pds_url).await;
         }
     }
 
@@ -915,6 +895,9 @@ impl LegacyPasswordStrategy {
         did: &Did,
         consumed: &mut bool,
     ) -> Result<TokenRefreshResult, PasswordAuthError> {
+        // Captured before reading the session: account removal bumps it under the lifecycle
+        // lock, so a refresh that raced removal can never commit (re-create) credentials.
+        let removal_epoch = self.account_manager.removal_epoch(did);
         let Some(session) = self.get_session(did).await? else {
             return Err(PasswordAuthError::TokenRefreshFailed(
                 "missing session".to_owned(),
@@ -932,8 +915,22 @@ impl LegacyPasswordStrategy {
         *consumed = response.status().is_success();
         let refreshed = self.handle_refresh_response(did, &response).await?;
 
-        let _lifecycle = self.lifecycle_lock.lock().await;
-        let Some(current_session) = self.get_session(did).await? else {
+        let lifecycle = self
+            .account_manager
+            .credential_lifecycle_lock()
+            .lock()
+            .await;
+        let removed = self.account_manager.removal_epoch(did) != removal_epoch;
+        let current_session = if removed {
+            None
+        } else {
+            self.get_session(did).await?
+        };
+        let Some(current_session) = current_session else {
+            drop(lifecycle);
+            // The tokens just minted belong to a removed or logged-out session: revoke them.
+            self.revoke_discarded_refresh(&refreshed.refresh_jwt, &account.pds)
+                .await;
             return Err(PasswordAuthError::TokenRefreshFailed(
                 "session was removed during refresh".to_owned(),
             ));
@@ -944,6 +941,9 @@ impl LegacyPasswordStrategy {
             ));
         }
         let Some(mut updated_account) = self.account_manager.get_account(did).await? else {
+            drop(lifecycle);
+            self.revoke_discarded_refresh(&refreshed.refresh_jwt, &account.pds)
+                .await;
             return Err(PasswordAuthError::TokenRefreshFailed(
                 "account was removed during refresh".to_owned(),
             ));
@@ -1369,6 +1369,82 @@ impl Drop for RefreshCleanupGuard {
             }
             strategy.used_refresh_tokens().remove(&self.token_hash);
         }
+    }
+}
+
+/// Calls `com.atproto.server.deleteSession` with `refresh_jwt` at `pds_url`.
+async fn delete_server_session(
+    transport: &SharedTransport,
+    allow_loopback: bool,
+    refresh_jwt: &str,
+    pds_url: &Url,
+) -> bool {
+    let mut url = pds_url.clone();
+    let Ok(mut segments) = url.path_segments_mut() else {
+        return false;
+    };
+    segments
+        .pop_if_empty()
+        .extend(["xrpc", delete_session::NSID]);
+    drop(segments);
+
+    let Ok(request) = Request::builder()
+        .method(Method::POST)
+        .uri(url.as_str())
+        .header(AUTHORIZATION, format!("Bearer {refresh_jwt}"))
+        .body(Bytes::new())
+    else {
+        return false;
+    };
+
+    let send_opts = SendOptions {
+        allow_loopback,
+        anonymous: false,
+        ..SendOptions::new()
+    };
+    match send_with_redirects(
+        transport.as_ref(),
+        request,
+        &send_opts,
+        RedirectPolicy::Never,
+    )
+    .await
+    {
+        Ok(resp) => resp.status() == StatusCode::OK,
+        Err(_) => false,
+    }
+}
+
+/// Revokes the app-password session stored for `did` in `storage`, independent of which
+/// authentication strategy is active. Used by account removal.
+pub(crate) async fn revoke_stored_session(
+    storage: &SessionStore,
+    transport: &SharedTransport,
+    allow_loopback: bool,
+    did: &Did,
+) -> RemoteRevocation {
+    let bytes = match storage
+        .secrets()
+        .get(storage.namespace(), &legacy_session_key(did))
+        .await
+    {
+        Ok(Some(bytes)) => zeroize::Zeroizing::new(bytes),
+        Ok(None) => return RemoteRevocation::NoRemoteSession,
+        Err(_) => return RemoteRevocation::NotRevoked,
+    };
+    let Ok(session) = serde_json::from_slice::<LegacySession>(&bytes) else {
+        return RemoteRevocation::NotRevoked;
+    };
+    let Ok(Some(account)) = storage.get_account(did).await else {
+        return RemoteRevocation::NotRevoked;
+    };
+    let Ok(pds_url) = Url::parse(&account.pds) else {
+        return RemoteRevocation::NotRevoked;
+    };
+    if delete_server_session(transport, allow_loopback, session.refresh_jwt(), &pds_url).await {
+        RemoteRevocation::Revoked
+    } else {
+        RemoteRevocation::NotRevoked
     }
 }
 

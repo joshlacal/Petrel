@@ -1202,6 +1202,20 @@ async fn prepare_oauth_get(
     Ok((ctx.did, auth))
 }
 
+/// The seeded OAuth accounts carry no authorization-server metadata, so remote revocation cannot
+/// happen; removal still completes locally and reports that non-fatally.
+async fn remove_without_remote_revocation(client: &AtProtoClient, did: &Did) {
+    let report = client
+        .account_manager()
+        .remove_account_with_report(did)
+        .await
+        .unwrap();
+    assert_eq!(
+        report.remote_revocation,
+        petrel::account::RemoteRevocation::NotRevoked
+    );
+}
+
 #[tokio::test]
 async fn oauth_remove_account_auto_switch_rebinds_auth_manager_provider() {
     use petrel::oauth::{ClientAuth, OAuthClient, OAuthConfig};
@@ -1263,11 +1277,7 @@ async fn oauth_remove_account_auto_switch_rebinds_auth_manager_provider() {
     let stale_xrpc = client.xrpc().await;
 
     // Removing Alice via AccountManager auto-selects Bob without calling select_oauth_account.
-    client
-        .account_manager()
-        .remove_account(&alice_did)
-        .await
-        .unwrap();
+    remove_without_remote_revocation(&client, &alice_did).await;
     assert_eq!(client.get_did().await.unwrap(), Some(bob_did.clone()));
 
     // Bound snapshot captured before removal must still fail closed.
@@ -1308,11 +1318,7 @@ async fn oauth_remove_account_auto_switch_rebinds_auth_manager_provider() {
     assert!(bob_calls[0].dpop.is_some());
 
     // Removing the last remaining account clears current_did and invalidates the cached provider.
-    client
-        .account_manager()
-        .remove_account(&bob_did)
-        .await
-        .unwrap();
+    remove_without_remote_revocation(&client, &bob_did).await;
     assert_eq!(client.get_did().await.unwrap(), None);
     assert!(matches!(
         prepare_oauth_get(
@@ -2150,4 +2156,501 @@ async fn client_remove_account_revokes_legacy_session_remotely() {
             .is_none()
     );
     assert_eq!(client.get_did().await.unwrap(), None);
+}
+
+// ---------------------------------------------------------------------------
+// Account-removal hardening regressions (security review items 1-5).
+// ---------------------------------------------------------------------------
+
+fn oauth_removal_client(
+    namespace: &str,
+    fail_key_delete: bool,
+) -> (
+    AtProtoClient,
+    SessionStore,
+    Arc<RevokeTrackingTransport>,
+    Arc<TrackingKeyStore>,
+) {
+    use petrel::oauth::{ClientAuth, OAuthClient, OAuthConfig};
+    use std::sync::atomic::{AtomicBool, AtomicUsize};
+
+    let transport = Arc::new(RevokeTrackingTransport {
+        revoke_calls: AtomicUsize::new(0),
+        revoked_tokens: std::sync::Mutex::new(Vec::new()),
+    });
+    let resolver = Arc::new(FakeResolver::new());
+    let store = SessionStore::new(Arc::new(MemorySecretStore::new()), namespace).unwrap();
+    let key_store = Arc::new(TrackingKeyStore {
+        keys: std::sync::Mutex::new(HashMap::new()),
+        deleted: std::sync::Mutex::new(Vec::new()),
+        fail_delete: AtomicBool::new(fail_key_delete),
+    });
+    let oauth_cfg = OAuthConfig::new(
+        "https://client.example/oauth-client-metadata.json",
+        Url::parse("example.client:/callback").unwrap(),
+        "atproto transition:generic",
+        ClientAuth::Public,
+    )
+    .unwrap();
+    let oauth_client = Arc::new(
+        OAuthClient::new(
+            transport.clone(),
+            resolver.clone(),
+            store.clone(),
+            oauth_cfg,
+        )
+        .unwrap()
+        .with_key_store(key_store.clone()),
+    );
+    let client = AtProtoClient::new(
+        Url::parse("https://pds.revoke.example").unwrap(),
+        transport.clone(),
+        store.clone(),
+        resolver,
+        Some(oauth_client),
+        AuthMode::PublicOAuth,
+        false,
+    )
+    .unwrap();
+    (client, store, transport, key_store)
+}
+
+async fn secret_exists(store: &SessionStore, key: &str) -> bool {
+    store
+        .secrets()
+        .get(store.namespace(), key)
+        .await
+        .unwrap()
+        .is_some()
+}
+
+/// Item 1: an undecodable pending record must not wedge removal. Local erasure completes,
+/// readable key ids are still deleted, and a distinct typed error reports the unreadable record.
+#[tokio::test]
+async fn remove_account_erases_unreadable_oauth_records_and_reports_them() {
+    use petrel::account::{AccountError, RemoteRevocation};
+    use petrel::oauth::DpopKeyStore;
+
+    let (client, store, transport, key_store) = oauth_removal_client("oauth-rm-corrupt", false);
+    let alice: Did = ALICE_DID.parse().unwrap();
+    let key_id = "corrupt-case-dpop-key";
+    seed_revocable_oauth_session(&store, &key_store, &alice, key_id).await;
+    store
+        .secrets()
+        .put(
+            store.namespace(),
+            &format!("session.pending.{ALICE_DID}"),
+            b"\x00not-a-valid-record",
+        )
+        .await
+        .unwrap();
+    store
+        .save_dpop_key(alice.as_str(), &[7_u8; 32])
+        .await
+        .unwrap();
+
+    let err = client.remove_account(&alice).await.unwrap_err();
+    assert!(
+        matches!(
+            err,
+            petrel::client::ClientError::Account(AccountError::UnreadableCredentials(ref did))
+                if did == &alice
+        ),
+        "unexpected error: {err:?}"
+    );
+    // Remote revocation still used the readable committed record.
+    assert!(
+        transport
+            .revoke_calls
+            .load(std::sync::atomic::Ordering::SeqCst)
+            >= 1
+    );
+    // Every local secret for the DID is gone.
+    assert!(!secret_exists(&store, &format!("session.{ALICE_DID}")).await);
+    assert!(!secret_exists(&store, &format!("session.pending.{ALICE_DID}")).await);
+    assert!(!secret_exists(&store, &format!("legacySession.{ALICE_DID}")).await);
+    assert!(!secret_exists(&store, &format!("dpopKey.{ALICE_DID}")).await);
+    assert!(key_store.get(key_id).await.unwrap().is_none());
+    assert!(
+        client
+            .account_manager()
+            .get_account(&alice)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(client.get_did().await.unwrap(), None);
+
+    // Retrying is idempotent and now clean.
+    let report = client.remove_account_with_report(&alice).await.unwrap();
+    assert!(!report.unreadable_credentials);
+    assert_eq!(report.remote_revocation, RemoteRevocation::NoRemoteSession);
+}
+
+/// Item 1 (standalone `AccountManager`): a corrupt committed session record is deleted along
+/// with the legacy `dpopKey.<did>` entry instead of blocking every retry.
+#[tokio::test]
+async fn account_manager_removal_erases_corrupt_committed_session() {
+    use petrel::account::AccountError;
+
+    let store = SessionStore::new(Arc::new(MemorySecretStore::new()), "acct-rm-corrupt").unwrap();
+    let mgr = AccountManager::new(store.clone());
+    let alice: Did = ALICE_DID.parse().unwrap();
+    mgr.add_account(&Account {
+        did: alice.clone(),
+        handle: None,
+        pds: "https://pds.example".to_owned(),
+        authorization_server: None,
+        expected_issuer: None,
+    })
+    .await
+    .unwrap();
+    store
+        .secrets()
+        .put(
+            store.namespace(),
+            &format!("session.{ALICE_DID}"),
+            b"garbage",
+        )
+        .await
+        .unwrap();
+    store
+        .save_dpop_key(alice.as_str(), &[9_u8; 32])
+        .await
+        .unwrap();
+    store
+        .secrets()
+        .put(
+            store.namespace(),
+            &format!("legacySession.{ALICE_DID}"),
+            b"{}",
+        )
+        .await
+        .unwrap();
+
+    let err = mgr.remove_account(&alice).await.unwrap_err();
+    assert_eq!(err, AccountError::UnreadableCredentials(alice.clone()));
+    assert!(!secret_exists(&store, &format!("session.{ALICE_DID}")).await);
+    assert!(!secret_exists(&store, &format!("dpopKey.{ALICE_DID}")).await);
+    assert!(!secret_exists(&store, &format!("legacySession.{ALICE_DID}")).await);
+    assert!(mgr.get_account(&alice).await.unwrap().is_none());
+
+    mgr.remove_account(&alice).await.unwrap();
+}
+
+async fn legacy_client_logged_in(
+    origin: &str,
+    namespace: &str,
+) -> (AtProtoClient, Arc<FakePdsNetwork>, SessionStore) {
+    let pds = Url::parse(origin).unwrap();
+    let mut state = FakePdsState::new(origin);
+    state.accounts.insert(ALICE_DID.to_owned(), alice_account());
+    let net = Arc::new(FakePdsNetwork::new(vec![state]));
+    let resolver = Arc::new(FakeResolver::new());
+    resolver.register(ALICE_DID, ALICE_HANDLE, &pds);
+    let store = SessionStore::new(Arc::new(MemorySecretStore::new()), namespace).unwrap();
+    let client = AtProtoClient::new(
+        pds,
+        net.clone(),
+        store.clone(),
+        resolver,
+        None,
+        AuthMode::Legacy,
+        false,
+    )
+    .unwrap();
+    client
+        .login_with_password(ALICE_HANDLE, ALICE_PASSWORD, None)
+        .await
+        .unwrap();
+    (client, net, store)
+}
+
+/// Item 2: a failed remote revocation never blocks local erasure but is surfaced afterwards.
+#[tokio::test]
+async fn remove_account_surfaces_failed_remote_revocation_after_local_erase() {
+    use petrel::account::{AccountError, RemoteRevocation};
+
+    let origin = "https://pds.revoke-fail.test";
+    let (client, net, store) = legacy_client_logged_in(origin, "legacy-rm-fail").await;
+    let alice: Did = ALICE_DID.parse().unwrap();
+    net.set_forced_status(origin, Some(("com.atproto.server.deleteSession", 500)));
+
+    let err = client.remove_account(&alice).await.unwrap_err();
+    assert!(
+        matches!(
+            err,
+            petrel::client::ClientError::Account(AccountError::RemoteRevocationFailed(ref did))
+                if did == &alice
+        ),
+        "unexpected error: {err:?}"
+    );
+    assert_eq!(net.calls(origin, "deleteSession").len(), 1);
+    assert!(!secret_exists(&store, &format!("legacySession.{ALICE_DID}")).await);
+    assert!(
+        client
+            .account_manager()
+            .get_account(&alice)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(client.get_did().await.unwrap(), None);
+
+    // The report-returning variant exposes the same outcome without an error.
+    let (client, net, _store) = legacy_client_logged_in(origin, "legacy-rm-fail-2").await;
+    net.set_forced_status(origin, Some(("com.atproto.server.deleteSession", 500)));
+    let report = client.remove_account_with_report(&alice).await.unwrap();
+    assert_eq!(report.remote_revocation, RemoteRevocation::NotRevoked);
+}
+
+struct FailingUserHandler {
+    calls: std::sync::atomic::AtomicUsize,
+}
+
+impl petrel::account::AccountRemovalHandler for FailingUserHandler {
+    fn on_remove<'a>(&'a self, _did: &'a Did) -> BoxFuture<'a, ()> {
+        Box::pin(async {})
+    }
+
+    fn on_remove_credentials<'a>(
+        &'a self,
+        _did: &'a Did,
+    ) -> BoxFuture<'a, Result<(), petrel::storage::StoreError>> {
+        Box::pin(async move {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Err(petrel::storage::StoreError::Other(
+                "user handler failed".to_owned(),
+            ))
+        })
+    }
+}
+
+/// Item 3: a user-installed handler runs in addition to (never instead of) the built-in
+/// OAuth revocation + custom `DpopKeyStore` cleanup, and its error does not skip local erasure.
+#[tokio::test]
+async fn user_removal_handler_does_not_replace_builtin_cleanup() {
+    use petrel::account::AccountError;
+    use petrel::oauth::DpopKeyStore;
+    use petrel::storage::StoreError;
+
+    let (client, store, transport, key_store) =
+        oauth_removal_client("oauth-rm-user-handler", false);
+    let alice: Did = ALICE_DID.parse().unwrap();
+    let key_id = "user-handler-case-dpop-key";
+    seed_revocable_oauth_session(&store, &key_store, &alice, key_id).await;
+    let handler = Arc::new(FailingUserHandler {
+        calls: std::sync::atomic::AtomicUsize::new(0),
+    });
+    client
+        .account_manager()
+        .set_account_removal_handler(Some(handler.clone()));
+
+    let err = client.remove_account(&alice).await.unwrap_err();
+    assert!(matches!(
+        err,
+        petrel::client::ClientError::Account(AccountError::Store(StoreError::Other(_)))
+    ));
+    assert_eq!(handler.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    // Built-in cleanup still revoked remotely and erased the custom-store key + session.
+    assert!(
+        transport
+            .revoke_calls
+            .load(std::sync::atomic::Ordering::SeqCst)
+            >= 1
+    );
+    assert!(key_store.get(key_id).await.unwrap().is_none());
+    assert!(store.get_session(&alice).await.unwrap().is_none());
+    // Catalog entry stays so the caller can retry the failed user hook.
+    assert!(
+        client
+            .account_manager()
+            .get_account(&alice)
+            .await
+            .unwrap()
+            .is_some()
+    );
+
+    client.account_manager().set_account_removal_handler(None);
+    client.remove_account(&alice).await.unwrap();
+    assert!(
+        client
+            .account_manager()
+            .get_account(&alice)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+/// Item 4: a stored app-password session is revoked remotely even when the client is no longer
+/// in `Legacy` mode at removal time.
+#[tokio::test]
+async fn remove_password_account_revokes_remotely_outside_legacy_mode() {
+    use petrel::account::RemoteRevocation;
+
+    let origin = "https://pds.legacy-other-mode.test";
+    let (client, net, store) = legacy_client_logged_in(origin, "legacy-rm-other-mode").await;
+    let alice: Did = ALICE_DID.parse().unwrap();
+    assert_eq!(net.live_session_count(origin), 1);
+    client.switch_auth_mode(AuthMode::None).await.unwrap();
+
+    let report = client.remove_account_with_report(&alice).await.unwrap();
+    assert_eq!(report.remote_revocation, RemoteRevocation::Revoked);
+    assert_eq!(net.calls(origin, "deleteSession").len(), 1);
+    assert_eq!(net.live_session_count(origin), 0);
+    assert!(!secret_exists(&store, &format!("legacySession.{ALICE_DID}")).await);
+}
+
+struct KeyGatedSecretStore {
+    inner: MemorySecretStore,
+    gate_key: String,
+    armed: std::sync::atomic::AtomicBool,
+    entered: Arc<tokio::sync::Notify>,
+    release: Arc<tokio::sync::Notify>,
+}
+
+impl petrel::storage::SecretStore for KeyGatedSecretStore {
+    fn get<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Vec<u8>>, petrel::storage::StoreError>> {
+        self.inner.get(namespace, key)
+    }
+
+    fn put<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+        value: &'a [u8],
+    ) -> BoxFuture<'a, Result<(), petrel::storage::StoreError>> {
+        Box::pin(async move {
+            if key == self.gate_key && self.armed.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                self.entered.notify_one();
+                self.release.notified().await;
+            }
+            self.inner.put(namespace, key, value).await
+        })
+    }
+
+    fn delete<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<(), petrel::storage::StoreError>> {
+        self.inner.delete(namespace, key)
+    }
+
+    fn take<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Vec<u8>>, petrel::storage::StoreError>> {
+        self.inner.take(namespace, key)
+    }
+
+    fn delete_namespace<'a>(
+        &'a self,
+        namespace: &'a str,
+    ) -> BoxFuture<'a, Result<(), petrel::storage::StoreError>> {
+        self.inner.delete_namespace(namespace)
+    }
+}
+
+/// Item 5: an in-flight app-password refresh that already passed its existence check cannot
+/// re-create `legacySession.<did>` after account removal, and no refresh token stays live.
+#[tokio::test]
+async fn legacy_refresh_cannot_recreate_session_during_account_removal() {
+    let origin = "https://pds.refresh-race.test";
+    let pds = Url::parse(origin).unwrap();
+    let mut state = FakePdsState::new(origin);
+    state.accounts.insert(ALICE_DID.to_owned(), alice_account());
+    let net = Arc::new(FakePdsNetwork::new(vec![state]));
+    let resolver = Arc::new(FakeResolver::new());
+    resolver.register(ALICE_DID, ALICE_HANDLE, &pds);
+    let entered = Arc::new(tokio::sync::Notify::new());
+    let release = Arc::new(tokio::sync::Notify::new());
+    let backend = Arc::new(KeyGatedSecretStore {
+        inner: MemorySecretStore::new(),
+        gate_key: format!("legacySession.{ALICE_DID}"),
+        armed: std::sync::atomic::AtomicBool::new(false),
+        entered: Arc::clone(&entered),
+        release: Arc::clone(&release),
+    });
+    let store = SessionStore::new(backend.clone(), "legacy-refresh-race").unwrap();
+    let client = Arc::new(
+        AtProtoClient::new(
+            pds,
+            net.clone(),
+            store.clone(),
+            resolver,
+            None,
+            AuthMode::Legacy,
+            false,
+        )
+        .unwrap(),
+    );
+    client
+        .login_with_password(ALICE_HANDLE, ALICE_PASSWORD, None)
+        .await
+        .unwrap();
+    let alice: Did = ALICE_DID.parse().unwrap();
+
+    // The refresh is parked inside its critical section, right before `save_session`.
+    backend
+        .armed
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let refresher = Arc::clone(&client);
+    let refresh = tokio::spawn(async move { refresher.auth_manager().refresh_token(true).await });
+    entered.notified().await;
+    let remover = Arc::clone(&client);
+    let alice_rm = alice.clone();
+    let removal = tokio::spawn(async move { remover.remove_account(&alice_rm).await });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    release.notify_one();
+    let _ = refresh.await.unwrap();
+    let _ = removal.await.unwrap();
+
+    assert!(!secret_exists(&store, &format!("legacySession.{ALICE_DID}")).await);
+    assert!(
+        client
+            .account_manager()
+            .get_account(&alice)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        net.live_session_count(origin),
+        0,
+        "refresh token left live after removal"
+    );
+}
+
+/// Item 5 (abort path): removal that completes while a refresh response is in flight leaves no
+/// live refresh token behind; the token minted by the stale refresh is revoked best-effort.
+#[tokio::test]
+async fn legacy_refresh_aborted_by_removal_revokes_minted_token() {
+    let origin = "https://pds.refresh-abort.test";
+    let (client, net, store) = legacy_client_logged_in(origin, "legacy-refresh-abort").await;
+    let client = Arc::new(client);
+    let alice: Did = ALICE_DID.parse().unwrap();
+
+    let entered = Arc::new(tokio::sync::Notify::new());
+    let release = Arc::new(tokio::sync::Notify::new());
+    net.set_refresh_post_response_gate(origin, Some((Arc::clone(&entered), Arc::clone(&release))));
+    let refresher = Arc::clone(&client);
+    let refresh = tokio::spawn(async move { refresher.auth_manager().refresh_token(true).await });
+    entered.notified().await;
+    let _ = client.remove_account(&alice).await;
+    release.notify_one();
+    assert!(refresh.await.unwrap().is_err());
+
+    assert!(!secret_exists(&store, &format!("legacySession.{ALICE_DID}")).await);
+    assert_eq!(
+        net.live_session_count(origin),
+        0,
+        "minted refresh token left live after removal"
+    );
 }

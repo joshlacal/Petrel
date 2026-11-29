@@ -36,16 +36,26 @@ const V2_MAGIC: &[u8; 8] = b"PTLSECv2";
 /// `FileEncryptedStore`, including `.petrel-key-check`) remain readable
 /// transparently. Unix operations use a held directory descriptor and require
 /// the owner to be the current user, with group and other access disabled.
-/// Windows pins the store directory with an open handle (`FILE_FLAG_BACKUP_SEMANTICS |
-/// FILE_FLAG_OPEN_REPARSE_POINT`, omitting `FILE_SHARE_DELETE`), rejects symlinks, reparse points,
-/// device namespaces, and alternate data streams, and verifies file handles with
-/// `SECURITY_ANONYMOUS` across reads, writes, locks, renames, links, and removals. Under the
-/// workspace's `unsafe_code = "forbid"` lint, pure safe `std` cannot inspect or author Win32
-/// owner SIDs / protected DACLs (`GetSecurityInfo` / `PROTECTED_DACL_SECURITY_INFORMATION`);
-/// closing that residual Windows ACL gap requires a dedicated workspace-approved safe FFI wrapper
-/// crate. Until then, keep the directory inside a user-private Windows path (such as
-/// `%USERPROFILE%\.petrel-secrets`), where file data is flushed before an atomic rename but
-/// directory metadata cannot be explicitly flushed.
+///
+/// # Windows: weaker guarantees (OA-02 is not closed there)
+///
+/// On Windows the store accepts only local drive-letter paths, rejects symlinks, reparse
+/// points, device and verbatim namespaces and alternate data streams, and holds directory
+/// handles on the store directory and every ancestor (with data access and without
+/// `FILE_SHARE_DELETE`) so they cannot be renamed or replaced while the store is open. It does
+/// **not**:
+///
+/// - verify the owner SID or DACL of the directory or of entry files (safe `std` has no
+///   Win32 security-descriptor API and the workspace forbids `unsafe`; this needs a Win32 FFI
+///   wrapper), and it creates them with inherited ACLs;
+/// - operate on entries relative to the pinned directory handle (entries are opened, renamed
+///   and removed by full path);
+/// - re-check directory identity robustly: the re-check compares creation time, which anyone
+///   with write-attributes access to the directory, including its owner, can set.
+///
+/// Use it on Windows only inside a directory whose ACL already restricts access to the current
+/// user (for example under `%LOCALAPPDATA%`). File data is flushed before an atomic rename, but
+/// directory metadata cannot be explicitly flushed on Windows.
 ///
 /// Container compatibility applies to raw secret bytes with supported
 /// names. A namespace cannot contain a period. The typed session records

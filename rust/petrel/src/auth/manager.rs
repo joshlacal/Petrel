@@ -8,20 +8,21 @@ use http::{Request, Response};
 use petrel_core::{AtIdentifier, Did, Handle};
 use url::Url;
 
+use super::legacy_password::revoke_stored_session;
 use super::{
     AccountStatus, AuthContinuitySnapshot, AuthContinuityState, AuthContinuityTransactionResult,
     AuthMode, GatewayAuthIdentity, LegacyPasswordStrategy, PasswordAuthError, PasswordLoginResult,
     TokenRefreshResult,
 };
 use crate::{
-    account::AccountManager,
+    account::{AccountManager, BuiltinCleanupOutcome, RemoteRevocation},
     net::SharedTransport,
     oauth::{
         OAuthClient, OAuthError, OAuthIdentityResolver, OAuthStartOptions, OAuthTarget,
         PendingOAuthFlow, SessionAuth,
     },
     rt::BoxFuture,
-    storage::StoreError,
+    storage::{SessionStore, StoreError},
     xrpc::{AuthCtx, AuthError, AuthProvider, UnauthorizedAction},
 };
 
@@ -327,11 +328,18 @@ impl AuthManager {
         Ok(())
     }
 
-    /// Invoked during [`AccountManager::remove_account`] while credentials are still present:
-    /// revokes remote sessions (OAuth and/or Legacy), deletes OAuth DPoP keys via the configured
-    /// [`crate::oauth::DpopKeyStore`], clears cached auth providers/nonces/refresh state, and
-    /// propagates storage deletion failures without altering active account selection.
-    pub(crate) async fn cleanup_account_for_removal(&self, did: &Did) -> Result<(), StoreError> {
+    /// Built-in cleanup run by [`AccountManager::remove_account`] while credentials are still
+    /// present, regardless of the active auth strategy:
+    ///
+    /// * revokes any stored app-password session for `did` via `deleteSession` (from the stored
+    ///   session, even when the manager is in OAuth/None/Gateway mode);
+    /// * revokes the OAuth session and deletes every referenced DPoP key through the configured
+    ///   [`crate::oauth::DpopKeyStore`], deleting undecodable records instead of failing;
+    /// * clears cached auth providers, nonces, refresh and account-status state.
+    ///
+    /// Remote failures are reported in the outcome and never block local erasure; local storage
+    /// failures are returned as `error` without altering active account selection.
+    pub(crate) async fn cleanup_account_for_removal(&self, did: &Did) -> BuiltinCleanupOutcome {
         let (legacy, oauth_provider) = {
             let inner = self.state.lock().await;
             match &inner.strategy {
@@ -351,21 +359,15 @@ impl AuthManager {
             }
         }
 
-        if let Some(legacy) = legacy {
-            let _ = legacy.revoke_session(did).await;
-            legacy.clear_account_state(did).await;
-        }
-
-        if let Some(ref oauth_client) = self.oauth_client
-            && let Err(err) = oauth_client.logout_preserving_selection(did).await
-        {
-            return match err {
-                OAuthError::Store(store_err) => Err(store_err),
-                other => Err(StoreError::Other(other.to_string())),
-            };
-        }
-
-        Ok(())
+        cleanup_stored_sessions_for_removal(
+            self.account_manager.storage(),
+            &self.transport,
+            self.allow_loopback,
+            self.oauth_client.as_deref(),
+            legacy.as_deref(),
+            did,
+        )
+        .await
     }
 
     /// Refreshes credentials for the active account (`force` bypasses expiry/margin checks).
@@ -655,4 +657,39 @@ fn build_strategy(
 
 fn unsupported_mode_err(mode: &AuthMode, _strategy: &ActiveStrategy) -> AuthManagerError {
     AuthManagerError::UnsupportedInMode(mode.clone())
+}
+
+/// Shared body of the built-in removal cleanup, also used by the client fallback when the
+/// [`AuthManager`] has already been dropped.
+pub(crate) async fn cleanup_stored_sessions_for_removal(
+    storage: &SessionStore,
+    transport: &SharedTransport,
+    allow_loopback: bool,
+    oauth_client: Option<&OAuthClient>,
+    active_legacy: Option<&LegacyPasswordStrategy>,
+    did: &Did,
+) -> BuiltinCleanupOutcome {
+    let mut outcome = BuiltinCleanupOutcome {
+        remote: RemoteRevocation::NoRemoteSession,
+        unreadable: false,
+        error: None,
+    };
+
+    let legacy_remote = revoke_stored_session(storage, transport, allow_loopback, did).await;
+    outcome.remote = outcome.remote.combine(legacy_remote);
+    if let Some(legacy) = active_legacy {
+        legacy.clear_account_state(did).await;
+    }
+
+    if let Some(oauth_client) = oauth_client {
+        match oauth_client.logout_preserving_selection(did).await {
+            Ok(logout) => {
+                outcome.remote = outcome.remote.combine(logout.remote);
+                outcome.unreadable |= logout.unreadable;
+            }
+            Err(OAuthError::Store(store_err)) => outcome.error = Some(store_err),
+            Err(other) => outcome.error = Some(StoreError::Other(other.to_string())),
+        }
+    }
+    outcome
 }

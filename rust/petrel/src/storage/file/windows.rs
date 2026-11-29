@@ -1,28 +1,46 @@
 //! Windows `FileSecretStore` directory backend (pure safe Rust under workspace
 //! `unsafe_code = "forbid"`).
 //!
-//! # Enforced Hardening
-//! - Walks every path component from the root, rejecting `..`, Win32 device namespaces (`\\.\`),
-//!   UNC network shares (`\\server\share`), symlinks, and NTFS reparse points, and holds an open
-//!   directory handle acquired with `FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT`,
-//!   `SECURITY_ANONYMOUS`, and without `FILE_SHARE_DELETE`. On NTFS, omitting `FILE_SHARE_DELETE`
-//!   on an open directory handle prevents renaming, deleting, or junction-replacing the store
-//!   directory or any ancestor component while the store remains open.
+//! # What this backend does
+//! - Accepts only drive-letter paths (`C:\...` or `\\?\C:\...`). UNC shares, the device
+//!   namespace (`\\.\`), `\\?\GLOBALROOT\...`, `\\?\Volume{guid}\...` and every other
+//!   verbatim prefix are rejected.
+//! - Walks every path component from the root, rejecting `..`, symlinks and NTFS reparse points,
+//!   and opens each walked component with `FILE_LIST_DIRECTORY | FILE_TRAVERSE |
+//!   FILE_READ_ATTRIBUTES`, `FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT`,
+//!   `SECURITY_ANONYMOUS` and a share mode without `FILE_SHARE_DELETE`. Because these handles
+//!   carry data access, the share mode participates in Windows sharing checks, so while the
+//!   store is open nobody can open the store directory or any walked ancestor for `DELETE`,
+//!   which is what renaming, deleting or replacing it (for example with a junction) requires.
+//!   All of these handles are kept for the lifetime of the [`Directory`]. Consequence: while a
+//!   store is open, the store directory and its ancestors (below the drive root) cannot be
+//!   renamed or deleted by any process, and opening one of them fails if another process
+//!   already holds it open for `DELETE`.
 //! - Validates single-component entry names (rejecting path separators, `:`, NUL, `.`, and `..`)
 //!   to block traversal and NTFS Alternate Data Streams (ADS).
 //! - Applies `FILE_FLAG_OPEN_REPARSE_POINT`, `SECURITY_ANONYMOUS`, restrictive `share_mode`,
 //!   and handle-based `File::metadata()` checks across `open`, `lock`, `names`, `read_file`,
 //!   `create_file`, `rename`, `link`, and `remove`.
 //!
-//! # Residual Gap (Windows Owner SID / Protected DACL)
-//! Standard library safe Rust (`std::os::windows::fs`) does not expose Win32 Security Descriptor
-//! APIs (`SECURITY_ATTRIBUTES` with `PROTECTED_DACL_SECURITY_INFORMATION`, `GetSecurityInfo`
-//! owner-SID / DACL inspection, or handle-relative `SetFileInformationByHandle`). Because the
-//! workspace enforces `[workspace.lints.rust] unsafe_code = "forbid"`, full Windows owner-SID and
-//! protected-DACL enforcement requires a dedicated workspace-approved safe FFI wrapper crate
-//! outside `petrel`. Until such a crate is introduced, Windows deployments must keep the store
-//! directory inside a user-private directory (e.g. `%USERPROFILE%\.petrel-secrets`) rather than
-//! a world/group-writable shared location.
+//! # What this backend does NOT do (OA-02 remains open on Windows)
+//! - **No owner-SID or DACL verification.** Safe `std` exposes no Win32 security-descriptor
+//!   APIs (`GetSecurityInfo`, `SECURITY_ATTRIBUTES`, protected DACLs), and the workspace forbids
+//!   `unsafe`, so the backend never checks who owns the store directory or entry files, nor who
+//!   may read or write them, and creates them with inherited ACLs. Closing this needs a
+//!   workspace-approved Win32 FFI wrapper.
+//! - **No handle-relative operations.** Entry files are opened, renamed, linked and removed by
+//!   full path, not relative to the pinned directory handle (`NtCreateFile` with
+//!   `RootDirectory` / `SetFileInformationByHandle` also need FFI). The pinned handles stop the
+//!   directory chain being renamed or swapped, but they do not stop an attacker who can already
+//!   write inside the store directory.
+//! - **Identity re-checks are weak.** [`Directory`] re-validates the store directory by
+//!   reopening the path and comparing creation time with the pinned handle. Creation time can
+//!   be set by anyone with write-attributes access to the directory (including its owner), so
+//!   this detects accidental replacement, not a deliberate attacker.
+//!
+//! The store is therefore only safe on Windows inside a directory whose ACL already restricts
+//! access to the current user (for example a directory under `%LOCALAPPDATA%` or
+//! `%USERPROFILE%` that has not been shared), on a local NTFS volume.
 
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, ErrorKind};
@@ -32,6 +50,8 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use super::{optional, validate_entry_filename};
 
 // Win32 access, share, SQOS, flag, and attribute constants.
+const FILE_LIST_DIRECTORY: u32 = 0x0000_0001;
+const FILE_TRAVERSE: u32 = 0x0000_0020;
 const FILE_READ_ATTRIBUTES: u32 = 0x0000_0080;
 const FILE_SHARE_READ: u32 = 0x0000_0001;
 const FILE_SHARE_WRITE: u32 = 0x0000_0002;
@@ -46,6 +66,9 @@ const SECURITY_ANONYMOUS: u32 = 0x0000_0000;
 pub(super) struct Directory {
     path: PathBuf,
     handle: File,
+    /// Handles on every walked ancestor, held for the store's lifetime so no ancestor can be
+    /// renamed or replaced with a junction after `open` (see module docs).
+    _pinned_ancestors: Vec<File>,
 }
 
 impl Directory {
@@ -61,10 +84,9 @@ impl Directory {
                 Component::ParentDir => return Err(ErrorKind::InvalidInput.into()),
                 Component::CurDir => {}
                 Component::Prefix(prefix) => {
-                    if matches!(
-                        prefix.kind(),
-                        Prefix::DeviceNS(_) | Prefix::UNC(_, _) | Prefix::VerbatimUNC(_, _)
-                    ) {
+                    // Allow-list: only local drive letters. `\\?\GLOBALROOT\...` and
+                    // `\\?\Volume{guid}\` parse as `Prefix::Verbatim` and must be rejected too.
+                    if !matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) {
                         return Err(ErrorKind::PermissionDenied.into());
                     }
                     directory.push(component.as_os_str());
@@ -82,8 +104,8 @@ impl Directory {
                         },
                         Some(meta) => check_directory_metadata(&meta)?,
                     }
-                    // Pin each walked component until the final directory handle is acquired so
-                    // no ancestor can be swapped with an NTFS junction mid-traversal.
+                    // Pin each walked component (kept for the store's lifetime) so no ancestor can
+                    // be swapped with an NTFS junction during or after traversal.
                     pinned_ancestors.push(open_directory_handle(&directory)?);
                 }
             }
@@ -92,10 +114,10 @@ impl Directory {
             Some(handle) => handle,
             None => open_directory_handle(&directory)?,
         };
-        drop(pinned_ancestors);
         let dir = Self {
             path: directory,
             handle,
+            _pinned_ancestors: pinned_ancestors,
         };
         dir.check_directory()?;
         Ok(dir)
@@ -223,9 +245,11 @@ impl Directory {
 
 fn open_directory_handle(directory: &Path) -> io::Result<File> {
     let handle = OpenOptions::new()
-        .access_mode(FILE_READ_ATTRIBUTES)
-        // Omitting `FILE_SHARE_DELETE` pins the directory and its ancestor chain on NTFS against
-        // rename, deletion, or junction replacement while this handle is open.
+        // Data access (`FILE_LIST_DIRECTORY`) is required: Windows skips share-mode checks for
+        // handles opened with only attribute access, so a `FILE_READ_ATTRIBUTES`-only handle
+        // would block nothing. With it, omitting `FILE_SHARE_DELETE` makes any later open for
+        // `DELETE` (needed to rename, delete or replace the directory) fail while held.
+        .access_mode(FILE_LIST_DIRECTORY | FILE_TRAVERSE | FILE_READ_ATTRIBUTES)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
         .security_qos_flags(SECURITY_ANONYMOUS)
