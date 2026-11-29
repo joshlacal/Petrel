@@ -9,7 +9,7 @@ use bytes::Bytes;
 use futures_util::SinkExt;
 use futures_util::stream::{SplitSink, StreamExt};
 use petrel_core::XrpcSubscription;
-use tokio::sync::mpsc;
+use tokio::sync::{Semaphore, mpsc};
 use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep_until};
 
 use super::{
@@ -34,7 +34,15 @@ where
     let (data_tx, data_rx) = mpsc::channel(config.buffer_capacity.max(1));
     let (ctrl_tx, ctrl_rx) = mpsc::channel(CONTROL_CAPACITY);
     let shared = Arc::new(Shared::default());
-    let sink = SubscriptionSink::<Sub>::new(data_tx, Arc::clone(&shared), config.slow_consumer);
+    let max_buffered_bytes = config.max_buffered_bytes.max(1);
+    let byte_budget = Arc::new(Semaphore::new(max_buffered_bytes));
+    let sink = SubscriptionSink::<Sub>::new(
+        data_tx,
+        Arc::clone(&shared),
+        byte_budget,
+        max_buffered_bytes,
+        config.slow_consumer,
+    );
     let (ws_tx, mut ws_rx) = socket.split();
 
     let mut handler = pin!(drive_handler(start, sink));
@@ -59,6 +67,9 @@ where
     };
 
     loop {
+        if deadline.is_some_and(|at| Instant::now() >= at) {
+            break;
+        }
         let expire = async {
             match deadline {
                 Some(at) => sleep_until(at).await,
@@ -73,8 +84,9 @@ where
                 None => pending().await,
             }
         };
+        // Fair (non-biased) select prevents an inbound frame flood on `ws_rx` from starving
+        // keepalive ticks, handler progress, or close deadlines.
         tokio::select! {
-            biased;
             () = expire => break,
             () = shared.notify.notified() => {
                 if let Some(last) = shared.take_priority() {
@@ -90,16 +102,6 @@ where
                 // Close sent; give the peer `close_timeout` to answer the handshake.
                 deadline.get_or_insert(Instant::now() + config.close_timeout);
             }
-            incoming = ws_rx.next() => match incoming {
-                Some(Ok(Message::Close(_)) | Err(_)) | None => break,
-                Some(Ok(Message::Text(_) | Message::Binary(_))) => {
-                    last_seen = Instant::now();
-                    if config.inbound_data == InboundDataPolicy::Close {
-                        initiate(&mut deadline, Final::close(1003, "inbound data not accepted"));
-                    }
-                }
-                Some(Ok(Message::Ping(_) | Message::Pong(_))) => last_seen = Instant::now(),
-            },
             () = tick => {
                 if config
                     .idle_timeout
@@ -110,7 +112,22 @@ where
                     let _ = ctrl_tx.try_send(Control::Ping);
                 }
             }
-            () = &mut handler, if !handler_done => handler_done = true,
+            () = &mut handler, if !handler_done => {
+                handler_done = true;
+                // Handler finished and queued its terminal frame; bound total drain/close time
+                // even if the remote TCP peer stops reading.
+                deadline.get_or_insert(Instant::now() + config.close_timeout);
+            }
+            incoming = ws_rx.next() => match incoming {
+                Some(Ok(Message::Close(_)) | Err(_)) | None => break,
+                Some(Ok(Message::Text(_) | Message::Binary(_))) => {
+                    // Ignored data frames must not keep an idle connection alive.
+                    if config.inbound_data == InboundDataPolicy::Close {
+                        initiate(&mut deadline, Final::close(1003, "inbound data not accepted"));
+                    }
+                }
+                Some(Ok(Message::Ping(_) | Message::Pong(_))) => last_seen = Instant::now(),
+            },
         }
     }
     // Returning drops the handler future (cancelling it), the writer, and the receiver, so every
@@ -149,14 +166,14 @@ async fn write_loop(
         let item = tokio::select! {
             biased;
             control = ctrl.recv() => match control {
-                Some(Control::Ping) => Outbound::Frame(Message::Ping(Bytes::new())),
+                Some(Control::Ping) => Outbound::Frame(Message::Ping(Bytes::new()), None),
                 Some(Control::Final(last)) => Outbound::Final(last),
                 None => return Ok(()),
             },
             queued = data.recv() => queued.unwrap_or(Outbound::Final(Final::close(1000, ""))),
         };
         match item {
-            Outbound::Frame(message) => ws.send(message).await?,
+            Outbound::Frame(message, _permit) => ws.send(message).await?,
             Outbound::Final(last) => {
                 if let Some(frame) = last.frame {
                     ws.send(frame).await?;

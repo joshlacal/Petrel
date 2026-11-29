@@ -9,8 +9,9 @@ use axum::http::{Request, StatusCode};
 use common::{TestClock, TestRandom, make_dpop_proof};
 use petrel_server::axum::cab_router;
 use petrel_server::cab::{
-    CabKeyStore, CabRateLimiter, CabReplayStore, CabServerConfig, CabServerCore,
-    InMemoryCabDeviceStore, InMemoryCabReplayStore,
+    AllowAllEnrollmentAuthorizer, CabDeviceStore, CabEnrollmentAuthorizer, CabEnrollmentRequest,
+    CabKeyStore, CabRateLimiter, CabRegisteredDevice, CabReplayStore, CabRequestError,
+    CabServerConfig, CabServerCore, InMemoryCabDeviceStore, InMemoryCabReplayStore,
 };
 use petrel_server::http::{OAuthHttpHeaders, OAuthHttpRequest};
 use petrel_server::jose::{
@@ -32,6 +33,9 @@ fn make_cab(
         "https://cab.example.com/oauth-client-metadata.json",
     );
     cfg.allowed_audiences = vec!["https://auth.example.com".into()];
+    // Explicit opt-out for unit tests exercising non-nonce / post-enrollment paths; dedicated
+    // SV-03 regression tests below verify the fail-closed defaults directly.
+    cfg.require_dpop_nonce = false;
     mutate(&mut cfg);
     let clock = Arc::new(TestClock::new(1_700_000_000));
     let cab = Arc::new(
@@ -44,7 +48,8 @@ fn make_cab(
             clock.clone(),
             Arc::new(TestRandom::new()),
         )
-        .unwrap(),
+        .unwrap()
+        .with_enrollment_authorizer(Arc::new(AllowAllEnrollmentAuthorizer)),
     );
     (cab, key, clock)
 }
@@ -871,6 +876,7 @@ fn make_cab_with_replay_store(
         "https://cab.example.com/oauth-client-metadata.json",
     );
     cfg.allowed_audiences = vec!["https://auth.example.com".into()];
+    cfg.require_dpop_nonce = false;
     mutate(&mut cfg);
     let clock = Arc::new(TestClock::new(1_700_000_000));
     let cab = Arc::new(
@@ -883,7 +889,8 @@ fn make_cab_with_replay_store(
             clock.clone(),
             Arc::new(TestRandom::new()),
         )
-        .unwrap(),
+        .unwrap()
+        .with_enrollment_authorizer(Arc::new(AllowAllEnrollmentAuthorizer)),
     );
     (cab, clock)
 }
@@ -1130,4 +1137,598 @@ async fn cab_public_endpoints_cannot_be_globally_locked_out() {
         .handle(OAuthHttpRequest::new("GET", "/health").with_remote_address("2001:db8:1:3::1"))
         .await;
     assert_eq!(other64.status, 200);
+}
+
+/// SV-03: default `require_dpop_nonce = true`, fail-closed `DenyAllEnrollmentAuthorizer`,
+/// custom `CabEnrollmentAuthorizer`, `denied_jkts` on `/v1/devices/register`, bounded+TTL
+/// `InMemoryCabDeviceStore`, and DPoP-before-lookup uniform `403 access_denied`.
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn sv03_cab_defaults_enrollment_authorizer_denied_jkt_bounded_store_and_dpop_before_lookup() {
+    use petrel::rt::BoxFuture;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct CountingDeviceStore {
+        inner: InMemoryCabDeviceStore,
+        lookups: Arc<AtomicUsize>,
+    }
+
+    impl CabDeviceStore for CountingDeviceStore {
+        fn register_device(
+            &self,
+            device: CabRegisteredDevice,
+        ) -> BoxFuture<'_, Result<(), CabRequestError>> {
+            self.inner.register_device(device)
+        }
+
+        fn lookup_device(
+            &self,
+            device_id: &str,
+        ) -> BoxFuture<'_, Result<Option<CabRegisteredDevice>, CabRequestError>> {
+            self.lookups.fetch_add(1, Ordering::SeqCst);
+            self.inner.lookup_device(device_id)
+        }
+    }
+
+    struct HeaderTokenAuthorizer {
+        expected: &'static str,
+    }
+
+    impl CabEnrollmentAuthorizer for HeaderTokenAuthorizer {
+        fn authorize_enrollment<'a>(
+            &'a self,
+            request: CabEnrollmentRequest<'a>,
+        ) -> BoxFuture<'a, Result<(), CabRequestError>> {
+            let ok = request.headers.single("X-Enroll-Token") == Some(self.expected);
+            Box::pin(async move {
+                if ok {
+                    Ok(())
+                } else {
+                    Err(CabRequestError::access_denied("invalid enrollment token"))
+                }
+            })
+        }
+    }
+
+    // 1. Default CabServerConfig has require_dpop_nonce = true and default CabServerCore denies enrollment.
+    let key =
+        OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, Some("cab-key-1".into())).unwrap();
+    let key_store = CabKeyStore::new(vec![key], "cab-key-1").unwrap();
+    let denied_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    let denied_jkt = denied_key.thumbprint().unwrap();
+    let mut cfg = CabServerConfig::new(
+        "https://cab.example.com",
+        "https://cab.example.com/oauth-client-metadata.json",
+    );
+    assert!(
+        cfg.require_dpop_nonce,
+        "require_dpop_nonce must default to true"
+    );
+    cfg.allowed_audiences = vec!["https://auth.example.com".into()];
+    cfg.denied_jkts = vec![denied_jkt];
+    cfg.require_registered_device = true;
+
+    let clock = Arc::new(TestClock::new(1_700_000_000));
+    let lookups = Arc::new(AtomicUsize::new(0));
+    let device_store = Arc::new(CountingDeviceStore {
+        inner: InMemoryCabDeviceStore::with_capacity_and_ttl(2, 60).with_clock(clock.clone()),
+        lookups: lookups.clone(),
+    });
+    let cab_default = CabServerCore::with_clock_and_random(
+        cfg.clone(),
+        key_store.clone(),
+        &[11_u8; 32],
+        device_store.clone(),
+        Arc::new(InMemoryCabReplayStore::new()),
+        clock.clone(),
+        Arc::new(TestRandom::new()),
+    )
+    .unwrap();
+
+    // Missing DPoP nonce -> 400 use_dpop_nonce with DPoP-Nonce header
+    let dev_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    let reg_url = "https://cab.example.com/v1/devices/register";
+    let no_nonce_proof = make_dpop_proof(
+        &dev_key,
+        "POST",
+        reg_url,
+        None,
+        None,
+        clock.now_secs(),
+        "sv03-nn-1",
+    );
+    let chal = cab_default
+        .handle(register_request(&no_nonce_proof, "dev-1", None))
+        .await;
+    assert_eq!(chal.status, 400);
+    assert!(chal.text().contains("use_dpop_nonce"));
+    let nonce = chal.headers.get("DPoP-Nonce").unwrap().to_owned();
+
+    // With valid nonce, default DenyAllEnrollmentAuthorizer rejects enrollment with 403 access_denied.
+    let reg_proof = make_dpop_proof(
+        &dev_key,
+        "POST",
+        reg_url,
+        Some(&nonce),
+        None,
+        clock.now_secs(),
+        "sv03-deny-1",
+    );
+    let denied_default = cab_default
+        .handle(register_request(&reg_proof, "dev-1", None))
+        .await;
+    assert_eq!(denied_default.status, 403);
+    assert!(denied_default.text().contains("access_denied"));
+
+    // 2. Custom CabEnrollmentAuthorizer + denied_jkts check on /v1/devices/register
+    let cab_custom = CabServerCore::with_clock_and_random(
+        cfg,
+        key_store,
+        &[11_u8; 32],
+        device_store.clone(),
+        Arc::new(InMemoryCabReplayStore::new()),
+        clock.clone(),
+        Arc::new(TestRandom::new()),
+    )
+    .unwrap()
+    .with_enrollment_authorizer(Arc::new(HeaderTokenAuthorizer {
+        expected: "enroll-secret-42",
+    }));
+
+    // denied_jkt rejected with 403 even with valid enrollment token
+    let denied_reg_proof = make_dpop_proof(
+        &denied_key,
+        "POST",
+        reg_url,
+        Some(&nonce),
+        None,
+        clock.now_secs(),
+        "sv03-djkt-1",
+    );
+    let mut denied_req = register_request(&denied_reg_proof, "dev-denied", None);
+    denied_req.headers.set("X-Enroll-Token", "enroll-secret-42");
+    let r_djkt = cab_custom.handle(denied_req).await;
+    assert_eq!(r_djkt.status, 403);
+    assert!(r_djkt.text().contains("access_denied"));
+
+    // Wrong enrollment token rejected with 403
+    let bad_tok_proof = make_dpop_proof(
+        &dev_key,
+        "POST",
+        reg_url,
+        Some(&nonce),
+        None,
+        clock.now_secs(),
+        "sv03-badtok-1",
+    );
+    let mut bad_tok_req = register_request(&bad_tok_proof, "dev-1", None);
+    bad_tok_req.headers.set("X-Enroll-Token", "wrong");
+    assert_eq!(cab_custom.handle(bad_tok_req).await.status, 403);
+
+    // Valid enrollment token registers dev-1 & dev-2 (capacity = 2), 3rd live device -> 503
+    for (idx, (k, id)) in [
+        (&dev_key, "dev-1"),
+        (
+            &OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap(),
+            "dev-2",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let p = make_dpop_proof(
+            k,
+            "POST",
+            reg_url,
+            Some(&nonce),
+            None,
+            clock.now_secs(),
+            &format!("sv03-ok-{idx}"),
+        );
+        let mut req = register_request(&p, id, None);
+        req.headers.set("X-Enroll-Token", "enroll-secret-42");
+        let resp = cab_custom.handle(req).await;
+        assert_eq!(resp.status, 201, "register {id}: {}", resp.text());
+    }
+    let third_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    let p3 = make_dpop_proof(
+        &third_key,
+        "POST",
+        reg_url,
+        Some(&nonce),
+        None,
+        clock.now_secs(),
+        "sv03-full-3",
+    );
+    let mut req3 = register_request(&p3, "dev-3", None);
+    req3.headers.set("X-Enroll-Token", "enroll-secret-42");
+    let full = cab_custom.handle(req3).await;
+    assert_eq!(full.status, 503);
+    assert!(full.text().contains("temporarily_unavailable"));
+
+    // 3. DPoP proof MUST be verified BEFORE device_store.lookup_device (0 lookups on bad DPoP).
+    lookups.store(0, Ordering::SeqCst);
+    let mut bad_dpop_hdrs = OAuthHttpHeaders::new([("DPoP", "invalid.dpop.jwt")]);
+    bad_dpop_hdrs.set("Content-Type", "application/json");
+    let bad_dpop_mint = cab_custom
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+                .with_headers(bad_dpop_hdrs)
+                .with_body(
+                    serde_json::to_vec(&serde_json::json!({
+                        "device_id": "dev-1",
+                        "aud": "https://auth.example.com"
+                    }))
+                    .unwrap(),
+                ),
+        )
+        .await;
+    assert_eq!(bad_dpop_mint.status, 400);
+    assert_eq!(
+        lookups.load(Ordering::SeqCst),
+        0,
+        "device_store must not be queried before DPoP verification"
+    );
+
+    // 4. Unknown device_id and registered device_id with wrong DPoP key return IDENTICAL 403 responses.
+    let mint_url = "https://cab.example.com/oauth/client-assertion";
+    let wrong_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    let mint_with_device = |k: &OAuthSigningKey, device_id: &str, jti: &str| {
+        let p = make_dpop_proof(
+            k,
+            "POST",
+            mint_url,
+            Some(&nonce),
+            None,
+            clock.now_secs(),
+            jti,
+        );
+        let mut h = OAuthHttpHeaders::new([("DPoP", p.as_str())]);
+        h.set("Content-Type", "application/json");
+        OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+            .with_headers(h)
+            .with_body(
+                serde_json::to_vec(&serde_json::json!({
+                    "device_id": device_id,
+                    "aud": "https://auth.example.com"
+                }))
+                .unwrap(),
+            )
+    };
+    let unknown_resp = cab_custom
+        .handle(mint_with_device(&wrong_key, "nonexistent-dev", "sv03-unk"))
+        .await;
+    let wrong_key_resp = cab_custom
+        .handle(mint_with_device(&wrong_key, "dev-1", "sv03-wrongk"))
+        .await;
+    assert_eq!(unknown_resp.status, 403);
+    assert_eq!(wrong_key_resp.status, 403);
+    assert_eq!(
+        unknown_resp.body, wrong_key_resp.body,
+        "unknown device and wrong DPoP key must return uniform error body"
+    );
+
+    // 5. After TTL (60s) expires, dev-1 is evicted and dev-3 can now be registered.
+    clock.advance(61);
+    let fresh_nonce = cab_custom
+        .handle(OAuthHttpRequest::new("POST", "/nonce"))
+        .await
+        .headers
+        .get("DPoP-Nonce")
+        .unwrap()
+        .to_owned();
+    let expired_mint = cab_custom
+        .handle({
+            let p = make_dpop_proof(
+                &dev_key,
+                "POST",
+                mint_url,
+                Some(&fresh_nonce),
+                None,
+                clock.now_secs(),
+                "sv03-exp-mint",
+            );
+            let mut h = OAuthHttpHeaders::new([("DPoP", p.as_str())]);
+            h.set("Content-Type", "application/json");
+            OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+                .with_headers(h)
+                .with_body(
+                    serde_json::to_vec(&serde_json::json!({
+                        "device_id": "dev-1",
+                        "aud": "https://auth.example.com"
+                    }))
+                    .unwrap(),
+                )
+        })
+        .await;
+    assert_eq!(expired_mint.status, 403);
+
+    let p3_after = make_dpop_proof(
+        &third_key,
+        "POST",
+        reg_url,
+        Some(&fresh_nonce),
+        None,
+        clock.now_secs(),
+        "sv03-after-ttl",
+    );
+    let mut req3_after = register_request(&p3_after, "dev-3", None);
+    req3_after.headers.set("X-Enroll-Token", "enroll-secret-42");
+    assert_eq!(cab_custom.handle(req3_after).await.status, 201);
+}
+
+/// SV-08 + SV-13 + SV-17 + VA-05: wildcard CORS emits literal `"*"`, CAB handlers enforce 16 KiB
+/// body cap + strict Content-Type + StrictJson duplicate-key rejection, CAB config validates
+/// `public_base_url`/`client_id`, `CabKeyStore` mutators preserve invariants without panicking,
+/// and RNG failures return 503 without panicking.
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn sv08_sv13_sv17_va05_cab_cors_strict_json_url_validation_keystore_and_fallible_rng() {
+    use petrel_server::support::OAuthRandomSource;
+
+    struct FailingRandom;
+    impl OAuthRandomSource for FailingRandom {
+        fn bytes(&self, _len: usize) -> Result<Vec<u8>, petrel_server::OAuthServerError> {
+            Err(petrel_server::OAuthServerError::Unavailable(
+                "rng failed".into(),
+            ))
+        }
+    }
+
+    // 1. SV-08: wildcard allowed_origins = ["*"] emits literal "*" (never reflects attacker Origin).
+    let (cab_wild, _, clock) = make_cab(|c| {
+        c.allowed_origins = vec!["*".into()];
+    });
+    let preflight = cab_wild
+        .handle(
+            OAuthHttpRequest::new("OPTIONS", "/oauth/client-assertion").with_headers(
+                OAuthHttpHeaders::new([("Origin", "https://attacker.example")]),
+            ),
+        )
+        .await;
+    assert_eq!(preflight.status, 204);
+    assert_eq!(
+        preflight.headers.get("Access-Control-Allow-Origin"),
+        Some("*")
+    );
+    let health_wild = cab_wild
+        .handle(
+            OAuthHttpRequest::new("GET", "/health").with_headers(OAuthHttpHeaders::new([(
+                "Origin",
+                "https://attacker.example",
+            )])),
+        )
+        .await;
+    assert_eq!(health_wild.status, 200);
+    assert_eq!(
+        health_wild.headers.get("Access-Control-Allow-Origin"),
+        Some("*")
+    );
+    assert!(health_wild.headers.get("Vary").is_none());
+
+    // 2. SV-13: 16 KiB body cap, Content-Type enforcement, and StrictJson duplicate keys on BOTH endpoints.
+    let dev_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    let reg_url = "https://cab.example.com/v1/devices/register";
+    let mint_url = "https://cab.example.com/oauth/client-assertion";
+
+    // Oversized body (> 16 KiB) -> 413 on register and mint
+    let big_body = vec![b'a'; 16 * 1024 + 1];
+    let p_big_reg = make_dpop_proof(
+        &dev_key,
+        "POST",
+        reg_url,
+        None,
+        None,
+        clock.now_secs(),
+        "sv13-big-reg",
+    );
+    let mut big_reg_hdrs = OAuthHttpHeaders::new([("DPoP", p_big_reg.as_str())]);
+    big_reg_hdrs.set("Content-Type", "application/json");
+    let big_reg = cab_wild
+        .handle(
+            OAuthHttpRequest::new("POST", "/v1/devices/register")
+                .with_headers(big_reg_hdrs)
+                .with_body(big_body.clone()),
+        )
+        .await;
+    assert_eq!(big_reg.status, 413);
+
+    let p_big_mint = make_dpop_proof(
+        &dev_key,
+        "POST",
+        mint_url,
+        None,
+        None,
+        clock.now_secs(),
+        "sv13-big-mint",
+    );
+    let mut big_mint_hdrs = OAuthHttpHeaders::new([("DPoP", p_big_mint.as_str())]);
+    big_mint_hdrs.set("Content-Type", "application/json");
+    let big_mint = cab_wild
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+                .with_headers(big_mint_hdrs)
+                .with_body(big_body),
+        )
+        .await;
+    assert_eq!(big_mint.status, 413);
+
+    // Wrong Content-Type -> 415 on register and mint
+    let p_ct_reg = make_dpop_proof(
+        &dev_key,
+        "POST",
+        reg_url,
+        None,
+        None,
+        clock.now_secs(),
+        "sv13-ct-reg",
+    );
+    let mut wrong_ct_hdrs = OAuthHttpHeaders::new([("DPoP", p_ct_reg.as_str())]);
+    wrong_ct_hdrs.set("Content-Type", "text/plain");
+    let wrong_ct_reg = cab_wild
+        .handle(
+            OAuthHttpRequest::new("POST", "/v1/devices/register")
+                .with_headers(wrong_ct_hdrs)
+                .with_body(br#"{"device_id":"d1"}"#.to_vec()),
+        )
+        .await;
+    assert_eq!(wrong_ct_reg.status, 415);
+
+    let p_ct_mint = make_dpop_proof(
+        &dev_key,
+        "POST",
+        mint_url,
+        None,
+        None,
+        clock.now_secs(),
+        "sv13-ct-mint",
+    );
+    let mut wrong_ct_mint_hdrs = OAuthHttpHeaders::new([("DPoP", p_ct_mint.as_str())]);
+    wrong_ct_mint_hdrs.set("Content-Type", "text/plain");
+    let wrong_ct_mint = cab_wild
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+                .with_headers(wrong_ct_mint_hdrs)
+                .with_body(br#"{"aud":"https://auth.example.com"}"#.to_vec()),
+        )
+        .await;
+    assert_eq!(wrong_ct_mint.status, 415);
+
+    // Duplicate JSON keys -> 400 on register and mint (StrictJson::validate)
+    let p_dup_reg = make_dpop_proof(
+        &dev_key,
+        "POST",
+        reg_url,
+        None,
+        None,
+        clock.now_secs(),
+        "sv13-dup-reg",
+    );
+    let mut dup_reg_hdrs = OAuthHttpHeaders::new([("DPoP", p_dup_reg.as_str())]);
+    dup_reg_hdrs.set("Content-Type", "application/json");
+    let dup_reg = cab_wild
+        .handle(
+            OAuthHttpRequest::new("POST", "/v1/devices/register")
+                .with_headers(dup_reg_hdrs)
+                .with_body(br#"{"device_id":"d1","device_id":"d2"}"#.to_vec()),
+        )
+        .await;
+    assert_eq!(dup_reg.status, 400);
+
+    let p_dup_mint = make_dpop_proof(
+        &dev_key,
+        "POST",
+        mint_url,
+        None,
+        None,
+        clock.now_secs(),
+        "sv13-dup-mint",
+    );
+    let mut dup_mint_hdrs = OAuthHttpHeaders::new([("DPoP", p_dup_mint.as_str())]);
+    dup_mint_hdrs.set("Content-Type", "application/json");
+    let dup_mint = cab_wild
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+                .with_headers(dup_mint_hdrs)
+                .with_body(
+                    br#"{"aud":"https://evil.example","aud":"https://auth.example.com"}"#.to_vec(),
+                ),
+        )
+        .await;
+    assert_eq!(dup_mint.status, 400);
+
+    // 3. SV-17: CabServerCore rejects non-HTTPS / userinfo / query / fragment public_base_url & client_id.
+    let k1 = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, Some("k1".into())).unwrap();
+    let ks = CabKeyStore::new(vec![k1.clone()], "k1").unwrap();
+    for (base, cid, allow_loopback) in [
+        (
+            "http://cab.example.com",
+            "https://cab.example.com/client.json",
+            true,
+        ),
+        (
+            "https://user:pass@cab.example.com",
+            "https://cab.example.com/client.json",
+            true,
+        ),
+        (
+            "https://cab.example.com?x=1",
+            "https://cab.example.com/client.json",
+            true,
+        ),
+        (
+            "http://127.0.0.1:8080",
+            "http://127.0.0.1:8080/client.json",
+            false,
+        ),
+        ("https://cab.example.com", "https://cab.example.com/", false),
+    ] {
+        let mut cfg = CabServerConfig::new(base, cid);
+        cfg.allow_loopback_http_for_testing = allow_loopback;
+        assert!(
+            CabServerCore::with_clock_and_random(
+                cfg,
+                ks.clone(),
+                &[11_u8; 32],
+                Arc::new(InMemoryCabDeviceStore::new()),
+                Arc::new(InMemoryCabReplayStore::new()),
+                clock.clone(),
+                Arc::new(TestRandom::new()),
+            )
+            .is_err(),
+            "expected rejection for base={base} cid={cid} allow_loopback={allow_loopback}"
+        );
+    }
+
+    // 4. VA-05: CabKeyStore validated mutators enforce invariants without panicking.
+    let k2 = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, Some("k2".into())).unwrap();
+    let mut store = CabKeyStore::new(vec![k1.clone()], "k1").unwrap();
+    assert_eq!(store.active_key().unwrap().key_id.as_deref(), Some("k1"));
+    assert!(store.add_key(k1).is_err(), "duplicate kid rejected");
+    assert!(store.set_active_kid("missing").is_err());
+    assert!(
+        store.remove_retiring_key("k1").is_err(),
+        "active key cannot be removed"
+    );
+    store.rotate_active_key(k2).unwrap();
+    assert_eq!(store.active_kid(), "k2");
+    assert!(store.remove_retiring_key("k1").unwrap());
+    assert_eq!(store.keys().len(), 1);
+
+    // 5. VA-05: Failing OAuthRandomSource returns 503 instead of panicking.
+    let mut fail_cfg = CabServerConfig::new(
+        "https://cab.example.com",
+        "https://cab.example.com/oauth-client-metadata.json",
+    );
+    fail_cfg.allowed_audiences = vec!["https://auth.example.com".into()];
+    fail_cfg.require_dpop_nonce = false;
+    let cab_fail_rng = CabServerCore::with_clock_and_random(
+        fail_cfg,
+        store,
+        &[11_u8; 32],
+        Arc::new(InMemoryCabDeviceStore::new()),
+        Arc::new(InMemoryCabReplayStore::new()),
+        clock.clone(),
+        Arc::new(FailingRandom),
+    )
+    .unwrap();
+    let p_rng = make_dpop_proof(
+        &dev_key,
+        "POST",
+        mint_url,
+        None,
+        None,
+        clock.now_secs(),
+        "va05-rng-1",
+    );
+    let mut rng_hdrs = OAuthHttpHeaders::new([("DPoP", p_rng.as_str())]);
+    rng_hdrs.set("Content-Type", "application/x-www-form-urlencoded");
+    let rng_resp = cab_fail_rng
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+                .with_headers(rng_hdrs)
+                .with_body(b"aud=https%3A%2F%2Fauth.example.com".to_vec()),
+        )
+        .await;
+    assert_eq!(rng_resp.status, 503);
 }

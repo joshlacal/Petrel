@@ -26,10 +26,9 @@ pub mod xrpc;
 pub use error::OAuthServerError;
 pub use http::{OAuthHttpField, OAuthHttpHeaders, OAuthHttpRequest, OAuthHttpResponse, OAuthRoute};
 pub use oauth::{
-    IncludeRefreshGrowthPolicy, OAuthAccessGrant, OAuthAccessTokenFormat,
-    OAuthAuthorizationServer, OAuthAuthorizationServerConfiguration, OAuthPendingScopeUpgrade,
-    OAuthPermissionChangeEvent, OAuthPermissionChangeObserver, OAuthPinnedPermissionSet,
-    OAuthResourceServerVerifier,
+    IncludeRefreshGrowthPolicy, OAuthAccessGrant, OAuthAccessTokenFormat, OAuthAuthorizationServer,
+    OAuthAuthorizationServerConfiguration, OAuthPendingScopeUpgrade, OAuthPermissionChangeEvent,
+    OAuthPermissionChangeObserver, OAuthPinnedPermissionSet, OAuthResourceServerVerifier,
 };
 pub use service_auth::{
     ServiceAuthAudience, ServiceAuthError, ServiceAuthKeyResolver, ServiceAuthMethodPolicy,

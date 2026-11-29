@@ -376,6 +376,14 @@ async fn axum_xrpc_router_strict_input_query_params_declared_errors_and_auth_lay
                         auth.issuer.clone()
                     }),
                 )
+                .layer(ServiceAuthLayer::with_policy(
+                    sa_verifier.clone(),
+                    ServiceAuthMethodPolicy::Optional,
+                )),
+        )
+        .merge_router(
+            Router::new()
+                .route("/protected/layered-default", get(|| async { "ok" }))
                 .layer(ServiceAuthLayer::new(sa_verifier)),
         )
         .merge_router(oauth_router(Arc::new(oauth_harness.server)))
@@ -503,6 +511,16 @@ async fn axum_xrpc_router_strict_input_query_params_declared_errors_and_auth_lay
         .await
         .unwrap();
     assert_eq!(&layer_body[..], common::ALICE_DID.as_bytes());
+
+    // SV-14: default ServiceAuthLayer::new enforces MatchRoute and fails closed on non-XRPC routes.
+    let default_layer_req = Request::builder()
+        .method("GET")
+        .uri("/protected/layered-default")
+        .header("Authorization", format!("Bearer {layer_jwt}"))
+        .body(Body::empty())
+        .unwrap();
+    let default_layer_resp = router.call(default_layer_req).await.unwrap();
+    assert_eq!(default_layer_resp.status(), StatusCode::UNAUTHORIZED);
     let _ = (
         Duration::from_secs(1),
         make_dpop_proof,
@@ -647,7 +665,7 @@ async fn service_auth_layer_invokes_poll_ready_inner_instance() {
         resolver,
     ));
     let called_without_ready = Arc::new(AtomicBool::new(false));
-    let layer = ServiceAuthLayer::new(verifier);
+    let layer = ServiceAuthLayer::with_policy(verifier, ServiceAuthMethodPolicy::Optional);
     let mut svc = layer.layer(ReadinessStrictInner::new(called_without_ready.clone()));
 
     let jwt = OAuthCompactJwt::sign(
@@ -961,4 +979,66 @@ async fn axum_dpop_rejects_absolute_uri_and_http2_authority_when_public_base_url
         .await
         .unwrap();
     assert_eq!(h2_wrong.status(), StatusCode::UNAUTHORIZED);
+}
+
+/// SV-16: `OAuthReplayStoreServiceAuthAdapter` uses `DigestPurpose::ServiceAuth` (independent of
+/// `DPoPProof`), respects an injected `OAuthClock`, and rounds sub-second expirations up.
+#[tokio::test]
+async fn sv16_service_auth_replay_adapter_uses_dedicated_purpose_clock_and_ceiling_rounding() {
+    use common::TestClock;
+    use petrel_server::service_auth::OAuthReplayStoreServiceAuthAdapter;
+    use petrel_server::store::{InMemoryOAuthStore, OAuthReplayNamespace, OAuthReplayStore};
+    use petrel_server::support::{DigestPurpose, OAuthKeyedDigest};
+    use std::time::SystemTime;
+
+    let store = Arc::new(InMemoryOAuthStore::new());
+    let digest = OAuthKeyedDigest::new([22_u8; 32]).unwrap();
+    let clock = Arc::new(TestClock::new(1_700_000_000));
+    let adapter = OAuthReplayStoreServiceAuthAdapter::new(store.clone(), digest.clone())
+        .with_clock(clock.clone());
+
+    // Pre-insert the same raw key under DigestPurpose::DPoPProof in the ServiceAuth namespace
+    // to prove DigestPurpose::ServiceAuth produces a distinct domain-separated digest.
+    let raw_key = format!("{}\0nonce-1", common::ALICE_DID);
+    let dpop_digest = digest.digest_str(&raw_key, DigestPurpose::DPoPProof);
+    let sa_digest = digest.digest_str(&raw_key, DigestPurpose::ServiceAuth);
+    assert_ne!(dpop_digest, sa_digest);
+    assert!(
+        store
+            .record_if_fresh(
+                OAuthReplayNamespace::ServiceAuth,
+                dpop_digest,
+                1_700_000_100,
+                1_700_000_000,
+            )
+            .await
+            .unwrap()
+    );
+
+    // Sub-second expiry (now + 0.25s) rounds UP to now + 1s (ceiling), so it is recorded and
+    // blocks replay while now == 1_700_000_000, and expires once clock advances to 1_700_000_001.
+    let exp_subsec = UNIX_EPOCH + Duration::new(1_700_000_000, 250_000_000);
+    assert!(
+        adapter
+            .claim("nonce-1", common::ALICE_DID, exp_subsec)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !adapter
+            .claim("nonce-1", common::ALICE_DID, exp_subsec)
+            .await
+            .unwrap(),
+        "sub-second expiry must round up to prevent instant replay"
+    );
+
+    // Advancing the injected clock past the rounded-up expiry evicts the entry deterministically.
+    clock.advance(2);
+    let exp_later = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_060);
+    assert!(
+        adapter
+            .claim("nonce-1", common::ALICE_DID, exp_later)
+            .await
+            .unwrap()
+    );
 }

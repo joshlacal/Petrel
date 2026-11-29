@@ -416,7 +416,9 @@ impl OAuthAuthorizationServer {
         if let Err(err) = request.headers.validate() {
             return self.json_error(400, "invalid_request", Some(&err_msg(&err)), None);
         }
-        let Some(normalized_path) = self.normalize_request_path(&request.path).map(str::to_owned)
+        let Some(normalized_path) = self
+            .normalize_request_path(&request.path)
+            .map(str::to_owned)
         else {
             return self.json_error(404, "not_found", Some("unknown OAuth endpoint"), None);
         };
@@ -696,6 +698,7 @@ impl OAuthAuthorizationServer {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn handle_authorize_get(&self, req: &OAuthHttpRequest) -> OAuthHttpResponse {
         let params = match OAuthForm::parse_query(req.query.as_deref(), 8192) {
             Ok(p) => p,
@@ -736,7 +739,7 @@ impl OAuthAuthorizationServer {
 
         let langs = parse_accept_language(req.headers.get("Accept-Language"));
         let lang_refs: Vec<&str> = langs.iter().map(String::as_str).collect();
-        let (scope_descriptions, consent_expanded_scope, consent_permission_sets) = match self
+        let Ok((scope_descriptions, consent_expanded_scope, consent_permission_sets)) = self
             .describe_and_snapshot_scopes(
                 &par.scope,
                 &resolved_client.metadata,
@@ -745,11 +748,8 @@ impl OAuthAuthorizationServer {
                 par.permission_sets,
             )
             .await
-        {
-            Ok(tuple) => tuple,
-            Err(_) => {
-                return Self::html_error(503, "authorization service temporarily unavailable");
-            }
+        else {
+            return Self::html_error(503, "authorization service temporarily unavailable");
         };
 
         let cookie_name = self.csrf_cookie_name();
@@ -757,7 +757,9 @@ impl OAuthAuthorizationServer {
             Some(existing) if self.verify_csrf_cookie_value(existing) => existing.to_owned(),
             _ => match self.issue_csrf_cookie_value() {
                 Ok(v) => v,
-                Err(_) => return Self::html_error(503, "authorization service temporarily unavailable"),
+                Err(_) => {
+                    return Self::html_error(503, "authorization service temporarily unavailable");
+                }
             },
         };
         let (Ok(flow_suffix), Ok(csrf_token)) =
@@ -892,7 +894,8 @@ impl OAuthAuthorizationServer {
             }
         };
 
-        let (Ok(code_suffix), Ok(session_uuid)) = (self.random.opaque_value(), self.random.uuid_v4())
+        let (Ok(code_suffix), Ok(session_uuid)) =
+            (self.random.opaque_value(), self.random.uuid_v4())
         else {
             return Self::html_error(503, "authorization service temporarily unavailable");
         };
@@ -1565,6 +1568,7 @@ impl OAuthAuthorizationServer {
         self.finalize_refresh_rotation(result, next_access_token, next_refresh_token, now)
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn prepare_refresh_include_update(
         &self,
         presented_digest: &[u8],
@@ -1609,7 +1613,7 @@ impl OAuthAuthorizationServer {
             return Ok((None, None));
         }
 
-        let Some(ref resolver) = self.scope_resolver else {
+        let Some(ref scope_resolver) = self.scope_resolver else {
             return Err(self.json_error(
                 503,
                 "temporarily_unavailable",
@@ -1619,7 +1623,7 @@ impl OAuthAuthorizationServer {
         };
         let requested = ScopeSet::from_scope_string(&existing.scope);
         let empty_langs: &[&str] = &[];
-        let resolved = resolver
+        let resolved = scope_resolver
             .resolve_scopes(
                 &requested,
                 &requested,
@@ -1637,11 +1641,10 @@ impl OAuthAuthorizationServer {
                 )
             })?;
 
-        let old_expanded = existing
-            .expanded_scope
-            .as_deref()
-            .map(ScopeSet::from_scope_string)
-            .unwrap_or_else(|| strip_include_scopes(&requested));
+        let old_expanded = existing.expanded_scope.as_deref().map_or_else(
+            || strip_include_scopes(&requested),
+            ScopeSet::from_scope_string,
+        );
         let policy = self.config.include_refresh_growth_policy;
         let reconciled = reconcile_refreshed_include_scopes(
             &old_expanded,
@@ -1665,8 +1668,12 @@ impl OAuthAuthorizationServer {
                                 .expanded_scopes
                                 .iter()
                                 .filter(|tok| match AtProtoScope::parse(tok) {
-                                    Ok(parsed) => reconciled.effective_expanded.covers_scope(&parsed),
-                                    Err(_) => reconciled.effective_expanded.raw_scopes().contains(*tok),
+                                    Ok(parsed) => {
+                                        reconciled.effective_expanded.covers_scope(&parsed)
+                                    }
+                                    Err(_) => {
+                                        reconciled.effective_expanded.raw_scopes().contains(*tok)
+                                    }
                                 })
                                 .cloned()
                                 .collect();

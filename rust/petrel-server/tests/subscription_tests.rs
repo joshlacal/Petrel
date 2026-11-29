@@ -723,3 +723,167 @@ async fn inbound_data_is_ignored_and_oversize_or_close_policy_disconnects() {
         Some(WsMessage::Close(Some(frame))) if frame.code == CloseCode::Unsupported
     ));
 }
+
+/// SV-10: ignored inbound Text/Binary frames must NOT refresh `last_seen` so a peer that floods
+/// ignored data frames without reading/ponging still hits `idle_timeout`.
+#[tokio::test]
+async fn sv10_ignored_inbound_data_frames_do_not_reset_idle_timeout() {
+    let mut config = SubscriptionConfig::default();
+    config.inbound_data = InboundDataPolicy::Ignore;
+    config.ping_interval = Some(Duration::from_millis(50));
+    config.idle_timeout = Some(Duration::from_millis(250));
+    let router = XrpcRouter::<()>::new()
+        .subscription_with::<SubscribeLabels, (), _, _, _, std::convert::Infallible, _, _>(
+            config,
+            |(), (), _params| async { Ok(()) },
+            |(), sink| async move {
+                sink.closed().await;
+                Ok(())
+            },
+        )
+        .with_state(());
+    let addr = serve(router).await;
+
+    let (mut ws_tx, mut ws_rx) = connect(addr, "").await.split();
+    // Continuously write ignored text frames WITHOUT reading/responding to server pings.
+    let spammer = tokio::spawn(async move {
+        for _ in 0..20 {
+            if ws_tx
+                .send(WsMessage::text("keep-alive-spoof"))
+                .await
+                .is_err()
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(40)).await;
+        }
+        ws_tx
+    });
+
+    tokio::time::sleep(Duration::from_millis(550)).await;
+    let _ = spammer.await;
+
+    let close_code = timeout(WAIT, async {
+        while let Some(item) = ws_rx.next().await {
+            match item {
+                Ok(WsMessage::Close(Some(frame))) => return Some(frame.code),
+                Ok(WsMessage::Close(None)) | Err(_) => return None,
+                Ok(_) => {}
+            }
+        }
+        None
+    })
+    .await
+    .expect("idle close in time");
+    assert_eq!(close_code, Some(CloseCode::Away));
+}
+
+/// SV-10: `max_buffered_bytes` triggers `ConsumerTooSlow` even when `buffer_capacity` (frame count)
+/// is high; `max_connections` rejects excess upgrades with `503 TooManyConnections` and frees
+/// permits when connections close; and handler completion arms `close_timeout` against a stalled peer.
+#[tokio::test]
+async fn sv10_max_buffered_bytes_max_connections_and_handler_done_close_deadline() {
+    // 1. max_buffered_bytes trips ConsumerTooSlow with large buffer_capacity
+    let (tripped_tx, tripped_rx) = oneshot::channel::<()>();
+    let tripped_tx = Arc::new(std::sync::Mutex::new(Some(tripped_tx)));
+    let mut bytes_cfg = SubscriptionConfig::default();
+    bytes_cfg.buffer_capacity = 1024;
+    bytes_cfg.max_buffered_bytes = 256;
+    let bytes_router = XrpcRouter::<()>::new()
+        .subscription_with::<SubscribeLabels, (), _, _, _, std::convert::Infallible, _, _>(
+            bytes_cfg,
+            |(), (), _params| async { Ok(()) },
+            move |(), sink| {
+                let tripped_tx = Arc::clone(&tripped_tx);
+                async move {
+                    let payload = "y".repeat(512);
+                    for _ in 0..1_000 {
+                        match sink.send(&info("big", Some(payload.clone()))).await {
+                            Ok(()) => tokio::task::yield_now().await,
+                            Err(SinkError::ConsumerTooSlow) => {
+                                if let Some(tx) = tripped_tx.lock().unwrap().take() {
+                                    let _ = tx.send(());
+                                }
+                                return Err(SinkError::ConsumerTooSlow.into());
+                            }
+                            Err(other) => panic!("unexpected {other:?}"),
+                        }
+                    }
+                    panic!("max_buffered_bytes never triggered ConsumerTooSlow");
+                }
+            },
+        )
+        .with_state(());
+    let bytes_addr = serve(bytes_router).await;
+    let _slow = connect(bytes_addr, "").await;
+    timeout(Duration::from_secs(10), tripped_rx)
+        .await
+        .expect("max_buffered_bytes tripped")
+        .unwrap();
+
+    // 2. max_connections rejects excess upgrades with 503 TooManyConnections and frees on drop
+    let mut cap_cfg = SubscriptionConfig::default();
+    cap_cfg.max_connections = Some(1);
+    let cap_router = XrpcRouter::<()>::new()
+        .subscription_with::<SubscribeLabels, (), _, _, _, std::convert::Infallible, _, _>(
+            cap_cfg,
+            |(), (), _params| async { Ok(()) },
+            |(), sink| async move {
+                sink.send(&info("connected", None)).await?;
+                sink.closed().await;
+                Ok(())
+            },
+        )
+        .with_state(());
+    let cap_addr = serve(cap_router).await;
+    let mut first = connect(cap_addr, "").await;
+    let _ = next_frame(&mut first).await.unwrap();
+    expect_http_rejection(url(cap_addr, ""), 503, "TooManyConnections").await;
+
+    // Closing the first connection releases the permit so a new client can connect.
+    drop(first);
+    let mut second = timeout(WAIT, async {
+        loop {
+            match tokio_tungstenite::connect_async(url(cap_addr, "")).await {
+                Ok((ws, _)) => break ws,
+                Err(_) => tokio::time::sleep(Duration::from_millis(20)).await,
+            }
+        }
+    })
+    .await
+    .expect("permit released after disconnect");
+    let _ = next_frame(&mut second).await.unwrap();
+    drop(second);
+
+    // 3. Handler returning Ok(()) against a silent peer that never reads or acks Close still
+    // terminates within close_timeout (handler_done arms deadline).
+    let mut done_cfg = SubscriptionConfig::default();
+    done_cfg.close_timeout = Duration::from_millis(200);
+    done_cfg.max_connections = Some(1);
+    let done_router = XrpcRouter::<()>::new()
+        .subscription_with::<SubscribeLabels, (), _, _, _, std::convert::Infallible, _, _>(
+            done_cfg,
+            |(), (), _params| async { Ok(()) },
+            |(), sink| async move {
+                sink.send(&info("bye", None)).await?;
+                Ok(())
+            },
+        )
+        .with_state(());
+    let done_addr = serve(done_router).await;
+    // Hold the first socket open WITHOUT ever reading from it (so close handshake is never acked).
+    let _stalled = connect(done_addr, "").await;
+    // Because max_connections = 1, a second connection can only succeed once the first server task
+    // finishes and drops its OwnedSemaphorePermit within close_timeout (~200ms).
+    let _recovered = timeout(Duration::from_secs(3), async {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        loop {
+            match tokio_tungstenite::connect_async(url(done_addr, "")).await {
+                Ok((ws, _)) => break ws,
+                Err(_) => tokio::time::sleep(Duration::from_millis(25)).await,
+            }
+        }
+    })
+    .await
+    .expect("server connection task terminated within close_timeout");
+}

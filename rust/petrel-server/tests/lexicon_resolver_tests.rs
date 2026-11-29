@@ -1467,3 +1467,467 @@ async fn permission_set_percent_audience_consent_and_unresolvable_par() {
 
     let _ = (OAuthHttpRequest::new("GET", "/"),);
 }
+
+/// SV-07: resource verification NEVER re-resolves `include:` scopes live and fails closed on
+/// unexpanded `include:`; consent-time expanded scopes + permission-set CIDs are persisted on
+/// `OAuthSession`; refresh-time re-expansion applies shrinks immediately across all policies,
+/// handles growth per `IncludeRefreshGrowthPolicy::{Apply, RequireReconsent, Pinned}`, emits
+/// structured `OAuthPermissionChangeEvent`s, and fails closed (`503`) without rotating the
+/// refresh token when upstream resolution fails.
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn sv07_no_live_resource_resolution_pinned_cids_and_refresh_growth_policies() {
+    use petrel_server::lexicon::{
+        IncludeRefreshGrowthPolicy, OAuthPermissionChangeEvent, OAuthPermissionChangeObserver,
+    };
+    use petrel_server::oauth::interface::{
+        DefaultOAuthHtmlRenderer, OAuthAuthorizationPageRequest,
+    };
+    use petrel_server::oauth::{
+        OAuthAuthorizationServer, OAuthAuthorizationServerConfiguration,
+        OAuthResourceServerVerifier, OAuthResourceVerificationMode,
+    };
+    use petrel_server::store::{OAuthServerStores, OAuthTokenStore as _};
+    use petrel_server::support::OAuthKeyedDigest;
+
+    struct RecordingObserver {
+        events: std::sync::Mutex<Vec<OAuthPermissionChangeEvent>>,
+    }
+    impl OAuthPermissionChangeObserver for RecordingObserver {
+        fn on_permission_change(&self, event: OAuthPermissionChangeEvent) {
+            self.events.lock().unwrap().push(event);
+        }
+    }
+
+    let make_doc = |cid: &str, actions: &[&str], include_like: bool| {
+        let mut perms = vec![serde_json::json!({
+            "type": "permission",
+            "resource": "repo",
+            "collection": ["app.example.post"],
+            "action": actions
+        })];
+        if include_like {
+            perms.push(serde_json::json!({
+                "type": "permission",
+                "resource": "repo",
+                "collection": ["app.example.like"],
+                "action": ["create"]
+            }));
+        }
+        OAuthLexiconDocument::from_json(
+            "app.example.perm",
+            Some(cid.to_owned()),
+            Some("did:plc:lexauthority1234567890".to_owned()),
+            serde_json::to_vec(&serde_json::json!({
+                "lexicon": 1,
+                "id": "app.example.perm",
+                "defs": {
+                    "main": {
+                        "type": "permission-set",
+                        "title": "Example Perm",
+                        "permissions": perms
+                    }
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap()
+    };
+
+    for policy in [
+        IncludeRefreshGrowthPolicy::Apply,
+        IncludeRefreshGrowthPolicy::RequireReconsent,
+        IncludeRefreshGrowthPolicy::Pinned,
+    ] {
+        let upstream = Arc::new(MutableUpstream::new(HashMap::from([(
+            "app.example.perm".into(),
+            OAuthLexiconResolution::Resolved(Box::new(make_doc(
+                "bafy-cid-v1",
+                &["create", "update"],
+                false,
+            ))),
+        )])));
+        let scope_resolver: Arc<dyn OAuthLexiconScopeResolution> =
+            Arc::new(PetrelOAuthScopeResolver::new(upstream.clone()));
+        let observer = Arc::new(RecordingObserver {
+            events: std::sync::Mutex::new(Vec::new()),
+        });
+
+        let clock = Arc::new(TestClock::new(1_700_000_000));
+        let random = Arc::new(common::TestRandom::new());
+        let store = Arc::new(InMemoryOAuthStore::new());
+        let clients = Arc::new(petrel_server::clients::StaticOAuthClientResolver::new());
+        let client_id = "https://sv07.example.com/client.json";
+        let redirect = "https://sv07.example.com/cb";
+        clients
+            .register(OAuthResolvedClientMetadata {
+                kind: OAuthClientKind::Discoverable,
+                metadata: OAuthClientMetadata {
+                    client_id: client_id.to_owned(),
+                    client_name: Some("SV07 App".to_owned()),
+                    client_uri: None,
+                    logo_uri: None,
+                    tos_uri: None,
+                    policy_uri: None,
+                    application_type: OAuthApplicationType::Web,
+                    grant_types: vec!["authorization_code".into(), "refresh_token".into()],
+                    response_types: vec!["code".into()],
+                    redirect_uris: vec![redirect.into()],
+                    scope: Some("atproto include:app.example.perm".into()),
+                    token_endpoint_auth_method: OAuthTokenEndpointAuthMethod::None,
+                    token_endpoint_auth_signing_alg: None,
+                    dpop_bound_access_tokens: true,
+                    jwks_uri: None,
+                    jwks: None,
+                },
+                key_set: None,
+            })
+            .await;
+
+        let mut cfg =
+            OAuthAuthorizationServerConfiguration::new(common::TEST_ISSUER, vec![9_u8; 32])
+                .unwrap();
+        cfg.access_token_format = OAuthAccessTokenFormat::Jwt;
+        cfg.include_refresh_growth_policy = policy;
+        let server = OAuthAuthorizationServer::with_dependencies(
+            cfg,
+            OAuthServerStores::from_unified(store.clone()),
+            Arc::new(common::TestAccounts::with_alice_and_bob()),
+            clients.clone(),
+            Some(scope_resolver),
+            Arc::new(DefaultOAuthHtmlRenderer),
+            clock.clone(),
+            random.clone(),
+        )
+        .unwrap()
+        .with_permission_change_observer(observer.clone());
+
+        let harness = TestServer {
+            issuer: common::TEST_ISSUER.to_owned(),
+            clock: clock.clone(),
+            random,
+            store: store.clone(),
+            clients,
+            lexicons: Arc::new(petrel_server::lexicon::StaticOAuthLexiconResolver::new()),
+            confidential_key: petrel_server::jose::OAuthSigningKey::generate(
+                petrel_server::jose::OAuthJwsAlgorithm::Es256,
+                Some("unused".into()),
+            )
+            .unwrap(),
+            server,
+        };
+
+        let mut client = TestClient::web(&harness);
+        client.client_id = client_id.to_owned();
+        client.redirect_uri = redirect.to_owned();
+        let tok1 = client
+            .sign_in(
+                common::ALICE_HANDLE,
+                "alice-password",
+                "atproto include:app.example.perm",
+            )
+            .await;
+
+        // Consent-time expanded_scope + permission_sets (with CID & source_did) are stored on OAuthSession.
+        let digest = OAuthKeyedDigest::new(vec![9_u8; 32]).unwrap();
+        let at1_digest = digest.digest_str(
+            &tok1.access_token,
+            petrel_server::support::DigestPurpose::AccessToken,
+        );
+        let sess1 = store
+            .lookup_by_access_token_digest(&at1_digest)
+            .await
+            .unwrap()
+            .expect("session stored");
+        assert!(sess1.expanded_scope.is_some());
+        assert_eq!(sess1.permission_sets.len(), 1);
+        assert_eq!(sess1.permission_sets[0].cid.as_deref(), Some("bafy-cid-v1"));
+        assert_eq!(
+            sess1.permission_sets[0].source_did.as_deref(),
+            Some("did:plc:lexauthority1234567890")
+        );
+
+        // 1. Resource verification NEVER calls upstream lexicon resolver (even when upstream fails!).
+        let calls_before_auth = upstream.calls.load(Ordering::SeqCst);
+        upstream.failing.store(true, Ordering::SeqCst);
+        let shared_verifier = harness
+            .server
+            .resource_verifier()
+            .with_require_dpop_nonce(false);
+        let stateless_verifier = OAuthResourceServerVerifier::new(
+            OAuthResourceVerificationMode::Stateless {
+                issuer: common::TEST_ISSUER.to_owned(),
+                expected_audience: common::TEST_ISSUER.to_owned(),
+                jwks: harness.server.jwks().unwrap(),
+            },
+            petrel_server::dpop::OAuthDpopNonceService::new([9_u8; 32], 180, 2).unwrap(),
+            digest.clone(),
+            store.clone(),
+            clock.clone(),
+        )
+        .with_require_dpop_nonce(false);
+
+        let rpc_url = "https://api.example.com/xrpc/app.example.post";
+        let ath1 = OAuthDpopProofValidator::access_token_hash(&tok1.access_token);
+        for (label, verifier, jti) in [
+            ("shared", &shared_verifier, "sv07-r1-s"),
+            ("stateless", &stateless_verifier, "sv07-r1-j"),
+        ] {
+            let p = make_dpop_proof(
+                &client.dpop_key,
+                "GET",
+                rpc_url,
+                None,
+                Some(&ath1),
+                clock.now_secs(),
+                jti,
+            );
+            let g = verifier
+                .authenticate(
+                    "GET",
+                    rpc_url,
+                    &OAuthHttpHeaders::new([
+                        (
+                            "Authorization",
+                            format!("DPoP {}", tok1.access_token).as_str(),
+                        ),
+                        ("DPoP", p.as_str()),
+                    ]),
+                )
+                .await
+                .unwrap_or_else(|e| panic!("{label} auth failed: {e}"));
+            assert!(g.require_repo("app.example.post", "create").is_ok());
+            assert!(g.require_repo("app.example.post", "update").is_ok());
+            assert!(g.require_repo("app.example.like", "create").is_err());
+        }
+        assert_eq!(
+            upstream.calls.load(Ordering::SeqCst),
+            calls_before_auth,
+            "resource verification must NEVER resolve include: live"
+        );
+
+        // 2. Refresh while upstream is failing -> 503 and refresh token is NOT consumed.
+        let fail_refresh = client
+            .send_post(
+                "/oauth/token",
+                &[
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", &tok1.refresh_token),
+                ],
+            )
+            .await;
+        assert_eq!(fail_refresh.status, 503);
+
+        // 3. Upstream lexicon simultaneously SHRINKS (drops `update` on post) and GROWS (adds `app.example.like:create`).
+        upstream.failing.store(false, Ordering::SeqCst);
+        upstream.docs.lock().await.insert(
+            "app.example.perm".into(),
+            OAuthLexiconResolution::Resolved(Box::new(make_doc("bafy-cid-v2", &["create"], true))),
+        );
+        clock.advance(10);
+        let ok_refresh = client
+            .send_post(
+                "/oauth/token",
+                &[
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", &tok1.refresh_token),
+                ],
+            )
+            .await;
+        assert_eq!(
+            ok_refresh.status,
+            200,
+            "refresh after upstream recovery failed ({policy:?}): {}",
+            ok_refresh.text()
+        );
+        let tok2: common::TokenResponse = serde_json::from_slice(&ok_refresh.body).unwrap();
+
+        let ath2 = OAuthDpopProofValidator::access_token_hash(&tok2.access_token);
+        for (label, verifier, jti) in [
+            ("shared", &shared_verifier, "sv07-r2-s"),
+            ("stateless", &stateless_verifier, "sv07-r2-j"),
+        ] {
+            let p = make_dpop_proof(
+                &client.dpop_key,
+                "GET",
+                rpc_url,
+                None,
+                Some(&ath2),
+                clock.now_secs(),
+                jti,
+            );
+            let g2 = verifier
+                .authenticate(
+                    "GET",
+                    rpc_url,
+                    &OAuthHttpHeaders::new([
+                        (
+                            "Authorization",
+                            format!("DPoP {}", tok2.access_token).as_str(),
+                        ),
+                        ("DPoP", p.as_str()),
+                    ]),
+                )
+                .await
+                .unwrap_or_else(|e| panic!("{label} post-refresh auth failed: {e}"));
+            // Existing `post:create` retained; removed `post:update` shrunk IMMEDIATELY for ALL policies!
+            assert!(g2.require_repo("app.example.post", "create").is_ok());
+            assert!(
+                g2.require_repo("app.example.post", "update").is_err(),
+                "{policy:?}/{label}: shrink must apply immediately"
+            );
+            // Growth `like:create` depends on IncludeRefreshGrowthPolicy:
+            match policy {
+                IncludeRefreshGrowthPolicy::Apply => {
+                    assert!(
+                        g2.require_repo("app.example.like", "create").is_ok(),
+                        "Apply must grant newly added scope immediately"
+                    );
+                }
+                IncludeRefreshGrowthPolicy::RequireReconsent
+                | IncludeRefreshGrowthPolicy::Pinned => {
+                    assert!(
+                        g2.require_repo("app.example.like", "create").is_err(),
+                        "{policy:?} must NOT auto-grant newly added scope"
+                    );
+                }
+            }
+        }
+
+        // Verify persisted session audit fields & observer event
+        let at2_digest = digest.digest_str(
+            &tok2.access_token,
+            petrel_server::support::DigestPurpose::AccessToken,
+        );
+        let sess2 = store
+            .lookup_by_access_token_digest(&at2_digest)
+            .await
+            .unwrap()
+            .expect("refreshed session");
+        assert!(sess2.permissions_updated_at_secs.is_some());
+        match policy {
+            IncludeRefreshGrowthPolicy::Apply => {
+                assert!(sess2.pending_scope_upgrade.is_none());
+                assert_eq!(sess2.permission_sets[0].cid.as_deref(), Some("bafy-cid-v2"));
+            }
+            IncludeRefreshGrowthPolicy::RequireReconsent => {
+                let pending = sess2
+                    .pending_scope_upgrade
+                    .as_ref()
+                    .expect("RequireReconsent must record pending_scope_upgrade");
+                assert!(
+                    pending
+                        .added_scopes
+                        .iter()
+                        .any(|s| s.contains("app.example.like")),
+                    "pending added_scopes: {:?}",
+                    pending.added_scopes
+                );
+                assert_eq!(
+                    pending.candidate_permission_sets[0].cid.as_deref(),
+                    Some("bafy-cid-v2")
+                );
+            }
+            IncludeRefreshGrowthPolicy::Pinned => {
+                assert!(sess2.pending_scope_upgrade.is_none());
+            }
+        }
+        let events = observer.events.lock().unwrap();
+        assert_eq!(events.len(), 1, "observer must fire on permission change");
+        assert_eq!(events[0].policy, policy);
+        assert_ne!(events[0].removed_scopes.len(), 0);
+        match policy {
+            IncludeRefreshGrowthPolicy::Apply => {
+                assert_ne!(events[0].applied_added_scopes.len(), 0);
+                assert_eq!(events[0].pending_added_scopes.len(), 0);
+            }
+            IncludeRefreshGrowthPolicy::RequireReconsent | IncludeRefreshGrowthPolicy::Pinned => {
+                assert_eq!(events[0].applied_added_scopes.len(), 0);
+                assert_ne!(events[0].pending_added_scopes.len(), 0);
+            }
+        }
+    }
+
+    // 4. Fail-closed: an OAuthSession with `include:` and `expanded_scope: None` MUST be rejected
+    // by OAuthResourceServerVerifier with 401 invalid_token.
+    let harness = TestServer::new(OAuthAccessTokenFormat::Opaque).await;
+    let dpop_key = petrel_server::jose::OAuthSigningKey::generate(
+        petrel_server::jose::OAuthJwsAlgorithm::Es256,
+        None,
+    )
+    .unwrap();
+    let jkt = dpop_key.thumbprint().unwrap();
+    let raw_token = "unexpanded-include-opaque-token";
+    let digest = OAuthKeyedDigest::new(vec![7_u8; 32]).unwrap();
+    let session = petrel_server::store::OAuthSession {
+        session_id: "sess-unexpanded".into(),
+        client_id: common::WEB_CLIENT_ID.into(),
+        binding: petrel_server::store::OAuthGrantBinding::Subject {
+            did: common::ALICE_DID.into(),
+        },
+        scope: "atproto include:app.example.perm".into(),
+        expanded_scope: None,
+        permission_sets: Vec::new(),
+        pending_scope_upgrade: None,
+        permissions_updated_at_secs: None,
+        dpop_jkt: Some(jkt),
+        access_token_digest: digest.digest_str(
+            raw_token,
+            petrel_server::support::DigestPurpose::AccessToken,
+        ),
+        access_token_expires_at_secs: harness.clock.now_secs() + 300,
+        refresh_token_digest: None,
+        previous_refresh_token_digest: None,
+        refresh_token_generation: 1,
+        created_at_secs: harness.clock.now_secs(),
+        expires_at_secs: harness.clock.now_secs() + 3600,
+        hard_expires_at_secs: None,
+        revoked_at_secs: None,
+    };
+    harness.store.store_session(session).await.unwrap();
+    let verifier = harness
+        .server
+        .resource_verifier()
+        .with_require_dpop_nonce(false);
+    let url = "https://api.example.com/xrpc/app.example.post";
+    let ath = OAuthDpopProofValidator::access_token_hash(raw_token);
+    let proof = make_dpop_proof(
+        &dpop_key,
+        "GET",
+        url,
+        None,
+        Some(&ath),
+        harness.clock.now_secs(),
+        "sv07-unexp-1",
+    );
+    let err = verifier
+        .authenticate(
+            "GET",
+            url,
+            &OAuthHttpHeaders::new([
+                ("Authorization", format!("DPoP {raw_token}").as_str()),
+                ("DPoP", proof.as_str()),
+            ]),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(err.status, 401);
+    assert_eq!(err.error, "invalid_token");
+
+    let _ = OAuthAuthorizationPageRequest {
+        flow_id: String::new(),
+        csrf_token: String::new(),
+        action_url: String::new(),
+        client: harness
+            .clients
+            .resolve(common::WEB_CLIENT_ID)
+            .await
+            .unwrap(),
+        redirect_uri: common::WEB_REDIRECT.to_owned(),
+        requested_scope: "atproto".to_owned(),
+        scope_descriptions: Vec::new(),
+        permission_sets: Vec::new(),
+        login_hint: None,
+        error_message: None,
+    };
+}

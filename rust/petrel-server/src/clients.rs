@@ -300,21 +300,15 @@ fn is_private_or_local_hostname(host: &str) -> bool {
         return true;
     }
     let lower = host.to_ascii_lowercase();
-    if is_localhost_hostname(&lower)
+    let tld = lower.rsplit('.').next().unwrap_or("");
+    is_localhost_hostname(&lower)
         || !lower.contains('.')
         || lower.split('.').any(str::is_empty)
-        || lower.ends_with(".local")
-        || lower.ends_with(".internal")
         || lower.ends_with(".home.arpa")
-        || lower.ends_with(".localdomain")
-        || lower.ends_with(".corp")
-        || lower.ends_with(".home")
-        || lower.ends_with(".lan")
-        || lower.ends_with(".intranet")
-    {
-        return true;
-    }
-    false
+        || matches!(
+            tld,
+            "local" | "internal" | "localdomain" | "corp" | "home" | "lan" | "intranet"
+        )
 }
 
 /// Validates a discoverable AT Protocol OAuth `client_id` URL per the OAuth profile / TS reference.
@@ -534,10 +528,7 @@ fn validate_redirect_for_application_type(
                     "native custom-scheme redirect_uri must match reversed client_id host".into(),
                 ));
             }
-            let after_scheme = raw_uri
-                .split_once(':')
-                .map(|(_, rest)| rest)
-                .unwrap_or("");
+            let after_scheme = raw_uri.split_once(':').map_or("", |(_, rest)| rest);
             if redirect.host_str().is_some()
                 || redirect.port().is_some()
                 || !redirect.username().is_empty()
@@ -1134,6 +1125,7 @@ impl OAuthClientMetadataLoader {
         self
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn resolve_remote(
         &self,
         client_id: &str,
@@ -1264,6 +1256,7 @@ impl OAuthClientMetadataLoader {
         })
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn load_key_set(
         &self,
         metadata: &OAuthClientMetadata,

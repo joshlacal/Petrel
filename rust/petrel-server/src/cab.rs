@@ -1,13 +1,17 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_lock::Mutex;
 use petrel::rt::{BoxFuture, MaybeSend, MaybeSync};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use url::Url;
+use web_time::Instant;
+use zeroize::Zeroize as _;
 
+use crate::clients::validate_discoverable_client_id;
 use crate::dpop::{
     DpopValidationContext, OAuthDpopError, OAuthDpopNonceService, OAuthDpopProofValidator,
     OAuthDpopReplayChecker,
@@ -16,9 +20,12 @@ use crate::error::OAuthServerError;
 use crate::http::{OAuthHttpHeaders, OAuthHttpRequest, OAuthHttpResponse};
 use crate::jose::{OAuthCompactJwt, OAuthJsonWebKey, OAuthJsonWebKeySet, OAuthSigningKey};
 use crate::support::{
-    ConstantTime, DigestPurpose, OAuthClock, OAuthKeyedDigest, OAuthRandomSource, SystemOAuthClock,
-    SystemOAuthRandomSource,
+    ConstantTime, DigestPurpose, OAuthClock, OAuthKeyedDigest, OAuthRandomSource, StrictJson,
+    SystemOAuthClock, SystemOAuthRandomSource,
 };
+
+/// Maximum JSON or form request body size accepted by CAB enrollment and assertion endpoints (16 KiB).
+pub const MAX_CAB_BODY_BYTES: usize = 16 * 1024;
 
 /// OAuth-style error returned by the Client Assertion Backend (CAB).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -100,7 +107,7 @@ pub struct CabServerConfig {
     pub allowed_origins: Vec<String>,
     /// DPoP JWK thumbprints (`jkt`) explicitly denied from requesting assertions.
     pub denied_jkts: Vec<String>,
-    /// Require a valid `DPoP-Nonce` on `/oauth/client-assertion` and `/v1/assertions` (default `false` matching Swift `PetrelCABServerCore`).
+    /// Require a valid `DPoP-Nonce` on `/v1/devices/register`, `/oauth/client-assertion`, and `/v1/assertions` (default `true`).
     pub require_dpop_nonce: bool,
     /// Require prior `/v1/devices/register` enrollment before minting assertions (default `false`; open enrollment by DPoP key unless set).
     pub require_registered_device: bool,
@@ -116,6 +123,10 @@ pub struct CabServerConfig {
     /// limiter's map is full of live buckets, already-tracked keys stay enforced and new keys are
     /// admitted without a bucket (fail open), so key spraying cannot lock out new clients.
     pub rate_limit_max_keys: usize,
+    /// Test-only escape hatch permitting exact loopback `http://127.0.0.1`/`http://localhost`/`http://[::1]`
+    /// URLs in `public_base_url`, `client_id`, and `allowed_audiences`.
+    #[cfg(any(test, feature = "test-support"))]
+    pub allow_loopback_http_for_testing: bool,
 }
 
 impl CabServerConfig {
@@ -128,31 +139,53 @@ impl CabServerConfig {
             allowed_audiences: Vec::new(),
             allowed_origins: Vec::new(),
             denied_jkts: Vec::new(),
-            require_dpop_nonce: false,
+            require_dpop_nonce: true,
             require_registered_device: false,
             assertion_lifetime_secs: 60,
             nonce_rotation_interval_secs: 180,
             rate_limit_max_requests: 60,
             rate_limit_window_secs: 60,
             rate_limit_max_keys: 10_000,
+            #[cfg(any(test, feature = "test-support"))]
+            allow_loopback_http_for_testing: true,
+        }
+    }
+
+    #[inline]
+    const fn allows_loopback_http(&self) -> bool {
+        #[cfg(any(test, feature = "test-support"))]
+        {
+            self.allow_loopback_http_for_testing
+        }
+        #[cfg(not(any(test, feature = "test-support")))]
+        {
+            false
         }
     }
 }
 
 /// Collection of active + retiring EC signing keys used by [`CabAssertionMinter`].
+///
+/// Fields are private and mutated exclusively through validated methods so `active_kid` always
+/// references a key present in the store.
 #[derive(Debug, Clone)]
 pub struct CabKeyStore {
-    pub keys: Vec<OAuthSigningKey>,
-    pub active_kid: String,
+    keys: Vec<OAuthSigningKey>,
+    active_kid: String,
 }
 
 impl CabKeyStore {
-    /// Creates a keystore ensuring `active_kid` exists among `keys`.
+    /// Creates a keystore ensuring `active_kid` is non-empty and exists among `keys`.
     pub fn new(
         keys: Vec<OAuthSigningKey>,
         active_kid: impl Into<String>,
     ) -> Result<Self, OAuthServerError> {
         let active_kid = active_kid.into();
+        if active_kid.is_empty() {
+            return Err(OAuthServerError::Malformed(
+                "CAB active_kid must not be empty".into(),
+            ));
+        }
         if !keys
             .iter()
             .any(|k| k.key_id.as_deref() == Some(active_kid.as_str()))
@@ -164,16 +197,88 @@ impl CabKeyStore {
         Ok(Self { keys, active_kid })
     }
 
-    /// Returns the active signing key.
-    ///
-    /// # Panics
-    ///
-    /// Panics only if internal [`CabKeyStore`] invariants are violated externally.
-    pub fn active_key(&self) -> &OAuthSigningKey {
+    /// Returns all active and retiring signing keys in this store.
+    pub fn keys(&self) -> &[OAuthSigningKey] {
+        &self.keys
+    }
+
+    /// Returns the currently active key identifier.
+    pub fn active_kid(&self) -> &str {
+        &self.active_kid
+    }
+
+    /// Returns the active signing key without panicking.
+    pub fn active_key(&self) -> Result<&OAuthSigningKey, OAuthServerError> {
         self.keys
             .iter()
             .find(|k| k.key_id.as_deref() == Some(self.active_kid.as_str()))
-            .expect("CabKeyStore invariant guarantees active_kid presence")
+            .ok_or_else(|| {
+                OAuthServerError::Malformed("CAB active_kid is missing from CabKeyStore".into())
+            })
+    }
+
+    /// Switches `active_kid` to another key already present in this store.
+    pub fn set_active_kid(&mut self, kid: impl Into<String>) -> Result<(), OAuthServerError> {
+        let kid = kid.into();
+        if kid.is_empty()
+            || !self
+                .keys
+                .iter()
+                .any(|k| k.key_id.as_deref() == Some(kid.as_str()))
+        {
+            return Err(OAuthServerError::Malformed(
+                "CAB active_kid is missing from CabKeyStore".into(),
+            ));
+        }
+        self.active_kid = kid;
+        Ok(())
+    }
+
+    /// Adds a signing key with a unique non-empty `key_id` to this store.
+    pub fn add_key(&mut self, key: OAuthSigningKey) -> Result<(), OAuthServerError> {
+        let Some(ref kid) = key.key_id else {
+            return Err(OAuthServerError::Malformed(
+                "CAB signing key must carry a key_id".into(),
+            ));
+        };
+        if kid.is_empty() {
+            return Err(OAuthServerError::Malformed(
+                "CAB signing key key_id must not be empty".into(),
+            ));
+        }
+        if self
+            .keys
+            .iter()
+            .any(|existing| existing.key_id.as_deref() == Some(kid.as_str()))
+        {
+            return Err(OAuthServerError::Malformed(
+                "CAB key_id already exists in CabKeyStore".into(),
+            ));
+        }
+        self.keys.push(key);
+        Ok(())
+    }
+
+    /// Adds `new_key` and promotes it to the active signing key atomically.
+    pub fn rotate_active_key(&mut self, new_key: OAuthSigningKey) -> Result<(), OAuthServerError> {
+        let kid = new_key.key_id.clone().ok_or_else(|| {
+            OAuthServerError::Malformed("CAB signing key must carry a key_id".into())
+        })?;
+        self.add_key(new_key)?;
+        self.active_kid = kid;
+        Ok(())
+    }
+
+    /// Removes a retiring key by `kid`, refusing to remove the currently active key.
+    pub fn remove_retiring_key(&mut self, kid: &str) -> Result<bool, OAuthServerError> {
+        if kid == self.active_kid {
+            return Err(OAuthServerError::Malformed(
+                "cannot remove the active signing key from CabKeyStore".into(),
+            ));
+        }
+        let before = self.keys.len();
+        self.keys.retain(|k| k.key_id.as_deref() != Some(kid));
+        Ok(self.keys.len() < before)
     }
 
     /// Public JWKS published at `/.well-known/jwks.json`.
@@ -184,6 +289,68 @@ impl CabKeyStore {
             .map(|k| k.public_jwk(true))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(OAuthJsonWebKeySet::new(keys))
+    }
+}
+
+/// Request context handed to [`CabEnrollmentAuthorizer`] on `POST /v1/devices/register`.
+#[derive(Clone)]
+pub struct CabEnrollmentRequest<'a> {
+    pub device_id: &'a str,
+    pub dpop_jkt: &'a str,
+    pub headers: &'a OAuthHttpHeaders,
+    pub remote_address: Option<&'a str>,
+}
+
+impl std::fmt::Debug for CabEnrollmentRequest<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CabEnrollmentRequest")
+            .field("device_id", &self.device_id)
+            .field("dpop_jkt", &self.dpop_jkt)
+            .field("headers", &self.headers)
+            .field("remote_address", &self.remote_address)
+            .finish()
+    }
+}
+
+/// Pluggable enrollment authorization hook invoked on `POST /v1/devices/register` after DPoP
+/// proof verification and `denied_jkts` enforcement.
+///
+/// [`CabServerCore`] defaults to [`DenyAllEnrollmentAuthorizer`] (fail-closed) unless configured
+/// explicitly via [`CabServerCore::with_enrollment_authorizer`].
+pub trait CabEnrollmentAuthorizer: MaybeSend + MaybeSync {
+    fn authorize_enrollment<'a>(
+        &'a self,
+        request: CabEnrollmentRequest<'a>,
+    ) -> BoxFuture<'a, Result<(), CabRequestError>>;
+}
+
+/// Default fail-closed enrollment authorizer rejecting all `/v1/devices/register` calls.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct DenyAllEnrollmentAuthorizer;
+
+impl CabEnrollmentAuthorizer for DenyAllEnrollmentAuthorizer {
+    fn authorize_enrollment<'a>(
+        &'a self,
+        _request: CabEnrollmentRequest<'a>,
+    ) -> BoxFuture<'a, Result<(), CabRequestError>> {
+        Box::pin(async {
+            Err(CabRequestError::access_denied(
+                "device enrollment requires a configured enrollment authorizer",
+            ))
+        })
+    }
+}
+
+/// Explicit opt-in enrollment authorizer allowing any DPoP-authenticated device to register.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct AllowAllEnrollmentAuthorizer;
+
+impl CabEnrollmentAuthorizer for AllowAllEnrollmentAuthorizer {
+    fn authorize_enrollment<'a>(
+        &'a self,
+        _request: CabEnrollmentRequest<'a>,
+    ) -> BoxFuture<'a, Result<(), CabRequestError>> {
+        Box::pin(async { Ok(()) })
     }
 }
 
@@ -209,16 +376,107 @@ pub trait CabDeviceStore: MaybeSend + MaybeSync {
     ) -> BoxFuture<'_, Result<Option<CabRegisteredDevice>, CabRequestError>>;
 }
 
-/// In-memory device store for CAB servers.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone)]
+enum DeviceExpiry {
+    Monotonic(Instant),
+    WallClockSecs(i64),
+}
+
+#[derive(Debug, Clone)]
+struct StoredDeviceEntry {
+    device: CabRegisteredDevice,
+    expires: DeviceExpiry,
+}
+
+/// Bounded, TTL-expiring in-memory device store for CAB servers.
+///
+/// Defaults to [`Self::DEFAULT_CAPACITY`] (100,000 devices) and [`Self::DEFAULT_TTL_SECS`]
+/// (90 days), using a monotonic clock (`web_time::Instant`) unless an explicit [`OAuthClock`] is
+/// configured via [`Self::with_clock`].
 pub struct InMemoryCabDeviceStore {
-    devices: Mutex<HashMap<String, CabRegisteredDevice>>,
+    capacity: usize,
+    ttl_secs: i64,
+    clock: Option<Arc<dyn OAuthClock>>,
+    devices: Mutex<HashMap<String, StoredDeviceEntry>>,
+}
+
+impl std::fmt::Debug for InMemoryCabDeviceStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InMemoryCabDeviceStore")
+            .field("capacity", &self.capacity)
+            .field("ttl_secs", &self.ttl_secs)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Default for InMemoryCabDeviceStore {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl InMemoryCabDeviceStore {
-    /// Creates an empty device store.
+    /// Default hard cap of live registered devices.
+    pub const DEFAULT_CAPACITY: usize = 100_000;
+    /// Default registration TTL (90 days).
+    pub const DEFAULT_TTL_SECS: i64 = 90 * 24 * 60 * 60;
+
+    /// Creates an empty device store with default capacity (100,000) and TTL (90 days).
     pub fn new() -> Self {
-        Self::default()
+        Self::with_capacity_and_ttl(Self::DEFAULT_CAPACITY, Self::DEFAULT_TTL_SECS)
+    }
+
+    /// Creates an empty device store bounded to `capacity` devices with the default 90-day TTL.
+    pub fn with_capacity(capacity: usize) -> Self {
+        Self::with_capacity_and_ttl(capacity, Self::DEFAULT_TTL_SECS)
+    }
+
+    /// Creates an empty device store bounded to `capacity` devices and `ttl_secs` TTL (min 1s).
+    pub fn with_capacity_and_ttl(capacity: usize, ttl_secs: i64) -> Self {
+        Self {
+            capacity: capacity.max(1),
+            ttl_secs: ttl_secs.max(1),
+            clock: None,
+            devices: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// Injects a deterministic [`OAuthClock`] for TTL enforcement (primarily for tests).
+    #[must_use]
+    pub fn with_clock(mut self, clock: Arc<dyn OAuthClock>) -> Self {
+        self.clock = Some(clock);
+        self
+    }
+
+    /// Returns the number of currently stored (possibly unexpired) device records.
+    pub async fn len(&self) -> usize {
+        self.devices.lock().await.len()
+    }
+
+    /// Returns `true` if no devices are currently stored.
+    pub async fn is_empty(&self) -> bool {
+        self.len().await == 0
+    }
+
+    fn is_expired(&self, entry: &StoredDeviceEntry) -> bool {
+        match (&self.clock, &entry.expires) {
+            (Some(clock), DeviceExpiry::WallClockSecs(exp)) => clock.now_secs() >= *exp,
+            (None, DeviceExpiry::Monotonic(exp)) => Instant::now() >= *exp,
+            (Some(clock), DeviceExpiry::Monotonic(exp)) => {
+                let _ = clock;
+                Instant::now() >= *exp
+            }
+            (None, DeviceExpiry::WallClockSecs(_)) => false,
+        }
+    }
+
+    fn next_expiry(&self) -> DeviceExpiry {
+        if let Some(clock) = &self.clock {
+            DeviceExpiry::WallClockSecs(clock.now_secs().saturating_add(self.ttl_secs))
+        } else {
+            let dur = Duration::from_secs(u64::try_from(self.ttl_secs).unwrap_or(1));
+            DeviceExpiry::Monotonic(Instant::now() + dur)
+        }
     }
 }
 
@@ -230,16 +488,31 @@ impl CabDeviceStore for InMemoryCabDeviceStore {
         Box::pin(async move {
             let mut devices = self.devices.lock().await;
             if let Some(existing) = devices.get(&device.device_id) {
-                if ConstantTime::equal(&existing.dpop_jkt, &device.dpop_jkt) {
-                    return Ok(());
+                if !self.is_expired(existing) {
+                    if ConstantTime::equal(&existing.device.dpop_jkt, &device.dpop_jkt) {
+                        return Ok(());
+                    }
+                    return Err(CabRequestError {
+                        status: 409,
+                        error: "device_already_registered".into(),
+                        description: "device_id is already registered to a different key".into(),
+                    });
                 }
-                return Err(CabRequestError {
-                    status: 409,
-                    error: "device_already_registered".into(),
-                    description: "device_id is already registered to a different key".into(),
-                });
+                devices.remove(&device.device_id);
             }
-            devices.insert(device.device_id.clone(), device);
+            if devices.len() >= self.capacity {
+                devices.retain(|_, entry| !self.is_expired(entry));
+                if devices.len() >= self.capacity {
+                    return Err(CabRequestError::temporarily_unavailable(
+                        "CAB device store capacity exceeded",
+                    ));
+                }
+            }
+            let expires = self.next_expiry();
+            devices.insert(
+                device.device_id.clone(),
+                StoredDeviceEntry { device, expires },
+            );
             Ok(())
         })
     }
@@ -249,7 +522,17 @@ impl CabDeviceStore for InMemoryCabDeviceStore {
         device_id: &str,
     ) -> BoxFuture<'_, Result<Option<CabRegisteredDevice>, CabRequestError>> {
         let id = device_id.to_owned();
-        Box::pin(async move { Ok(self.devices.lock().await.get(&id).cloned()) })
+        Box::pin(async move {
+            let mut devices = self.devices.lock().await;
+            let Some(entry) = devices.get(&id) else {
+                return Ok(None);
+            };
+            if self.is_expired(entry) {
+                devices.remove(&id);
+                return Ok(None);
+            }
+            Ok(Some(entry.device.clone()))
+        })
     }
 }
 
@@ -622,7 +905,11 @@ impl CabAssertionMinter {
             jti,
             cnf: device_jkt.map(|jkt| MintedAssertionCnf { jkt }),
         };
-        OAuthCompactJwt::sign(&claims, self.key_store.active_key(), Some("JWT"), false)
+        let active_key = self
+            .key_store
+            .active_key()
+            .map_err(|err| CabRequestError::temporarily_unavailable(err.to_string()))?;
+        OAuthCompactJwt::sign(&claims, active_key, Some("JWT"), false)
             .map_err(|err| CabRequestError::temporarily_unavailable(err.to_string()))
     }
 }
@@ -651,6 +938,12 @@ struct MintAssertionResponse {
     expires_in: i64,
 }
 
+impl Drop for MintAssertionResponse {
+    fn drop(&mut self) {
+        self.client_assertion.zeroize();
+    }
+}
+
 /// Core protocol handler for Petrel Confidential Client Assertion Backend (CAB).
 pub struct CabServerCore {
     config: CabServerConfig,
@@ -660,6 +953,7 @@ pub struct CabServerCore {
     dpop_validator: OAuthDpopProofValidator,
     replay_checker: Arc<dyn OAuthDpopReplayChecker>,
     device_store: Arc<dyn CabDeviceStore>,
+    enrollment_authorizer: Arc<dyn CabEnrollmentAuthorizer>,
     ip_rate_limiter: CabRateLimiter,
     public_unauth_rate_limiter: CabRateLimiter,
     unauth_dpop_rate_limiter: CabRateLimiter,
@@ -711,7 +1005,7 @@ impl CabServerCore {
 
     /// Creates a CAB server core with injectable clock and CSPRNG (for tests).
     pub fn with_clock_and_random(
-        config: CabServerConfig,
+        mut config: CabServerConfig,
         key_store: CabKeyStore,
         secret: &[u8],
         device_store: Arc<dyn CabDeviceStore>,
@@ -719,6 +1013,10 @@ impl CabServerCore {
         clock: Arc<dyn OAuthClock>,
         random: Arc<dyn OAuthRandomSource>,
     ) -> Result<Self, OAuthServerError> {
+        let allow_loopback_http = config.allows_loopback_http();
+        config.public_base_url =
+            validate_cab_base_url(&config.public_base_url, allow_loopback_http)?;
+        validate_cab_client_id(&config.client_id, allow_loopback_http)?;
         if !(1..=60).contains(&config.assertion_lifetime_secs) {
             return Err(OAuthServerError::Malformed(
                 "CAB assertion_lifetime_secs must be between 1 and 60 seconds".into(),
@@ -769,6 +1067,9 @@ impl CabServerCore {
             config.rate_limit_max_keys,
         );
         let _ = DigestPurpose::ClientAssertion;
+        #[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
+        let enrollment_authorizer: Arc<dyn CabEnrollmentAuthorizer> =
+            Arc::new(DenyAllEnrollmentAuthorizer);
         Ok(Self {
             config,
             key_store,
@@ -777,6 +1078,7 @@ impl CabServerCore {
             dpop_validator,
             replay_checker,
             device_store,
+            enrollment_authorizer,
             ip_rate_limiter,
             public_unauth_rate_limiter,
             unauth_dpop_rate_limiter,
@@ -786,6 +1088,16 @@ impl CabServerCore {
         })
     }
 
+    /// Configures the enrollment authorizer invoked on `POST /v1/devices/register`.
+    #[must_use]
+    pub fn with_enrollment_authorizer(
+        mut self,
+        authorizer: Arc<dyn CabEnrollmentAuthorizer>,
+    ) -> Self {
+        self.enrollment_authorizer = authorizer;
+        self
+    }
+
     /// Returns the active public JWKS.
     pub fn public_jwks(&self) -> Result<OAuthJsonWebKeySet, OAuthServerError> {
         self.key_store.public_jwks()
@@ -793,10 +1105,13 @@ impl CabServerCore {
 
     /// Dispatches a framework-agnostic HTTP request to CAB endpoints.
     pub async fn handle(&self, req: OAuthHttpRequest) -> OAuthHttpResponse {
-        let origin_header = req.headers.get("Origin").map(str::to_owned);
-        if let Err(err) = self.check_origin(&req.headers) {
-            return self.error_response(&err, None);
+        if let Err(err) = req.headers.validate() {
+            return self.error_response(&CabRequestError::invalid_request(err.to_string()), None);
         }
+        let origin_match = match self.check_origin(&req.headers) {
+            Ok(matched) => matched,
+            Err(err) => return self.error_response(&err, None),
+        };
         let now = self.clock.now_secs();
         let is_dpop_route = matches!(
             (req.method.as_str(), req.path.as_str()),
@@ -861,13 +1176,20 @@ impl CabServerCore {
             ),
             _ => self.error_response(&CabRequestError::invalid_request("unknown CAB route"), None),
         };
-        if let Some(origin) = origin_header
-            && self.origin_is_allowed(&origin)
-        {
-            resp.headers.set("Access-Control-Allow-Origin", origin);
-            resp.headers.set("Vary", "Origin");
-            resp.headers
-                .set("Access-Control-Expose-Headers", "DPoP-Nonce");
+        match origin_match {
+            OriginCorsMatch::None => {}
+            OriginCorsMatch::Exact(origin) => {
+                resp.headers.set("Access-Control-Allow-Origin", origin);
+                resp.headers.set("Vary", "Origin");
+                resp.headers
+                    .set("Access-Control-Expose-Headers", "DPoP-Nonce");
+            }
+            OriginCorsMatch::Wildcard => {
+                // Never reflect an arbitrary Origin when configured with wildcard `"*"`.
+                resp.headers.set("Access-Control-Allow-Origin", "*");
+                resp.headers
+                    .set("Access-Control-Expose-Headers", "DPoP-Nonce");
+            }
         }
         resp
     }
@@ -1058,9 +1380,45 @@ impl CabServerCore {
         Ok(validated)
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn handle_register_device(&self, req: &OAuthHttpRequest, now: i64) -> OAuthHttpResponse {
         if let Err(err) = self.check_existing_ip_limit(req, now).await {
             return self.error_response(&err, None);
+        }
+        if req.body.len() > MAX_CAB_BODY_BYTES {
+            return self
+                .unauth_dpop_error_response(
+                    req,
+                    now,
+                    &CabRequestError {
+                        status: 413,
+                        error: "invalid_request".into(),
+                        description: format!("request body exceeds {MAX_CAB_BODY_BYTES} bytes"),
+                    },
+                )
+                .await;
+        }
+        if !is_cab_json_content_type(&req.headers) {
+            return self
+                .unauth_dpop_error_response(
+                    req,
+                    now,
+                    &CabRequestError {
+                        status: 415,
+                        error: "invalid_request".into(),
+                        description: "Content-Type must be application/json".into(),
+                    },
+                )
+                .await;
+        }
+        if StrictJson::validate(&req.body).is_err() {
+            return self
+                .unauth_dpop_error_response(
+                    req,
+                    now,
+                    &CabRequestError::invalid_request("invalid JSON body"),
+                )
+                .await;
         }
         let body: RegisterDeviceRequest = match serde_json::from_slice(&req.body) {
             Ok(b) => b,
@@ -1106,6 +1464,27 @@ impl CabServerCore {
             );
         }
 
+        if self.is_jkt_denied(&validated.jkt) {
+            return self.error_response(
+                &CabRequestError::access_denied("device key is denied"),
+                None,
+            );
+        }
+
+        let enrollment_req = CabEnrollmentRequest {
+            device_id: &body.device_id,
+            dpop_jkt: &validated.jkt,
+            headers: &req.headers,
+            remote_address: req.remote_address.as_deref(),
+        };
+        if let Err(err) = self
+            .enrollment_authorizer
+            .authorize_enrollment(enrollment_req)
+            .await
+        {
+            return self.error_response(&err, None);
+        }
+
         let rec = CabRegisteredDevice {
             device_id: body.device_id,
             dpop_jkt: validated.jkt,
@@ -1131,51 +1510,39 @@ impl CabServerCore {
             return self.unauth_dpop_error_response(req, now, &err).await;
         }
 
-        let expected_jkt = if self.config.require_registered_device || device_id.is_some() {
-            let Some(ref id) = device_id else {
-                return self
-                    .unauth_dpop_error_response(
-                        req,
-                        now,
-                        &CabRequestError::access_denied("device_id is required"),
-                    )
-                    .await;
-            };
-            match self.device_store.lookup_device(id).await {
-                Ok(Some(d)) => Some(d.dpop_jkt),
-                Ok(None) => {
-                    return self
-                        .unauth_dpop_error_response(
-                            req,
-                            now,
-                            &CabRequestError::access_denied("device is not registered"),
-                        )
-                        .await;
-                }
-                Err(err) => return self.error_response(&err, None),
-            }
-        } else {
-            None
-        };
-
-        let validated = match self
-            .validate_and_rate_limit_dpop(req, expected_jkt.as_deref(), now)
-            .await
-        {
+        // Verify the DPoP proof BEFORE touching `device_store` so unauthenticated callers cannot
+        // enumerate registered device_ids or force store lookups without proof of possession.
+        let validated = match self.validate_and_rate_limit_dpop(req, None, now).await {
             Ok(v) => v,
             Err(resp) => return resp,
         };
 
-        if self
-            .config
-            .denied_jkts
-            .iter()
-            .any(|denied| ConstantTime::equal(denied, &validated.jkt))
-        {
+        if self.is_jkt_denied(&validated.jkt) {
             return self.error_response(
-                &CabRequestError::access_denied("device key is denied"),
+                &CabRequestError::access_denied("device is not authorized"),
                 None,
             );
+        }
+
+        if self.config.require_registered_device || device_id.is_some() {
+            let Some(ref id) = device_id else {
+                return self.error_response(
+                    &CabRequestError::access_denied("device is not authorized"),
+                    None,
+                );
+            };
+            match self.device_store.lookup_device(id).await {
+                Ok(Some(d)) if ConstantTime::equal(&d.dpop_jkt, &validated.jkt) => {}
+                Ok(Some(_) | None) => {
+                    // Uniform `403 access_denied` regardless of whether `device_id` is unknown
+                    // or bound to a different key (prevents device-ID enumeration).
+                    return self.error_response(
+                        &CabRequestError::access_denied("device is not authorized"),
+                        None,
+                    );
+                }
+                Err(err) => return self.error_response(&err, None),
+            }
         }
 
         match self
@@ -1199,8 +1566,15 @@ impl CabServerCore {
         headers: &OAuthHttpHeaders,
         body: &[u8],
     ) -> Result<(String, Option<String>), CabRequestError> {
+        if body.len() > MAX_CAB_BODY_BYTES {
+            return Err(CabRequestError {
+                status: 413,
+                error: "invalid_request".into(),
+                description: format!("request body exceeds {MAX_CAB_BODY_BYTES} bytes"),
+            });
+        }
         if crate::http::OAuthForm::is_form_content_type(headers) {
-            let form = crate::http::OAuthForm::parse(body, 16 * 1024)
+            let form = crate::http::OAuthForm::parse(body, MAX_CAB_BODY_BYTES)
                 .map_err(|_| CabRequestError::invalid_request("malformed form body"))?;
             let Some(aud) = form.get("aud").filter(|s| !s.is_empty()).cloned() else {
                 return Err(CabRequestError::invalid_request("aud is required"));
@@ -1210,13 +1584,30 @@ impl CabServerCore {
                 form.get("device_id").filter(|s| !s.is_empty()).cloned(),
             ));
         }
-        let parsed: MintAssertionJsonRequest = serde_json::from_slice(body).map_err(|err| {
-            CabRequestError::invalid_request(format!("invalid request body: {err}"))
-        })?;
+        if !is_cab_json_content_type(headers) {
+            return Err(CabRequestError {
+                status: 415,
+                error: "invalid_request".into(),
+                description:
+                    "Content-Type must be application/json or application/x-www-form-urlencoded"
+                        .into(),
+            });
+        }
+        StrictJson::validate(body)
+            .map_err(|_| CabRequestError::invalid_request("invalid JSON body"))?;
+        let parsed: MintAssertionJsonRequest = serde_json::from_slice(body)
+            .map_err(|_| CabRequestError::invalid_request("invalid request body"))?;
         if parsed.aud.is_empty() {
             return Err(CabRequestError::invalid_request("aud is required"));
         }
         Ok((parsed.aud, parsed.device_id))
+    }
+
+    fn is_jkt_denied(&self, jkt: &str) -> bool {
+        self.config
+            .denied_jkts
+            .iter()
+            .any(|denied| ConstantTime::equal(denied, jkt))
     }
 
     fn check_audience(&self, aud: &str) -> Result<(), CabRequestError> {
@@ -1227,7 +1618,9 @@ impl CabServerCore {
             return Err(CabRequestError::invalid_request("aud missing host"));
         };
         let is_loopback = matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1");
-        if !(url.scheme() == "https" || (url.scheme() == "http" && is_loopback)) {
+        let scheme_ok = url.scheme() == "https"
+            || (self.config.allows_loopback_http() && url.scheme() == "http" && is_loopback);
+        if !scheme_ok {
             return Err(CabRequestError::invalid_request("aud must be an https URL"));
         }
         if !self
@@ -1243,22 +1636,37 @@ impl CabServerCore {
         Ok(())
     }
 
-    fn origin_is_allowed(&self, origin: &str) -> bool {
-        self.config
+    fn check_origin(&self, headers: &OAuthHttpHeaders) -> Result<OriginCorsMatch, CabRequestError> {
+        let origins = headers.values("Origin");
+        if origins.is_empty() {
+            return Ok(OriginCorsMatch::None);
+        }
+        if origins.len() > 1 {
+            return Err(CabRequestError::invalid_request(
+                "multiple Origin headers are not allowed",
+            ));
+        }
+        let origin = origins[0];
+        if origin.is_empty() || origin.bytes().any(|b| b <= 0x20 || b >= 0x7F) {
+            return Err(CabRequestError::invalid_request("Origin header is invalid"));
+        }
+        if self
+            .config
             .allowed_origins
             .iter()
-            .any(|allowed| allowed == "*" || ConstantTime::equal(allowed, origin))
-    }
-
-    fn check_origin(&self, headers: &OAuthHttpHeaders) -> Result<(), CabRequestError> {
-        let Some(origin) = headers.get("Origin") else {
-            return Ok(());
-        };
-        if self.origin_is_allowed(origin) {
-            Ok(())
-        } else {
-            Err(CabRequestError::access_denied("origin is not allowed"))
+            .any(|allowed| allowed != "*" && ConstantTime::equal(allowed, origin))
+        {
+            return Ok(OriginCorsMatch::Exact(origin.to_owned()));
         }
+        if self
+            .config
+            .allowed_origins
+            .iter()
+            .any(|allowed| allowed == "*")
+        {
+            return Ok(OriginCorsMatch::Wildcard);
+        }
+        Err(CabRequestError::access_denied("origin is not allowed"))
     }
 
     fn json_response<T: Serialize>(
@@ -1295,4 +1703,82 @@ impl CabServerCore {
         .unwrap_or_else(|_| b"{}".to_vec());
         OAuthHttpResponse::new(err.status, headers, bytes)
     }
+}
+
+enum OriginCorsMatch {
+    None,
+    Exact(String),
+    Wildcard,
+}
+
+fn is_cab_json_content_type(headers: &OAuthHttpHeaders) -> bool {
+    let Some(value) = headers.single("Content-Type") else {
+        return false;
+    };
+    let media_type = value
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    media_type == "application/json"
+}
+
+fn validate_cab_base_url(raw: &str, allow_loopback_http: bool) -> Result<String, OAuthServerError> {
+    let url = Url::parse(raw).map_err(|_| {
+        OAuthServerError::InvalidIdentifier("CAB public_base_url must be a valid URL".into())
+    })?;
+    let host = url.host_str().ok_or_else(|| {
+        OAuthServerError::InvalidIdentifier("CAB public_base_url missing host".into())
+    })?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(OAuthServerError::InvalidIdentifier(
+            "CAB public_base_url must not contain userinfo".into(),
+        ));
+    }
+    if url.query().is_some() || url.fragment().is_some() || raw.contains('?') || raw.contains('#') {
+        return Err(OAuthServerError::InvalidIdentifier(
+            "CAB public_base_url must not contain query or fragment".into(),
+        ));
+    }
+    let is_loopback = matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1");
+    let scheme_ok =
+        url.scheme() == "https" || (allow_loopback_http && url.scheme() == "http" && is_loopback);
+    if !scheme_ok {
+        return Err(OAuthServerError::InvalidIdentifier(
+            "CAB public_base_url must use https".into(),
+        ));
+    }
+    Ok(url.as_str().trim_end_matches('/').to_owned())
+}
+
+fn validate_cab_client_id(raw: &str, allow_loopback_http: bool) -> Result<(), OAuthServerError> {
+    if !allow_loopback_http {
+        let _ = validate_discoverable_client_id(raw)?;
+        return Ok(());
+    }
+    let url = Url::parse(raw).map_err(|_| {
+        OAuthServerError::InvalidIdentifier("CAB client_id must be a valid URL".into())
+    })?;
+    let host = url
+        .host_str()
+        .ok_or_else(|| OAuthServerError::InvalidIdentifier("CAB client_id missing host".into()))?;
+    let is_loopback = matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1");
+    if url.scheme() == "http" && is_loopback {
+        if !url.username().is_empty()
+            || url.password().is_some()
+            || url.query().is_some()
+            || url.fragment().is_some()
+            || url.path().is_empty()
+            || url.path() == "/"
+        {
+            return Err(OAuthServerError::InvalidIdentifier(
+                "CAB client_id must have a non-root path without userinfo, query, or fragment"
+                    .into(),
+            ));
+        }
+        return Ok(());
+    }
+    let _ = validate_discoverable_client_id(raw)?;
+    Ok(())
 }

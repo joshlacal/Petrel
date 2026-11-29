@@ -5,9 +5,9 @@ use async_lock::Mutex;
 use petrel::rt::{BoxFuture, MaybeSend, MaybeSync};
 use petrel_oauth_scopes::{
     AccountPermission, AtProtoScope, BlobPermission, IncludeScope, LexiconPermissionSet,
-    OAuthScopeAdmissionError, OAuthScopeAdmissionPolicy, OAuthScopeBudget,
-    OAuthUnknownScopePolicy, RepoPermission, RpcPermission, ScopeSet, SpaceManageOp,
-    SpaceOperation, SpacePermission, SpaceTarget,
+    OAuthScopeAdmissionError, OAuthScopeAdmissionPolicy, OAuthScopeBudget, OAuthUnknownScopePolicy,
+    RepoPermission, RpcPermission, ScopeSet, SpaceManageOp, SpaceOperation, SpacePermission,
+    SpaceTarget,
 };
 use serde::{Deserialize, Serialize};
 
@@ -709,6 +709,7 @@ pub(crate) struct IncludeRefreshReconciliation {
     pub pending_upgrade: Option<OAuthPendingScopeUpgrade>,
 }
 
+#[allow(clippy::too_many_lines)]
 fn decompose_atomic_scopes(set: &ScopeSet) -> BTreeSet<String> {
     let mut atoms = BTreeSet::new();
     for scope in set.scopes() {

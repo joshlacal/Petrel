@@ -156,3 +156,27 @@ fn rejects_crit_b64_and_invalid_curve_points() {
             .is_err()
     );
 }
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn sv08_va04_unsupported_alg_error_is_static_and_from_raw_roundtrips() {
+    let injected = "HS256\", realm=\"evil\r\nX-Injected: 1";
+    let err = OAuthJwsAlgorithm::parse(injected).unwrap_err();
+    let msg = err.to_string();
+    assert!(
+        !msg.contains("HS256") && !msg.contains("evil") && !msg.contains('\r'),
+        "unsupported alg error must not echo untrusted alg: {msg}"
+    );
+
+    // VA-04: from_raw initializes Zeroizing in-place and matches generated key thumbprint.
+    for alg in [OAuthJwsAlgorithm::Es256, OAuthJwsAlgorithm::Es256k] {
+        let generated = OAuthSigningKey::generate(alg, Some("raw-1".into())).unwrap();
+        let raw = generated.raw_secret();
+        let rebuilt = OAuthSigningKey::from_raw(alg, Some("raw-1".into()), &raw[..]).unwrap();
+        assert_eq!(
+            rebuilt.thumbprint().unwrap(),
+            generated.thumbprint().unwrap()
+        );
+    }
+    assert!(OAuthSigningKey::from_raw(OAuthJwsAlgorithm::Es256, None, &[0u8; 32]).is_err());
+}

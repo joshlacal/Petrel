@@ -95,11 +95,28 @@ impl OAuthResourceChallenge {
         nonce: Option<String>,
     ) -> Self {
         let desc = sanitize_www_authenticate_description(&description.into());
-        let www_authenticate = format!(
-            "DPoP algs=\"ES256 ES256K\", error=\"{error}\", error_description=\"{desc}\""
-        );
+        let www_authenticate =
+            format!("DPoP algs=\"ES256 ES256K\", error=\"{error}\", error_description=\"{desc}\"");
         Self {
             status: 401,
+            error,
+            error_description: desc,
+            www_authenticate,
+            dpop_nonce: nonce,
+        }
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "axum"))]
+    pub(crate) fn bad_request(
+        error: &'static str,
+        description: impl Into<String>,
+        nonce: Option<String>,
+    ) -> Self {
+        let desc = sanitize_www_authenticate_description(&description.into());
+        let www_authenticate =
+            format!("DPoP algs=\"ES256 ES256K\", error=\"{error}\", error_description=\"{desc}\"");
+        Self {
+            status: 400,
             error,
             error_description: desc,
             www_authenticate,
@@ -347,6 +364,7 @@ impl OAuthResourceServerVerifier {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn resolve_token_binding(
         &self,
         token: &str,

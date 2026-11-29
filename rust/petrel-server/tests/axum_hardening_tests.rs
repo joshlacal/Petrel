@@ -20,9 +20,10 @@ use petrel_api::generated::com::atproto::repo::put_record::{Output as PutRecordO
 use petrel_api::generated::com::atproto::repo::upload_blob::UploadBlob;
 use petrel_core::{CidString, Datetime, XrpcRequest};
 use petrel_server::axum::{
-    AxumAdapterOptions, ClientIpSource, DpopNonceLayer, ServiceAuth, ServiceAuthRejection,
-    ServiceAuthState, XrpcLxmBinding, XrpcRouteOptions, XrpcRouter, bind_xrpc_route_nsid,
-    cab_router_with_options, oauth_router_with_options,
+    AxumAdapterOptions, ClientIpSource, DpopNonceLayer, DpopResourceAuth, DpopVerifierState,
+    ServiceAuth, ServiceAuthLayer, ServiceAuthRejection, ServiceAuthState, XrpcLxmBinding,
+    XrpcRouteOptions, XrpcRouter, bind_xrpc_route_nsid, cab_router_with_options,
+    oauth_router_with_options,
 };
 use petrel_server::cab::{
     CabKeyStore, CabServerConfig, CabServerCore, InMemoryCabDeviceStore, InMemoryCabReplayStore,
@@ -314,8 +315,9 @@ async fn authenticated_routes_require_lxm_equal_to_route_nsid_by_default() {
     assert_eq!(body_json(wrong).await["error"], "BadJwtLexiconMethod");
 }
 
-/// Item J: hand-built routes merged into an `XrpcRouter` can bind their NSID publicly, so a
-/// token without `lxm` is rejected instead of accepted under the `Optional` default.
+/// Item J + SV-14: `ServiceAuthState::new` defaults to `MatchRoute` (fail-closed), so even
+/// unbound hand-built `/xrpc/...` routes reject `lxm`-less tokens unless explicitly opted down
+/// via `.with_policy(ServiceAuthMethodPolicy::Optional)`.
 #[tokio::test]
 async fn hand_built_merged_routes_can_bind_nsid_and_require_lxm() {
     let h = Harness::new();
@@ -331,11 +333,31 @@ async fn hand_built_merged_routes_can_bind_nsid_and_require_lxm() {
     assert_eq!(missing.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(body_json(missing).await["error"], "BadJwtLexiconMethod");
 
-    // Without the binding, the Optional default accepts an lxm-less token (documented gap).
+    // SV-14: Even without bind_xrpc_route_nsid, default MatchRoute rejects lxm-less tokens on /xrpc/...
     let mut unbound: Router = XrpcRouter::<ServiceAuthState>::new()
         .merge_router(Router::new().route(uri, get(handler)))
         .with_state(h.state.clone());
-    let accepted = unbound.call(bearer(uri, &h.token(None))).await.unwrap();
+    let rejected = unbound.call(bearer(uri, &h.token(None))).await.unwrap();
+    assert_eq!(rejected.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(body_json(rejected).await["error"], "BadJwtLexiconMethod");
+    let matching = unbound
+        .call(bearer(uri, &h.token(Some(nsid))))
+        .await
+        .unwrap();
+    assert_eq!(matching.status(), StatusCode::OK);
+
+    // Explicit opt-down to Optional still accepts an lxm-less token on an unbound route.
+    let mut optional_unbound: Router = XrpcRouter::<ServiceAuthState>::new()
+        .merge_router(Router::new().route(uri, get(handler)))
+        .with_state(
+            h.state
+                .clone()
+                .with_policy(ServiceAuthMethodPolicy::Optional),
+        );
+    let accepted = optional_unbound
+        .call(bearer(uri, &h.token(None)))
+        .await
+        .unwrap();
     assert_eq!(accepted.status(), StatusCode::OK);
 }
 
@@ -699,4 +721,215 @@ async fn cab_ignores_forwarded_header_unless_configured() {
             StatusCode::OK
         );
     }
+}
+
+/// SV-14: when an upstream `ServiceAuthLayer` runs with a looser policy (e.g. `Optional`) and
+/// inserts `VerifiedServiceAuth` into request extensions, a downstream `ServiceAuth` extractor
+/// MUST still enforce its own `ServiceAuthState` policy (e.g. `MatchRoute` or `Exactly`) even
+/// without an `XrpcRouteNsid` extension.
+#[tokio::test]
+async fn sv14_reused_verified_service_auth_always_checks_downstream_policy() {
+    let h = Harness::new();
+    let uri = "/xrpc/app.bsky.feed.getTimeline";
+    let mut app: Router = Router::new()
+        .route(
+            uri,
+            get(|ServiceAuth(grant): ServiceAuth| async move { grant.issuer }),
+        )
+        .with_state(h.state.clone())
+        .layer(ServiceAuthLayer::with_policy(
+            h.state.verifier.clone(),
+            ServiceAuthMethodPolicy::Optional,
+        ));
+
+    // Token with lxm: None passes the outer Optional layer, but MUST fail the inner MatchRoute extractor.
+    let missing_lxm = app.call(bearer(uri, &h.token(None))).await.unwrap();
+    assert_eq!(missing_lxm.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(body_json(missing_lxm).await["error"], "BadJwtLexiconMethod");
+
+    // Token with wrong lxm also fails the inner MatchRoute extractor.
+    let wrong_lxm = app
+        .call(bearer(uri, &h.token(Some("com.atproto.repo.putRecord"))))
+        .await
+        .unwrap();
+    assert_eq!(wrong_lxm.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(body_json(wrong_lxm).await["error"], "BadJwtLexiconMethod");
+
+    // Token with matching lxm succeeds.
+    let ok = app
+        .call(bearer(uri, &h.token(Some(get_timeline::GetTimeline::NSID))))
+        .await
+        .unwrap();
+    assert_eq!(ok.status(), StatusCode::OK);
+}
+
+/// SV-12: non-UTF-8 security headers return 400 (never silently dropped); duplicate Authorization
+/// headers fail with 400 in ServiceAuth and ServiceAuthLayer; StrictXrpcJson requires a single
+/// valid UTF-8 application/json Content-Type.
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn sv12_header_validation_non_utf8_duplicates_and_strict_content_type() {
+    use axum::http::HeaderValue;
+
+    let non_utf8 = HeaderValue::from_bytes(&[0xff, 0xfe]).unwrap();
+    let h = Harness::new();
+
+    // 1. ServiceAuth extractor: non-UTF-8 Authorization & duplicate Authorization -> 400 InvalidRequest
+    let mut sa_app: Router = Router::new()
+        .route(
+            "/xrpc/app.bsky.feed.getTimeline",
+            get(|ServiceAuth(a): ServiceAuth| async move { a.issuer }),
+        )
+        .with_state(h.state.clone());
+
+    let bad_utf8_req = Request::get("/xrpc/app.bsky.feed.getTimeline")
+        .header("Authorization", non_utf8.clone())
+        .body(Body::empty())
+        .unwrap();
+    let resp = sa_app.call(bad_utf8_req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(body_json(resp).await["error"], "InvalidRequest");
+
+    let tok = h.token(Some(get_timeline::GetTimeline::NSID));
+    let mut dup_req = Request::get("/xrpc/app.bsky.feed.getTimeline")
+        .body(Body::empty())
+        .unwrap();
+    dup_req
+        .headers_mut()
+        .append("authorization", format!("Bearer {tok}").parse().unwrap());
+    dup_req
+        .headers_mut()
+        .append("authorization", format!("Bearer {tok}").parse().unwrap());
+    let dup_resp = sa_app.call(dup_req).await.unwrap();
+    assert_eq!(dup_resp.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(body_json(dup_resp).await["error"], "InvalidRequest");
+
+    // 2. ServiceAuthLayer: non-UTF-8 & duplicate Authorization -> 400 InvalidRequest
+    let mut layer_app: Router = Router::new()
+        .route("/xrpc/app.bsky.feed.getTimeline", get(|| async { "ok" }))
+        .layer(ServiceAuthLayer::new(h.state.verifier.clone()));
+
+    let bad_layer_req = Request::get("/xrpc/app.bsky.feed.getTimeline")
+        .header("Authorization", non_utf8.clone())
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        layer_app.call(bad_layer_req).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    let mut dup_layer_req = Request::get("/xrpc/app.bsky.feed.getTimeline")
+        .body(Body::empty())
+        .unwrap();
+    dup_layer_req
+        .headers_mut()
+        .append("authorization", format!("Bearer {tok}").parse().unwrap());
+    dup_layer_req
+        .headers_mut()
+        .append("authorization", format!("Bearer {tok}").parse().unwrap());
+    assert_eq!(
+        layer_app.call(dup_layer_req).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    // 3. DpopResourceAuth: non-UTF-8 Authorization or DPoP -> 400
+    let oauth_harness = TestServer::new(OAuthAccessTokenFormat::Opaque).await;
+    let dpop_verifier = Arc::new(oauth_harness.server.resource_verifier());
+    let mut dpop_app: Router = Router::new()
+        .route(
+            "/protected",
+            get(|DpopResourceAuth(g): DpopResourceAuth| async move { g.did }),
+        )
+        .with_state(DpopVerifierState::new(
+            dpop_verifier,
+            Some("https://api.example.com".into()),
+        ));
+    let bad_dpop_hdr = Request::get("/protected")
+        .header("DPoP", non_utf8.clone())
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        dpop_app.call(bad_dpop_hdr).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    // 4. oauth_router & cab_router: non-UTF-8 Cookie / Origin / X-Forwarded-For (when trusted) -> 400
+    let mut oauth_app: Router = oauth_router_with_options(
+        Arc::new(oauth_harness.server),
+        AxumAdapterOptions::default().with_client_ip_source(ClientIpSource::TrustedHeader(
+            HeaderName::from_static("x-forwarded-for"),
+        )),
+    );
+    let bad_cookie = Request::get("/.well-known/oauth-authorization-server")
+        .header("Cookie", non_utf8.clone())
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        oauth_app.call(bad_cookie).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
+    let bad_xff = Request::get("/.well-known/oauth-authorization-server")
+        .header("X-Forwarded-For", non_utf8.clone())
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        oauth_app.call(bad_xff).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    let mut cab_app: Router = cab_router_with_options(make_cab(10), AxumAdapterOptions::default());
+    let bad_origin = Request::get("/health")
+        .header("Origin", non_utf8.clone())
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        cab_app.call(bad_origin).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    // 5. StrictXrpcJson: missing / wrong / duplicate Content-Type -> 415; non-UTF-8 Content-Type -> 400
+    let mut xrpc_app: Router = XrpcRouter::<()>::new()
+        .procedure::<PutRecord, _, _>(|(), _p, _i| async move { Ok(put_record_ok()) })
+        .with_state(());
+    let payload = put_record_body(&serde_json::json!({})).to_string();
+
+    let missing_ct = Request::post("/xrpc/com.atproto.repo.putRecord")
+        .body(Body::from(payload.clone()))
+        .unwrap();
+    assert_eq!(
+        xrpc_app.call(missing_ct).await.unwrap().status(),
+        StatusCode::UNSUPPORTED_MEDIA_TYPE
+    );
+
+    let wrong_ct = Request::post("/xrpc/com.atproto.repo.putRecord")
+        .header("Content-Type", "text/plain")
+        .body(Body::from(payload.clone()))
+        .unwrap();
+    assert_eq!(
+        xrpc_app.call(wrong_ct).await.unwrap().status(),
+        StatusCode::UNSUPPORTED_MEDIA_TYPE
+    );
+
+    let mut dup_ct = Request::post("/xrpc/com.atproto.repo.putRecord")
+        .body(Body::from(payload.clone()))
+        .unwrap();
+    dup_ct
+        .headers_mut()
+        .append("content-type", HeaderValue::from_static("application/json"));
+    dup_ct
+        .headers_mut()
+        .append("content-type", HeaderValue::from_static("application/json"));
+    assert_eq!(
+        xrpc_app.call(dup_ct).await.unwrap().status(),
+        StatusCode::UNSUPPORTED_MEDIA_TYPE
+    );
+
+    let non_utf8_ct = Request::post("/xrpc/com.atproto.repo.putRecord")
+        .header("Content-Type", non_utf8)
+        .body(Body::from(payload))
+        .unwrap();
+    assert_eq!(
+        xrpc_app.call(non_utf8_ct).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
 }

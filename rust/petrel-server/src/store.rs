@@ -1312,6 +1312,7 @@ impl OAuthTokenStore for InMemoryOAuthStore {
         })
     }
 
+    #[allow(clippy::too_many_lines)]
     fn rotate_refresh_token<'a>(
         &'a self,
         params: RotateRefreshTokenParams<'a>,

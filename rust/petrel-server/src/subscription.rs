@@ -66,7 +66,7 @@ use petrel_core::{
     DeclaredXrpcError, FrameError, FromQueryParams, ToValue, XRPC_V1_JSON_SUBPROTOCOL,
     XrpcSubscription, encode_subscription_error, encode_subscription_message,
 };
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, TryAcquireError, mpsc};
 
 use crate::axum::{XrpcParams, XrpcRejection, XrpcRouter, bind_xrpc_route_nsid};
 
@@ -99,11 +99,17 @@ pub enum InboundDataPolicy {
 pub struct SubscriptionConfig {
     /// Frames buffered per connection before [`SlowConsumerPolicy`] applies (minimum 1).
     pub buffer_capacity: usize,
+    /// Maximum total encoded payload bytes buffered per connection before [`SlowConsumerPolicy`]
+    /// applies (default 16 MiB, minimum 1).
+    pub max_buffered_bytes: usize,
+    /// Maximum concurrent WebSocket connections allowed per subscription route (`Some(1024)`
+    /// default; `None` disables the cap). Additional upgrades receive `503 TooManyConnections`.
+    pub max_connections: Option<usize>,
     /// Policy when the buffer is full.
     pub slow_consumer: SlowConsumerPolicy,
     /// Interval between server pings (`None` disables pings).
     pub ping_interval: Option<Duration>,
-    /// Close after this long without any inbound frame, pongs included (`None` disables).
+    /// Close after this long without inbound ping/pong keep-alive traffic (`None` disables).
     /// Checked on each ping tick, so it needs `ping_interval`.
     pub idle_timeout: Option<Duration>,
     /// How long a closing connection may take to flush its final frames and close handshake.
@@ -118,6 +124,8 @@ impl Default for SubscriptionConfig {
     fn default() -> Self {
         Self {
             buffer_capacity: 1024,
+            max_buffered_bytes: 16 * 1024 * 1024,
+            max_connections: Some(1024),
             slow_consumer: SlowConsumerPolicy::Disconnect,
             ping_interval: Some(Duration::from_secs(30)),
             idle_timeout: Some(Duration::from_secs(90)),
@@ -280,7 +288,7 @@ impl Final {
 
 #[derive(Debug)]
 enum Outbound {
-    Frame(Message),
+    Frame(Message, Option<OwnedSemaphorePermit>),
     Final(Final),
 }
 
@@ -323,6 +331,8 @@ impl Shared {
 pub struct SubscriptionSink<Sub> {
     tx: mpsc::Sender<Outbound>,
     shared: Arc<Shared>,
+    byte_budget: Arc<Semaphore>,
+    max_buffered_bytes: usize,
     policy: SlowConsumerPolicy,
     _sub: PhantomData<fn() -> Sub>,
 }
@@ -332,6 +342,8 @@ impl<Sub> Clone for SubscriptionSink<Sub> {
         Self {
             tx: self.tx.clone(),
             shared: Arc::clone(&self.shared),
+            byte_budget: Arc::clone(&self.byte_budget),
+            max_buffered_bytes: self.max_buffered_bytes,
             policy: self.policy,
             _sub: PhantomData,
         }
@@ -343,16 +355,29 @@ impl<Sub> fmt::Debug for SubscriptionSink<Sub> {
         f.debug_struct("SubscriptionSink")
             .field("closing", &self.shared.is_closing())
             .field("capacity", &self.tx.capacity())
+            .field("max_buffered_bytes", &self.max_buffered_bytes)
+            .field(
+                "available_buffered_bytes",
+                &self.byte_budget.available_permits(),
+            )
             .field("policy", &self.policy)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 impl<Sub: XrpcSubscription> SubscriptionSink<Sub> {
-    fn new(tx: mpsc::Sender<Outbound>, shared: Arc<Shared>, policy: SlowConsumerPolicy) -> Self {
+    fn new(
+        tx: mpsc::Sender<Outbound>,
+        shared: Arc<Shared>,
+        byte_budget: Arc<Semaphore>,
+        max_buffered_bytes: usize,
+        policy: SlowConsumerPolicy,
+    ) -> Self {
         Self {
             tx,
             shared,
+            byte_budget,
+            max_buffered_bytes,
             policy,
             _sub: PhantomData,
         }
@@ -371,15 +396,45 @@ impl<Sub: XrpcSubscription> SubscriptionSink<Sub> {
         if self.shared.is_closing() {
             return Err(SinkError::Closed);
         }
-        let item = Outbound::Frame(frame.message);
+        let frame_bytes = frame.len().max(1);
+        if frame_bytes > self.max_buffered_bytes {
+            return Err(self.too_slow());
+        }
+        let permits = u32::try_from(frame_bytes).unwrap_or(u32::MAX);
         match self.policy {
-            SlowConsumerPolicy::Disconnect => match self.tx.try_send(item) {
-                Ok(()) => Ok(()),
-                Err(mpsc::error::TrySendError::Full(_)) => Err(self.too_slow()),
-                Err(mpsc::error::TrySendError::Closed(_)) => Err(SinkError::Closed),
-            },
+            SlowConsumerPolicy::Disconnect => {
+                let permit = match Arc::clone(&self.byte_budget).try_acquire_many_owned(permits) {
+                    Ok(permit) => permit,
+                    Err(TryAcquireError::NoPermits) => return Err(self.too_slow()),
+                    Err(TryAcquireError::Closed) => return Err(SinkError::Closed),
+                };
+                match self
+                    .tx
+                    .try_send(Outbound::Frame(frame.message, Some(permit)))
+                {
+                    Ok(()) => Ok(()),
+                    Err(mpsc::error::TrySendError::Full(_)) => Err(self.too_slow()),
+                    Err(mpsc::error::TrySendError::Closed(_)) => Err(SinkError::Closed),
+                }
+            }
             SlowConsumerPolicy::Wait(limit) => {
-                match tokio::time::timeout(limit, self.tx.send(item)).await {
+                let deadline = tokio::time::Instant::now() + limit;
+                let permit = match tokio::time::timeout_at(
+                    deadline,
+                    Arc::clone(&self.byte_budget).acquire_many_owned(permits),
+                )
+                .await
+                {
+                    Ok(Ok(permit)) => permit,
+                    Ok(Err(_)) => return Err(SinkError::Closed),
+                    Err(_) => return Err(self.too_slow()),
+                };
+                match tokio::time::timeout_at(
+                    deadline,
+                    self.tx.send(Outbound::Frame(frame.message, Some(permit))),
+                )
+                .await
+                {
                     Ok(Ok(())) => Ok(()),
                     Ok(Err(_)) => Err(SinkError::Closed),
                     Err(_) => Err(self.too_slow()),
@@ -468,12 +523,30 @@ where
     F: FnOnce(SubscriptionSink<Sub>) -> Fut + Send + 'static,
     Fut: Future<Output = SubscriptionResult<Sub::Error>> + Send + 'static,
 {
+    serve_subscription_with_permit::<Sub, _, _>(ws, config, None, start)
+}
+
+fn serve_subscription_with_permit<Sub, F, Fut>(
+    ws: WebSocketUpgrade,
+    config: SubscriptionConfig,
+    conn_permit: Option<OwnedSemaphorePermit>,
+    start: F,
+) -> Response
+where
+    Sub: XrpcSubscription + 'static,
+    Sub::Error: Send + 'static,
+    F: FnOnce(SubscriptionSink<Sub>) -> Fut + Send + 'static,
+    Fut: Future<Output = SubscriptionResult<Sub::Error>> + Send + 'static,
+{
     let limit = config.max_inbound_message_bytes.max(256);
     let mut ws = ws.max_message_size(limit).max_frame_size(limit);
     if let Some(protocol) = Sub::SUBPROTOCOL {
         ws = ws.protocols([protocol]);
     }
-    ws.on_upgrade(move |socket| connection::run::<Sub, _, _>(socket, config, start))
+    ws.on_upgrade(move |socket| async move {
+        let _permit = conn_permit;
+        connection::run::<Sub, _, _>(socket, config, start).await;
+    })
 }
 
 fn not_an_upgrade(rejection: &WebSocketUpgradeRejection) -> Response {
@@ -544,6 +617,9 @@ where
         Fut: Future<Output = SubscriptionResult<Sub::Error>> + Send + 'static,
     {
         let path = format!("/xrpc/{}", Sub::NSID);
+        let conn_slots = config
+            .max_connections
+            .map(|limit| Arc::new(Semaphore::new(limit)));
         let route = get(
             move |State(state): State<S>,
                   auth: A,
@@ -552,16 +628,38 @@ where
                 let prepare = prepare.clone();
                 let handler = handler.clone();
                 let config = config.clone();
+                let conn_slots = conn_slots.clone();
                 async move {
                     let ws = match ws {
                         Ok(ws) => ws,
                         Err(rejection) => return not_an_upgrade(&rejection),
                     };
+                    let conn_permit = match conn_slots {
+                        Some(sem) => match sem.try_acquire_owned() {
+                            Ok(permit) => Some(permit),
+                            Err(_) => {
+                                return XrpcRejection {
+                                    status: StatusCode::SERVICE_UNAVAILABLE,
+                                    error: "TooManyConnections".to_owned(),
+                                    message: Some(
+                                        "subscription connection limit reached".to_owned(),
+                                    ),
+                                }
+                                .into_response();
+                            }
+                        },
+                        None => None,
+                    };
                     let ctx = match prepare(state, auth, params).await {
                         Ok(ctx) => ctx,
                         Err(response) => return response.into_response(),
                     };
-                    serve_subscription::<Sub, _, _>(ws, config, move |sink| handler(ctx, sink))
+                    serve_subscription_with_permit::<Sub, _, _>(
+                        ws,
+                        config,
+                        conn_permit,
+                        move |sink| handler(ctx, sink),
+                    )
                 }
             },
         );

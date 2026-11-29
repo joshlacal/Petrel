@@ -630,3 +630,403 @@ async fn matches_redirect_uri_port_insensitive_only_for_localhost_clients() {
     assert!(standard_native.matches_redirect_uri("http://127.0.0.1:8080/cb"));
     assert!(!standard_native.matches_redirect_uri("http://127.0.0.1:9090/cb"));
 }
+
+/// SV-05: multi-origin `https://` redirect_uris for both web & native, strict redirect validation,
+/// single-slash custom scheme paths (no authority), `client_uri` origin + parent path rules, and
+/// discoverable `client_id` strict syntax checks.
+#[test]
+#[allow(clippy::too_many_lines)]
+fn sv05_client_metadata_redirect_uri_client_uri_and_client_id_rules() {
+    let make_doc =
+        |client_id: &str, app_type: &str, redirects: &[&str], client_uri: Option<&str>| {
+            let mut obj = serde_json::json!({
+                "client_id": client_id,
+                "application_type": app_type,
+                "grant_types": ["authorization_code"],
+                "response_types": ["code"],
+                "redirect_uris": redirects,
+                "scope": "atproto",
+                "token_endpoint_auth_method": "none",
+                "dpop_bound_access_tokens": true
+            });
+            if let Some(cu) = client_uri {
+                obj["client_uri"] = serde_json::Value::String(cu.to_owned());
+            }
+            obj.to_string()
+        };
+
+    // Multi-origin https:// redirect_uris allowed for BOTH web and native clients
+    for app_type in ["web", "native"] {
+        let doc = make_doc(
+            "https://app.example.com/oauth/client.json",
+            app_type,
+            &[
+                "https://app.example.com/cb",
+                "https://other.example.net/oauth/callback",
+            ],
+            Some("https://app.example.com/oauth"),
+        );
+        assert!(
+            OAuthClientMetadata::decode_validated(
+                "https://app.example.com/oauth/client.json",
+                doc.as_bytes()
+            )
+            .is_ok(),
+            "multi-origin https redirect must succeed for {app_type}"
+        );
+    }
+
+    // Strict https:// redirect_uri rejections (userinfo, localhost, .local/.internal, IP, fragment, port 0)
+    for bad_redirect in [
+        "https://user:pass@other.example.com/cb",
+        "https://localhost/cb",
+        "https://sub.localhost/cb",
+        "https://box.local/cb",
+        "https://svc.internal/cb",
+        "https://1.1.1.1/cb",
+        "https://[::1]/cb",
+        "https://other.example.com/cb#frag",
+        "https://other.example.com:0/cb",
+        "http://other.example.com/cb",
+    ] {
+        let doc = make_doc(
+            "https://app.example.com/oauth/client.json",
+            "web",
+            &[bad_redirect],
+            None,
+        );
+        assert!(
+            OAuthClientMetadata::decode_validated(
+                "https://app.example.com/oauth/client.json",
+                doc.as_bytes()
+            )
+            .is_err(),
+            "expected redirect rejection for {bad_redirect}"
+        );
+    }
+
+    // Native custom scheme: single-slash path only (host_str().is_none()); reject authority & double/triple slash
+    let native_ok = make_doc(
+        "https://chat.example.com/oauth/client.json",
+        "native",
+        &["com.example.chat:/callback"],
+        None,
+    );
+    assert!(
+        OAuthClientMetadata::decode_validated(
+            "https://chat.example.com/oauth/client.json",
+            native_ok.as_bytes()
+        )
+        .is_ok()
+    );
+    for bad_custom in [
+        "com.example.chat://evil.com/cb",
+        "com.example.chat:///cb",
+        "com.example.chat:cb",
+        "com.other.app:/cb",
+    ] {
+        let doc = make_doc(
+            "https://chat.example.com/oauth/client.json",
+            "native",
+            &[bad_custom],
+            None,
+        );
+        assert!(
+            OAuthClientMetadata::decode_validated(
+                "https://chat.example.com/oauth/client.json",
+                doc.as_bytes()
+            )
+            .is_err(),
+            "expected native custom-scheme rejection for {bad_custom}"
+        );
+    }
+
+    // client_uri must share origin and be a parent path of client_id
+    for good_cu in [
+        "https://app.example.com",
+        "https://app.example.com/",
+        "https://app.example.com/oauth",
+        "https://app.example.com/oauth/",
+    ] {
+        let doc = make_doc(
+            "https://app.example.com/oauth/client.json",
+            "web",
+            &["https://app.example.com/cb"],
+            Some(good_cu),
+        );
+        assert!(
+            OAuthClientMetadata::decode_validated(
+                "https://app.example.com/oauth/client.json",
+                doc.as_bytes()
+            )
+            .is_ok(),
+            "expected client_uri acceptance for {good_cu}"
+        );
+    }
+    for bad_cu in [
+        "https://other.example.com/",
+        "https://app.example.com/o",
+        "https://app.example.com/other",
+        "https://app.example.com/oauth/sub",
+        "https://user@app.example.com/",
+        "https://app.example.com/#frag",
+        "http://app.example.com/",
+    ] {
+        let doc = make_doc(
+            "https://app.example.com/oauth/client.json",
+            "web",
+            &["https://app.example.com/cb"],
+            Some(bad_cu),
+        );
+        assert!(
+            OAuthClientMetadata::decode_validated(
+                "https://app.example.com/oauth/client.json",
+                doc.as_bytes()
+            )
+            .is_err(),
+            "expected client_uri rejection for {bad_cu}"
+        );
+    }
+
+    // Discoverable client_id strict rules: reject IP literals, root /, trailing /, dot-segments,
+    // query, fragment, userinfo, and explicit ports.
+    for bad_cid in [
+        "https://1.1.1.1/client.json",
+        "https://[::1]/client.json",
+        "https://app.example.com/",
+        "https://app.example.com/oauth/",
+        "https://app.example.com/a/../client.json",
+        "https://app.example.com/client.json?x=1",
+        "https://app.example.com/client.json#f",
+        "https://user@app.example.com/client.json",
+        "https://app.example.com:8443/client.json",
+        "https://app.example.com:443/client.json",
+    ] {
+        let doc = make_doc(bad_cid, "web", &["https://other.example.com/cb"], None);
+        assert!(
+            OAuthClientMetadata::decode_validated(bad_cid, doc.as_bytes()).is_err(),
+            "expected discoverable client_id rejection for {bad_cid}"
+        );
+    }
+}
+
+/// SV-11: extended SSRF ranges, localhost blocking, test-mode HTTP restricted to loopback only,
+/// unpinned transport rejection, JSON Content-Type enforcement, `Cache-Control: no-store`, and
+/// zero stale JWKS/metadata serving on `404`/`410`.
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn sv11_ssrf_ranges_transport_pinning_content_type_no_store_and_404_eviction() {
+    use petrel_server::store::OAuthClientMetadataCache as _;
+
+    struct UnpinnedTransport;
+    impl OAuthRemoteTransport for UnpinnedTransport {
+        fn pins_connections(&self) -> bool {
+            false
+        }
+        fn fetch<'a>(
+            &'a self,
+            _url: &'a Url,
+            _etag: Option<&'a str>,
+            _policy: &'a OAuthRemoteFetchPolicy,
+        ) -> BoxFuture<'a, Result<OAuthRemoteFetchResponse, OAuthServerError>> {
+            Box::pin(async {
+                Ok(OAuthRemoteFetchResponse {
+                    status: 200,
+                    headers: OAuthHttpHeaders::default(),
+                    body: Vec::new(),
+                })
+            })
+        }
+    }
+
+    // 1. Extended IPv4/IPv6 ranges + localhost + HTTP-only-on-loopback in test mode
+    let policy = OAuthPublicAddressPolicy::default();
+    for blocked in [
+        "0.0.0.1",
+        "192.88.99.1",
+        "::127.0.0.1",
+        "::ffff:0:1.1.1.1",
+        "2001:2::1",
+        "2001:10::1",
+        "2001:20::1",
+        "3fff::1",
+        "5f00::1",
+        "fec0::1",
+    ] {
+        let ip: IpAddr = blocked.parse().unwrap();
+        assert!(!policy.is_public_ip(ip), "expected blocked IP: {blocked}");
+    }
+    assert!(
+        policy
+            .validate_url(&Url::parse("https://localhost/c.json").unwrap())
+            .is_err()
+    );
+    assert!(
+        policy
+            .validate_url(&Url::parse("https://sub.localhost/c.json").unwrap())
+            .is_err()
+    );
+
+    let test_policy = OAuthPublicAddressPolicy {
+        allow_loopback_for_testing: true,
+    };
+    assert!(
+        test_policy
+            .validate_url(&Url::parse("http://127.0.0.1:8080/c.json").unwrap())
+            .is_ok()
+    );
+    assert!(
+        test_policy
+            .validate_url(&Url::parse("http://example.com/c.json").unwrap())
+            .is_err(),
+        "cleartext HTTP must remain forbidden for non-loopback hosts even in test mode"
+    );
+
+    // 2. Unpinned transport is rejected by OAuthClientMetadataLoader
+    let unpinned_loader = OAuthClientMetadataLoader::new(
+        Arc::new(UnpinnedTransport),
+        Arc::new(InMemoryOAuthStore::new()),
+    );
+    assert!(
+        unpinned_loader
+            .resolve("https://remote.example.com/client.json")
+            .await
+            .is_err()
+    );
+
+    // 3. Content-Type enforcement, Cache-Control: no-store, and 404/410 JWKS eviction
+    let client_id = "https://strict.example.com/client.json";
+    let jwks_uri = "https://strict.example.com/jwks.json";
+    let key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, Some("k1".into())).unwrap();
+    let jwks_bytes = serde_json::to_vec(&OAuthJsonWebKeySet::new(vec![
+        key.public_jwk(true).unwrap(),
+    ]))
+    .unwrap();
+    let doc_bytes = serde_json::to_vec(&serde_json::json!({
+        "client_id": client_id,
+        "application_type": "web",
+        "grant_types": ["authorization_code"],
+        "response_types": ["code"],
+        "redirect_uris": ["https://strict.example.com/cb"],
+        "scope": "atproto",
+        "token_endpoint_auth_method": "private_key_jwt",
+        "token_endpoint_auth_signing_alg": "ES256",
+        "dpop_bound_access_tokens": true,
+        "jwks_uri": jwks_uri
+    }))
+    .unwrap();
+
+    let transport = Arc::new(MockRemoteTransport::new());
+    let clock = Arc::new(TestClock::new(1_700_000_000));
+    let cache = Arc::new(InMemoryOAuthStore::new());
+    let loader =
+        OAuthClientMetadataLoader::new(transport.clone(), cache.clone()).with_clock(clock.clone());
+
+    // Wrong Content-Type rejected
+    let mut html_hdrs = OAuthHttpHeaders::default();
+    html_hdrs.set("Content-Type", "text/html");
+    transport
+        .push(
+            client_id,
+            OAuthRemoteFetchResponse {
+                status: 200,
+                headers: html_hdrs,
+                body: doc_bytes.clone(),
+            },
+        )
+        .await;
+    assert!(loader.resolve(client_id).await.is_err());
+    // Advance past negative-cache cooldown so the next fetch hits the transport.
+    clock.advance(301);
+
+    // Cache-Control: no-store succeeds but does NOT persist into metadata cache
+    let mut nostore_hdrs = OAuthHttpHeaders::default();
+    nostore_hdrs.set("Content-Type", "application/json");
+    nostore_hdrs.set("Cache-Control", "no-store");
+    let mut jwks_nostore = OAuthHttpHeaders::default();
+    jwks_nostore.set("Content-Type", "application/jwk-set+json");
+    jwks_nostore.set("Cache-Control", "no-store");
+    transport
+        .push(
+            client_id,
+            OAuthRemoteFetchResponse {
+                status: 200,
+                headers: nostore_hdrs,
+                body: doc_bytes.clone(),
+            },
+        )
+        .await;
+    transport
+        .push(
+            jwks_uri,
+            OAuthRemoteFetchResponse {
+                status: 200,
+                headers: jwks_nostore,
+                body: jwks_bytes.clone(),
+            },
+        )
+        .await;
+    assert!(loader.resolve(client_id).await.is_ok());
+    assert!(
+        cache
+            .get_cached_metadata(client_id)
+            .await
+            .unwrap()
+            .is_none(),
+        "no-store metadata must not be cached"
+    );
+
+    // Cacheable fetch followed by 404 on JWKS refresh MUST evict and fail (never serve stale JWKS)
+    let mut json_hdrs = OAuthHttpHeaders::default();
+    json_hdrs.set("Content-Type", "application/json");
+    let mut jwks_hdrs = OAuthHttpHeaders::default();
+    jwks_hdrs.set("Content-Type", "application/jwk-set+json");
+    transport
+        .push(
+            client_id,
+            OAuthRemoteFetchResponse {
+                status: 200,
+                headers: json_hdrs.clone(),
+                body: doc_bytes.clone(),
+            },
+        )
+        .await;
+    transport
+        .push(
+            jwks_uri,
+            OAuthRemoteFetchResponse {
+                status: 200,
+                headers: jwks_hdrs,
+                body: jwks_bytes,
+            },
+        )
+        .await;
+    assert!(loader.resolve(client_id).await.is_ok());
+
+    // Expire metadata + JWKS TTL, return 200 for metadata and 404 for jwks_uri -> must fail!
+    clock.advance(400);
+    transport
+        .push(
+            client_id,
+            OAuthRemoteFetchResponse {
+                status: 200,
+                headers: json_hdrs,
+                body: doc_bytes,
+            },
+        )
+        .await;
+    transport
+        .push(
+            jwks_uri,
+            OAuthRemoteFetchResponse {
+                status: 404,
+                headers: OAuthHttpHeaders::default(),
+                body: Vec::new(),
+            },
+        )
+        .await;
+    assert!(
+        loader.resolve(client_id).await.is_err(),
+        "404 on jwks_uri must NOT fall back to stale cached JWKS"
+    );
+}
