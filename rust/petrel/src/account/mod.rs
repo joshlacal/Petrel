@@ -20,7 +20,7 @@ use crate::{
     storage::{SessionStore, StoreError},
 };
 
-pub use coordinator::{AccountSwitchCoordinator, AccountSwitchError};
+pub use coordinator::{AccountSwitchCoordinator, AccountSwitchError, AccountSwitchGuard};
 
 /// Optional application hook invoked by [`AccountManager::remove_account`] while the account's
 /// credentials are still present.

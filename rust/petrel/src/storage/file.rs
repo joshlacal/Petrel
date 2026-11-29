@@ -73,6 +73,17 @@ pub struct FileSecretStore {
 struct FileSecretStoreInner {
     directory: Directory,
     key: Zeroizing<[u8; 32]>,
+    policy: EnvelopePolicy,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum EnvelopePolicy {
+    /// Accept both Swift-compatible v1 entries and AAD-bound `PTLSECv2` entries; write v2.
+    CompatV1,
+    /// Accept v1 entries and atomically re-encrypt them to `PTLSECv2` on read.
+    MigrateV1OnRead,
+    /// Reject any entry lacking the `PTLSECv2` (`namespace\0key` AAD) envelope.
+    StrictV2,
 }
 
 impl fmt::Debug for FileSecretStore {
@@ -84,13 +95,48 @@ impl fmt::Debug for FileSecretStore {
 impl FileSecretStore {
     /// Opens or creates a directory with an embedder-supplied AES-256 key.
     ///
+    /// Writes `PTLSECv2` AAD-bound entries while remaining able to read legacy
+    /// v1 (Swift-compatible) entries. Use [`Self::open_v2_strict`] once v1
+    /// interoperability is no longer required, or
+    /// [`Self::open_migrating_v1_to_v2`] to transparently upgrade v1 entries on
+    /// read.
+    ///
     /// On Unix no component of `directory` may be a symbolic link, so that
     /// the store cannot be redirected. Pass a canonical path: system
     /// locations such as macOS's `/var` and `/tmp` are links.
     pub fn open(directory: impl AsRef<Path>, key: &[u8; 32]) -> Result<Self, StoreError> {
+        Self::open_with_policy(directory.as_ref(), key, EnvelopePolicy::CompatV1)
+    }
+
+    /// Opens or creates a directory requiring `PTLSECv2` AAD-bound entries on
+    /// every read (rejecting legacy no-AAD v1 secret entries with
+    /// [`StoreError::Corrupt`]).
+    ///
+    /// Prefer this constructor for Rust-only deployments or after running
+    /// [`Self::migrate_v1_to_v2`], so legacy v1 files cannot be swapped across
+    /// keys or namespaces.
+    pub fn open_v2_strict(directory: impl AsRef<Path>, key: &[u8; 32]) -> Result<Self, StoreError> {
+        Self::open_with_policy(directory.as_ref(), key, EnvelopePolicy::StrictV2)
+    }
+
+    /// Opens or creates a directory that transparently re-encrypts any legacy
+    /// v1 entry to `PTLSECv2` (with `namespace\0key` AAD) when it is read.
+    pub fn open_migrating_v1_to_v2(
+        directory: impl AsRef<Path>,
+        key: &[u8; 32],
+    ) -> Result<Self, StoreError> {
+        Self::open_with_policy(directory.as_ref(), key, EnvelopePolicy::MigrateV1OnRead)
+    }
+
+    fn open_with_policy(
+        directory: &Path,
+        key: &[u8; 32],
+        policy: EnvelopePolicy,
+    ) -> Result<Self, StoreError> {
         let inner = Arc::new(FileSecretStoreInner {
-            directory: Directory::open(directory.as_ref()).map_err(io_error)?,
+            directory: Directory::open(directory).map_err(io_error)?,
             key: Zeroizing::new(*key),
+            policy,
         });
         // Windows requires a regular file for locking. Reject an existing
         // different key before creating that file, then recheck under the lock.
@@ -106,8 +152,50 @@ impl FileSecretStore {
         Ok(Self { inner })
     }
 
+    /// Migrates every legacy v1 secret entry currently in the store directory
+    /// to the AAD-bound `PTLSECv2` envelope, returning the number of migrated
+    /// entries.
+    ///
+    /// Fails with [`StoreError::Corrupt`] if the store was opened with
+    /// [`Self::open_v2_strict`] and encounters a v1 entry.
+    pub async fn migrate_v1_to_v2(&self) -> Result<usize, StoreError> {
+        let inner = Arc::clone(&self.inner);
+        run_blocking(move || {
+            let _lock = inner.directory.lock().map_err(io_error)?;
+            let mut migrated = 0usize;
+            for name in inner.directory.names().map_err(io_error)? {
+                let Some(ns_key) = namespaced_key(&name) else {
+                    continue;
+                };
+                let Some((ns, key)) = ns_key.split_once('.') else {
+                    continue;
+                };
+                let Some(ciphertext) = inner.read_encrypted(&name)? else {
+                    continue;
+                };
+                if ciphertext.starts_with(V2_MAGIC) {
+                    continue;
+                }
+                let plaintext = inner.decrypt_entry(ns, key, &ciphertext)?;
+                inner.replace(&name, ns, key, &plaintext)?;
+                migrated += 1;
+            }
+            Ok(migrated)
+        })
+        .await
+    }
+
     /// Opens the directory configured by `PETREL_SECRETS_DIR` or
     /// `~/.petrel-secrets` using a Base64-encoded `PETREL_MASTER_KEY`.
+    ///
+    /// # Security
+    ///
+    /// Process environment variables are exposed via `/proc/<pid>/environ` on
+    /// Linux, may appear in crash diagnostics, and are inherited by child
+    /// processes. Prefer retrieving the master key from an OS keychain (macOS
+    /// Keychain, Secret Service, DPAPI/Credential Manager) and passing it
+    /// directly to [`Self::open`] or [`Self::open_v2_strict`] in production
+    /// applications.
     pub fn from_env() -> Result<Self, StoreError> {
         let key = Zeroizing::new(
             env::var("PETREL_MASTER_KEY")
@@ -299,8 +387,30 @@ impl FileSecretStoreInner {
                 .map(Zeroizing::new)
                 .map_err(|_| corrupt_file())
         } else {
+            if self.policy == EnvelopePolicy::StrictV2 {
+                return Err(StoreError::Corrupt(
+                    "legacy v1 entry rejected in strict v2 mode".into(),
+                ));
+            }
             self.decrypt_v1(combined)
         }
+    }
+
+    fn read_and_maybe_migrate(
+        &self,
+        name: &str,
+        namespace: &str,
+        key: &str,
+    ) -> Result<Option<Zeroizing<Vec<u8>>>, StoreError> {
+        let Some(ciphertext) = self.read_encrypted(name)? else {
+            return Ok(None);
+        };
+        let is_v2 = ciphertext.starts_with(V2_MAGIC);
+        let plaintext = self.decrypt_entry(namespace, key, &ciphertext)?;
+        if !is_v2 && self.policy == EnvelopePolicy::MigrateV1OnRead {
+            self.replace(name, namespace, key, &plaintext)?;
+        }
+        Ok(Some(plaintext))
     }
 
     fn cipher(&self) -> Result<Aes256Gcm, StoreError> {
@@ -370,6 +480,19 @@ impl SecretStore for FileSecretStore {
         key: &'a str,
     ) -> BoxFuture<'a, Result<Option<Vec<u8>>, StoreError>> {
         Box::pin(async move {
+            Ok(self
+                .get_zeroizing(namespace, key)
+                .await?
+                .map(|mut value| std::mem::take(&mut *value)))
+        })
+    }
+
+    fn get_zeroizing<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Zeroizing<Vec<u8>>>, StoreError>> {
+        Box::pin(async move {
             validate_namespace(namespace)?;
             validate_key(key)?;
             let inner = Arc::clone(&self.inner);
@@ -377,14 +500,7 @@ impl SecretStore for FileSecretStore {
             let key = key.to_owned();
             run_blocking(move || {
                 inner.with_entry(&namespace, &key, |name| {
-                    inner
-                        .read_encrypted(name)?
-                        .map(|ciphertext| {
-                            inner
-                                .decrypt_entry(&namespace, &key, &ciphertext)
-                                .map(|value| value.to_vec())
-                        })
-                        .transpose()
+                    inner.read_and_maybe_migrate(name, &namespace, &key)
                 })
             })
             .await
@@ -435,6 +551,19 @@ impl SecretStore for FileSecretStore {
         key: &'a str,
     ) -> BoxFuture<'a, Result<Option<Vec<u8>>, StoreError>> {
         Box::pin(async move {
+            Ok(self
+                .take_zeroizing(namespace, key)
+                .await?
+                .map(|mut value| std::mem::take(&mut *value)))
+        })
+    }
+
+    fn take_zeroizing<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Zeroizing<Vec<u8>>>, StoreError>> {
+        Box::pin(async move {
             validate_namespace(namespace)?;
             validate_key(key)?;
             let inner = Arc::clone(&self.inner);
@@ -454,7 +583,7 @@ impl SecretStore for FileSecretStore {
                     let cleanup = inner.remove_file(&claimed);
                     let plaintext = result?;
                     cleanup?;
-                    Ok(Some(plaintext.to_vec()))
+                    Ok(Some(plaintext))
                 })
             })
             .await
@@ -500,10 +629,7 @@ impl SecretStore for FileSecretStore {
             let new = new.map(|bytes| Zeroizing::new(bytes.to_vec()));
             run_blocking(move || {
                 inner.with_entry(&namespace, &key, |name| {
-                    let existing = inner
-                        .read_encrypted(name)?
-                        .map(|ciphertext| inner.decrypt_entry(&namespace, &key, &ciphertext))
-                        .transpose()?;
+                    let existing = inner.read_and_maybe_migrate(name, &namespace, &key)?;
                     if existing.as_ref().map(|value| value.as_slice())
                         != expected.as_ref().map(|value| value.as_slice())
                     {

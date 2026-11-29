@@ -18,7 +18,7 @@ use crate::{
     account::{AccountManager, BuiltinCleanupOutcome, RemoteRevocation},
     net::SharedTransport,
     oauth::{
-        OAuthClient, OAuthError, OAuthIdentityResolver, OAuthStartOptions, OAuthTarget,
+        ClientAuth, OAuthClient, OAuthError, OAuthIdentityResolver, OAuthStartOptions, OAuthTarget,
         PendingOAuthFlow, SessionAuth,
     },
     rt::BoxFuture,
@@ -291,7 +291,10 @@ impl AuthManager {
         let strategy = self.state.lock().await.strategy.clone();
         let should_invalidate = match strategy {
             ActiveStrategy::None | ActiveStrategy::Gateway { .. } => {
-                let _ = self.account_manager.clear_current_account().await;
+                self.account_manager
+                    .clear_current_account()
+                    .await
+                    .map_err(PasswordAuthError::from)?;
                 true
             }
             ActiveStrategy::Legacy(legacy) => legacy.logout_preserving_switch().await?,
@@ -302,20 +305,33 @@ impl AuthManager {
                     .await
                     .map_err(PasswordAuthError::from)?
                 {
-                    let _ = client.logout(&did).await;
-                    {
-                        let mut guard = provider.lock().await;
-                        if guard
-                            .as_ref()
-                            .is_some_and(|(cached_did, _)| cached_did == &did)
+                    let logout_result = client.logout(&did).await;
+                    let local_erased = logout_result.is_ok()
+                        || matches!(
+                            logout_result,
+                            Err(OAuthError::Store(StoreError::Corrupt(_)))
+                        );
+                    if local_erased {
                         {
-                            *guard = None;
+                            let mut guard = provider.lock().await;
+                            if guard
+                                .as_ref()
+                                .is_some_and(|(cached_did, _)| cached_did == &did)
+                            {
+                                *guard = None;
+                            }
+                        }
+                        if self
+                            .account_manager
+                            .clear_current_account_if_selected(&did)
+                            .await
+                            .map_err(PasswordAuthError::from)?
+                        {
+                            self.invalidate_continuity().await;
                         }
                     }
-                    self.account_manager
-                        .clear_current_account_if_selected(&did)
-                        .await
-                        .unwrap_or(false)
+                    logout_result?;
+                    false
                 } else {
                     *provider.lock().await = None;
                     true
@@ -640,14 +656,32 @@ fn build_strategy(
             )
             .with_loopback_development(allow_loopback),
         ))),
-        AuthMode::PublicOAuth | AuthMode::Cab { .. } => {
+        AuthMode::PublicOAuth => {
             let client = oauth_client
                 .cloned()
                 .ok_or_else(|| AuthManagerError::UnsupportedInMode(mode.clone()))?;
+            if !matches!(client.client_auth(), ClientAuth::Public) {
+                return Err(AuthManagerError::UnsupportedInMode(mode.clone()));
+            }
             Ok(ActiveStrategy::OAuth {
                 client,
                 provider: Arc::new(Mutex::new(None)),
             })
+        }
+        AuthMode::Cab { backend_url } => {
+            let client = oauth_client
+                .cloned()
+                .ok_or_else(|| AuthManagerError::UnsupportedInMode(mode.clone()))?;
+            match client.client_auth() {
+                ClientAuth::Cab {
+                    backend_url: configured,
+                    ..
+                } if configured == backend_url => Ok(ActiveStrategy::OAuth {
+                    client,
+                    provider: Arc::new(Mutex::new(None)),
+                }),
+                _ => Err(AuthManagerError::UnsupportedInMode(mode.clone())),
+            }
         }
         AuthMode::Gateway { origin } => Ok(ActiveStrategy::Gateway {
             origin: origin.clone(),

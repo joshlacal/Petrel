@@ -72,6 +72,15 @@ pub enum MetadataError {
     Transport(MetadataDocument),
 }
 
+pub(super) fn is_non_canonical_localhost(host: &str) -> bool {
+    let lower = host.to_ascii_lowercase();
+    if lower == "localhost" {
+        return false;
+    }
+    let stripped = lower.trim_end_matches('.');
+    stripped == "localhost" || stripped.ends_with(".localhost")
+}
+
 pub(super) fn endpoint_url(input: &str) -> Option<Url> {
     // Reject URL spellings that the parser would repair, including empty userinfo.
     if input
@@ -85,8 +94,28 @@ pub(super) fn endpoint_url(input: &str) -> Option<Url> {
     if authority.is_empty() || authority.contains('@') {
         return None;
     }
+    let raw_host = if let Some(bracketed) = authority.strip_prefix('[') {
+        let end = bracketed.find(']')?;
+        &authority[..=end + 1]
+    } else {
+        authority.split(':').next()?
+    };
+    if is_non_canonical_localhost(raw_host) {
+        return None;
+    }
     let url = Url::parse(input).ok()?;
     origin(&url, false)?;
+    // Reject non-canonical loopback spellings (e.g. `127.1`, `0x7f000001`, `[::0:1]`)
+    // that `Url::parse` normalizes to `127.0.0.1` or `[::1]`.
+    if is_loopback(&url)
+        && !matches!(
+            raw_host.to_ascii_lowercase().as_str(),
+            "localhost" | "127.0.0.1" | "[::1]"
+        )
+    {
+        return None;
+    }
+    crate::net::policy::validate_url_with_development(&url, is_loopback(&url)).ok()?;
     Some(url)
 }
 
@@ -102,6 +131,19 @@ pub(super) fn origin(url: &Url, allow_fragment: bool) -> Option<String> {
         "https" => {}
         "http" if matches!(host, "localhost" | "127.0.0.1" | "[::1]") => {}
         _ => return None,
+    }
+    match url.host()? {
+        url::Host::Ipv4(addr) => {
+            crate::net::policy::validate_resolved_addresses(host, &[addr.into()]).ok()?;
+        }
+        url::Host::Ipv6(addr) => {
+            crate::net::policy::validate_resolved_addresses(host, &[addr.into()]).ok()?;
+        }
+        url::Host::Domain(_) => {
+            if is_non_canonical_localhost(host) {
+                return None;
+            }
+        }
     }
     Some(url.origin().ascii_serialization())
 }
@@ -122,7 +164,7 @@ pub struct ProtectedResourceMetadata {
 
 impl ProtectedResourceMetadata {
     pub fn validate(&self, resource_origin: &str) -> Result<&str, MetadataError> {
-        require_canonical_origin(resource_origin)?;
+        let resource_url = require_canonical_origin(resource_origin)?;
         if self.resource != resource_origin {
             return Err(MetadataError::ResourceMismatch);
         }
@@ -131,7 +173,10 @@ impl ProtectedResourceMetadata {
                 self.authorization_servers.len(),
             ));
         };
-        require_canonical_origin(issuer)?;
+        let issuer_url = require_canonical_origin(issuer)?;
+        if is_loopback(&issuer_url) && !is_loopback(&resource_url) {
+            return Err(MetadataError::InvalidOrigin);
+        }
         Ok(issuer)
     }
 }
@@ -187,6 +232,15 @@ impl ValidatedAuthorizationServer {
         &self.authorization_endpoint
     }
 
+    /// Verifies that the authorization server claims `resource_origin` when
+    /// `protected_resources` is advertised.
+    ///
+    /// Matches RFC 9728 §4 and upstream `@atproto/oauth-client`: when
+    /// `protected_resources` is omitted (as on Bluesky's production entryway),
+    /// bidirectional membership is not required here; callback completion
+    /// still re-resolves `DID -> PDS -> AS` with `force_refresh: true`.
+    /// Callers operating strictly against entryways that always publish
+    /// `protected_resources` can use [`Self::validates_resource_strict`].
     pub fn validates_resource(&self, resource_origin: &str) -> Result<(), MetadataError> {
         require_canonical_origin(resource_origin)?;
         if let Some(protected) = &self.metadata.protected_resources
@@ -195,6 +249,20 @@ impl ValidatedAuthorizationServer {
             return Err(MetadataError::ResourceNotProtected);
         }
         Ok(())
+    }
+
+    /// Strict variant of [`Self::validates_resource`] that additionally
+    /// requires `protected_resources` to be present and include
+    /// `resource_origin` whenever `self.issuer() != resource_origin`.
+    pub fn validates_resource_strict(&self, resource_origin: &str) -> Result<(), MetadataError> {
+        require_canonical_origin(resource_origin)?;
+        if self.metadata.issuer == resource_origin {
+            return self.validates_resource(resource_origin);
+        }
+        match &self.metadata.protected_resources {
+            Some(protected) if protected.iter().any(|item| item == resource_origin) => Ok(()),
+            _ => Err(MetadataError::ResourceNotProtected),
+        }
     }
 }
 
@@ -208,11 +276,16 @@ impl AuthorizationServerMetadata {
         if self.issuer != expected_issuer {
             return Err(MetadataError::IssuerMismatch);
         }
+        let allow_loopback = is_loopback(&issuer_url);
         let endpoint = |value: Option<&str>, name| {
             value
                 .and_then(endpoint_url)
-                // A remote issuer cannot delegate an endpoint to the local machine.
-                .filter(|url| !is_loopback(url) || is_loopback(&issuer_url))
+                // Enforce the transport URL policy (including IP literal and loopback
+                // restrictions) on every AS endpoint, including `authorization_endpoint`
+                // which is opened in a system browser rather than sent via `HttpTransport`.
+                .filter(|url| {
+                    crate::net::policy::validate_url_with_development(url, allow_loopback).is_ok()
+                })
                 .ok_or(MetadataError::InvalidEndpoint(name))
         };
         let authorization_endpoint = endpoint(
@@ -229,6 +302,15 @@ impl AuthorizationServerMetadata {
             .as_deref()
             .map(|url| endpoint(Some(url), "revocation_endpoint"))
             .transpose()?;
+        if let Some(protected) = &self.protected_resources {
+            for item in protected {
+                let url = require_canonical_origin(item)?;
+                if crate::net::policy::validate_url_with_development(&url, allow_loopback).is_err()
+                {
+                    return Err(MetadataError::InvalidOrigin);
+                }
+            }
+        }
 
         self.validate_capabilities(client_auth)?;
 
@@ -486,5 +568,114 @@ mod tests {
                 Err(MetadataError::InvalidEndpoint("token_endpoint"))
             ));
         }
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn authorization_metadata_blocks_private_ips_loopback_bypasses_and_localhost_aliases() {
+        let remote = example_metadata(ISSUER);
+        for endpoint in [
+            "https://127.0.0.1/authorize",
+            "https://127.0.0.2:8443/authorize",
+            "https://127.1/authorize",
+            "https://0x7f000001/authorize",
+            "https://[::1]/authorize",
+            "https://[::ffff:127.0.0.1]/authorize",
+            "https://0.0.0.0/authorize",
+            "https://169.254.169.254/latest",
+            "https://10.0.0.1/authorize",
+            "https://192.168.1.1/authorize",
+            "https://[fc00::1]/authorize",
+            "https://sub.localhost/authorize",
+            "https://localhost./authorize",
+            "https://sub.localhost./authorize",
+        ] {
+            let mut doc = remote.clone();
+            doc.authorization_endpoint = Some(endpoint.into());
+            assert!(
+                matches!(
+                    doc.validate(ISSUER, ClientAuthenticationMethod::Public),
+                    Err(MetadataError::InvalidEndpoint("authorization_endpoint"))
+                ),
+                "remote AS must reject authorization_endpoint {endpoint}"
+            );
+        }
+
+        // Loopback dev issuer may use canonical loopback endpoints, but still
+        // rejects private/non-127.0.0.1 IPs, non-canonical spellings, and *.localhost.
+        let local_issuer = "http://localhost:3000";
+        let local = example_metadata(local_issuer);
+        assert!(
+            local
+                .clone()
+                .validate(local_issuer, ClientAuthenticationMethod::Public)
+                .is_ok()
+        );
+        for allowed in [
+            "http://127.0.0.1:3000/authorize",
+            "http://[::1]:3000/authorize",
+            "http://localhost:3000/authorize",
+        ] {
+            let mut doc = local.clone();
+            doc.authorization_endpoint = Some(allowed.into());
+            assert!(
+                doc.validate(local_issuer, ClientAuthenticationMethod::Public)
+                    .is_ok(),
+                "loopback issuer should accept {allowed}"
+            );
+        }
+        for rejected in [
+            "https://127.0.0.2/authorize",
+            "http://127.1:3000/authorize",
+            "https://10.0.0.1/authorize",
+            "https://sub.localhost/authorize",
+            "https://localhost./authorize",
+        ] {
+            let mut doc = local.clone();
+            doc.authorization_endpoint = Some(rejected.into());
+            assert!(
+                doc.validate(local_issuer, ClientAuthenticationMethod::Public)
+                    .is_err(),
+                "loopback issuer must still reject {rejected}"
+            );
+        }
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn validates_resource_strict_and_protected_resources_validation() {
+        let mut metadata = example_metadata(ISSUER);
+        metadata.protected_resources = Some(vec!["https://10.0.0.1".into()]);
+        assert_eq!(
+            metadata
+                .clone()
+                .validate(ISSUER, ClientAuthenticationMethod::Public)
+                .unwrap_err(),
+            MetadataError::InvalidOrigin
+        );
+
+        let no_pr = example_metadata(ISSUER)
+            .validate(ISSUER, ClientAuthenticationMethod::Public)
+            .unwrap();
+        assert_eq!(no_pr.validates_resource("https://pds.example"), Ok(()));
+        assert_eq!(no_pr.validates_resource_strict(ISSUER), Ok(()));
+        assert_eq!(
+            no_pr.validates_resource_strict("https://pds.example"),
+            Err(MetadataError::ResourceNotProtected)
+        );
+
+        let mut with_pr = example_metadata(ISSUER);
+        with_pr.protected_resources = Some(vec!["https://pds.example".into()]);
+        let validated = with_pr
+            .validate(ISSUER, ClientAuthenticationMethod::Public)
+            .unwrap();
+        assert_eq!(
+            validated.validates_resource_strict("https://pds.example"),
+            Ok(())
+        );
+        assert_eq!(
+            validated.validates_resource_strict("https://other.example"),
+            Err(MetadataError::ResourceNotProtected)
+        );
     }
 }

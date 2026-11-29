@@ -219,7 +219,9 @@ fn www_authenticate_error_matches(input: &str, expected: &str) -> bool {
     let mut start = 0;
     let mut quoted = false;
     let mut escaped = false;
-    // Split auth parameters on commas outside quoted values.
+    let mut active_scheme_matches = false;
+    // Split auth challenges/parameters on commas outside quoted values while
+    // tracking which authentication scheme owns subsequent parameters.
     for (index, byte) in input.bytes().enumerate() {
         if escaped {
             escaped = false;
@@ -228,31 +230,58 @@ fn www_authenticate_error_matches(input: &str, expected: &str) -> bool {
         } else if byte == b'"' {
             quoted = !quoted;
         } else if !quoted && byte == b',' {
-            if is_error_parameter(&input[start..index], expected) {
+            if check_challenge_segment(&input[start..index], expected, &mut active_scheme_matches) {
                 return true;
             }
             start = index + 1;
         }
     }
-    !quoted && is_error_parameter(&input[start..], expected)
+    !quoted && check_challenge_segment(&input[start..], expected, &mut active_scheme_matches)
 }
 
-fn is_error_parameter(input: &str, expected: &str) -> bool {
-    let input = input.trim();
-    let parameter = input
-        .split_once([' ', '\t'])
-        .filter(|(scheme, _)| {
-            scheme.eq_ignore_ascii_case("DPoP") || scheme.eq_ignore_ascii_case("Bearer")
-        })
-        .map_or(input, |(_, value)| value);
-    parameter.split_once('=').is_some_and(|(key, value)| {
-        let value = value.trim();
-        let unquoted = value
-            .strip_prefix('"')
-            .and_then(|rest| rest.strip_suffix('"'))
-            .unwrap_or(value);
-        key.trim().eq_ignore_ascii_case("error") && unquoted == expected
-    })
+fn is_dpop_or_bearer_scheme(scheme: &str) -> bool {
+    scheme.eq_ignore_ascii_case("DPoP") || scheme.eq_ignore_ascii_case("Bearer")
+}
+
+fn check_challenge_segment(
+    segment: &str,
+    expected: &str,
+    active_scheme_matches: &mut bool,
+) -> bool {
+    let segment = segment.trim();
+    if segment.is_empty() {
+        return false;
+    }
+    let Some((lhs, rhs)) = segment.split_once('=') else {
+        // Bare challenge scheme without parameters (e.g. `DPoP` or `Basic`).
+        let scheme = segment
+            .split_once([' ', '\t'])
+            .map_or(segment, |(scheme, _)| scheme);
+        *active_scheme_matches = is_dpop_or_bearer_scheme(scheme);
+        return false;
+    };
+    let lhs = lhs.trim_end();
+    let param_name = if let Some((scheme, rest)) = lhs.split_once([' ', '\t']) {
+        *active_scheme_matches = is_dpop_or_bearer_scheme(scheme);
+        rest.trim_start()
+    } else {
+        lhs
+    };
+    if !*active_scheme_matches || !param_name.eq_ignore_ascii_case("error") {
+        return false;
+    }
+    let value = rhs.trim();
+    let unquoted = if let Some(inner) = value.strip_prefix('"') {
+        let Some(inner) = inner.strip_suffix('"') else {
+            return false;
+        };
+        inner
+    } else if value.ends_with('"') {
+        return false;
+    } else {
+        value
+    };
+    unquoted == expected
 }
 
 #[cfg(test)]
@@ -346,5 +375,38 @@ mod tests {
         assert!(!use_dpop_nonce(&http::Response::new(
             br#"{"error":"use_dpop_nonce"}"#.as_slice()
         )));
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn www_authenticate_tracks_scheme_across_commas() {
+        assert!(!www_authenticate_error_matches(
+            "Basic realm=\"x\", error=\"invalid_token\"",
+            "invalid_token",
+        ));
+        assert!(!www_authenticate_error_matches(
+            "DPoP, Basic realm=\"x\", error=\"invalid_token\"",
+            "invalid_token",
+        ));
+        assert!(!www_authenticate_error_matches(
+            "error=\"invalid_token\"",
+            "invalid_token",
+        ));
+        assert!(www_authenticate_error_matches(
+            "Basic realm=\"x\", DPoP error=\"invalid_token\"",
+            "invalid_token",
+        ));
+        assert!(www_authenticate_error_matches(
+            "DPoP algs=\"ES256\", error=\"invalid_token\"",
+            "invalid_token",
+        ));
+        assert!(www_authenticate_error_matches(
+            "Bearer realm=\"pds\", error = \"invalid_token\"",
+            "invalid_token",
+        ));
+        assert!(!www_authenticate_error_matches(
+            "DPoP realm=\"x\", Basic error=\"invalid_token\"",
+            "invalid_token",
+        ));
     }
 }

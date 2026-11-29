@@ -186,7 +186,7 @@ impl Server {
                 self.cab_waiting
                     .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 drop(self.cab_gate.lock().await);
-                self.cab_exchange(&request, &form)
+                self.cab_exchange(&request, &form).await
             }
             (Some("issuer.example"), "/par") => self.par_exchange(&request, form),
             (Some("issuer.example"), "/token")
@@ -228,16 +228,26 @@ impl Server {
         )
     }
 
-    fn cab_exchange(
+    async fn cab_exchange(
         &self,
         request: &Request<Bytes>,
         form: &HashMap<String, String>,
     ) -> Response<Bytes> {
         let proof = validate_proof(request);
-        let mut calls = self.exchanges.lock().unwrap();
+        let proof_jws = split_compact_jws(request.headers()["dpop"].to_str().unwrap()).unwrap();
+        let proof_header: Value = serde_json::from_slice(&proof_jws.header).unwrap();
+        let sender_key = crate::crypto::EcPublicJwk {
+            x: proof_header["jwk"]["x"].as_str().unwrap().to_owned(),
+            y: proof_header["jwk"]["y"].as_str().unwrap().to_owned(),
+        };
+        let proof_jkt = sender_key.thumbprint().unwrap();
         let aud = form["aud"].clone();
-        let challenged = calls.cab.len().is_multiple_of(2);
-        calls.cab.push((aud, proof.clone()));
+        let (challenged, seq) = {
+            let mut calls = self.exchanges.lock().unwrap();
+            let challenged = calls.cab.len().is_multiple_of(2);
+            calls.cab.push((aud.clone(), proof.clone()));
+            (challenged, calls.cab.len())
+        };
         if matches!(self.scenario, Scenario::CabDenied) {
             json_response(
                 403,
@@ -258,12 +268,29 @@ impl Server {
             } else {
                 CLIENT
             };
+            let now = super::protocol::unix_now().unwrap();
+            let signer = SoftwareDpopSigner::generate().unwrap();
+            let input = crate::crypto::jws_signing_input(
+                &json!({"alg": "ES256", "typ": "JWT", "kid": "fixture-cab-key"}),
+                &json!({
+                    "iss": client,
+                    "sub": client,
+                    "aud": aud,
+                    "jti": format!("fixture-assertion-{seq}"),
+                    "iat": now,
+                    "exp": now + 60,
+                    "cnf": {"jkt": proof_jkt},
+                }),
+            )
+            .unwrap();
+            let sig = signer.sign(input.as_bytes()).await.unwrap();
+            let assertion = crate::crypto::finish_es256_jws(input, &sig).unwrap();
             json_response(
                 200,
                 None,
                 &json!({
                     "client_id": client,
-                    "client_assertion": format!("fixture-assertion-{}", calls.cab.len())
+                    "client_assertion": assertion
                 }),
             )
         }
@@ -863,10 +890,20 @@ async fn cab_nonce_is_private_to_each_assertion_and_backend_client_id_must_match
                 .unwrap();
             let calls = server.exchanges.lock().unwrap();
             assert_eq!(calls.cab.len(), 4);
-            assert_eq!(
-                calls.assertions,
-                ["fixture-assertion-2", "fixture-assertion-4"]
-            );
+            let jtis: Vec<String> = calls
+                .assertions
+                .iter()
+                .map(|assertion| {
+                    let jws = split_compact_jws(assertion).unwrap();
+                    let claims: Value = serde_json::from_slice(&jws.claims).unwrap();
+                    assert_eq!(claims["iss"], CLIENT);
+                    assert_eq!(claims["sub"], CLIENT);
+                    assert_eq!(claims["aud"], ISSUER);
+                    assert!(claims["cnf"]["jkt"].as_str().is_some());
+                    claims["jti"].as_str().unwrap().to_owned()
+                })
+                .collect();
+            assert_eq!(jtis, ["fixture-assertion-2", "fixture-assertion-4"]);
             assert!(calls.cab.iter().all(|(aud, _)| aud == ISSUER));
         } else {
             let result = client
@@ -1547,8 +1584,17 @@ async fn cab_revocation_retries_with_a_fresh_assertion_and_proof() {
     let calls = server.exchanges.lock().unwrap();
     assert_eq!(calls.revocation_attempts, 2);
     assert_eq!(calls.revokes, ["refresh-first"]);
+    let jtis: Vec<String> = calls
+        .assertions
+        .iter()
+        .map(|assertion| {
+            let jws = split_compact_jws(assertion).unwrap();
+            let claims: Value = serde_json::from_slice(&jws.claims).unwrap();
+            claims["jti"].as_str().unwrap().to_owned()
+        })
+        .collect();
     assert_eq!(
-        calls.assertions,
+        jtis,
         [
             "fixture-assertion-2",
             "fixture-assertion-4",
@@ -2700,4 +2746,258 @@ async fn a_slow_refresh_renews_its_lease_and_a_peer_waits_for_it_past_five_secon
     assert_eq!(res_b.unwrap().access_token(), "access-second");
     assert_eq!(server.exchanges.lock().unwrap().refreshes, 1);
     assert!(storage.refresh_lease(&did).await.is_none());
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn oauth_state_swap_is_rejected_and_restarted_error_callback_checks_iss_before_consuming() {
+    use crate::oauth::OAuthStartOptions;
+    use crate::storage::SecretStore as _;
+
+    let server = Arc::new(Server::new(Scenario::Public));
+    let backend = Arc::new(MemorySecretStore::new());
+    let storage = SessionStore::new(backend.clone(), "fixtures").unwrap();
+    let config = OAuthConfig::new(
+        CLIENT,
+        Url::parse(REDIRECT).unwrap(),
+        SCOPE,
+        ClientAuth::Public,
+    )
+    .unwrap();
+    let client_a = OAuthClient::new(
+        server.clone(),
+        server.clone(),
+        storage.clone(),
+        config.clone(),
+    )
+    .unwrap();
+    let flow = client_a
+        .start_authorization_with_options(
+            OAuthTarget::Identifier(DID.parse().unwrap()),
+            OAuthStartOptions::default(),
+        )
+        .await
+        .unwrap();
+
+    // OA-11: Copying raw `oauthState.<stateA>` into `oauthState.<stateB>` fails `flow.state == state`.
+    let raw_state = backend
+        .get("fixtures", &format!("oauthState.{}", flow.state))
+        .await
+        .unwrap()
+        .unwrap();
+    let forged_state = crate::crypto::base64url(&[0x42_u8; 32]);
+    backend
+        .put(
+            "fixtures",
+            &format!("oauthState.{forged_state}"),
+            &raw_state,
+        )
+        .await
+        .unwrap();
+    let swapped_cb = Url::parse(&format!(
+        "{REDIRECT}?state={forged_state}&iss={ISSUER}&code=code-1"
+    ))
+    .unwrap();
+    assert_eq!(
+        client_a
+            .complete_authorization(&swapped_cb)
+            .await
+            .unwrap_err(),
+        OAuthError::Callback
+    );
+
+    // OA-19: After process restart (new OAuthClient with empty in-memory `pending`),
+    // an error callback with mismatched `iss` must NOT consume the stored flow state
+    // or delete its DPoP key, so the genuine callback still succeeds.
+    let restarted =
+        OAuthClient::new(server.clone(), server.clone(), storage.clone(), config).unwrap();
+    let bad_err_cb = Url::parse(&format!(
+        "{REDIRECT}?state={}&iss=https://evil.example&error=access_denied",
+        flow.state
+    ))
+    .unwrap();
+    assert_eq!(
+        restarted
+            .complete_authorization(&bad_err_cb)
+            .await
+            .unwrap_err(),
+        OAuthError::Callback
+    );
+    assert!(
+        backend
+            .get("fixtures", &format!("oauthState.{}", flow.state))
+            .await
+            .unwrap()
+            .is_some()
+    );
+    let good_cb = server.pushed_callback(ISSUER);
+    restarted.complete_authorization(&good_cb).await.unwrap();
+}
+
+struct MaliciousCabTransport {
+    inner: Arc<Server>,
+    override_content_type: Option<&'static str>,
+    assertion_override: String,
+}
+
+impl HttpTransport for MaliciousCabTransport {
+    fn send(
+        &self,
+        request: Request<Bytes>,
+        options: &SendOptions,
+    ) -> impl std::future::Future<Output = Result<Response<Bytes>, TransportError>> + crate::rt::MaybeSend
+    {
+        let is_cab = request.uri().host() == Some("cab.example");
+        let ct = self.override_content_type;
+        let assertion = self.assertion_override.clone();
+        let inner = Arc::clone(&self.inner);
+        async move {
+            if is_cab {
+                let body = serde_json::to_vec(&json!({
+                    "client_id": CLIENT,
+                    "client_assertion": assertion,
+                }))
+                .unwrap();
+                return Ok(Response::builder()
+                    .status(200)
+                    .header(
+                        header::CONTENT_TYPE,
+                        ct.unwrap_or("application/json; charset=utf-8"),
+                    )
+                    .body(Bytes::from(body))
+                    .unwrap());
+            }
+            inner.send(request, options).await
+        }
+    }
+}
+
+async fn make_fixture_cab_jws(header_json: Value, claims_json: Value) -> String {
+    let signer = SoftwareDpopSigner::generate().unwrap();
+    let input = crate::crypto::jws_signing_input(&header_json, &claims_json).unwrap();
+    let sig = signer.sign(input.as_bytes()).await.unwrap();
+    crate::crypto::finish_es256_jws(input, &sig).unwrap()
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn cab_assertion_rejects_bad_content_type_and_mismatched_jws_claims() {
+    let now = super::protocol::unix_now().unwrap();
+    let signer = SoftwareDpopSigner::generate().unwrap();
+    let valid_header = json!({"alg": "ES256", "typ": "JWT", "kid": "cab-1"});
+    let valid_jws = make_fixture_cab_jws(
+        valid_header.clone(),
+        json!({"iss": CLIENT, "sub": CLIENT, "aud": ISSUER, "jti": "jti-1", "iat": now, "exp": now + 60}),
+    )
+    .await;
+    let cases = vec![
+        (Some("text/plain"), valid_jws),
+        (
+            None,
+            make_fixture_cab_jws(
+                json!({"alg": "RS256", "typ": "JWT", "kid": "cab-1"}),
+                json!({"iss": CLIENT, "sub": CLIENT, "aud": ISSUER, "exp": now + 60}),
+            )
+            .await,
+        ),
+        (
+            None,
+            make_fixture_cab_jws(
+                json!({"alg": "ES256", "typ": "JWT"}),
+                json!({"iss": CLIENT, "sub": CLIENT, "aud": ISSUER, "exp": now + 60}),
+            )
+            .await,
+        ),
+        (
+            None,
+            make_fixture_cab_jws(
+                valid_header.clone(),
+                json!({"iss": CLIENT, "sub": CLIENT, "aud": "https://bsky.social", "exp": now + 60}),
+            )
+            .await,
+        ),
+        (
+            None,
+            make_fixture_cab_jws(
+                valid_header.clone(),
+                json!({"iss": CLIENT, "sub": "https://other.example/client.json", "aud": ISSUER, "exp": now + 60}),
+            )
+            .await,
+        ),
+        (
+            None,
+            make_fixture_cab_jws(
+                valid_header.clone(),
+                json!({"iss": CLIENT, "sub": CLIENT, "aud": ISSUER, "exp": now.saturating_sub(1)}),
+            )
+            .await,
+        ),
+        (
+            None,
+            make_fixture_cab_jws(
+                valid_header,
+                json!({
+                    "iss": CLIENT,
+                    "sub": CLIENT,
+                    "aud": ISSUER,
+                    "exp": now + 60,
+                    "cnf": {"jkt": signer.public_jwk().thumbprint().unwrap()}
+                }),
+            )
+            .await,
+        ),
+    ];
+
+    for (ct, assertion) in cases {
+        let server = Arc::new(Server::new(Scenario::CabNonce));
+        let transport = Arc::new(MaliciousCabTransport {
+            inner: Arc::clone(&server),
+            override_content_type: ct,
+            assertion_override: assertion,
+        });
+        let storage = SessionStore::new(Arc::new(MemorySecretStore::new()), "cab-sec").unwrap();
+        let config = OAuthConfig::new(
+            CLIENT,
+            Url::parse(REDIRECT).unwrap(),
+            SCOPE,
+            ClientAuth::Cab {
+                backend_url: Url::parse(CAB).unwrap(),
+                client_id: CLIENT.into(),
+            },
+        )
+        .unwrap();
+        let client = OAuthClient::new(transport, server.clone(), storage, config).unwrap();
+        let err = client
+            .start_authorization(OAuthTarget::Identifier(DID.parse().unwrap()))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            err,
+            OAuthProtocolError::AssertionBackend(AssertionBackendError::MalformedResponse).into()
+        );
+        assert_eq!(server.exchanges.lock().unwrap().par.len(), 0);
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn oauth_config_rejects_private_ip_and_localhost_alias_redirects() {
+    for bad_redirect in [
+        "https://10.0.0.1/callback",
+        "https://127.0.0.2/callback",
+        "https://sub.localhost/callback",
+        "https://localhost./callback",
+    ] {
+        assert_eq!(
+            OAuthConfig::new(
+                CLIENT,
+                Url::parse(bad_redirect).unwrap(),
+                SCOPE,
+                ClientAuth::Public,
+            )
+            .unwrap_err(),
+            OAuthError::RedirectUri,
+            "redirect {bad_redirect} must be rejected"
+        );
+    }
 }

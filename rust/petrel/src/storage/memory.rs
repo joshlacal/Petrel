@@ -88,8 +88,31 @@ impl SecretStore for MemorySecretStore {
     ) -> BoxFuture<'a, Result<Option<Vec<u8>>, StoreError>> {
         Box::pin(async move {
             self.with_secrets(ns, Some(key), |secrets| {
-                secrets.get_mut(ns)?.remove(key).map(|value| value.to_vec())
+                secrets
+                    .get_mut(ns)?
+                    .remove(key)
+                    .map(|mut value| std::mem::take(&mut *value))
             })
+        })
+    }
+
+    fn get_zeroizing<'a>(
+        &'a self,
+        ns: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Zeroizing<Vec<u8>>>, StoreError>> {
+        Box::pin(async move {
+            self.with_secrets(ns, Some(key), |secrets| secrets.get(ns)?.get(key).cloned())
+        })
+    }
+
+    fn take_zeroizing<'a>(
+        &'a self,
+        ns: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Zeroizing<Vec<u8>>>, StoreError>> {
+        Box::pin(async move {
+            self.with_secrets(ns, Some(key), |secrets| secrets.get_mut(ns)?.remove(key))
         })
     }
 

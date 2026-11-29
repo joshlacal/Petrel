@@ -177,6 +177,7 @@ impl AtProtoClient {
 
     /// Updates the base XRPC service URL and rebuilds the internal pipeline.
     pub async fn set_base_url(&self, base_url: Url) -> Result<(), ClientError> {
+        let epoch = self.account_manager.selection_epoch();
         let mut state = self.state.write().await;
         let xrpc = build_xrpc_client(
             &base_url,
@@ -189,8 +190,46 @@ impl AtProtoClient {
         )?;
         state.base_url = base_url;
         state.xrpc = xrpc;
-        state.synced_selection_epoch = self.account_manager.selection_epoch();
+        if self.account_manager.selection_epoch() == epoch {
+            state.synced_selection_epoch = epoch;
+        }
         Ok(())
+    }
+
+    async fn set_base_url_for_epoch(
+        &self,
+        base_url: Url,
+        expected_epoch: u64,
+    ) -> Result<bool, ClientError> {
+        let mut state = self.state.write().await;
+        if self.account_manager.selection_epoch() != expected_epoch {
+            return Ok(false);
+        }
+        let xrpc = build_xrpc_client(
+            &base_url,
+            &self.transport,
+            &self.auth_manager,
+            &state.headers,
+            &state.service_dids,
+            state.labelers.as_deref(),
+            state.request_ids,
+        )?;
+        if self.account_manager.selection_epoch() != expected_epoch {
+            return Ok(false);
+        }
+        state.base_url = base_url;
+        state.xrpc = xrpc;
+        state.synced_selection_epoch = expected_epoch;
+        Ok(true)
+    }
+
+    async fn mark_selection_epoch_synced(&self, expected_epoch: u64) -> bool {
+        let mut state = self.state.write().await;
+        if self.account_manager.selection_epoch() != expected_epoch {
+            return false;
+        }
+        state.synced_selection_epoch = expected_epoch;
+        true
     }
 
     /// Sets the `atproto-accept-labelers` header sent on same-origin calls.
@@ -358,58 +397,32 @@ impl AtProtoClient {
         did: &Did,
     ) -> Result<AccountRemovalReport, ClientError> {
         let report = self.account_manager.remove_account_with_report(did).await?;
+        let _guard = self.switch_coordinator.lock_transition().await;
         self.sync_active_account_pipeline_if_needed().await?;
         Ok(report)
     }
 
     /// Switches the active account atomically and updates the base PDS URL when available.
     pub async fn switch_to_account(&self, did: &Did) -> Result<(), ClientError> {
-        struct SwitchGuard<'a> {
-            coordinator: &'a AccountSwitchCoordinator,
-            completed: bool,
-        }
-        impl Drop for SwitchGuard<'_> {
-            fn drop(&mut self) {
-                if !self.completed {
-                    self.coordinator
-                        .handle_switch_error(&"account switch cancelled");
-                }
-            }
-        }
-
         let current = self.account_manager.current_did().await?;
-        self.switch_coordinator
-            .begin_account_switch(current.as_ref(), did)?;
-        let mut guard = SwitchGuard {
-            coordinator: &self.switch_coordinator,
-            completed: false,
-        };
-        let res = async {
-            self.auth_manager.invalidate_continuity().await;
-            self.account_manager.set_current_account(did).await?;
-            self.auth_manager.select_oauth_account(did).await?;
-            if let Some(account) = self.account_manager.get_account(did).await?
-                && let Ok(url) = Url::parse(&account.pds)
-            {
-                self.set_base_url(url).await?;
-            } else {
-                self.state.write().await.synced_selection_epoch =
-                    self.account_manager.selection_epoch();
+        let guard = self
+            .switch_coordinator
+            .begin_account_switch_guard(current.as_ref(), did)?;
+        self.auth_manager.invalidate_continuity().await;
+        self.account_manager.set_current_account(did).await?;
+        let epoch = self.account_manager.selection_epoch();
+        self.auth_manager.select_oauth_account(did).await?;
+        if let Some(account) = self.account_manager.get_account(did).await?
+            && let Ok(url) = Url::parse(&account.pds)
+        {
+            if !self.set_base_url_for_epoch(url, epoch).await? {
+                self.sync_active_account_pipeline_if_needed().await?;
             }
-            Ok::<(), ClientError>(())
+        } else if !self.mark_selection_epoch_synced(epoch).await {
+            self.sync_active_account_pipeline_if_needed().await?;
         }
-        .await;
-        guard.completed = true;
-        match res {
-            Ok(()) => {
-                self.switch_coordinator.complete_account_switch();
-                Ok(())
-            }
-            Err(err) => {
-                self.switch_coordinator.handle_switch_error(&err);
-                Err(err)
-            }
-        }
+        guard.complete();
+        Ok(())
     }
 
     /// Starts an OAuth authorization flow in `PublicOAuth` / `Cab` mode.
@@ -430,17 +443,20 @@ impl AtProtoClient {
         &self,
         callback_url: &Url,
     ) -> Result<(Did, Option<Handle>), ClientError> {
+        let _guard = self.switch_coordinator.lock_transition().await;
         let (did, handle, pds) = self
             .auth_manager
             .handle_oauth_callback(callback_url)
             .await?;
+        let epoch = self.account_manager.selection_epoch();
         if let Some(pds) = pds
             && let Ok(url) = Url::parse(&pds)
         {
-            self.set_base_url(url).await?;
-        } else {
-            self.state.write().await.synced_selection_epoch =
-                self.account_manager.selection_epoch();
+            if !self.set_base_url_for_epoch(url, epoch).await? {
+                self.sync_active_account_pipeline_if_needed().await?;
+            }
+        } else if !self.mark_selection_epoch_synced(epoch).await {
+            self.sync_active_account_pipeline_if_needed().await?;
         }
         Ok((did, handle))
     }
@@ -452,17 +468,26 @@ impl AtProtoClient {
         password: &str,
         auth_factor_token: Option<&str>,
     ) -> Result<PasswordLoginResult, ClientError> {
+        let _guard = self.switch_coordinator.lock_transition().await;
         let res = self
             .auth_manager
             .login_with_password(identifier, password, auth_factor_token)
             .await?;
-        self.set_base_url(res.pds_url.clone()).await?;
+        let epoch = self.account_manager.selection_epoch();
+        if !self
+            .set_base_url_for_epoch(res.pds_url.clone(), epoch)
+            .await?
+        {
+            self.sync_active_account_pipeline_if_needed().await?;
+        }
         Ok(res)
     }
 
     /// Logs out of the current session.
     pub async fn logout(&self) -> Result<(), ClientError> {
         self.auth_manager.logout().await?;
+        let _guard = self.switch_coordinator.lock_transition().await;
+        self.sync_active_account_pipeline_if_needed().await?;
         Ok(())
     }
 
@@ -602,31 +627,38 @@ impl AtProtoClient {
             return Ok(());
         }
         let mut state = self.state.write().await;
-        let epoch = self.account_manager.selection_epoch();
-        if state.synced_selection_epoch == epoch {
-            return Ok(());
-        }
-        self.auth_manager.invalidate_continuity().await;
-        if let Some(did) = self.account_manager.current_did().await? {
-            self.auth_manager.select_oauth_account(&did).await?;
-            if let Some(account) = self.account_manager.get_account(&did).await?
-                && let Ok(url) = Url::parse(&account.pds)
-            {
-                let xrpc = build_xrpc_client(
-                    &url,
-                    &self.transport,
-                    &self.auth_manager,
-                    &state.headers,
-                    &state.service_dids,
-                    state.labelers.as_deref(),
-                    state.request_ids,
-                )?;
-                state.base_url = url;
-                state.xrpc = xrpc;
+        loop {
+            let epoch = self.account_manager.selection_epoch();
+            if state.synced_selection_epoch == epoch {
+                return Ok(());
+            }
+            self.auth_manager.invalidate_continuity().await;
+            if let Some(did) = self.account_manager.current_did().await? {
+                self.auth_manager.select_oauth_account(&did).await?;
+                if let Some(account) = self.account_manager.get_account(&did).await?
+                    && let Ok(url) = Url::parse(&account.pds)
+                {
+                    let xrpc = build_xrpc_client(
+                        &url,
+                        &self.transport,
+                        &self.auth_manager,
+                        &state.headers,
+                        &state.service_dids,
+                        state.labelers.as_deref(),
+                        state.request_ids,
+                    )?;
+                    if self.account_manager.selection_epoch() != epoch {
+                        continue;
+                    }
+                    state.base_url = url;
+                    state.xrpc = xrpc;
+                }
+            }
+            if self.account_manager.selection_epoch() == epoch {
+                state.synced_selection_epoch = epoch;
+                return Ok(());
             }
         }
-        state.synced_selection_epoch = epoch;
-        Ok(())
     }
 
     async fn effective_call(&self, options: &CallOptions) -> (XrpcClient, CallOptions) {

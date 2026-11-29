@@ -29,7 +29,8 @@ use super::{
     ClientAuth, MetadataError, OAuthProtocolError, Session, SessionRecord,
     dpop::{DpopNonces, nonce_header, oauth_error_code, use_dpop_nonce},
     metadata::{
-        ValidatedAuthorizationServer, endpoint_url, is_loopback, origin, require_canonical_origin,
+        ValidatedAuthorizationServer, endpoint_url, is_loopback, is_non_canonical_localhost,
+        origin, require_canonical_origin,
     },
     models::{Account, OAuthFlowState},
     protocol::{AsEndpoint, OAuthProtocol, unix_now},
@@ -149,7 +150,12 @@ impl OAuthConfig {
             .join(".");
         let redirect_matches = match redirect_uri.scheme() {
             "https" => {
-                !development_id && redirect_uri.host_str().is_some() && !is_loopback(&redirect_uri)
+                !development_id
+                    && crate::net::policy::validate_url_with_development(&redirect_uri, false)
+                        .is_ok()
+                    && redirect_uri
+                        .host_str()
+                        .is_some_and(|host| !is_non_canonical_localhost(host))
             }
             "http" => {
                 development_id && matches!(redirect_uri.host_str(), Some("127.0.0.1" | "[::1]"))
@@ -399,6 +405,12 @@ impl OAuthClient {
     pub fn with_key_store(mut self, keys: Arc<dyn DpopKeyStore>) -> Self {
         self.keys = keys;
         self
+    }
+
+    /// Returns the configured OAuth client authentication mode (`Public`, `PrivateKeyJwt`, or `Cab`).
+    #[must_use]
+    pub fn client_auth(&self) -> &ClientAuth {
+        &self.config.authentication
     }
 
     pub async fn start_authorization(&self, target: OAuthTarget) -> Result<Url, OAuthError> {
@@ -665,6 +677,7 @@ impl OAuthClient {
             .append_pair("request_uri", &par.request_uri);
 
         let stored = OAuthFlowState {
+            state: state.to_owned(),
             code_verifier: verifier.to_string(),
             nonce: nonce.to_owned(),
             expected_issuer: server.issuer().to_owned(),
@@ -796,16 +809,33 @@ impl OAuthClient {
                 let Some(callback_iss) = callback_iss else {
                     return Err(OAuthError::Callback);
                 };
-                let flow: OAuthFlowState = self
+                let now = unix_now()?;
+                let flow: OAuthFlowState = match self
                     .storage
-                    .consume_oauth_state(&state, unix_now()?)
-                    .await?
-                    .ok_or(OAuthError::UnknownState)?;
-                self.protocol.nonces.clear_key(&flow.dpop_jkt);
-                self.keys.delete(&flow.dpop_key_id).await?;
-                if callback_iss != flow.expected_issuer {
+                    .peek_oauth_state::<OAuthFlowState>(&state, now)
+                    .await
+                {
+                    Ok(Some(flow)) => flow,
+                    Ok(None) => return Err(OAuthError::UnknownState),
+                    Err(StoreError::InvalidFlowStateAge) => {
+                        let _ = self
+                            .storage
+                            .consume_oauth_state::<OAuthFlowState>(&state, now)
+                            .await;
+                        return Err(StoreError::InvalidFlowStateAge.into());
+                    }
+                    Err(err) => return Err(err.into()),
+                };
+                if flow.state != state || callback_iss != flow.expected_issuer {
                     return Err(OAuthError::Callback);
                 }
+                let consumed: OAuthFlowState = self
+                    .storage
+                    .consume_oauth_state(&state, now)
+                    .await?
+                    .ok_or(OAuthError::UnknownState)?;
+                self.protocol.nonces.clear_key(&consumed.dpop_jkt);
+                self.keys.delete(&consumed.dpop_key_id).await?;
             }
             return Err(if error == "access_denied" {
                 OAuthError::Cancelled
@@ -827,7 +857,12 @@ impl OAuthClient {
             self.keys.delete(&flow.dpop_key_id).await?;
             return Err(OAuthError::UnknownState);
         }
-        let result = self.complete_flow(callback, &flow).await;
+        if flow.state != state {
+            // Do not clear nonces or delete `flow.dpop_key_id`: a state-mismatched record
+            // came from a swapped ciphertext whose `dpop_key_id` belongs to another flow.
+            return Err(OAuthError::Callback);
+        }
+        let result = self.complete_flow(callback, &state, &flow).await;
         if result.is_err() {
             self.protocol.nonces.clear_key(&flow.dpop_jkt);
             self.keys.delete(&flow.dpop_key_id).await?;
@@ -838,8 +873,12 @@ impl OAuthClient {
     async fn complete_flow(
         &self,
         callback: &Url,
+        state: &str,
         flow: &OAuthFlowState,
     ) -> Result<Session, OAuthError> {
+        if flow.state != state {
+            return Err(OAuthError::Callback);
+        }
         if flow.redirect_uri != self.config.redirect_uri.as_str()
             || !same_redirect(callback, &self.config.redirect_uri)
         {

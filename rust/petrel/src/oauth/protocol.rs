@@ -21,6 +21,7 @@ use super::{
 use crate::{
     crypto::{
         CryptoError, DpopSigner, base64url, finish_es256_jws, jws_signing_input, random_bytes,
+        split_compact_jws,
     },
     net::{SendOptions, SharedTransport, TransportError},
 };
@@ -351,9 +352,7 @@ impl OAuthProtocol {
                 if client_id != &self.client_id {
                     return Err(AssertionBackendError::ClientIdMismatch.into());
                 }
-                Ok(Some(Zeroizing::new(
-                    self.cab_assertion(backend_url, issuer, key).await?,
-                )))
+                Ok(Some(self.cab_assertion(backend_url, issuer, key).await?))
             }
         }
     }
@@ -363,7 +362,7 @@ impl OAuthProtocol {
         backend: &Url,
         issuer: &str,
         key: &dyn DpopSigner,
-    ) -> Result<String, OAuthProtocolError> {
+    ) -> Result<Zeroizing<String>, OAuthProtocolError> {
         #[derive(Deserialize)]
         struct CabSuccess {
             client_id: String,
@@ -378,6 +377,7 @@ impl OAuthProtocol {
             .pop_if_empty()
             .extend(["oauth", "client-assertion"]);
         let options = self.options(30, false);
+        let expected_jkt = key.public_jwk().thumbprint()?;
 
         // CAB nonces are specific to this challenge, not reusable AS/PDS nonces.
         let mut nonce = None;
@@ -402,15 +402,23 @@ impl OAuthProtocol {
                 return Err(OAuthProtocolError::Redirect);
             }
             if response.status() == StatusCode::OK {
+                if !json_content_type(&response) {
+                    return Err(AssertionBackendError::MalformedResponse.into());
+                }
                 let success: CabSuccess = serde_json::from_slice(response.body())
                     .map_err(|_| AssertionBackendError::MalformedResponse)?;
+                let assertion = Zeroizing::new(success.client_assertion);
                 if success.client_id != self.client_id {
                     return Err(AssertionBackendError::ClientIdMismatch.into());
                 }
-                if success.client_assertion.is_empty() {
-                    return Err(AssertionBackendError::MalformedResponse.into());
-                }
-                return Ok(success.client_assertion);
+                validate_cab_assertion(
+                    &assertion,
+                    &self.client_id,
+                    issuer,
+                    &expected_jkt,
+                    unix_now()?,
+                )?;
+                return Ok(assertion);
             }
             let code = match oauth_error_code(response.body()) {
                 Some("use_dpop_nonce") => Some(AssertionBackendErrorCode::UseDpopNonce),
@@ -441,6 +449,64 @@ impl OAuthProtocol {
     }
 }
 
+fn validate_cab_assertion(
+    assertion: &str,
+    expected_client_id: &str,
+    expected_issuer: &str,
+    expected_jkt: &str,
+    now: u64,
+) -> Result<(), AssertionBackendError> {
+    #[derive(Deserialize)]
+    struct Header {
+        alg: String,
+        kid: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    struct Confirmation {
+        jkt: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    struct Claims {
+        iss: String,
+        sub: String,
+        aud: String,
+        exp: u64,
+        iat: Option<u64>,
+        cnf: Option<Confirmation>,
+    }
+
+    if assertion.is_empty() {
+        return Err(AssertionBackendError::MalformedResponse);
+    }
+    let jws = split_compact_jws(assertion).map_err(|_| AssertionBackendError::MalformedResponse)?;
+    if jws.signature.len() != 64 {
+        return Err(AssertionBackendError::MalformedResponse);
+    }
+    let header: Header = serde_json::from_slice(&jws.header)
+        .map_err(|_| AssertionBackendError::MalformedResponse)?;
+    if header.alg != "ES256" || header.kid.as_deref().is_none_or(str::is_empty) {
+        return Err(AssertionBackendError::MalformedResponse);
+    }
+    let claims: Claims = serde_json::from_slice(&jws.claims)
+        .map_err(|_| AssertionBackendError::MalformedResponse)?;
+    if claims.iss != expected_client_id
+        || claims.sub != expected_client_id
+        || claims.aud != expected_issuer
+        || claims.exp <= now
+        || claims.iat.is_some_and(|iat| iat > claims.exp)
+    {
+        return Err(AssertionBackendError::MalformedResponse);
+    }
+    if let Some(cnf) = claims.cnf
+        && cnf.jkt.as_deref() != Some(expected_jkt)
+    {
+        return Err(AssertionBackendError::MalformedResponse);
+    }
+    Ok(())
+}
+
 fn json_content_type(response: &Response<Bytes>) -> bool {
     response
         .headers()
@@ -450,7 +516,11 @@ fn json_content_type(response: &Response<Bytes>) -> bool {
         .is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json"))
 }
 
-fn as_form(parameters: &[(&str, &str)], client_id: &str, assertion: Option<&str>) -> String {
+fn as_form(
+    parameters: &[(&str, &str)],
+    client_id: &str,
+    assertion: Option<&str>,
+) -> Zeroizing<String> {
     let mut encoder = url::form_urlencoded::Serializer::new(String::new());
     encoder.extend_pairs(parameters.iter().copied());
     encoder.append_pair("client_id", client_id);
@@ -458,27 +528,31 @@ fn as_form(parameters: &[(&str, &str)], client_id: &str, assertion: Option<&str>
         encoder.append_pair("client_assertion_type", ASSERTION_TYPE);
         encoder.append_pair("client_assertion", assertion);
     }
-    encoder.finish()
+    Zeroizing::new(encoder.finish())
 }
 
-fn encode_form(parameters: &[(&str, &str)]) -> String {
-    url::form_urlencoded::Serializer::new(String::new())
-        .extend_pairs(parameters.iter().copied())
-        .finish()
+fn encode_form(parameters: &[(&str, &str)]) -> Zeroizing<String> {
+    Zeroizing::new(
+        url::form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(parameters.iter().copied())
+            .finish(),
+    )
 }
 
 fn form_request(
     url: &Url,
-    body: String,
+    body: Zeroizing<String>,
     proof: &str,
 ) -> Result<Request<Bytes>, OAuthProtocolError> {
     let mut dpop = HeaderValue::from_str(proof).map_err(|_| OAuthProtocolError::InvalidRequest)?;
     dpop.set_sensitive(true);
+    let payload = Bytes::copy_from_slice(body.as_bytes());
+    drop(body);
     Request::post(url.as_str())
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .header(header::ACCEPT, "application/json")
         .header("dpop", dpop)
-        .body(Bytes::from(body))
+        .body(payload)
         .map_err(|_| OAuthProtocolError::InvalidRequest)
 }
 

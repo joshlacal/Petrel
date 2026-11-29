@@ -19,9 +19,11 @@ the tag `petrel-rust`.
 Known gaps, all outside phases 0 to 3:
 
 - Subscriptions are declared but there is no event-stream frame decoder.
-- The file store runs blocking file I/O inside its async methods and does not
-  bind a ciphertext to its file name. Both follow the Swift store it shares a
-  format with.
+- The file store offloads blocking file I/O to worker threads and writes
+  `PTLSECv2` (`AES-256-GCM` bound to `namespace\0key` AAD, with optional
+  `open_v2_strict` / `migrate_v1_to_v2` for legacy Swift-interop v1 entries);
+  enforcing private Windows file ACLs remains open pending a Win32 wrapper
+  decision.
 - A strict decode (an XRPC input) reads `null` in an optional field that is
   not nullable as absent, as a lenient one does. The `atproto-interop-tests`
   record vectors call that invalid; `petrel-lexicon-fixture` pins the

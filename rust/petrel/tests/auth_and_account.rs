@@ -2654,3 +2654,247 @@ async fn legacy_refresh_aborted_by_removal_revokes_minted_token() {
         "minted refresh token left live after removal"
     );
 }
+
+/// OA-09: `AuthManager` enforces `OAuthClient` `Public` vs `Cab` parity (including backend URL).
+#[tokio::test]
+async fn auth_manager_enforces_oauth_mode_parity() {
+    use petrel::auth::{AuthManager, AuthManagerError};
+    use petrel::oauth::{ClientAuth, OAuthClient, OAuthConfig};
+
+    let net = Arc::new(FakePdsNetwork::new(vec![]));
+    let resolver = Arc::new(FakeResolver::new());
+    let store = SessionStore::new(Arc::new(MemorySecretStore::new()), "oa09-mode").unwrap();
+    let accounts = Arc::new(AccountManager::new(store.clone()));
+    let cab_a = Url::parse("https://cab-a.example").unwrap();
+    let cab_b = Url::parse("https://cab-b.example").unwrap();
+    let pds = Url::parse("https://pds.example").unwrap();
+
+    let public_oauth = Arc::new(
+        OAuthClient::new(
+            net.clone(),
+            resolver.clone(),
+            store.clone(),
+            OAuthConfig::new(
+                "https://client.example/client.json",
+                Url::parse("https://client.example/cb").unwrap(),
+                "atproto",
+                ClientAuth::Public,
+            )
+            .unwrap(),
+        )
+        .unwrap(),
+    );
+    let cab_oauth = Arc::new(
+        OAuthClient::new(
+            net.clone(),
+            resolver.clone(),
+            store,
+            OAuthConfig::new(
+                "https://client.example/client.json",
+                Url::parse("https://client.example/cb").unwrap(),
+                "atproto",
+                ClientAuth::Cab {
+                    backend_url: cab_a.clone(),
+                    client_id: "https://client.example/client.json".to_owned(),
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap(),
+    );
+
+    let build = |mode, oauth| {
+        AuthManager::new(
+            mode,
+            accounts.clone(),
+            net.clone(),
+            resolver.clone(),
+            Some(oauth),
+            pds.clone(),
+            false,
+        )
+    };
+
+    assert!(matches!(
+        build(
+            AuthMode::Cab {
+                backend_url: cab_a.clone(),
+            },
+            public_oauth,
+        ),
+        Err(AuthManagerError::UnsupportedInMode(_))
+    ));
+    assert!(matches!(
+        build(AuthMode::PublicOAuth, cab_oauth.clone()),
+        Err(AuthManagerError::UnsupportedInMode(_))
+    ));
+    assert!(matches!(
+        build(
+            AuthMode::Cab {
+                backend_url: cab_b.clone(),
+            },
+            cab_oauth.clone(),
+        ),
+        Err(AuthManagerError::UnsupportedInMode(_))
+    ));
+
+    let cab_mgr = build(
+        AuthMode::Cab {
+            backend_url: cab_a.clone(),
+        },
+        cab_oauth,
+    )
+    .unwrap();
+    assert!(matches!(
+        cab_mgr
+            .switch_mode(AuthMode::Cab { backend_url: cab_b })
+            .await,
+        Err(AuthManagerError::UnsupportedInMode(_))
+    ));
+    assert_eq!(
+        cab_mgr.current_mode().await,
+        AuthMode::Cab { backend_url: cab_a }
+    );
+}
+
+/// OA-09: `AuthManager::logout` propagates `OAuthClient::logout` storage errors instead of
+/// swallowing them and retains account selection on transient failure.
+#[tokio::test]
+async fn auth_manager_propagates_oauth_logout_errors() {
+    use petrel::auth::{AuthManager, AuthManagerError};
+    use petrel::oauth::{ClientAuth, OAuthClient, OAuthConfig};
+    use petrel::storage::StoreError;
+
+    struct FailDeleteKeyStore;
+    impl petrel::oauth::DpopKeyStore for FailDeleteKeyStore {
+        fn create<'a>(
+            &'a self,
+            _id: &'a str,
+        ) -> BoxFuture<'a, Result<Arc<dyn petrel::crypto::DpopSigner>, StoreError>> {
+            Box::pin(async move {
+                Ok(
+                    Arc::new(petrel::crypto::SoftwareDpopSigner::generate().unwrap())
+                        as Arc<dyn petrel::crypto::DpopSigner>,
+                )
+            })
+        }
+        fn get<'a>(
+            &'a self,
+            _id: &'a str,
+        ) -> BoxFuture<'a, Result<Option<Arc<dyn petrel::crypto::DpopSigner>>, StoreError>>
+        {
+            Box::pin(async { Ok(None) })
+        }
+        fn delete<'a>(&'a self, _id: &'a str) -> BoxFuture<'a, Result<(), StoreError>> {
+            Box::pin(async {
+                Err(StoreError::Unavailable(
+                    "injected dpop key delete error".to_owned(),
+                ))
+            })
+        }
+    }
+
+    let net = Arc::new(FakePdsNetwork::new(vec![]));
+    let resolver = Arc::new(FakeResolver::new());
+    let store = SessionStore::new(Arc::new(MemorySecretStore::new()), "oa09-logout").unwrap();
+    let accounts = Arc::new(AccountManager::new(store.clone()));
+    let public_oauth = Arc::new(
+        OAuthClient::new(
+            net.clone(),
+            resolver.clone(),
+            store.clone(),
+            OAuthConfig::new(
+                "https://client.example/client.json",
+                Url::parse("https://client.example/cb").unwrap(),
+                "atproto",
+                ClientAuth::Public,
+            )
+            .unwrap(),
+        )
+        .unwrap()
+        .with_key_store(Arc::new(FailDeleteKeyStore)),
+    );
+
+    let alice: Did = ALICE_DID.parse().unwrap();
+    seed_oauth_session(
+        &store,
+        &alice,
+        &Url::parse("https://pds.example").unwrap(),
+        "fail-delete-key-id",
+        "access-tok",
+        1_700_000_000,
+    )
+    .await;
+    accounts.set_current_account(&alice).await.unwrap();
+    let pub_mgr = AuthManager::new(
+        AuthMode::PublicOAuth,
+        accounts.clone(),
+        net,
+        resolver,
+        Some(public_oauth),
+        Url::parse("https://pds.example").unwrap(),
+        false,
+    )
+    .unwrap();
+    let err = pub_mgr.logout().await.unwrap_err();
+    assert!(matches!(
+        err,
+        AuthManagerError::OAuth(petrel::oauth::OAuthError::Store(StoreError::Unavailable(_)))
+    ));
+    assert_eq!(accounts.current_did().await.unwrap(), Some(alice));
+}
+
+/// OA-08: Epoch-checked `set_base_url` does not mask an out-of-band account selection change.
+#[tokio::test]
+async fn set_base_url_does_not_mask_out_of_band_selection_change() {
+    let pds_a = Url::parse("https://pds-a-epoch.test").unwrap();
+    let pds_b = Url::parse("https://pds-b-epoch.test").unwrap();
+    let store = SessionStore::new(Arc::new(MemorySecretStore::new()), "oa08-epoch").unwrap();
+    let net = Arc::new(FakePdsNetwork::new(vec![]));
+    let resolver = Arc::new(FakeResolver::new());
+    let client = AtProtoClient::new(
+        pds_a.clone(),
+        net,
+        store,
+        resolver,
+        None,
+        AuthMode::Legacy,
+        false,
+    )
+    .unwrap();
+    let alice: Did = ALICE_DID.parse().unwrap();
+    let bob: Did = bob_account().did.parse().unwrap();
+
+    client
+        .account_manager()
+        .add_account(&Account {
+            did: alice.clone(),
+            handle: None,
+            pds: pds_a.origin().ascii_serialization(),
+            authorization_server: None,
+            expected_issuer: None,
+        })
+        .await
+        .unwrap();
+    client
+        .account_manager()
+        .add_account(&Account {
+            did: bob.clone(),
+            handle: None,
+            pds: pds_b.origin().ascii_serialization(),
+            authorization_server: None,
+            expected_issuer: None,
+        })
+        .await
+        .unwrap();
+    client.switch_to_account(&alice).await.unwrap();
+    assert_eq!(client.base_url().await, pds_a);
+
+    // Out-of-band selection switch bumps `selection_epoch`; client pipeline must resync to Bob's PDS.
+    client
+        .account_manager()
+        .set_current_account(&bob)
+        .await
+        .unwrap();
+    assert_eq!(client.base_url().await, pds_b);
+}
