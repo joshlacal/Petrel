@@ -92,18 +92,53 @@ impl PlcAtProfile {
         ))
     }
 
-    /// Validates a PDS endpoint (`http` or `https`, bare host gets `https://`), stripping any trailing `/`.
+    /// Validates a PDS endpoint (`https`, bare host gets `https://`), stripping any trailing `/`.
+    /// Cleartext `http://` is rejected; use [`Self::pds_endpoint_with_cleartext`] to opt in.
     pub fn pds_endpoint(raw: &str) -> Result<String, PlcError> {
+        Self::pds_endpoint_with_cleartext(raw, false)
+    }
+
+    /// Validates a PDS endpoint (`https`, or `http` when `allow_cleartext_http` is `true`),
+    /// prepending `https://` to bare hosts and stripping any trailing `/`.
+    pub fn pds_endpoint_with_cleartext(
+        raw: &str,
+        allow_cleartext_http: bool,
+    ) -> Result<String, PlcError> {
         let trimmed = raw.trim();
+        if trimmed.is_empty()
+            || trimmed
+                .bytes()
+                .any(|byte| byte.is_ascii_whitespace() || byte.is_ascii_control())
+        {
+            return Err(PlcError::invalid_profile(
+                "PLC PDS endpoint must be a valid origin URL",
+            ));
+        }
         let candidate = if trimmed.contains("://") {
             trimmed.to_owned()
         } else {
             format!("https://{trimmed}")
         };
+        let Some((scheme, authority)) = candidate.split_once("://") else {
+            return Err(PlcError::invalid_profile(
+                "PLC PDS endpoint must be a valid origin URL",
+            ));
+        };
+        let authority = authority.strip_suffix('/').unwrap_or(authority);
+        if authority.is_empty() || authority.contains(['/', '\\', '@', '?', '#']) {
+            return Err(PlcError::invalid_profile(
+                "PLC PDS endpoint must not include credentials, path, query, or fragment",
+            ));
+        }
+        if !(scheme.eq_ignore_ascii_case("https")
+            || (allow_cleartext_http && scheme.eq_ignore_ascii_case("http")))
+        {
+            return Err(PlcError::invalid_profile("PLC PDS endpoint must use https"));
+        }
         let url = Url::parse(&candidate).map_err(|_| {
-            PlcError::invalid_profile("PLC PDS endpoint must be an http/https origin URL")
+            PlcError::invalid_profile("PLC PDS endpoint must be a valid origin URL")
         })?;
-        Self::canonical_endpoint_origin(&url, false)
+        Self::canonical_endpoint_origin(&url, false, allow_cleartext_http)
     }
 
     /// Validates a P-256 or K-256 `did:key` for `verificationMethods.atproto`.
@@ -117,17 +152,18 @@ impl PlcAtProfile {
 
     /// Strict origin validation for `regular_operation`: HTTPS (default port) or loopback literal HTTP.
     pub fn canonical_pds_origin(url: &Url) -> Result<String, PlcError> {
-        Self::canonical_endpoint_origin(url, true)
+        Self::canonical_endpoint_origin(url, true, true)
     }
 
     fn canonical_endpoint_origin(
         url: &Url,
         strict_origin_policy: bool,
+        allow_cleartext_http: bool,
     ) -> Result<String, PlcError> {
         let scheme = url.scheme().to_ascii_lowercase();
         let Some(host) = url.host_str() else {
             return Err(PlcError::invalid_profile(
-                "PLC PDS endpoint must be an http/https origin URL",
+                "PLC PDS endpoint must be a valid origin URL",
             ));
         };
         if host.is_empty()
@@ -141,6 +177,9 @@ impl PlcAtProfile {
             return Err(PlcError::invalid_profile(
                 "PLC PDS endpoint must not include credentials, path, query, or fragment",
             ));
+        }
+        if scheme == "http" && !allow_cleartext_http {
+            return Err(PlcError::invalid_profile("PLC PDS endpoint must use https"));
         }
         if strict_origin_policy {
             let is_loopback = matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]");

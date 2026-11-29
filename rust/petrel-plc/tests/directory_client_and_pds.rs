@@ -407,7 +407,7 @@ async fn pds_operation_flow_verifies_requested_changes_and_rejects_tampering() {
 #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
 async fn allowlisted_non_loopback_laboratory_origin_passes_request_policy() {
     let id = PlcTestIdentity::generate();
-    let (did, op) = id.genesis("alice.lab.example").await;
+    let (did, op) = id.genesis("alice.lab.example.com").await;
     let doc_data = make_document_data_json(&did, &op);
     let lab_origin = Url::parse("http://plc.lab:2582").unwrap();
     let expected_origin = petrel::net::Origin::from_url(&lab_origin).unwrap();
@@ -483,7 +483,7 @@ async fn allowlisted_non_loopback_laboratory_origin_passes_request_policy() {
 #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
 async fn export_sequence_rejects_stalled_or_regressing_cursors() {
     let id = PlcTestIdentity::generate();
-    let (did, op) = id.genesis("alice.export.example").await;
+    let (did, op) = id.genesis("alice.export.example.com").await;
     let cid = op.cid_string().unwrap();
     let op_json: serde_json::Value = serde_json::from_slice(&op.canonical_json().unwrap()).unwrap();
 
@@ -529,11 +529,12 @@ async fn export_sequence_rejects_stalled_or_regressing_cursors() {
         "createdAt": "2026-01-01T00:00:05.000Z"
     }))
     .unwrap();
+    let stalled_ts_line_for_transport = stalled_ts_line.clone();
     let stalled_ts_transport = Arc::new(SequenceTransport::new(move |_, _, _| {
         Ok(Response::builder()
             .status(200)
             .header("content-type", "application/jsonl")
-            .body(Bytes::from(stalled_ts_line.clone()))
+            .body(Bytes::from(stalled_ts_line_for_transport.clone()))
             .unwrap())
     }));
     let ts_client = PlcDirectoryClient::new(
@@ -556,6 +557,67 @@ async fn export_sequence_rejects_stalled_or_regressing_cursors() {
     );
     assert!(advancing_ts_seq.next_entry().await.unwrap().is_some());
     assert!(advancing_ts_seq.next_entry().await.unwrap().is_none());
+
+    // Case 4 (NI-07): export enforces entries.len() <= count
+    let two_lines = [
+        stalled_ts_line.as_slice(),
+        b"\n",
+        stalled_ts_line.as_slice(),
+    ]
+    .concat();
+    let overfull_transport = Arc::new(SequenceTransport::new(move |_, _, _| {
+        Ok(Response::builder()
+            .status(200)
+            .header("content-type", "application/jsonl")
+            .body(Bytes::from(two_lines.clone()))
+            .unwrap())
+    }));
+    let overfull_client = PlcDirectoryClient::new(
+        PlcClientConfiguration::production(Some(&Url::parse("https://plc.test").unwrap())).unwrap(),
+        overfull_transport,
+    );
+    assert!(matches!(
+        overfull_client.export(None, 1).await,
+        Err(PlcError::Malformed(_))
+    ));
+    assert_eq!(overfull_client.export(None, 2).await.unwrap().len(), 2);
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn xrpc_pds_identity_api_enforces_strict_json_on_responses() {
+    let dup_transport = Arc::new(SequenceTransport::new(|req, _, _| {
+        let body: &[u8] = match req.uri().path() {
+            "/xrpc/com.atproto.identity.getRecommendedDidCredentials" => {
+                br#"{"alsoKnownAs":["at://a.example.com"],"alsoKnownAs":["at://b.example.com"]}"#
+            }
+            "/xrpc/com.atproto.identity.signPlcOperation" => {
+                br#"{"operation":{"type":"plc_operation"},"operation":{"type":"plc_tombstone"}}"#
+            }
+            _ => b"{}",
+        };
+        Ok(reply(200, body))
+    }));
+    let xrpc = XrpcClient::new(
+        Url::parse("https://pds.example.com").unwrap(),
+        dup_transport,
+    )
+    .unwrap();
+    assert!(matches!(
+        xrpc.get_recommended_did_credentials().await,
+        Err(PlcPdsFlowError::MalformedResponse { .. })
+    ));
+    assert!(matches!(
+        xrpc.sign_plc_operation(sign_plc_operation::Input {
+            token: Some("tok".to_owned()),
+            rotation_keys: None,
+            also_known_as: None,
+            verification_methods: None,
+            services: None,
+        })
+        .await,
+        Err(PlcPdsFlowError::MalformedResponse { .. })
+    ));
 }
 
 // Keep unused imports clean on wasm32

@@ -372,16 +372,82 @@ fn corpus_all_12_audit_logs_and_recovery_identities_verify() {
         assert!(!rec.is_tombstoned());
     }
 
-    // Legacy P-256 without http scheme
+    // Legacy P-256 without http scheme normalizes to https://localhost:4989 in raw services,
+    // while pds_endpoint() rejects the loopback host (NI-06).
     let legacy_p256 = PlcAuditLogVerifier::verify_json(
         audit_json_for("did:plc:k525d5my7ob3divsqd5ogf7b"),
         "did:plc:k525d5my7ob3divsqd5ogf7b",
     )
     .unwrap();
+    let legacy_data = legacy_p256.document_data().unwrap();
     assert_eq!(
-        legacy_p256.document_data().unwrap().pds_endpoint(),
+        legacy_data
+            .services
+            .get(PlcAtProfile::PDS_SERVICE_ID)
+            .map(|svc| svc.endpoint.as_str()),
         Some("https://localhost:4989")
     );
+    assert_eq!(legacy_data.pds_endpoint(), None);
+}
+
+#[test]
+fn export_decoding_enforces_line_bound_timestamp_and_entry_cap() {
+    let first_line = EXPORT_SEQUENCED
+        .split(|&b| b == b'\n')
+        .find(|l| !l.is_empty())
+        .unwrap();
+    assert!(PlcExportEntry::from_json_line(first_line).is_ok());
+
+    // Line > 64 KiB rejected before parsing
+    let oversized = vec![b' '; PlcExportEntry::MAXIMUM_LINE_BYTES + 1];
+    assert!(matches!(
+        PlcExportEntry::from_json_line(&oversized),
+        Err(PlcError::Malformed(_))
+    ));
+    let mut padded_line = Vec::with_capacity(PlcExportEntry::MAXIMUM_LINE_BYTES + 2);
+    padded_line.extend_from_slice(&oversized);
+    padded_line.extend_from_slice(first_line);
+    assert!(matches!(
+        PlcExportEntry::decode_json_lines(&padded_line),
+        Err(PlcError::Malformed(_))
+    ));
+
+    // Invalid createdAt rejected
+    let mut val: serde_json::Value = serde_json::from_slice(first_line).unwrap();
+    val["createdAt"] = serde_json::json!("2025-02-29T00:00:00.000Z");
+    let bad_ts_line = serde_json::to_vec(&val).unwrap();
+    assert!(matches!(
+        PlcExportEntry::from_json_line(&bad_ts_line),
+        Err(PlcError::Malformed(_))
+    ));
+
+    // Duplicate JSON keys rejected
+    let dup_key = first_line
+        .strip_prefix(b"{")
+        .map(|rest| {
+            [
+                br#"{"did":"did:plc:aaaaaaaaaaaaaaaaaaaaaaaa","#.as_slice(),
+                rest,
+            ]
+            .concat()
+        })
+        .unwrap();
+    assert!(matches!(
+        PlcExportEntry::from_json_line(&dup_key),
+        Err(PlcError::Malformed(_))
+    ));
+
+    // Bounded decode enforces max_entries
+    assert_eq!(
+        PlcExportEntry::decode_json_lines_bounded(EXPORT_SEQUENCED, 14)
+            .unwrap()
+            .len(),
+        14
+    );
+    assert!(matches!(
+        PlcExportEntry::decode_json_lines_bounded(EXPORT_SEQUENCED, 13),
+        Err(PlcError::Malformed(_))
+    ));
 }
 
 async fn make_upper_prev_update(
@@ -409,7 +475,7 @@ async fn large_audit_log_indexed_lookup_uppercase_prev_and_displaced_parent_reje
     let low = P256Keypair::generate().unwrap();
 
     let (did, genesis_op) = make_genesis(
-        "alice.scale.example",
+        "alice.scale.example.com",
         &signing,
         vec![high.did_key(), low.did_key()],
         &low,
@@ -432,20 +498,20 @@ async fn large_audit_log_indexed_lookup_uppercase_prev_and_displaced_parent_reje
             (secs / 60) % 60,
             secs % 60
         );
-        let next = make_update(&prev_op, &format!("h{i}.scale.example"), &low).await;
+        let next = make_update(&prev_op, &format!("h{i}.scale.example.com"), &low).await;
         entries.push(entry(&did, &next, &ts, false));
         prev_op = next;
     }
 
     // Uppercase `prev` CID referencing the active head verifies via the indexed normalized lookup.
-    let upper_head = make_upper_prev_update(&prev_op, "upper-head.scale.example", &high).await;
+    let upper_head = make_upper_prev_update(&prev_op, "upper-head.scale.example.com", &high).await;
     entries.push(entry(&did, &upper_head, "2026-01-01T01:00:00.000Z", false));
 
     // Add two low-authority ops, then recover from `upper_head` using uppercase `prev`
     // and verify the two displaced ops are removed from active_index.
-    let low1 = make_update(&upper_head, "low1.scale.example", &low).await;
-    let low2 = make_update(&low1, "low2.scale.example", &low).await;
-    let rec = make_upper_prev_update(&upper_head, "recovered.scale.example", &high).await;
+    let low1 = make_update(&upper_head, "low1.scale.example.com", &low).await;
+    let low2 = make_update(&low1, "low2.scale.example.com", &low).await;
+    let rec = make_upper_prev_update(&upper_head, "recovered.scale.example.com", &high).await;
 
     entries.push(entry(&did, &low1, "2026-01-01T01:01:00.000Z", false));
     entries.push(entry(&did, &low2, "2026-01-01T01:02:00.000Z", false));
@@ -455,14 +521,14 @@ async fn large_audit_log_indexed_lookup_uppercase_prev_and_displaced_parent_reje
     assert_eq!(verified.head.cid, rec.cid_string().unwrap());
     assert_eq!(
         verified.document_data().unwrap().handle(),
-        Some("recovered.scale.example")
+        Some("recovered.scale.example.com")
     );
     assert!(verified.entries[entries.len() - 3].nullified);
     assert!(verified.entries[entries.len() - 2].nullified);
     assert!(!verified.entries[entries.len() - 1].nullified);
 
     // Following a displaced (nullified) entry after truncation must fail with Unauthorized.
-    let after_displaced = make_update(&low2, "stale-branch.scale.example", &high).await;
+    let after_displaced = make_update(&low2, "stale-branch.scale.example.com", &high).await;
     entries.push(entry(
         &did,
         &after_displaced,

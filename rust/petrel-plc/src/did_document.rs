@@ -94,7 +94,8 @@ impl PlcDidDocument {
     }
 
     /// Endpoint of the `#atproto_pds` service when its type is `AtprotoPersonalDataServer`
-    /// and its URL uses a valid `https://` scheme without userinfo or fragments.
+    /// and its URL is a valid public `https://` origin without userinfo, paths, queries,
+    /// fragments, control/whitespace characters, or private/loopback IP addresses.
     pub fn pds_endpoint(&self) -> Option<&str> {
         let full_id = format!("{}#{}", self.id, PlcAtProfile::PDS_SERVICE_ID);
         let short_id = format!("#{}", PlcAtProfile::PDS_SERVICE_ID);
