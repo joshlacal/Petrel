@@ -718,9 +718,20 @@ impl<D: DnsResolver, C: IdentityCache> IdentityResolver<D, C> {
             .await?;
 
         match response.status() {
-            status if status.is_success() => Ok(std::str::from_utf8(response.body())
-                .ok()
-                .and_then(|body| strict_did(body.trim()))),
+            status if status.is_success() => {
+                let is_plain_text = response
+                    .headers()
+                    .get(http::header::CONTENT_TYPE)
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(|value| value.split(';').next())
+                    .is_some_and(|essence| essence.trim().eq_ignore_ascii_case("text/plain"));
+                if !is_plain_text {
+                    return Ok(None);
+                }
+                Ok(std::str::from_utf8(response.body())
+                    .ok()
+                    .and_then(|body| strict_did(body.trim())))
+            }
             status if status.is_server_error() || status == StatusCode::TOO_MANY_REQUESTS => {
                 Err(IdentityError::UnexpectedStatus { url, status })
             }

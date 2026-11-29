@@ -8,11 +8,13 @@ pub(super) fn is_private_or_reserved(address: IpAddr) -> bool {
                 return is_private_v4(embedded);
             }
             match address.segments() {
-                [0, 0, 0, 0, 0, 0, ..]             // Deprecated IPv4-compatible addresses
-                | [0x64, 0xff9b, 1, ..]               // Local-use NAT64
-                | [0x100, 0, 0, 0, ..]                // Discard
-                | [0x2001, 0 | 0xdb8, ..]             // Teredo and documentation
-                | [0xfc00..=0xffff, ..] => true,      // Local, reserved and multicast
+                [0, 0, 0, 0, 0, 0, ..] // Deprecated IPv4-compatible addresses
+                | [0x64, 0xff9b, 1, ..] // Local-use NAT64
+                | [0x100, 0, 0, 0, ..] // Discard
+                | [0x2001, 0 | 0xdb8 | 0x0010..=0x002f, ..] // Teredo, documentation, ORCHID/ORCHIDv2
+                | [0x2001, 2, 0, ..] // Benchmarking (RFC 5180, 2001:2::/48)
+                | [0x3fff, 0x0000..=0x0fff, ..] // Documentation (RFC 9637, 3fff::/20)
+                | [0x5f00 | 0xfc00..=0xffff, ..] => true, // SRv6 SIDs (5f00::/16), local, reserved, multicast
                 _ => false,
             }
         }
@@ -109,12 +111,30 @@ mod tests {
             ("100:0:0:1::", false),
             ("2001:0:ffff:ffff:ffff:ffff:ffff:ffff", true),
             ("2001:1::", false),
+            ("2001:1:ffff:ffff::", false),
+            ("2001:2::", true),
+            ("2001:2:0:ffff:ffff:ffff:ffff:ffff", true),
+            ("2001:2:1::", false),
+            ("2001:f:ffff::", false),
+            ("2001:10::", true),
+            ("2001:1f:ffff:ffff:ffff:ffff:ffff:ffff", true),
+            ("2001:20::", true),
+            ("2001:2f:ffff:ffff:ffff:ffff:ffff:ffff", true),
+            ("2001:30::", false),
             ("2001:db7:ffff:ffff:ffff:ffff:ffff:ffff", false),
             ("2001:db8::", true),
             ("2001:db9::", false),
             ("2002:a00:1::", true),
             ("2002:101:101::", false),
             ("2003::", false),
+            ("3ffe:ffff::", false),
+            ("3fff::", true),
+            ("3fff:0fff:ffff:ffff:ffff:ffff:ffff:ffff", true),
+            ("3fff:1000::", false),
+            ("5eff:ffff::", false),
+            ("5f00::", true),
+            ("5f00:ffff:ffff:ffff:ffff:ffff:ffff:ffff", true),
+            ("5f01::", false),
             ("fc00::", true),
             ("fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", true),
             ("fe00::", true),

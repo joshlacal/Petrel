@@ -28,6 +28,12 @@ wasm = [
 ]
 # Encrypted on-disk SecretStore (native only in practice).
 file-store = ["dep:aes-gcm", "dep:rustix", "dep:fs4"]
+# Explicit local qualification fixture transport and loopback CONNECT relay.
+# Never enabled by default.
+debug-fixture = []
+# Test-only helpers (such as simulated ambiguous OAuth refresh timeout) used by
+# integration tests and the internal petrel-load harness. Never enabled by default.
+test-support = []
 
 [dependencies]
 petrel-api = { workspace = true, features = ["com_atproto"] }

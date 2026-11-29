@@ -2898,3 +2898,73 @@ async fn set_base_url_does_not_mask_out_of_band_selection_change() {
         .unwrap();
     assert_eq!(client.base_url().await, pds_b);
 }
+
+/// NI-11: `AtProtoClient::configure_labelers`, `configure_labelers_if_continuity`, and
+/// `set_service_did` reject smuggled DIDs and malformed `atproto-proxy` values without mutating state.
+#[tokio::test]
+async fn client_rejects_invalid_labelers_and_service_dids_without_mutating_state() {
+    let transport = Arc::new(FakePdsNetwork::new(vec![]));
+    let store = SessionStore::new(Arc::new(MemorySecretStore::new()), "ni11-client").unwrap();
+    let client = AtProtoClient::new(
+        Url::parse("https://pds.example").unwrap(),
+        transport,
+        store,
+        Arc::new(FakeResolver::new()),
+        None,
+        AuthMode::Legacy,
+        false,
+    )
+    .unwrap();
+
+    let valid_labeler = XrpcLabeler {
+        did: ALICE_DID.to_owned(),
+        redact: false,
+    };
+    client
+        .configure_labelers(std::slice::from_ref(&valid_labeler))
+        .await
+        .unwrap();
+
+    let bob_did = bob_account().did;
+    let smuggled = XrpcLabeler {
+        did: format!("{ALICE_DID};redact, {bob_did}"),
+        redact: false,
+    };
+    assert!(matches!(
+        client
+            .configure_labelers(std::slice::from_ref(&smuggled))
+            .await,
+        Err(petrel::client::ClientError::Transport(
+            petrel::net::TransportError::InvalidRequest(_)
+        ))
+    ));
+    let continuity = client.auth_continuity_snapshot().await;
+    assert!(matches!(
+        client
+            .configure_labelers_if_continuity(&continuity, None, &[smuggled])
+            .await,
+        Err(petrel::client::ClientError::Transport(
+            petrel::net::TransportError::InvalidRequest(_)
+        ))
+    ));
+    assert_eq!(
+        client.configured_labelers().await,
+        Some(vec![valid_labeler])
+    );
+
+    assert!(matches!(
+        client
+            .set_service_did("app.bsky".to_owned(), "did:web:api.bsky.app".to_owned())
+            .await,
+        Err(petrel::client::ClientError::Transport(
+            petrel::net::TransportError::InvalidRequest(_)
+        ))
+    ));
+    client
+        .set_service_did(
+            "app.bsky".to_owned(),
+            "did:web:custom.example.com#bsky_appview".to_owned(),
+        )
+        .await
+        .unwrap();
+}

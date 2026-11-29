@@ -170,6 +170,42 @@ fn request_key_redacts_debug_and_isolates_auth_states() {
     assert_ne!(alice_pre, alice_authed);
     assert_ne!(alice_authed, bob_authed);
     assert_ne!(alice_pre, anon);
+
+    // NI-05: Same explicit `auth_identity` with distinct `Authorization` tokens never coalesce.
+    let alice_scope_b_req = get_request(&[
+        ("Authorization", "Bearer different-token-456"),
+        ("atproto-proxy", "did:web:api.bsky.app#bsky_appview"),
+    ]);
+    let alice_scope_b =
+        RequestKey::from_request(&alice_scope_b_req, Some("did:plc:alice"), &[]).unwrap();
+    assert_ne!(alice_authed, alice_scope_b);
+
+    // NI-05: Caller-supplied `auth_identity` starting with `auth-sha256:` cannot collide with
+    // unlabelled authenticated requests.
+    let forged_identity = RequestKey::from_request(
+        &pre_auth_req,
+        Some("auth-sha256:0000000000000000000000000000000000000000000000000000000000000000"),
+        &[],
+    )
+    .unwrap();
+    assert_ne!(forged_identity, authed_key);
+
+    // NI-05: Non-UTF-8 header values (valid RFC obs-text bytes) are retained as raw bytes rather
+    // than silently dropped via `to_str().ok()`.
+    let mut raw_req_a = get_request(&[]);
+    raw_req_a.headers_mut().insert(
+        "x-binary-tag",
+        http::HeaderValue::from_bytes(&[0xFF, 0xFE]).unwrap(),
+    );
+    let mut raw_req_b = get_request(&[]);
+    raw_req_b.headers_mut().insert(
+        "x-binary-tag",
+        http::HeaderValue::from_bytes(&[0xFF, 0xFD]).unwrap(),
+    );
+    let raw_key_a = RequestKey::from_request(&raw_req_a, Some("did:plc:alice"), &[]).unwrap();
+    let raw_key_b = RequestKey::from_request(&raw_req_b, Some("did:plc:alice"), &[]).unwrap();
+    assert_ne!(raw_key_a, raw_key_b);
+    assert_ne!(raw_key_a, alice_pre);
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
@@ -850,23 +886,68 @@ async fn labelers_empty_list_sends_empty_header_and_upload_blob_checks_mime_and_
     assert_eq!(ImageMetadataStripper::strip_sniffed(b"not-an-image"), None);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "debug-fixture"))]
 mod debug_fixture_tests {
-    use petrel::net::debug_fixture::{DebugFixtureTransport, FixtureTunnel, HostPolicy};
+    use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
+    use petrel::net::debug_fixture::{
+        DebugFixtureError, DebugFixtureTransport, FixtureTunnel, HostPolicy,
+    };
+    use sha2::{Digest, Sha256};
     use url::Url;
 
+    fn der_tlv(tag: u8, body: &[u8]) -> Vec<u8> {
+        let mut out = vec![tag];
+        if body.len() < 0x80 {
+            out.push(u8::try_from(body.len()).unwrap());
+        } else if body.len() <= 0xFF {
+            out.push(0x81);
+            out.push(u8::try_from(body.len()).unwrap());
+        } else {
+            out.push(0x82);
+            out.extend_from_slice(&u16::try_from(body.len()).unwrap().to_be_bytes());
+        }
+        out.extend_from_slice(body);
+        out
+    }
+
+    fn build_test_cert_der(include_v3_version: bool, key_byte: u8) -> (Vec<u8>, String) {
+        let alg_id = der_tlv(0x30, &[0x06, 0x03, 0x55, 0x04, 0x03]);
+        let spki_key = der_tlv(0x03, &[0x00, key_byte, 0x02, 0x03, 0x04]);
+        let mut spki_body = alg_id.clone();
+        spki_body.extend_from_slice(&spki_key);
+        let spki = der_tlv(0x30, &spki_body);
+        let spki_sha256 = BASE64_STANDARD.encode(Sha256::digest(&spki));
+
+        let mut tbs_body = Vec::new();
+        if include_v3_version {
+            tbs_body.extend_from_slice(&der_tlv(0xA0, &der_tlv(0x02, &[0x02])));
+        }
+        tbs_body.extend_from_slice(&der_tlv(0x02, &[0x01]));
+        tbs_body.extend_from_slice(&alg_id);
+        tbs_body.extend_from_slice(&der_tlv(0x30, &[]));
+        tbs_body.extend_from_slice(&der_tlv(0x30, &[]));
+        tbs_body.extend_from_slice(&der_tlv(0x30, &[]));
+        tbs_body.extend_from_slice(&spki);
+
+        let mut cert_body = der_tlv(0x30, &tbs_body);
+        cert_body.extend_from_slice(&alg_id);
+        cert_body.extend_from_slice(&der_tlv(0x03, &[0x00, 0xAA, 0xBB]));
+        (der_tlv(0x30, &cert_body), spki_sha256)
+    }
+
     fn sample_cert() -> Vec<u8> {
-        vec![0x30, 0x82, 0x01, 0x00]
+        build_test_cert_der(true, 0x42).0
     }
 
     fn sample_manifest() -> serde_json::Value {
+        let (_, spki_sha256) = build_test_cert_der(true, 0x42);
         serde_json::json!({
             "fixtureOnly": true,
             "origin": "https://gateway-test.request-fixture.catbird.blue",
             "corsOrigin": "http://127.0.0.1:5173",
             "caPem": "/fixture/ca.pem",
             "tlsCertificatePem": "/fixture/server.pem",
-            "tlsSpkiSha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "tlsSpkiSha256": spki_sha256,
             "hosts": {
                 "gateway-test.request-fixture.catbird.blue": "127.0.0.1:34567",
                 "alice-test.request-fixture.catbird.blue": "127.0.0.1:34567",
@@ -1006,5 +1087,47 @@ mod debug_fixture_tests {
         ] {
             assert!(FixtureTunnel::authority(rejected).is_err());
         }
+    }
+
+    #[test]
+    fn certificate_der_must_match_manifest_tls_spki_sha256() {
+        let policy = legacy_policy();
+        let manifest_bytes = serde_json::to_vec(&sample_manifest()).unwrap();
+
+        // X.509 v1 certificate (no [0] version) with matching SPKI hash succeeds.
+        let (v1_cert, v1_spki) = build_test_cert_der(false, 0x99);
+        let mut v1_manifest = sample_manifest();
+        v1_manifest["tlsSpkiSha256"] = serde_json::json!(v1_spki);
+        assert!(
+            DebugFixtureTransport::from_manifest(
+                &serde_json::to_vec(&v1_manifest).unwrap(),
+                &v1_cert,
+                &policy,
+            )
+            .is_ok()
+        );
+
+        // Mismatched certificate SPKI is rejected.
+        let (wrong_cert, _) = build_test_cert_der(true, 0x43);
+        assert!(matches!(
+            DebugFixtureTransport::from_manifest(&manifest_bytes, &wrong_cert, &policy),
+            Err(DebugFixtureError::InvalidConfiguration(_))
+        ));
+
+        // Truncated / non-X.509 DER or trailing bytes are rejected.
+        assert!(matches!(
+            DebugFixtureTransport::from_manifest(
+                &manifest_bytes,
+                &[0x30, 0x82, 0x01, 0x00],
+                &policy
+            ),
+            Err(DebugFixtureError::InvalidConfiguration(_))
+        ));
+        let mut with_trailing = sample_cert();
+        with_trailing.push(0x00);
+        assert!(matches!(
+            DebugFixtureTransport::from_manifest(&manifest_bytes, &with_trailing, &policy),
+            Err(DebugFixtureError::InvalidConfiguration(_))
+        ));
     }
 }

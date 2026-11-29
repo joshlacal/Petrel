@@ -59,6 +59,18 @@ impl DnsResolver for Arc<Dns> {
     }
 }
 
+fn reply_text(
+    status: u16,
+    content_type: &'static str,
+    body: &'static [u8],
+) -> http::Response<Bytes> {
+    http::Response::builder()
+        .status(status)
+        .header("Content-Type", content_type)
+        .body(Bytes::from_static(body))
+        .unwrap()
+}
+
 #[tokio::test]
 async fn bidirectional_lookup_prefers_dns_or_reports_a_conflict() {
     let http = Arc::new(MockTransport::new(
@@ -78,7 +90,7 @@ async fn bidirectional_lookup_prefers_dns_or_reports_a_conflict() {
                 reply(200, DOCUMENT)
             } else {
                 assert_eq!(request.uri().path(), "/.well-known/atproto-did");
-                reply(200, OTHER)
+                reply_text(200, "text/plain; charset=utf-8", OTHER)
             })
         },
     ));
@@ -628,7 +640,11 @@ async fn direct_lookup_ordering_dns_first_and_http_first() {
             if request.uri().host() == Some("plc.directory") {
                 Ok(reply(200, DOCUMENT))
             } else {
-                Ok(reply(200, b"did:plc:bbbbbbbbbbbbbbbbbbbbbbbb"))
+                Ok(reply_text(
+                    200,
+                    "text/plain",
+                    b"did:plc:bbbbbbbbbbbbbbbbbbbbbbbb",
+                ))
             }
         },
     ));
@@ -665,7 +681,7 @@ async fn direct_lookup_ordering_dns_first_and_http_first() {
             if request.uri().host() == Some("plc.directory") {
                 Ok(reply(200, DOCUMENT))
             } else {
-                Ok(reply(200, DID.as_bytes()))
+                Ok(reply_text(200, "TEXT/PLAIN; charset=utf-8", DID.as_bytes()))
             }
         },
     ));
@@ -1115,4 +1131,59 @@ fn large_malformed_services_endpoint_lookup_is_linear_time() {
     .unwrap();
     let blocked_doc: DidDocument = serde_json::from_slice(&blocked_payload).unwrap();
     assert_eq!(blocked_doc.pds_endpoint(), None);
+}
+
+/// NI-13: `.well-known/atproto-did` requires a `text/plain` media type essence.
+#[tokio::test]
+async fn well_known_atproto_did_requires_text_plain_content_type() {
+    let handle: Handle = HANDLE.parse().unwrap();
+    let expected_did: Did = DID.parse().unwrap();
+
+    for bad_ct in [
+        Some("text/html; charset=utf-8"),
+        Some("application/json"),
+        Some("application/octet-stream"),
+        Some("text/plain-ish"),
+        None,
+    ] {
+        let http = Arc::new(MockTransport::new(
+            move |request: &Request<Bytes>, _: &SendOptions, _| {
+                if request.uri().host() == Some("plc.directory") {
+                    return Ok(reply(200, DOCUMENT));
+                }
+                let mut builder = http::Response::builder().status(200);
+                if let Some(ct) = bad_ct {
+                    builder = builder.header("Content-Type", ct);
+                }
+                Ok(builder.body(Bytes::from_static(DID.as_bytes())).unwrap())
+            },
+        ));
+        let resolver =
+            IdentityResolver::new(http, Arc::new(Dns::new(&[])), IdentityOptions::default());
+        assert!(
+            matches!(
+                resolver.resolve_handle(&handle).await,
+                Err(IdentityError::HandleNotFound(_))
+            ),
+            "expected non-text/plain content-type {bad_ct:?} to be rejected"
+        );
+    }
+
+    for good_ct in ["text/plain", "TEXT/PLAIN; charset=utf-8"] {
+        let http = Arc::new(MockTransport::new(
+            move |request: &Request<Bytes>, _: &SendOptions, _| {
+                if request.uri().host() == Some("plc.directory") {
+                    return Ok(reply(200, DOCUMENT));
+                }
+                Ok(reply_text(200, good_ct, DID.as_bytes()))
+            },
+        ));
+        let resolver =
+            IdentityResolver::new(http, Arc::new(Dns::new(&[])), IdentityOptions::default());
+        assert_eq!(
+            resolver.resolve_handle(&handle).await.unwrap(),
+            expected_did,
+            "content-type {good_ct} should succeed"
+        );
+    }
 }

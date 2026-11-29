@@ -237,6 +237,9 @@ impl AtProtoClient {
     /// Passing an empty slice sends `atproto-accept-labelers: ""` (meaning apply no labels),
     /// whereas [`Self::clear_labelers`] removes the header completely.
     pub async fn configure_labelers(&self, labelers: &[XrpcLabeler]) -> Result<(), ClientError> {
+        for labeler in labelers {
+            labeler.validate()?;
+        }
         let deduped = XrpcLabeler::deduplicated(labelers);
         let mut state = self.state.write().await;
         state.labelers = Some(deduped);
@@ -275,6 +278,9 @@ impl AtProtoClient {
         expected_did: Option<&Did>,
         labelers: &[XrpcLabeler],
     ) -> Result<bool, ClientError> {
+        for labeler in labelers {
+            labeler.validate()?;
+        }
         let deduped = XrpcLabeler::deduplicated(labelers);
         let mut state = self.state.write().await;
         let current_did = self.account_manager.current_did().await?;
@@ -323,8 +329,15 @@ impl AtProtoClient {
 
     /// Sets the proxy DID mapping for an NSID prefix (e.g., `"app.bsky"`).
     pub async fn set_service_did(&self, prefix: String, did: String) -> Result<(), ClientError> {
+        let validated = petrel_core::ServiceRef::parse(&did)
+            .and_then(|service_ref| service_ref.proxy_header_value())
+            .map_err(|_| {
+                TransportError::InvalidRequest(
+                    "atproto-proxy must be a valid <did>#<service_id> service reference".to_owned(),
+                )
+            })?;
         let mut state = self.state.write().await;
-        state.service_dids.insert(prefix, did);
+        state.service_dids.insert(prefix, validated);
         state.xrpc = build_xrpc_client(
             &state.base_url,
             &self.transport,
@@ -503,9 +516,9 @@ impl AtProtoClient {
         Ok(self.auth_manager.refresh_token(force).await?)
     }
 
-    /// Debug-only helper injecting an ambiguous OAuth refresh timeout state (`PendingRefresh`
+    /// Test-only helper injecting an ambiguous OAuth refresh timeout state (`PendingRefresh`
     /// persisted without committing `SESSION`) so recovery can be verified.
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, feature = "test-support"))]
     pub async fn simulate_ambiguous_refresh_timeout(&self) -> Result<(), ClientError> {
         Ok(self
             .auth_manager

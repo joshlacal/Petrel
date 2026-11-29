@@ -122,7 +122,7 @@ pub type SharedTransport = Arc<dyn DynHttpTransport>;
 mod body;
 #[cfg(all(target_arch = "wasm32", feature = "wasm"))]
 mod browser;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "debug-fixture"))]
 pub mod debug_fixture;
 pub mod dedup;
 #[cfg(all(not(target_arch = "wasm32"), feature = "native"))]

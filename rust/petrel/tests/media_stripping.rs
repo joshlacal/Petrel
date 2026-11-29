@@ -318,10 +318,24 @@ fn rejects_malformed_and_unsupported_image_formats_and_passes_non_images() {
         ))
     );
 
-    // Sniffs container even if declared wrong.
-    let png = ImageMetadataStripper::strip_metadata(&png_loaded(1), "image/jpeg").unwrap();
-    expect_no_secrets(&png);
-    assert_eq!(&png[..8], &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+    // NI-10: Sniffed container must match declared `image/*` MIME subtype.
+    assert_eq!(
+        ImageMetadataStripper::strip_metadata(&png_loaded(1), "image/jpeg"),
+        Err(ImageMetadataStrippingError::MalformedImage)
+    );
+    assert_eq!(
+        ImageMetadataStripper::strip_metadata(
+            &jpeg_loaded(&BASE64.decode(BASELINE_JPEG_B64).unwrap(), 1),
+            "image/png"
+        ),
+        Err(ImageMetadataStrippingError::MalformedImage)
+    );
+    assert_eq!(
+        ImageMetadataStripper::strip_metadata(&png_loaded(1), "image/heic"),
+        Err(ImageMetadataStrippingError::UnsupportedImageFormat(
+            "image/heic".to_owned()
+        ))
+    );
 
     // Malformed containers fail closed.
     let baseline = BASE64.decode(BASELINE_JPEG_B64).unwrap();
@@ -378,4 +392,113 @@ fn rejects_malformed_and_unsupported_image_formats_and_passes_non_images() {
             let _ = ImageMetadataStripper::strip_metadata(&mutated, mime);
         }
     }
+}
+
+/// NI-09: Extreme TIFF IFD0 offsets never overflow `usize` arithmetic in `display_orientation`.
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn display_orientation_handles_extreme_ifd_offsets_without_overflow() {
+    for (endian, offset_bytes) in [
+        (b"MM", 0xFFFF_FFFE_u32.to_be_bytes()),
+        (b"MM", 0xFFFF_FFFF_u32.to_be_bytes()),
+        (b"II", 0xFFFF_FFFE_u32.to_le_bytes()),
+        (b"II", 0xFFFF_FFFF_u32.to_le_bytes()),
+    ] {
+        let mut tiff = Vec::new();
+        tiff.extend_from_slice(endian);
+        if endian == b"MM" {
+            tiff.extend_from_slice(&42_u16.to_be_bytes());
+        } else {
+            tiff.extend_from_slice(&42_u16.to_le_bytes());
+        }
+        tiff.extend_from_slice(&offset_bytes);
+        assert_eq!(ImageContainerSurgery::display_orientation(&tiff), None);
+    }
+}
+
+/// NI-10: Strict chunk allowlists for PNG (critical chunks + IDAT), JPEG (reserved markers +
+/// 12-byte APP14), and animated WebP `ANMF` sub-chunks.
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn strict_container_allowlists_strip_proprietary_chunks_and_anmf_metadata() {
+    // 1. PNG strips unknown uppercase critical chunks (`CgBI`, `PRIV`) and requires `IDAT`.
+    let base_png = png_base();
+    let header_end = 8 + 12 + 13;
+    let mut png_with_unknown_critical = base_png[..header_end].to_vec();
+    png_with_unknown_critical.extend_from_slice(&png_chunk("CgBI", b"SECRET-APPLE-CHUNK"));
+    png_with_unknown_critical.extend_from_slice(&png_chunk("PRIV", b"SECRET-UPPERCASE-META"));
+    png_with_unknown_critical.extend_from_slice(&base_png[header_end..]);
+    let stripped_png =
+        ImageMetadataStripper::strip_metadata(&png_with_unknown_critical, "image/png").unwrap();
+    assert!(!contains_subslice(&stripped_png, b"CgBI"));
+    assert!(!contains_subslice(&stripped_png, b"PRIV"));
+    assert!(!contains_subslice(&stripped_png, b"SECRET-APPLE-CHUNK"));
+    assert!(contains_subslice(&stripped_png, b"IDAT"));
+
+    let mut png_without_idat = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    let mut ihdr = 4_u32.to_be_bytes().to_vec();
+    ihdr.extend_from_slice(&4_u32.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+    png_without_idat.extend_from_slice(&png_chunk("IHDR", &ihdr));
+    png_without_idat.extend_from_slice(&png_chunk("IEND", &[]));
+    assert_eq!(
+        ImageMetadataStripper::strip_metadata(&png_without_idat, "image/png"),
+        Err(ImageMetadataStrippingError::MalformedImage)
+    );
+
+    // 2. JPEG drops reserved markers and overlong APP14 while keeping canonical 12-byte Adobe APP14.
+    let baseline = BASE64.decode(BASELINE_JPEG_B64).unwrap();
+    let jfif_end = 20;
+    let mut jpeg = baseline[..jfif_end].to_vec();
+    jpeg.extend_from_slice(&jpeg_segment(0xF0, b"RESERVED-SECRET"));
+    jpeg.extend_from_slice(&jpeg_segment(
+        0xEE,
+        b"Adobe\x00\x64\x00\x00\x00\x00\x01OVERLONG-SECRET",
+    ));
+    let canonical_adobe = b"Adobe\x00\x64\x00\x00\x00\x00\x01";
+    assert_eq!(canonical_adobe.len(), 12);
+    jpeg.extend_from_slice(&jpeg_segment(0xEE, canonical_adobe));
+    jpeg.extend_from_slice(&baseline[jfif_end..]);
+    let stripped_jpeg = ImageMetadataStripper::strip_metadata(&jpeg, "image/jpeg").unwrap();
+    assert!(!contains_subslice(&stripped_jpeg, b"RESERVED-SECRET"));
+    assert!(!contains_subslice(&stripped_jpeg, b"OVERLONG-SECRET"));
+    assert!(contains_subslice(&stripped_jpeg, canonical_adobe));
+
+    // 3. WebP strips nested metadata sub-chunks inside `ANMF` and rejects bitstream-less `ANMF`.
+    let lossy = BASE64.decode(WEBP_LOSSY_B64).unwrap();
+    let vp8_chunk = &lossy[12..];
+    let mut anmf_payload = vec![0_u8; 16]; // 16-byte ANMF frame header
+    anmf_payload.extend_from_slice(&webp_chunk("ALPH", &[0x00, 0x01, 0x02]));
+    anmf_payload.extend_from_slice(&webp_chunk("EXIF", b"ANMF-SECRET-EXIF"));
+    anmf_payload.extend_from_slice(&webp_chunk("XMP ", b"ANMF-SECRET-XMP"));
+    anmf_payload.extend_from_slice(vp8_chunk);
+    let mut vp8x_body = vec![0_u8; 10];
+    vp8x_body[0] = 0x02; // ANIM flag
+    let mut webp_body = b"WEBP".to_vec();
+    webp_body.extend_from_slice(&webp_chunk("VP8X", &vp8x_body));
+    webp_body.extend_from_slice(&webp_chunk("ANIM", &[0_u8; 6]));
+    webp_body.extend_from_slice(&webp_chunk("ANMF", &anmf_payload));
+    let mut animated_webp = b"RIFF".to_vec();
+    animated_webp.extend_from_slice(&u32::try_from(webp_body.len()).unwrap().to_le_bytes());
+    animated_webp.extend_from_slice(&webp_body);
+    let stripped_webp =
+        ImageMetadataStripper::strip_metadata(&animated_webp, "image/webp").unwrap();
+    assert!(!contains_subslice(&stripped_webp, b"ANMF-SECRET-EXIF"));
+    assert!(!contains_subslice(&stripped_webp, b"ANMF-SECRET-XMP"));
+    assert!(contains_subslice(&stripped_webp, b"ALPH"));
+    assert!(contains_subslice(&stripped_webp, b"VP8 "));
+
+    // `ANMF` without `VP8 ` or `VP8L` sub-chunk fails closed.
+    let mut empty_anmf = vec![0_u8; 16];
+    empty_anmf.extend_from_slice(&webp_chunk("EXIF", b"ONLY-META"));
+    let mut bad_body = b"WEBP".to_vec();
+    bad_body.extend_from_slice(&webp_chunk("VP8X", &vp8x_body));
+    bad_body.extend_from_slice(&webp_chunk("ANMF", &empty_anmf));
+    let mut bad_webp = b"RIFF".to_vec();
+    bad_webp.extend_from_slice(&u32::try_from(bad_body.len()).unwrap().to_le_bytes());
+    bad_webp.extend_from_slice(&bad_body);
+    assert_eq!(
+        ImageMetadataStripper::strip_metadata(&bad_webp, "image/webp"),
+        Err(ImageMetadataStrippingError::MalformedImage)
+    );
 }

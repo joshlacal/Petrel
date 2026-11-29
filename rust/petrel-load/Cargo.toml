@@ -20,7 +20,7 @@ async-lock = { workspace = true }
 bytes = { workspace = true }
 futures-util = { workspace = true }
 http = { workspace = true }
-petrel = { workspace = true, features = ["native", "file-store"] }
+petrel = { workspace = true, features = ["native", "file-store", "test-support"] }
 petrel-api = { workspace = true, features = ["app_bsky"] }
 petrel-core = { workspace = true }
 reqwest = { workspace = true }

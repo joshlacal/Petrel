@@ -210,11 +210,11 @@ impl OAuthClient {
         Ok((session, changed))
     }
 
-    /// Debug-only helper simulating an ambiguous refresh timeout: performs one real token
+    /// Test-only helper simulating an ambiguous refresh timeout: performs one real token
     /// exchange and stores the replacement only in durable `PENDING_SESSION` storage (clearing
     /// in-memory `pending`), leaving the old committed `SESSION` intact so subsequent calls
     /// exercise `PendingRefresh` crash/timeout recovery.
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, feature = "test-support"))]
     pub async fn simulate_ambiguous_refresh_timeout(&self, did: &Did) -> Result<(), OAuthError> {
         let observed = self
             .storage

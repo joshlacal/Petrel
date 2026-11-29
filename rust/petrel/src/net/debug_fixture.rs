@@ -211,7 +211,14 @@ impl DebugFixtureTransport {
             ));
         };
 
-        let (origin, host) = validate_manifest_header(&object, host_policy)?;
+        let (origin, host, expected_spki_sha256) = validate_manifest_header(&object, host_policy)?;
+        let spki_der = extract_spki_der(certificate_der)?;
+        let actual_spki_sha256: [u8; 32] = Sha256::digest(spki_der).into();
+        if actual_spki_sha256 != expected_spki_sha256 {
+            return Err(DebugFixtureError::InvalidConfiguration(
+                "certificate SPKI does not match tlsSpkiSha256",
+            ));
+        }
         let (accounts, allowed_hosts) = validate_manifest_accounts(&object, &host, host_policy)?;
         let ports = validate_manifest_hosts(&object, &allowed_hosts)?;
 
@@ -398,6 +405,18 @@ impl FixtureTunnel {
     }
 }
 
+struct TunnelSlotGuard(Arc<Mutex<usize>>);
+
+impl Drop for TunnelSlotGuard {
+    fn drop(&mut self) {
+        let mut guard = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *guard = guard.saturating_sub(1);
+    }
+}
+
 fn spawn_tunnel_accept_loop(
     listener: TcpListener,
     ports: BTreeMap<String, u16>,
@@ -427,13 +446,15 @@ fn spawn_tunnel_accept_loop(
                             continue;
                         }
                         let ports = ports.clone();
-                        let active = Arc::clone(&active);
-                        let _ = thread::spawn(move || {
-                            handle_tunnel_connection(stream, &ports);
-                            if let Ok(mut guard) = active.lock() {
-                                *guard = guard.saturating_sub(1);
-                            }
-                        });
+                        let slot_guard = TunnelSlotGuard(Arc::clone(&active));
+                        // If `Builder::spawn` fails, the closure (and moved `slot_guard`) drops
+                        // immediately, releasing the reserved tunnel slot.
+                        let _ = thread::Builder::new()
+                            .name("petrel-fixture-tunnel-conn".to_owned())
+                            .spawn(move || {
+                                let _slot_guard = slot_guard;
+                                handle_tunnel_connection(stream, &ports);
+                            });
                     }
                     Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
                         thread::sleep(Duration::from_millis(10));
@@ -484,9 +505,14 @@ fn handle_tunnel_connection(mut client: TcpStream, ports: &BTreeMap<String, u16>
     let (Ok(mut c_read), Ok(mut u_write)) = (client.try_clone(), upstream.try_clone()) else {
         return;
     };
-    let forward = thread::spawn(move || {
-        let _ = std::io::copy(&mut c_read, &mut u_write);
-    });
+    let Ok(forward) = thread::Builder::new()
+        .name("petrel-fixture-tunnel-fwd".to_owned())
+        .spawn(move || {
+            let _ = std::io::copy(&mut c_read, &mut u_write);
+        })
+    else {
+        return;
+    };
     let mut u_read = upstream;
     let mut c_write = client;
     let _ = std::io::copy(&mut u_read, &mut c_write);
@@ -528,7 +554,7 @@ fn is_canonical_lowercase_uuid(value: &str) -> bool {
 fn validate_manifest_header(
     object: &BTreeMap<String, FixtureJsonValue>,
     host_policy: &HostPolicy,
-) -> Result<(Url, String), DebugFixtureError> {
+) -> Result<(Url, String, [u8; 32]), DebugFixtureError> {
     let expected_keys: BTreeSet<&str> = [
         "fixtureOnly",
         "origin",
@@ -581,7 +607,10 @@ fn validate_manifest_header(
     let spki_bytes = BASE64_STANDARD
         .decode(spki)
         .map_err(|_| DebugFixtureError::InvalidConfiguration("invalid tlsSpkiSha256"))?;
-    if spki_bytes.len() != 32 || BASE64_STANDARD.encode(&spki_bytes) != spki {
+    let expected_spki_sha256: [u8; 32] = spki_bytes.as_slice().try_into().map_err(|_| {
+        DebugFixtureError::InvalidConfiguration("tlsSpkiSha256 must be canonical 32-byte base64")
+    })?;
+    if BASE64_STANDARD.encode(expected_spki_sha256) != spki {
         return Err(DebugFixtureError::InvalidConfiguration(
             "tlsSpkiSha256 must be canonical 32-byte base64",
         ));
@@ -612,7 +641,94 @@ fn validate_manifest_header(
         ));
     }
 
-    Ok((origin, host))
+    Ok((origin, host, expected_spki_sha256))
+}
+
+struct DerTlv<'a> {
+    tag: u8,
+    full: &'a [u8],
+    value: &'a [u8],
+    rest: &'a [u8],
+}
+
+/// Extracts the exact DER-encoded `SubjectPublicKeyInfo` TLV from an X.509 certificate.
+fn extract_spki_der(cert_der: &[u8]) -> Result<&[u8], DebugFixtureError> {
+    let invalid = || DebugFixtureError::InvalidConfiguration("invalid X.509 DER certificate");
+    let cert = read_der_tlv(cert_der).ok_or_else(invalid)?;
+    if cert.tag != 0x30 || !cert.rest.is_empty() {
+        return Err(invalid());
+    }
+    let tbs_tlv = read_der_tlv(cert.value).ok_or_else(invalid)?;
+    if tbs_tlv.tag != 0x30 {
+        return Err(invalid());
+    }
+    let sig_alg = read_der_tlv(tbs_tlv.rest).ok_or_else(invalid)?;
+    let sig_val = read_der_tlv(sig_alg.rest).ok_or_else(invalid)?;
+    if sig_alg.tag != 0x30 || sig_val.tag != 0x03 || !sig_val.rest.is_empty() {
+        return Err(invalid());
+    }
+
+    let mut tbs = tbs_tlv.value;
+    // Optional explicit [0] version tag.
+    if tbs.first().copied() == Some(0xA0) {
+        tbs = read_der_tlv(tbs).ok_or_else(invalid)?.rest;
+    }
+    // serialNumber (INTEGER), signature (SEQUENCE), issuer (SEQUENCE), validity (SEQUENCE), subject (SEQUENCE).
+    for expected_tag in [0x02_u8, 0x30, 0x30, 0x30, 0x30] {
+        let field = read_der_tlv(tbs).ok_or_else(invalid)?;
+        if field.tag != expected_tag {
+            return Err(invalid());
+        }
+        tbs = field.rest;
+    }
+
+    let spki = read_der_tlv(tbs).ok_or_else(invalid)?;
+    if spki.tag != 0x30 {
+        return Err(invalid());
+    }
+    let alg = read_der_tlv(spki.value).ok_or_else(invalid)?;
+    let key = read_der_tlv(alg.rest).ok_or_else(invalid)?;
+    if alg.tag != 0x30 || key.tag != 0x03 || !key.rest.is_empty() {
+        return Err(invalid());
+    }
+    Ok(spki.full)
+}
+
+/// Parses one strict ASN.1 DER single-byte-tag TLV.
+fn read_der_tlv(input: &[u8]) -> Option<DerTlv<'_>> {
+    if input.len() < 2 {
+        return None;
+    }
+    let tag = input[0];
+    let len_byte = input[1];
+    let (header_len, value_len) = match len_byte.cmp(&0x80) {
+        std::cmp::Ordering::Less => (2_usize, usize::from(len_byte)),
+        std::cmp::Ordering::Equal => return None,
+        std::cmp::Ordering::Greater => {
+            let count = usize::from(len_byte & 0x7F);
+            if count == 0 || count > 4 || input.len() < 2 + count || input[2] == 0 {
+                return None;
+            }
+            let mut len = 0_usize;
+            for &byte in &input[2..2 + count] {
+                len = len.checked_shl(8)?.checked_add(usize::from(byte))?;
+            }
+            if len < 0x80 {
+                return None;
+            }
+            (2 + count, len)
+        }
+    };
+    let end = header_len.checked_add(value_len)?;
+    if end > input.len() {
+        return None;
+    }
+    Some(DerTlv {
+        tag,
+        full: &input[..end],
+        value: &input[header_len..end],
+        rest: &input[end..],
+    })
 }
 
 fn validate_manifest_accounts(

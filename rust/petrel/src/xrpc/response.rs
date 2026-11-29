@@ -29,12 +29,14 @@ impl ResponseMetadata {
     }
 
     pub fn content_labelers(&self) -> Vec<XrpcLabeler> {
-        self.headers
+        let parsed: Vec<XrpcLabeler> = self
+            .headers
             .get_all("atproto-content-labelers")
             .iter()
             .filter_map(|value| value.to_str().ok())
-            .flat_map(XrpcLabeler::parse)
-            .collect()
+            .flat_map(XrpcLabeler::parse_header)
+            .collect();
+        XrpcLabeler::deduplicated(&parsed)
     }
 
     pub fn repo_rev(&self) -> Option<&str> {
@@ -79,6 +81,25 @@ impl XrpcLabeler {
                 Self { did, redact }
             })
             .collect()
+    }
+
+    /// Validates that `did` is a syntactically valid DID (blocking intra-header `,`, `;`,
+    /// whitespace, or control-character smuggling into `atproto-accept-labelers`).
+    pub fn validate(&self) -> Result<(), crate::net::TransportError> {
+        petrel_core::Did::parse(&self.did).map_err(|_| {
+            crate::net::TransportError::InvalidRequest(
+                "atproto-accept-labelers DID must be a valid DID".to_owned(),
+            )
+        })?;
+        Ok(())
+    }
+
+    /// Validates all labeler DIDs and formats them as an `atproto-accept-labelers` header value.
+    pub fn validated_header_value(labelers: &[Self]) -> Result<String, crate::net::TransportError> {
+        for labeler in labelers {
+            labeler.validate()?;
+        }
+        Ok(Self::header_value(labelers))
     }
 
     #[must_use]
@@ -242,8 +263,8 @@ mod tests {
             .header("RateLimit-Reset", "20250204")
             .header("RateLimit-Policy", "200;w=300")
             .header("Retry-After", "2")
-            .header("Atproto-Content-Labelers", "did:plc:a;redact")
-            .header("Atproto-Content-Labelers", "did:plc:b")
+            .header("Atproto-Content-Labelers", "did:plc:a;redact, not-a-did")
+            .header("Atproto-Content-Labelers", "did:plc:b, did:plc:a")
             .header("Atproto-Repo-Rev", "3lks")
             .body(())
             .unwrap();

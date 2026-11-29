@@ -526,19 +526,35 @@ impl XrpcClient {
                     .flatten()
             });
             if let Some(proxy) = configured_proxy {
-                set_header(&mut headers, PROXY, proxy)?;
+                let validated = validate_proxy_header(proxy)?;
+                set_header(&mut headers, PROXY, &validated)?;
+            } else if headers.contains_key(PROXY) {
+                let mut raw_values = headers.get_all(PROXY).iter();
+                let first = raw_values
+                    .next()
+                    .and_then(|value| value.to_str().ok())
+                    .ok_or_else(|| {
+                        TransportError::InvalidRequest("invalid atproto-proxy header".to_owned())
+                    })?;
+                if raw_values.next().is_some() {
+                    return Err(TransportError::InvalidRequest(
+                        "duplicate atproto-proxy headers".to_owned(),
+                    ));
+                }
+                let validated = validate_proxy_header(first)?;
+                set_header(&mut headers, PROXY, &validated)?;
             }
         }
 
         if same_origin {
             if let Some(labelers) = &options.accept_labelers {
-                set_header(&mut headers, LABELERS, &XrpcLabeler::header_value(labelers))?;
+                let value = XrpcLabeler::validated_header_value(labelers)?;
+                set_header(&mut headers, LABELERS, &value)?;
             } else if !headers.contains_key(LABELERS) && !self.labelers.is_empty() {
-                set_header(
-                    &mut headers,
-                    LABELERS,
-                    &XrpcLabeler::header_value(&self.labelers),
-                )?;
+                let value = XrpcLabeler::validated_header_value(&self.labelers)?;
+                set_header(&mut headers, LABELERS, &value)?;
+            } else if headers.contains_key(LABELERS) {
+                validate_raw_labelers_headers(&headers)?;
             }
         }
         if same_origin && self.request_ids && !headers.contains_key("x-request-id") {
@@ -771,6 +787,44 @@ fn media_type(value: &str) -> Option<HeaderValue> {
     } else {
         None
     }
+}
+
+fn validate_proxy_header(proxy: &str) -> Result<String, TransportError> {
+    petrel_core::ServiceRef::parse(proxy)
+        .and_then(|service_ref| service_ref.proxy_header_value())
+        .map_err(|_| {
+            TransportError::InvalidRequest(
+                "atproto-proxy must be a valid <did>#<service_id> service reference".to_owned(),
+            )
+        })
+}
+
+fn validate_raw_labelers_headers(headers: &HeaderMap) -> Result<(), TransportError> {
+    for raw in headers.get_all(LABELERS) {
+        let text = raw.to_str().map_err(|_| {
+            TransportError::InvalidRequest("invalid atproto-accept-labelers header".to_owned())
+        })?;
+        if text.is_empty() {
+            continue;
+        }
+        for entry in text.split(',') {
+            let mut fields = entry.split(';').map(str::trim);
+            let did = fields.next().unwrap_or("");
+            petrel_core::Did::parse(did).map_err(|_| {
+                TransportError::InvalidRequest(
+                    "atproto-accept-labelers DID must be a valid DID".to_owned(),
+                )
+            })?;
+            for param in fields {
+                if param != "redact" {
+                    return Err(TransportError::InvalidRequest(
+                        "atproto-accept-labelers only permits the ;redact parameter".to_owned(),
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn set_header(

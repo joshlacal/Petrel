@@ -553,7 +553,10 @@ async fn explicit_routing_and_validated_body_headers_take_precedence() {
         Ok(reply(200, b"{}"))
     }));
     let mut client_headers = http::HeaderMap::new();
-    client_headers.insert("atproto-proxy", HeaderValue::from_static("did:plc:client"));
+    client_headers.insert(
+        "atproto-proxy",
+        HeaderValue::from_static("did:web:client.example.com#bsky_appview"),
+    );
     let client = client(transport.clone()).with_headers(client_headers);
     client
         .query("app.bsky.feed.getTimeline", EMPTY, &CallOptions::default())
@@ -561,15 +564,17 @@ async fn explicit_routing_and_validated_body_headers_take_precedence() {
         .unwrap();
 
     let mut opts = CallOptions {
-        proxy: Some("did:plc:typed".to_owned()),
+        proxy: Some("did:web:typed.example.com#bsky_appview".to_owned()),
         accept_labelers: Some(vec![XrpcLabeler {
             did: "did:plc:typed-labeler".to_owned(),
             redact: true,
         }]),
         ..CallOptions::default()
     };
-    opts.headers
-        .insert("atproto-proxy", HeaderValue::from_static("did:plc:manual"));
+    opts.headers.insert(
+        "atproto-proxy",
+        HeaderValue::from_static("did:web:manual.example.com#bsky_appview"),
+    );
     opts.headers.insert(
         "atproto-accept-labelers",
         HeaderValue::from_static("did:plc:manual-labeler"),
@@ -589,8 +594,14 @@ async fn explicit_routing_and_validated_body_headers_take_precedence() {
         .unwrap();
 
     let seen = transport.seen();
-    assert_eq!(seen[0].0.headers()["atproto-proxy"], "did:plc:client");
-    assert_eq!(seen[1].0.headers()["atproto-proxy"], "did:plc:typed");
+    assert_eq!(
+        seen[0].0.headers()["atproto-proxy"],
+        "did:web:client.example.com#bsky_appview"
+    );
+    assert_eq!(
+        seen[1].0.headers()["atproto-proxy"],
+        "did:web:typed.example.com#bsky_appview"
+    );
     assert_eq!(
         seen[1].0.headers()["atproto-accept-labelers"],
         "did:plc:typed-labeler;redact"
@@ -800,4 +811,106 @@ fn call_options_debug_redacts_sensitive_headers() {
     assert!(!rendered.contains("sid=secret"), "{rendered}");
     assert!(rendered.contains("<REDACTED>"), "{rendered}");
     assert!(rendered.contains("application/json"), "{rendered}");
+}
+
+#[tokio::test]
+async fn xrpc_rejects_smuggled_labeler_dids_and_invalid_proxy_headers() {
+    let transport = Arc::new(MockTransport::<MockHandler>::new(|_, _, _| {
+        panic!("invalid proxy or labeler headers must be rejected before transport")
+    }));
+    let base = client(transport.clone());
+
+    // Smuggled `;redact, did:plc:evil` inside `XrpcLabeler::did`.
+    let smuggled_labeler = CallOptions {
+        accept_labelers: Some(vec![XrpcLabeler {
+            did: "did:plc:ar7c4by46qjdydhdevvrndac;redact, did:plc:ewvi7nxzyoun6zhxrhs64oiz"
+                .to_owned(),
+            redact: false,
+        }]),
+        ..CallOptions::default()
+    };
+    assert!(matches!(
+        base.query("com.atproto.server.getSession", EMPTY, &smuggled_labeler)
+            .await,
+        Err(Error::Transport(TransportError::InvalidRequest(_)))
+    ));
+
+    // Client-level invalid labeler DID.
+    let bad_client_labeler = client(transport.clone()).with_labelers(vec![XrpcLabeler {
+        did: "not-a-did;redact".to_owned(),
+        redact: false,
+    }]);
+    assert!(matches!(
+        bad_client_labeler
+            .query(
+                "com.atproto.server.getSession",
+                EMPTY,
+                &CallOptions::default()
+            )
+            .await,
+        Err(Error::Transport(TransportError::InvalidRequest(_)))
+    ));
+
+    // Manual raw `atproto-accept-labelers` header with unknown parameter or invalid DID.
+    for raw in [
+        "did:plc:ar7c4by46qjdydhdevvrndac;evil",
+        "not-a-did",
+        "did:plc:ar7c4by46qjdydhdevvrndac, bad",
+    ] {
+        let mut opts = CallOptions::default();
+        opts.headers.insert(
+            "atproto-accept-labelers",
+            HeaderValue::from_str(raw).unwrap(),
+        );
+        assert!(
+            matches!(
+                base.query("com.atproto.server.getSession", EMPTY, &opts)
+                    .await,
+                Err(Error::Transport(TransportError::InvalidRequest(_)))
+            ),
+            "raw labeler should fail: {raw}"
+        );
+    }
+
+    // Invalid `atproto-proxy` via CallOptions::proxy, service_dids, and raw header.
+    for bad_proxy in [
+        "did:web:api.bsky.app",
+        "did:plc:short#bsky_appview",
+        "did:web:api.bsky.app#bsky_appview, did:web:evil.example#svc",
+        "not-a-service-ref",
+    ] {
+        let opts = CallOptions {
+            proxy: Some(bad_proxy.to_owned()),
+            ..CallOptions::default()
+        };
+        assert!(
+            matches!(
+                base.query("app.bsky.feed.getTimeline", EMPTY, &opts).await,
+                Err(Error::Transport(TransportError::InvalidRequest(_)))
+            ),
+            "options.proxy should fail: {bad_proxy}"
+        );
+
+        let mut raw_opts = CallOptions::default();
+        raw_opts
+            .headers
+            .insert("atproto-proxy", HeaderValue::from_str(bad_proxy).unwrap());
+        assert!(
+            matches!(
+                base.query("com.atproto.server.getSession", EMPTY, &raw_opts)
+                    .await,
+                Err(Error::Transport(TransportError::InvalidRequest(_)))
+            ),
+            "raw atproto-proxy should fail: {bad_proxy}"
+        );
+    }
+
+    let bad_service_map = client(transport)
+        .with_service_dids([("app.bsky".to_owned(), "did:web:api.bsky.app".to_owned())].into());
+    assert!(matches!(
+        bad_service_map
+            .query("app.bsky.feed.getTimeline", EMPTY, &CallOptions::default())
+            .await,
+        Err(Error::Transport(TransportError::InvalidRequest(_)))
+    ));
 }

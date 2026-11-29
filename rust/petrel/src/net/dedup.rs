@@ -2,7 +2,7 @@
 
 use std::{
     collections::{BTreeSet, HashMap},
-    fmt::{self, Write as _},
+    fmt,
     future::Future,
     sync::{
         Arc, Weak,
@@ -15,13 +15,11 @@ use async_lock::Mutex;
 use bytes::Bytes;
 use futures_util::future::{FutureExt, Shared};
 use http::{HeaderMap, Method, Request, Response};
+use sha2::{Digest, Sha256};
 use web_time::Instant;
 
 use super::TransportError;
-use crate::{
-    crypto::sha256,
-    rt::{BoxFuture, MaybeSend},
-};
+use crate::rt::{BoxFuture, MaybeSend};
 
 const DEFAULT_MAX_REQUEST_AGE: Duration = Duration::from_secs(30);
 
@@ -29,41 +27,33 @@ const DEFAULT_MAX_REQUEST_AGE: Duration = Duration::from_secs(30);
 ///
 /// Requests that differ in response-affecting headers (`atproto-proxy`,
 /// `atproto-accept-labelers`, or any caller header), calling `auth_identity`, or
-/// whether an `Authorization` header is present map to distinct keys, while per-request
+/// `Authorization` header value map to distinct keys, while per-request
 /// `DPoP` proofs and configured ignored headers do not split keys.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct RequestKey {
-    /// Calling identity (or opaque hash of `Authorization` when explicit identity is absent),
-    /// used to isolate responses per user/session.
+    /// Calling identity supplied explicitly by the caller, used to isolate responses
+    /// per user/session.
     pub auth_identity: Option<String>,
-    /// Distinguishes authenticated requests carrying an `Authorization` header from
-    /// pre-auth / unauthenticated requests even if `auth_identity` matches.
-    has_authorization: bool,
+    /// Opaque SHA-256 digest of all `Authorization` header values, hashed independently of
+    /// `auth_identity` so distinct tokens/scopes for the same identity never coalesce.
+    authorization_digest: Option<[u8; 32]>,
     /// HTTP method (`GET` or `HEAD`).
     pub method: String,
     /// Full request URL string.
     pub url: String,
-    /// Sorted lowercase `name:value` pairs for non-ignored headers.
-    pub headers: Vec<String>,
+    /// Sorted lowercase `(name, raw_value_bytes)` pairs for non-ignored headers.
+    pub headers: Vec<(String, Vec<u8>)>,
 }
 
 impl fmt::Debug for RequestKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let header_names: Vec<&str> = self
-            .headers
-            .iter()
-            .map(|entry| {
-                entry
-                    .split_once(':')
-                    .map_or(entry.as_str(), |(name, _)| name)
-            })
-            .collect();
+        let header_names: Vec<&str> = self.headers.iter().map(|(name, _)| name.as_str()).collect();
         f.debug_struct("RequestKey")
             .field(
                 "auth_identity",
                 &self.auth_identity.as_ref().map(|_| "[REDACTED]"),
             )
-            .field("has_authorization", &self.has_authorization)
+            .field("has_authorization", &self.authorization_digest.is_some())
             .field("method", &self.method)
             .field("url", &self.url)
             .field("header_names", &header_names)
@@ -71,25 +61,19 @@ impl fmt::Debug for RequestKey {
     }
 }
 
-fn authorization_digest(headers: &HeaderMap) -> Option<String> {
+fn authorization_digest(headers: &HeaderMap) -> Option<[u8; 32]> {
     let mut values = headers
         .get_all(http::header::AUTHORIZATION)
         .iter()
         .peekable();
     values.peek()?;
-    let mut material = Vec::new();
+    let mut hasher = Sha256::new();
     for value in values {
         let bytes = value.as_bytes();
-        material.extend_from_slice(&(bytes.len() as u64).to_be_bytes());
-        material.extend_from_slice(bytes);
+        hasher.update((bytes.len() as u64).to_be_bytes());
+        hasher.update(bytes);
     }
-    let digest = sha256(&material);
-    let mut out = String::with_capacity("auth-sha256:".len() + digest.len() * 2);
-    out.push_str("auth-sha256:");
-    for byte in digest {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    Some(out)
+    Some(hasher.finalize().into())
 }
 
 impl RequestKey {
@@ -129,10 +113,7 @@ impl RequestKey {
         if url.is_empty() {
             return None;
         }
-        let has_authorization = headers.contains_key(http::header::AUTHORIZATION);
-        let bound_identity = auth_identity
-            .map(str::to_owned)
-            .or_else(|| authorization_digest(headers));
+        let authorization_digest = authorization_digest(headers);
         let mut ignored: BTreeSet<String> = Self::DEFAULT_IGNORED_HEADERS
             .iter()
             .map(|name| (*name).to_owned())
@@ -141,22 +122,21 @@ impl RequestKey {
             ignored.insert(name.to_ascii_lowercase());
         }
 
-        let mut normalized_headers: Vec<String> = headers
+        let mut normalized_headers: Vec<(String, Vec<u8>)> = headers
             .iter()
             .filter_map(|(name, value)| {
                 let lower = name.as_str().to_ascii_lowercase();
                 if ignored.contains(&lower) {
                     return None;
                 }
-                let text = value.to_str().ok()?;
-                Some(format!("{lower}:{text}"))
+                Some((lower, value.as_bytes().to_vec()))
             })
             .collect();
         normalized_headers.sort();
 
         Some(Self {
-            auth_identity: bound_identity,
-            has_authorization,
+            auth_identity: auth_identity.map(str::to_owned),
+            authorization_digest,
             method: method.as_str().to_owned(),
             url: url.to_owned(),
             headers: normalized_headers,

@@ -415,9 +415,9 @@ impl AuthManager {
         }
     }
 
-    /// Debug-only helper injecting an ambiguous OAuth refresh timeout state (`PendingRefresh`
+    /// Test-only helper injecting an ambiguous OAuth refresh timeout state (`PendingRefresh`
     /// saved while committed `SESSION` stays unpromoted) so recovery can be tested.
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, feature = "test-support"))]
     pub async fn simulate_ambiguous_refresh_timeout(&self) -> Result<(), AuthManagerError> {
         let (mode, strategy) = {
             let inner = self.state.lock().await;

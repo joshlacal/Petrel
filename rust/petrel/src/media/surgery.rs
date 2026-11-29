@@ -90,7 +90,8 @@ impl ImageContainerSurgery {
             _ => return None,
         };
         let u16_at = |offset: usize| -> Option<u16> {
-            let slice = tiff.get(offset..offset + 2)?;
+            let end = offset.checked_add(2)?;
+            let slice = tiff.get(offset..end)?;
             let arr = [slice[0], slice[1]];
             Some(if little_endian {
                 u16::from_le_bytes(arr)
@@ -99,7 +100,8 @@ impl ImageContainerSurgery {
             })
         };
         let u32_at = |offset: usize| -> Option<usize> {
-            let slice = tiff.get(offset..offset + 4)?;
+            let end = offset.checked_add(4)?;
+            let slice = tiff.get(offset..end)?;
             let arr = [slice[0], slice[1], slice[2], slice[3]];
             let val = if little_endian {
                 u32::from_le_bytes(arr)
@@ -122,10 +124,12 @@ impl ImageContainerSurgery {
             if tag != 0x0112 {
                 continue;
             }
-            if u16_at(offset + 2) != Some(3) || u32_at(offset + 4) != Some(1) {
+            if u16_at(offset.checked_add(2)?) != Some(3)
+                || u32_at(offset.checked_add(4)?) != Some(1)
+            {
                 return None;
             }
-            let value = u16_at(offset + 8)?;
+            let value = u16_at(offset.checked_add(8)?)?;
             if (2..=8).contains(&value) {
                 return Some(value);
             }
@@ -256,6 +260,7 @@ impl ImageContainerSurgery {
         output.extend_from_slice(&PNG_SIGNATURE);
         let mut index = 8_usize;
         let mut is_first = true;
+        let mut saw_idat = false;
         let mut kept_orientation = false;
 
         loop {
@@ -290,8 +295,11 @@ impl ImageContainerSurgery {
                 is_first = false;
             }
 
-            let is_critical = (type_bytes[0] & 0x20) == 0;
-            if is_critical || PNG_RENDERING_CHUNKS.contains(&chunk_type) {
+            if chunk_type == "IDAT" {
+                saw_idat = true;
+            }
+            let is_standard_critical = matches!(chunk_type, "IHDR" | "PLTE" | "IDAT" | "IEND");
+            if is_standard_critical || PNG_RENDERING_CHUNKS.contains(&chunk_type) {
                 output.extend_from_slice(&bytes[chunk_range]);
             } else if chunk_type == "eXIf"
                 && !kept_orientation
@@ -308,6 +316,9 @@ impl ImageContainerSurgery {
             }
 
             if chunk_type == "IEND" {
+                if !saw_idat {
+                    return Err(ImageMetadataStrippingError::MalformedImage);
+                }
                 return Ok(output);
             }
         }
@@ -367,10 +378,17 @@ impl ImageContainerSurgery {
                         return Err(ImageMetadataStrippingError::MalformedImage);
                     }
                     has_extended_header = true;
-                } else if matches!(name.as_ref(), "VP8 " | "VP8L" | "ANMF") {
+                    chunks.push((four_cc, payload.to_vec()));
+                } else if name == "ANMF" {
+                    let stripped = strip_webp_anmf(payload)?;
                     has_image = true;
+                    chunks.push((four_cc, stripped));
+                } else {
+                    if matches!(name.as_ref(), "VP8 " | "VP8L") {
+                        has_image = true;
+                    }
+                    chunks.push((four_cc, payload.to_vec()));
                 }
-                chunks.push((four_cc, payload.to_vec()));
             } else if name == "EXIF" && has_extended_header && !kept_orientation {
                 let tiff = payload.strip_prefix(&EXIF_HEADER).unwrap_or(payload);
                 if let Some(orientation) = Self::display_orientation(tiff) {
@@ -522,8 +540,73 @@ fn kept_jpeg_segment(marker: u8, payload: &[u8], kept_orientation: &mut bool) ->
         0xE2 => payload
             .starts_with(b"ICC_PROFILE\0")
             .then(|| payload.to_vec()),
-        0xEE => payload.starts_with(b"Adobe").then(|| payload.to_vec()),
-        0xE3..=0xED | 0xEF | 0xFE => None,
-        _ => Some(payload.to_vec()),
+        0xEE => (payload.len() == 12 && payload.starts_with(b"Adobe")).then(|| payload.to_vec()),
+        0xC0..=0xCF | 0xDA..=0xDF => Some(payload.to_vec()),
+        _ => None,
     }
+}
+
+fn strip_webp_anmf(payload: &[u8]) -> Result<Vec<u8>, ImageMetadataStrippingError> {
+    if payload.len() < 16 {
+        return Err(ImageMetadataStrippingError::MalformedImage);
+    }
+    let mut out = Vec::with_capacity(payload.len());
+    out.extend_from_slice(&payload[..16]);
+    let mut index = 16_usize;
+    let mut has_bitstream = false;
+
+    while index < payload.len() {
+        if index + 8 > payload.len() {
+            return Err(ImageMetadataStrippingError::MalformedImage);
+        }
+        let four_cc = [
+            payload[index],
+            payload[index + 1],
+            payload[index + 2],
+            payload[index + 3],
+        ];
+        let size = usize::try_from(u32::from_le_bytes([
+            payload[index + 4],
+            payload[index + 5],
+            payload[index + 6],
+            payload[index + 7],
+        ]))
+        .map_err(|_| ImageMetadataStrippingError::MalformedImage)?;
+        if size > payload.len() - index - 8 {
+            return Err(ImageMetadataStrippingError::MalformedImage);
+        }
+        let sub_payload = &payload[index + 8..index + 8 + size];
+        let padded_size = size
+            .checked_add(size % 2)
+            .ok_or(ImageMetadataStrippingError::MalformedImage)?;
+        let next_index = index
+            .checked_add(8 + padded_size)
+            .ok_or(ImageMetadataStrippingError::MalformedImage)?;
+        index = if next_index <= payload.len() {
+            next_index
+        } else if size % 2 == 1 && index + 8 + size == payload.len() {
+            payload.len()
+        } else {
+            return Err(ImageMetadataStrippingError::MalformedImage);
+        };
+
+        if matches!(&four_cc, b"ALPH" | b"VP8 " | b"VP8L") {
+            if matches!(&four_cc, b"VP8 " | b"VP8L") {
+                has_bitstream = true;
+            }
+            let sub_len = u32::try_from(sub_payload.len())
+                .map_err(|_| ImageMetadataStrippingError::MalformedImage)?;
+            out.extend_from_slice(&four_cc);
+            out.extend_from_slice(&sub_len.to_le_bytes());
+            out.extend_from_slice(sub_payload);
+            if sub_payload.len() % 2 == 1 {
+                out.push(0);
+            }
+        }
+    }
+
+    if !has_bitstream {
+        return Err(ImageMetadataStrippingError::MalformedImage);
+    }
+    Ok(out)
 }
