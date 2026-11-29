@@ -580,24 +580,33 @@ impl IncludeScope {
     }
 }
 
+fn is_mime_token(part: &str) -> bool {
+    let bytes = part.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 127
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes.iter().all(|&byte| {
+            byte.is_ascii_alphanumeric()
+                || matches!(
+                    byte,
+                    b'!' | b'#' | b'$' | b'&' | b'^' | b'_' | b'.' | b'+' | b'-'
+                )
+        })
+}
+
 fn media_parts(value: &str) -> Option<(&str, &str)> {
     let (kind, sub) = value.split_once('/')?;
-    (!kind.is_empty() && !sub.is_empty() && !sub.contains('/') && !value.contains(' '))
-        .then_some((kind, sub))
+    (is_mime_token(kind) && (sub == "*" || is_mime_token(sub))).then_some((kind, sub))
 }
 
 /// Whether a media type is concrete and contains no wildcard.
 pub fn is_mime(value: &str) -> bool {
-    media_parts(value).is_some() && !value.contains('*')
+    media_parts(value).is_some_and(|(_, sub)| sub != "*")
 }
 
 /// Whether a media type is a valid exact or wildcard blob pattern.
 pub fn is_accept(value: &str) -> bool {
-    if value == "*/*" {
-        return true;
-    }
-    media_parts(value)
-        .is_some_and(|(kind, sub)| !kind.contains('*') && (sub == "*" || !sub.contains('*')))
+    value == "*/*" || media_parts(value).is_some()
 }
 
 pub(crate) fn accept_covers(grant: &str, need: &str) -> bool {
@@ -677,7 +686,9 @@ impl AtProtoScope {
         }
     }
 
-    /// Return the reference implementation's canonical wire spelling.
+    /// Return the canonical scope spelling without unescaping `%25`.
+    /// Prefer [`Self::wire_scope_string`] when round-trip fidelity of `+` in
+    /// query parameters is required.
     pub fn canonical_scope_string(&self) -> Result<String, ScopeParseError> {
         self.format(false)
     }

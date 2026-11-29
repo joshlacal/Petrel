@@ -10,7 +10,8 @@ fn canonical_collision_cannot_expand_a_declaration() {
     let requested = "rpc:com.example.method?aud=did:web:example.com%23svc%2526admin";
     let a = AtProtoScope::parse(declared).unwrap();
     let b = AtProtoScope::parse(requested).unwrap();
-    assert_eq!(a.canonical_scope_string(), b.canonical_scope_string());
+    // OA-04: canonical_scope_string no longer unescapes %25, preventing collision.
+    assert_ne!(a.canonical_scope_string(), b.canonical_scope_string());
     assert_ne!(a.wire_scope_string(), b.wire_scope_string());
     assert_eq!(
         Policy::admit(
@@ -254,7 +255,123 @@ fn oa03_transition_chat_prefix_is_case_insensitive_and_targets_are_validated() {
         "*/*",
         "image/ png",
         "image/png/extra",
+        "%2A/%2A",
+        "image/%2A",
+        "text/plain;charset=utf-8",
+        "image/png\r\nfoo",
+        "image/png\0",
+        "image/\u{212A}tx",
     ] {
         assert!(!generic.allows_blob(bad_mime), "{bad_mime:?}");
     }
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn oa04_blob_mime_rejects_percent_semicolon_ctrl_and_non_ascii_and_never_double_decodes() {
+    use petrel_oauth_scopes::{
+        BlobPermission, ScopeParseError, ScopeStringSyntax, is_accept, is_mime,
+    };
+
+    for bad in [
+        "%2A/%2A",
+        "image/%2A",
+        "text/plain;charset=utf-8",
+        "image/png\r\nfoo",
+        "image/png\0",
+        "image/png\t",
+        "image/\u{212A}tx",
+        ".image/png",
+        "image/.png",
+    ] {
+        assert!(!is_accept(bad), "is_accept must reject {bad:?}");
+        assert!(!is_mime(bad), "is_mime must reject {bad:?}");
+        assert!(BlobPermission::new(&[bad]).is_err(), "{bad:?}");
+    }
+
+    for wire in [
+        "blob:%252A/%252A",
+        "blob:image/%252A",
+        "blob:text/plain;charset=utf-8",
+        "blob:image/png%0D%0Afoo",
+        "blob:image/png%00foo",
+        "blob:image/%E2%84%AAtx",
+    ] {
+        assert_eq!(
+            BlobPermission::parse(wire),
+            Err(ScopeParseError::InvalidPositional { key: "accept" }),
+            "{wire:?}"
+        );
+    }
+
+    // Even at the raw syntax layer, canonical_string() must never unescape %25 -> %.
+    let syntax = ScopeStringSyntax::parse("blob:%252A/%252A").unwrap();
+    let canonical = syntax.canonical_string().unwrap();
+    assert_eq!(canonical, "blob:%252A/%252A");
+    assert_eq!(ScopeStringSyntax::parse(&canonical).unwrap(), syntax);
+    assert!(BlobPermission::parse(&canonical).is_err());
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn oa05_admit_ignore_still_rejects_openid_and_malformed_known_prefixes() {
+    use petrel_oauth_scopes::ScopeParseError;
+
+    let base = ScopeSet::parse("atproto").unwrap();
+
+    // openid must always fail with ForbiddenScope under both Ignore and Reject.
+    let with_openid = ScopeSet::parse("atproto openid").unwrap();
+    assert_eq!(
+        Policy::admit(&with_openid, &with_openid, OAuthUnknownScopePolicy::Ignore),
+        Err(Error::ForbiddenScope)
+    );
+    assert_eq!(
+        Policy::admit(&with_openid, &with_openid, OAuthUnknownScopePolicy::Reject),
+        Err(Error::ForbiddenScope)
+    );
+    assert!(!Policy::is_declared(&with_openid, &with_openid));
+
+    // Malformed / forbidden known-prefix scopes must be rejected even under Ignore.
+    for malformed in [
+        "atproto rpc:*?aud=*",
+        "atproto repo:app.bsky.feed.post?action=invalid",
+        "atproto include:not-an-nsid",
+        "atproto blob:%252A/%252A",
+        "atproto account:unknown",
+        "atproto identity:unknown",
+        "atproto space:invalid",
+    ] {
+        let req = ScopeSet::parse(malformed).unwrap();
+        assert!(
+            matches!(
+                Policy::admit(&req, &req, OAuthUnknownScopePolicy::Ignore),
+                Err(Error::UnparseableScope(_))
+            ),
+            "Ignore must reject {malformed:?}"
+        );
+        assert!(
+            !Policy::is_declared(&req, &req),
+            "is_declared must reject malformed {malformed:?}"
+        );
+    }
+
+    // Truly unknown-prefix tokens remain ignored under Ignore and declarable by exact match.
+    let unknown = ScopeSet::parse("atproto future:feature").unwrap();
+    assert_eq!(
+        Policy::admit(&unknown, &base, OAuthUnknownScopePolicy::Ignore),
+        Ok(base.clone())
+    );
+    assert!(Policy::is_declared(&unknown, &unknown));
+    assert_eq!(
+        Policy::admit(&unknown, &unknown, OAuthUnknownScopePolicy::Reject),
+        Err(Error::UnparseableScope(ScopeParseError::UnknownPrefix))
+    );
+
+    // Non-RFC-6749 tokens built via from_scope_string are rejected even under Ignore.
+    let non_token = ScopeSet::from_scope_string("atproto future:\u{212A}");
+    assert_eq!(
+        Policy::admit(&non_token, &base, OAuthUnknownScopePolicy::Ignore),
+        Err(Error::NotAScopeToken)
+    );
+    assert!(!Policy::is_declared(&non_token, &non_token));
 }

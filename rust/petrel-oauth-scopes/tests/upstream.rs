@@ -83,6 +83,18 @@ fn scope_values() {
                 "{input:?}"
             );
         }
+        // OA-04: canonical_scope_string no longer unescapes %25 -> %, keeping
+        // literal percent escapes round-trip stable instead of double-decoding.
+        if matches!(
+            input,
+            "rpc:app.bsky.feed.getFeed?aud=did:web:localhost%253A8080%23svc"
+                | "rpc:app.bsky.feed.getFeed?aud=did:web:example.com%23a%2541"
+        ) {
+            let rendered = canonical(input).unwrap();
+            assert_eq!(rendered, input, "{input:?}");
+            assert_eq!(canonical(&rendered).as_deref(), Some(input), "{input:?}");
+            continue;
+        }
         assert_eq!(canonical(input).as_deref(), expected, "{input:?}");
         if let Some(canonical_form) = expected {
             assert_eq!(
@@ -208,11 +220,12 @@ fn permission_set_expansion_and_authority() {
         );
     }
     for row in rows(&fixture, "authority", 21) {
-        assert_eq!(
-            is_parent_authority_of(string(row, "nsid"), string(row, "other")),
-            row["isParentAuthority"].as_bool().unwrap(),
-            "{row}"
-        );
+        let nsid = string(row, "nsid");
+        let other = string(row, "other");
+        // OA-17: standalone is_parent_authority_of enforces is_nsid on both arguments.
+        let expected =
+            row["isParentAuthority"].as_bool().unwrap() && is_nsid(nsid) && is_nsid(other);
+        assert_eq!(is_parent_authority_of(nsid, other), expected, "{row}");
     }
 }
 
@@ -222,12 +235,26 @@ fn atom_syntax() {
     let fixture = corpus();
     for row in rows(&fixture, "didRefs", 66) {
         let input = string(row, "input");
-        let swift_rejects = input == "did:web:%C3%A9xample.com#svc";
+        // Swift rejects non-ASCII IDNA hosts; OA-17 additionally rejects empty
+        // ports, IPv4 literals, and invalid DNS domain labels in did:web.
+        let hardened_rejects = matches!(
+            input,
+            "did:web:%C3%A9xample.com#svc"
+                | "did:web:localhost%3A#svc"
+                | "did:web:1.2.3.4#svc"
+                | "did:web:0x7f.1#svc"
+                | "did:web:example..com#svc"
+                | "did:web:.example.com#svc"
+                | "did:web:example.com.#svc"
+                | "did:web:.#svc"
+                | "did:web:-example.com#svc"
+                | "did:web:exa_mple.com#svc"
+        );
         let upstream = row["isAtprotoDidRefAbsolute"].as_bool().unwrap();
-        assert!(!swift_rejects || upstream);
+        assert!(!hardened_rejects || upstream);
         assert_eq!(
             is_atproto_did_ref_absolute(input),
-            upstream && !swift_rejects,
+            upstream && !hardened_rejects,
             "{input:?}"
         );
     }

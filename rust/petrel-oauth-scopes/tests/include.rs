@@ -439,15 +439,59 @@ fn expansion_preserves_swift_grants_and_rejection_reasons() {
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-fn permission_set_ignores_only_invalid_entries_and_display_metadata() {
-    let set: LexiconPermissionSet = serde_json::from_str(r#"{
+fn permission_set_enforces_kinds_and_ignores_malformed_display_metadata() {
+    let wrong_set_kind: LexiconPermissionSet = serde_json::from_str(
+        r#"{
         "type": "query",
         "title": "Calendar",
         "title:lang": {"ja": "カレンダー", "PT": "Calendário", "pt-PT": "Agenda"},
         "detail": "Events",
         "detail:lang": "malformed",
         "permissions": [
+            {"type":"permission", "resource":"repo", "collection":["com.example.calendar.event"]}
+        ]
+    }"#,
+    )
+    .unwrap();
+    assert_eq!(wrong_set_kind.kind, "query");
+    assert_eq!(
+        wrong_set_kind.localized_title(&["ja-JP", "en"]),
+        Some("カレンダー")
+    );
+    assert_eq!(
+        wrong_set_kind.localized_title(&["pt-BR"]),
+        Some("Calendário")
+    );
+    assert_eq!(wrong_set_kind.localized_title(&["PT-pt"]), Some("Agenda"));
+    assert_eq!(wrong_set_kind.localized_detail(&["fr"]), Some("Events"));
+    assert_eq!(
+        serde_json::from_value::<LexiconPermissionSet>(
+            serde_json::to_value(&wrong_set_kind).unwrap()
+        )
+        .unwrap(),
+        wrong_set_kind
+    );
+
+    // OA-17: non-"permission-set" documents must expand zero permissions.
+    let include = IncludeScope::parse("include:com.example.calendar.auth").unwrap();
+    let wrong_expansion = include.expansion(&wrong_set_kind);
+    assert_eq!(wrong_expansion.permissions, []);
+    assert_eq!(
+        include.expand_to_scope_strings(&wrong_set_kind).unwrap(),
+        Vec::<String>::new()
+    );
+    assert_eq!(wrong_expansion.rejections.len(), 1);
+    assert_eq!(
+        wrong_expansion.rejections[0].reason,
+        Reason::InvalidPermission
+    );
+
+    // OA-17: within a valid "permission-set", entries with kind != "permission" are rejected.
+    let set: LexiconPermissionSet = serde_json::from_str(r#"{
+        "type": "permission-set",
+        "permissions": [
             {"type":"params", "resource":"repo", "collection":["com.example.calendar.event"]},
+            {"type":"permission", "resource":"repo", "collection":["com.example.calendar.event"]},
             {"type":"permission", "resource":"rpc", "aud":null, "lxm":["com.example.calendar.events"]},
             {"type":"permission", "resource":"repo", "action":null, "collection":["com.example.calendar.rsvp"]},
             {"type":"permission", "resource":"repo", "collection":[{"nsid":"com.example.calendar.rsvp"}]},
@@ -455,19 +499,6 @@ fn permission_set_ignores_only_invalid_entries_and_display_metadata() {
             {"type":"permission", "resource":"repo", "collection":["app.bsky.feed.post"]}
         ]
     }"#).unwrap();
-    assert_eq!(set.kind, "query");
-    assert_eq!(set.permissions[0].kind, "params");
-    assert_eq!(set.localized_title(&["ja-JP", "en"]), Some("カレンダー"));
-    assert_eq!(set.localized_title(&["pt-BR"]), Some("Calendário"));
-    assert_eq!(set.localized_title(&["PT-pt"]), Some("Agenda"));
-    assert_eq!(set.localized_detail(&["fr"]), Some("Events"));
-    assert_eq!(
-        serde_json::from_value::<LexiconPermissionSet>(serde_json::to_value(&set).unwrap())
-            .unwrap(),
-        set
-    );
-
-    let include = IncludeScope::parse("include:com.example.calendar.auth").unwrap();
     let expansion = include.expansion(&set);
     assert_eq!(
         include.expand_to_scope_strings(&set).unwrap(),
@@ -479,20 +510,45 @@ fn permission_set_ignores_only_invalid_entries_and_display_metadata() {
             .iter()
             .map(|entry| entry.index)
             .collect::<Vec<_>>(),
-        [1, 2, 3, 4, 5]
+        [0, 2, 3, 4, 5, 6]
     );
+    assert_eq!(expansion.rejections[0].reason, Reason::InvalidPermission);
     assert_eq!(
-        expansion.rejections[0].reason,
+        expansion.rejections[1].reason,
         Reason::NotAllowedInPermissionSet
     );
     assert_eq!(
-        expansion.rejections[4].reason,
+        expansion.rejections[5].reason,
         Reason::OutsideNamespaceAuthority
     );
     assert!(
         ScopeSet::from_scope_string("repo:com.example.calendar.event")
             .allows_repo("com.example.calendar.event", "create")
     );
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn oa17_standalone_is_parent_authority_requires_valid_nsids() {
+    use petrel_oauth_scopes::is_parent_authority_of;
+
+    assert!(is_parent_authority_of(
+        "com.example.foo.auth",
+        "com.example.foo.record"
+    ));
+    for (parent, child) in [
+        ("com.foo", "com.evil.bar"),
+        ("com.foo", "com.foo.bar"),
+        ("com.example.foo.auth", "com.example.foo.*"),
+        ("com.example.foo.auth", "com.example.foo.é"),
+        ("com.example.foo.auth", "com.example.foo.1bad"),
+        ("9com.example.foo.auth", "9com.example.foo.bar"),
+    ] {
+        assert!(
+            !is_parent_authority_of(parent, child),
+            "must reject non-NSID ({parent:?}, {child:?})"
+        );
+    }
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]

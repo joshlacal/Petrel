@@ -141,8 +141,9 @@ fn is_atproto_web_msid(msid: &str) -> bool {
     }
     let host = if let Some((host, port)) = msid.split_once("%3A") {
         if host != "localhost"
-            || (!port.is_empty()
-                && (!port.bytes().all(|b| b.is_ascii_digit()) || port.parse::<u16>().is_err()))
+            || port.is_empty()
+            || !port.bytes().all(|b| b.is_ascii_digit())
+            || port.parse::<u16>().is_err()
         {
             return false;
         }
@@ -151,10 +152,35 @@ fn is_atproto_web_msid(msid: &str) -> bool {
         msid
     };
 
-    // Swift's scope grammar rejects hosts requiring IDNA conversion. Use
-    // the WHATWG host parser for ASCII DNS names and IPv4 forms.
-    percent_decode(host, false, true).is_some_and(|bytes| bytes.is_ascii())
-        && url::Host::parse(host).is_ok()
+    // Require an ASCII DNS domain host (rejecting IPv4/IPv6 literals, empty
+    // ports, malformed labels, and non-ASCII IDNA hosts).
+    let Some(decoded) = percent_decode(host, false, true) else {
+        return false;
+    };
+    if !decoded.is_ascii() {
+        return false;
+    }
+    let Ok(decoded_host) = std::str::from_utf8(&decoded) else {
+        return false;
+    };
+    is_ascii_dns_domain(decoded_host)
+        && matches!(url::Host::parse(decoded_host), Ok(url::Host::Domain(_)))
+        && matches!(url::Host::parse(host), Ok(url::Host::Domain(_)))
+}
+
+fn is_ascii_dns_domain(host: &str) -> bool {
+    !host.is_empty()
+        && host.len() <= 253
+        && host.split('.').all(|label| {
+            let bytes = label.as_bytes();
+            !bytes.is_empty()
+                && bytes.len() <= 63
+                && bytes[0].is_ascii_alphanumeric()
+                && bytes[bytes.len() - 1].is_ascii_alphanumeric()
+                && bytes
+                    .iter()
+                    .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'-')
+        })
 }
 
 /// Validate the service DID and mandatory fragment used by `aud`.

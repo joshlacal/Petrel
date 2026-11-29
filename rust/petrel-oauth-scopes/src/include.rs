@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use crate::{IncludeScope, RepoPermission, RpcPermission, ScopeParseError, SpacePermission};
+use crate::{
+    IncludeScope, RepoPermission, RpcPermission, ScopeParseError, SpacePermission, is_nsid,
+};
 
 /// A decoded Lexicon permission entry. Arbitrary fields are kept for
 /// validation when a verified permission set is expanded.
@@ -97,9 +99,11 @@ impl IncludedPermission {
     }
 }
 
-/// Whether `child` is in the namespace authority of a permission set.
+/// Whether `child` is a valid NSID within the namespace authority of a valid
+/// permission-set NSID.
 pub fn is_parent_authority_of(nsid: &str, child: &str) -> bool {
-    child != "*"
+    is_nsid(nsid)
+        && is_nsid(child)
         && nsid.rsplit_once('.').is_some_and(|(parent, _)| {
             child
                 .strip_prefix(parent)
@@ -144,6 +148,9 @@ impl IncludeScope {
     /// Expand an authenticated Lexicon permission set in document order.
     /// The caller must verify the set's provenance before expansion.
     pub fn expand(&self, set: &LexiconPermissionSet) -> Vec<IncludedPermission> {
+        if set.kind != "permission-set" {
+            return Vec::new();
+        }
         set.permissions
             .iter()
             .filter_map(|entry| self.expand_entry(entry).ok())
@@ -163,6 +170,16 @@ impl IncludeScope {
     /// Expand an authenticated set and report every skipped entry.
     pub fn expansion<'a>(&self, set: &'a LexiconPermissionSet) -> ScopeExpansion<'a> {
         let mut expansion = ScopeExpansion::default();
+        if set.kind != "permission-set" {
+            for (index, entry) in set.permissions.iter().enumerate() {
+                expansion.rejections.push(ExpansionRejection {
+                    index,
+                    permission: entry,
+                    reason: ExpansionRejectionReason::InvalidPermission,
+                });
+            }
+            return expansion;
+        }
         for (index, entry) in set.permissions.iter().enumerate() {
             match self.expand_entry(entry) {
                 Ok(permission) => expansion.permissions.push(permission),
@@ -183,6 +200,10 @@ impl IncludeScope {
         use ExpansionRejectionReason::{
             InvalidPermission, NotAllowedInPermissionSet, OutsideNamespaceAuthority,
         };
+
+        if entry.kind != "permission" {
+            return Err(InvalidPermission);
+        }
 
         let permission = match entry.resource.as_str() {
             "repo" => {
