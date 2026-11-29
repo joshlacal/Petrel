@@ -373,21 +373,82 @@ impl SpaceError {
             | Self::Configuration(_) => 500,
         }
     }
+
+    /// Returns a sanitized, client-safe error message omitting raw transport errors,
+    /// storage internals, hostnames, keys, and DIDs.
+    ///
+    /// Use this for HTTP/XRPC error response bodies instead of `Display` / `Debug`,
+    /// which retain internal diagnostic detail for server-side logging.
+    pub const fn public_message(&self) -> &'static str {
+        match self {
+            Self::InvalidSpaceRef(_) => "invalid space reference",
+            Self::LegacySpaceUriRejected(_) => "legacy space URI is not accepted",
+            Self::InvalidUri(_) => "invalid URI",
+            Self::InvalidDid(_) => "invalid DID",
+            Self::InvalidNsid(_) => "invalid NSID",
+            Self::InvalidRecordKey(_) => "invalid record key",
+            Self::InvalidTid(_) => "invalid TID",
+            Self::InvalidCid(_) => "invalid CID",
+            Self::InvalidTokenFormat => "invalid token format",
+            Self::UnsupportedAlgorithm(_) => "unsupported JWT algorithm",
+            Self::UnsupportedTokenType(_) => "unsupported JWT type",
+            Self::InvalidSignature => "invalid signature",
+            Self::MalformedHeader(_) => "malformed header",
+            Self::MalformedPayload(_) => "malformed payload",
+            Self::InvalidAudience { .. } => "invalid audience",
+            Self::MissingAudience => "missing audience",
+            Self::InvalidSubject(_) => "invalid subject",
+            Self::TokenNotYetValid { .. } => "token is not yet valid",
+            Self::TokenExpired { .. } => "token has expired",
+            Self::TokenLifetimeTooLong { .. } => "token lifetime exceeds maximum",
+            Self::ClockSkewExceeded => "clock skew exceeded",
+            Self::DidDocumentNotFound(_)
+            | Self::DidResolutionFailed(_)
+            | Self::SigningKeyNotFound(_) => "could not resolve identity key",
+            Self::InvalidKeyMaterial(_) => "invalid key material",
+            Self::KeyMismatch => "credential proof key mismatch",
+            Self::InvalidSignatureHeader(_) => "invalid HTTP signature header",
+            Self::UnsupportedSignatureComponent(_) => "unsupported HTTP signature component",
+            Self::SignatureReplay => "signature replay detected",
+            Self::MissingHeader(_) => "missing required HTTP header",
+            Self::InvalidTimestamp(_) => "invalid or stale HTTP signature timestamp",
+            Self::InvalidMacHeader(_) => "invalid Space MAC header",
+            Self::MacMismatch => "Space MAC verification failed",
+            Self::InvalidAcceptSignature(_) => "invalid Accept-Signature header",
+            Self::InvalidKemKey(_) => "invalid KEM key",
+            Self::InvalidEphemeralKey => "invalid ephemeral key",
+            Self::KemError(_) => "cryptographic key agreement failed",
+            Self::InvalidArchive(_) => "invalid STAR archive",
+            Self::ArchiveTooLarge { .. } => "archive exceeds maximum size",
+            Self::InvalidCbor(_) => "invalid DAG-CBOR payload",
+            Self::CborEncoding(_) => "DAG-CBOR encoding failed",
+            Self::DataHashMismatch { .. } => "data hash verification failed",
+            Self::BlobNotSupported(_) => "blob entries are not supported",
+            Self::UnsafeInteger(_) => "integer outside safe range",
+            Self::SpaceNotFound(_) => "space not found",
+            Self::SpaceDeleted(_) => "space has been deleted",
+            Self::Unauthorized(_) => "authentication required",
+            Self::AuthorizationRefused { .. } => "not authorized to sync space",
+            Self::TokenRejected { .. } => "invalid delegation token",
+            Self::Forbidden(_) => "forbidden",
+            Self::InvalidationDuringExchange => "credential invalidated during exchange",
+            Self::TooManyRequests { .. } => "rate limit exceeded",
+            Self::Transport(_) => "upstream transport error",
+            Self::HttpStatus { .. } => "upstream request failed",
+            Self::Xrpc { .. } => "XRPC request failed",
+            Self::Storage(_) => "internal storage error",
+            Self::Configuration(_) => "service configuration error",
+        }
+    }
 }
 
 /// Convenience `Result` alias for `petrel-spaces`.
 pub type Result<T> = core::result::Result<T, SpaceError>;
 
-/// Constant-time equality comparison for two byte slices.
+/// Constant-time equality comparison for two byte slices backed by [`subtle::ConstantTimeEq`].
 pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (&x, &y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
+    use subtle::ConstantTimeEq as _;
+    bool::from(a.ct_eq(b))
 }
 
 /// Parse a Nov 24 alpha `at:space/` URI, returning a specific error if a legacy `at://.../space/...` URI was supplied.

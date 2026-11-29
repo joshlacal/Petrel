@@ -1,7 +1,7 @@
 //! Verified Space client sync engine: writer enumeration, MAC-authenticated commit/record/STAR fetching,
 //! incremental op application, and KEM-key-rotation single-retry recovery.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use bytes::Bytes;
@@ -15,7 +15,7 @@ use petrel_api::generated::com::atproto::space::{
     list_repo_ops::{NSID as LIST_REPO_OPS_NSID, OpEntry, Output as ListRepoOpsOutput},
     list_writers::{NSID as LIST_WRITERS_NSID, Output as ListWritersOutput, OutputRepos},
 };
-use petrel_core::{Cid, Did, Nsid, RecordKey, SpaceRef, Tid, to_dag_cbor};
+use petrel_core::{Cid, CidString, Did, Nsid, RecordKey, SpaceRef, Tid, Value, to_dag_cbor};
 use petrel_crypto::SpaceSetHash;
 use serde::Deserialize;
 use url::Url;
@@ -29,7 +29,9 @@ use crate::mac_header::{
     verify_record_mac,
 };
 use crate::resolver::SpaceHostResolver;
-use crate::star::{StarRepo, read_star_repo_authenticated, verify_record_cid};
+use crate::star::{
+    SAFE_INT_MAX, SAFE_INT_MIN, StarRepo, read_star_repo_authenticated, verify_record_cid,
+};
 
 /// Maximum `listWriters` pagination rounds before failing with an error to avoid infinite loops.
 const MAX_LIST_PAGES: usize = 1000;
@@ -232,14 +234,14 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
             MacProfile::Commit,
             None,
             now_secs,
-            |resp, shared_secret| {
+            |resp, shared_secret, expected_keyid| {
                 let (covered, sig_input, sig) =
                     extract_mac_headers(resp.headers(), MacProfile::Commit)?;
-                let mac = verify_commit_mac(shared_secret, covered, sig_input, sig)?;
+                let mac = verify_commit_mac(shared_secret, covered, &sig_input, &sig)?;
                 let out: GetLatestCommitOutput = serde_json::from_slice(resp.body())
                     .map_err(|e| SpaceError::MalformedPayload(e.to_string()))?;
 
-                validate_commit_matches_mac(&out.commit, &mac, space, writer_did)?;
+                validate_commit_matches_mac(&out.commit, &mac, space, writer_did, expected_keyid)?;
                 Ok(VerifiedLatestCommit {
                     commit: out.commit,
                     mac,
@@ -277,11 +279,12 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
                 MacProfile::Commit,
                 max_response_bytes,
                 now_secs,
-                |resp, shared_secret| {
+                |resp, shared_secret, expected_keyid| {
                     let (covered, sig_input, sig) =
                         extract_mac_headers(resp.headers(), MacProfile::Commit)?;
-                    let mac = verify_commit_mac(shared_secret, covered, sig_input, sig)?;
-                    if &mac.space != space || &mac.repo != writer_did {
+                    let mac = verify_commit_mac(shared_secret, covered, &sig_input, &sig)?;
+                    if &mac.space != space || &mac.repo != writer_did || mac.keyid != expected_keyid
+                    {
                         return Err(SpaceError::MacMismatch);
                     }
                     Ok((resp.clone(), mac))
@@ -333,11 +336,11 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
             MacProfile::Record,
             None,
             now_secs,
-            |resp, shared_secret| {
+            |resp, shared_secret, expected_keyid| {
                 let (covered, sig_input, sig) =
                     extract_mac_headers(resp.headers(), MacProfile::Record)?;
-                let mac = verify_record_mac(shared_secret, covered, sig_input, sig)?;
-                if mac.uri.as_str() != expected_uri.as_str() {
+                let mac = verify_record_mac(shared_secret, covered, &sig_input, &sig)?;
+                if mac.uri.as_str() != expected_uri.as_str() || mac.keyid != expected_keyid {
                     return Err(SpaceError::MacMismatch);
                 }
 
@@ -378,9 +381,13 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
         .await
     }
 
-    /// Incrementally fetch `listRepoOps`, verify the MAC on each page, update `local_records`
-    /// (`"{collection}/{rkey}" -> Cid`) and `set_hash`, and assert final `set_hash.digest() == commit.data`.
-    #[allow(clippy::too_many_arguments)]
+    /// Incrementally fetch `listRepoOps`, verify the MAC on each page (including echoed `keyid`),
+    /// enforce revision monotonicity (`commit.rev >= since`, non-decreasing commit & op revisions),
+    /// reject delete ops carrying `value`, verify `op.prev` consistency and JS safe integers on
+    /// `op.value`, assert final `set_hash.digest() == commit.data`, and return compacted net-delta
+    /// ops matching the verified `staged_records` set (eliminating phantom create+delete LtHash
+    /// cancellation injection).
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub async fn sync_writer_ops_verified(
         &self,
         space: &SpaceRef,
@@ -393,8 +400,11 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
         now_secs: i64,
     ) -> Result<SyncedWriterOps> {
         let mut cursor: Option<String> = None;
-        let mut collected_ops = Vec::new();
         let mut final_commit: Option<Commit> = None;
+        let mut last_commit_rev: Option<Tid> = None;
+        let mut last_op_rev: Option<Tid> = None;
+        let mut op_seq: usize = 0;
+        let mut latest_op_by_path: HashMap<String, (usize, OpEntry)> = HashMap::new();
         let mut staged_records = local_records.clone();
         let mut staged_hash = set_hash.clone();
         let mut completed = false;
@@ -424,20 +434,93 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
                     MacProfile::Commit,
                     None,
                     now_secs,
-                    |resp, shared_secret| {
+                    |resp, shared_secret, expected_keyid| {
                         let (covered, sig_input, sig) =
                             extract_mac_headers(resp.headers(), MacProfile::Commit)?;
-                        let mac = verify_commit_mac(shared_secret, covered, sig_input, sig)?;
+                        let mac = verify_commit_mac(shared_secret, covered, &sig_input, &sig)?;
                         let page: ListRepoOpsOutput = serde_json::from_slice(resp.body())
                             .map_err(|e| SpaceError::MalformedPayload(e.to_string()))?;
-                        validate_commit_matches_mac(&page.commit, &mac, space, writer_did)?;
+                        validate_commit_matches_mac(
+                            &page.commit,
+                            &mac,
+                            space,
+                            writer_did,
+                            expected_keyid,
+                        )?;
                         Ok(page)
                     },
                 )
                 .await?;
 
-            for op in &page.ops {
+            if let Some(since_tid) = since
+                && page.commit.rev.as_str() < since_tid.as_str()
+            {
+                return Err(SpaceError::MalformedPayload(format!(
+                    "listRepoOps commit rev '{}' precedes since '{since_tid}'",
+                    page.commit.rev
+                )));
+            }
+            if let Some(prev_commit_rev) = &last_commit_rev
+                && page.commit.rev.as_str() < prev_commit_rev.as_str()
+            {
+                return Err(SpaceError::MalformedPayload(format!(
+                    "listRepoOps commit rev '{}' regressed below '{prev_commit_rev}'",
+                    page.commit.rev
+                )));
+            }
+
+            for op in page.ops {
+                if let Some(since_tid) = since
+                    && op.rev.as_str() <= since_tid.as_str()
+                {
+                    return Err(SpaceError::MalformedPayload(format!(
+                        "listRepoOps op rev '{}' is not after since '{since_tid}'",
+                        op.rev
+                    )));
+                }
+                if op.rev.as_str() > page.commit.rev.as_str() {
+                    return Err(SpaceError::MalformedPayload(format!(
+                        "listRepoOps op rev '{}' exceeds commit rev '{}'",
+                        op.rev, page.commit.rev
+                    )));
+                }
+                if let Some(prev_op_rev) = &last_op_rev
+                    && op.rev.as_str() < prev_op_rev.as_str()
+                {
+                    return Err(SpaceError::MalformedPayload(format!(
+                        "listRepoOps op rev '{}' regressed below '{prev_op_rev}'",
+                        op.rev
+                    )));
+                }
+                last_op_rev = Some(op.rev.clone());
+
                 let path = format!("{}/{}", op.collection, op.rkey);
+                if op.cid.is_none() && op.value.is_some() {
+                    return Err(SpaceError::MalformedPayload(format!(
+                        "delete op for '{path}' must not include a value"
+                    )));
+                }
+
+                let op_prev = op
+                    .prev
+                    .as_ref()
+                    .map(|p| {
+                        Cid::parse(p.as_str()).map_err(|e| SpaceError::InvalidCid(e.to_string()))
+                    })
+                    .transpose()?;
+                if op.cid.is_none() && op_prev.is_none() {
+                    return Err(SpaceError::MalformedPayload(format!(
+                        "delete op for '{path}' is missing prev CID"
+                    )));
+                }
+                let existing = staged_records.get(&path);
+                if existing != op_prev.as_ref() {
+                    return Err(SpaceError::DataHashMismatch {
+                        expected: op_prev.map_or_else(|| "none".into(), |c| c.to_string()),
+                        actual: existing.map_or_else(|| "none".into(), ToString::to_string),
+                    });
+                }
+
                 if let Some(prev_cid) = staged_records.remove(&path) {
                     staged_hash.remove(&path, &prev_cid.to_string());
                 }
@@ -445,6 +528,7 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
                     let new_cid = Cid::parse(new_cid_str.as_str())
                         .map_err(|e| SpaceError::InvalidCid(e.to_string()))?;
                     if let Some(val) = &op.value {
+                        check_safe_value_integers(val)?;
                         let cbor = to_dag_cbor(val)
                             .map_err(|e| SpaceError::CborEncoding(e.to_string()))?;
                         let actual_cid = Cid::for_dag_cbor(&cbor);
@@ -456,11 +540,14 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
                         }
                     }
                     staged_hash.add(&path, &new_cid.to_string());
-                    staged_records.insert(path, new_cid);
+                    staged_records.insert(path.clone(), new_cid);
                 }
+
+                latest_op_by_path.insert(path, (op_seq, op));
+                op_seq += 1;
             }
 
-            collected_ops.extend(page.ops);
+            last_commit_rev = Some(page.commit.rev.clone());
             final_commit = Some(page.commit);
             match page.cursor {
                 Some(next) if cursor.as_deref() != Some(next.as_str()) => cursor = Some(next),
@@ -485,11 +572,32 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
                 actual: petrel_crypto::Hex::encode(&digest),
             });
         }
+
+        // Compact to the net delta between `local_records` and the verified `staged_records` set,
+        // eliminating phantom create+delete or cyclic no-op pairs whose LtHash contributions cancel.
+        let mut compacted: Vec<(usize, OpEntry)> = Vec::new();
+        for (path, (seq, mut op)) in latest_op_by_path {
+            let initial_cid = local_records.get(&path);
+            let final_cid = staged_records.get(&path);
+            if initial_cid == final_cid {
+                continue;
+            }
+            op.prev = initial_cid
+                .map(|c| {
+                    CidString::parse(c.to_string())
+                        .map_err(|e| SpaceError::InvalidCid(e.to_string()))
+                })
+                .transpose()?;
+            compacted.push((seq, op));
+        }
+        compacted.sort_by_key(|(seq, _)| *seq);
+        let ops: Vec<OpEntry> = compacted.into_iter().map(|(_, op)| op).collect();
+
         *local_records = staged_records;
         *set_hash = staged_hash;
         Ok(SyncedWriterOps {
             commit,
-            ops: collected_ops,
+            ops,
             set_hash_digest: digest,
         })
     }
@@ -510,7 +618,7 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
         mut verify: F,
     ) -> Result<T>
     where
-        F: FnMut(&http::Response<Bytes>, &[u8; 32]) -> Result<T>,
+        F: FnMut(&http::Response<Bytes>, &[u8; 32], &str) -> Result<T>,
     {
         let mut kem_refreshed = false;
         let mut refresh_kem_next = false;
@@ -528,6 +636,7 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
             let encap = encapsulate_p256(&recipient_kem_key)?;
             let accept_sig = format_accept_signature(profile, &encap.key_share)?;
             let shared_secret = encap.shared_secret;
+            let expected_keyid = encap.key_share;
 
             let cred = self.credentials.credential(space, false, now_secs).await?;
             let nonce = crate::tokens::generate_jti()?;
@@ -587,7 +696,7 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
             }
 
             check_http_status(&resp)?;
-            match verify(&resp, &shared_secret) {
+            match verify(&resp, &shared_secret, &expected_keyid) {
                 Ok(out) => return Ok(out),
                 Err(SpaceError::MacMismatch) if attempt < 2 && !kem_refreshed => {
                     kem_refreshed = true;
@@ -597,6 +706,33 @@ impl<E: CredentialExchanger> SpaceSyncEngine<E> {
             }
         }
         unreachable!("loop exits within 3 attempts")
+    }
+}
+
+fn check_safe_value_integers(val: &Value) -> Result<()> {
+    match val {
+        Value::Integer(i) => {
+            if !(SAFE_INT_MIN..=SAFE_INT_MAX).contains(i) {
+                return Err(SpaceError::UnsafeInteger(i.to_string()));
+            }
+            Ok(())
+        }
+        Value::Float(f) => Err(SpaceError::UnsafeInteger(format!("{f:?}"))),
+        Value::Array(items) => {
+            for item in items {
+                check_safe_value_integers(item)?;
+            }
+            Ok(())
+        }
+        Value::Object(map) => {
+            for v in map.values() {
+                check_safe_value_integers(v)?;
+            }
+            Ok(())
+        }
+        Value::Null | Value::Bool(_) | Value::String(_) | Value::Bytes(_) | Value::Link(_) => {
+            Ok(())
+        }
     }
 }
 
@@ -639,21 +775,58 @@ fn check_http_status(resp: &http::Response<Bytes>) -> Result<()> {
     })
 }
 
-fn extract_mac_headers(headers: &HeaderMap, profile: MacProfile) -> Result<(&str, &str, &str)> {
-    let get = |name: &str| -> Result<&str> {
-        headers
-            .get(name)
-            .ok_or_else(|| SpaceError::MissingHeader(name.to_owned()))?
-            .to_str()
-            .map_err(|_| SpaceError::MalformedHeader(format!("non-ASCII '{name}' header")))
+fn single_optional_header_str<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a str>> {
+    let mut iter = headers.get_all(name).iter();
+    let Some(first) = iter.next() else {
+        return Ok(None);
     };
-    let covered_hdr = match headers.get(profile.response_header()) {
-        Some(v) => v
+    if iter.next().is_some() {
+        return Err(SpaceError::MalformedHeader(format!(
+            "multiple '{name}' headers present"
+        )));
+    }
+    first
+        .to_str()
+        .map(Some)
+        .map_err(|_| SpaceError::MalformedHeader(format!("non-ASCII '{name}' header")))
+}
+
+fn joined_mac_header_str(headers: &HeaderMap, name: &str) -> Result<String> {
+    let mut parts = Vec::new();
+    for val in headers.get_all(name) {
+        let s = val
             .to_str()
-            .map_err(|_| SpaceError::MalformedHeader("non-ASCII MAC header".into()))?,
-        None => get("covered-signature")?,
+            .map_err(|_| SpaceError::MalformedHeader(format!("non-ASCII '{name}' header")))?;
+        parts.push(s);
+    }
+    if parts.is_empty() {
+        return Err(SpaceError::MissingHeader(name.to_owned()));
+    }
+    Ok(parts.join(", "))
+}
+
+fn extract_mac_headers(headers: &HeaderMap, profile: MacProfile) -> Result<(&str, String, String)> {
+    let primary = single_optional_header_str(headers, profile.response_header())?;
+    let fallback = single_optional_header_str(headers, "covered-signature")?;
+    let covered_hdr = match (primary, fallback) {
+        (Some(_), Some(_)) => {
+            return Err(SpaceError::MalformedHeader(format!(
+                "both '{}' and 'covered-signature' headers present",
+                profile.response_header()
+            )));
+        }
+        (Some(v), None) | (None, Some(v)) => v,
+        (None, None) => {
+            return Err(SpaceError::MissingHeader(
+                profile.response_header().to_owned(),
+            ));
+        }
     };
-    Ok((covered_hdr, get("signature-input")?, get("signature")?))
+    Ok((
+        covered_hdr,
+        joined_mac_header_str(headers, "signature-input")?,
+        joined_mac_header_str(headers, "signature")?,
+    ))
 }
 
 fn validate_commit_matches_mac(
@@ -661,7 +834,11 @@ fn validate_commit_matches_mac(
     mac: &VerifiedCommitMac,
     expected_space: &SpaceRef,
     expected_repo: &Did,
+    expected_keyid: &str,
 ) -> Result<()> {
+    if mac.keyid != expected_keyid {
+        return Err(SpaceError::MacMismatch);
+    }
     let body_space = parse_space_ref(commit.space.as_str())?;
     if &body_space != expected_space || &mac.space != expected_space {
         return Err(SpaceError::MacMismatch);

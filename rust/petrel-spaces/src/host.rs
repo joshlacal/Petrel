@@ -4,11 +4,17 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use http::HeaderMap;
+use bytes::Bytes as HttpBytes;
+use http::{HeaderMap, Method, Request, header::CONTENT_TYPE};
+use petrel::net::{
+    RedirectPolicy, SendOptions, SharedTransport, policy::validate_url_with_development,
+    send_with_redirects,
+};
 use petrel_api::generated::com::atproto::space::{
     authorize_space_sync::{Input as AuthorizeSpaceSyncInput, Output as AuthorizeSpaceSyncOutput},
     confirm_registration::{
-        Input as ConfirmRegistrationInput, Output as ConfirmRegistrationOutput,
+        Input as ConfirmRegistrationInput, NSID as CONFIRM_REGISTRATION_NSID,
+        Output as ConfirmRegistrationOutput,
     },
     defs::{RepoRemoved, RepoWrite},
     get_space::{Output as GetSpaceOutput, OutputPolicy},
@@ -20,11 +26,13 @@ use petrel_api::generated::com::atproto::space::{
 };
 use petrel_core::{Bytes, Did, SpaceRef, Tid};
 use petrel_crypto::{
-    ATProtoCrypto, ATProtoJWTVerificationKey, Hex, P256DIDKey,
+    ATProtoCrypto, ATProtoJWTVerificationKey, Hex, P256DIDKey, StrictJSON,
     rt::{BoxFuture, MaybeSend, MaybeSync},
 };
+use url::Url;
+use zeroize::Zeroizing;
 
-use crate::error::{Result, SpaceError, parse_space_ref};
+use crate::error::{Result, SpaceError, constant_time_eq, parse_space_ref};
 use crate::http_signature::{
     MAX_HTTP_SIGNATURE_AGE_SECS, MAX_HTTP_SIGNATURE_SKEW_SECS, MAX_NONCE_BYTES,
     VerifiedSpaceHeaders, extract_presentation_headers, extract_space_credential_jwt,
@@ -54,15 +62,175 @@ pub const MAX_FUTURE_REPO_REV_SKEW_SECS: i64 = 300;
 /// issuance / revocation bookkeeping before pruning it (covers verifier clock skew).
 pub const ISSUED_CREDENTIAL_PRUNE_SKEW_SECS: i64 = 60;
 
+/// Maximum byte length of a `com.atproto.space.authorizeSpaceSync#notify` registration token.
+pub const MAX_NOTIFY_TOKEN_BYTES: usize = 512;
+
+const MAX_CONFIRM_REGISTRATION_RESPONSE_BYTES: u64 = 16 * 1024;
+
+/// Validate a `notify.endpoint` URL for HTTPS and SSRF policy compliance.
+///
+/// Rejects non-HTTPS schemes (allowing `http` only for canonical loopback when
+/// `allow_development` is `true`, and never `ws`/`wss`), userinfo, queries, fragments,
+/// control characters, `*.localhost` / `localhost.` hostnames, and loopback/private/
+/// link-local/metadata IP addresses unless `allow_development` is `true`.
+pub fn validate_notify_endpoint(endpoint: &str, allow_development: bool) -> Result<Url> {
+    if endpoint.is_empty() || endpoint.bytes().any(|b| b <= 0x20 || b == 0x7F) {
+        return Err(SpaceError::InvalidUri(
+            "notify endpoint must be a non-empty URL without whitespace or control characters"
+                .into(),
+        ));
+    }
+    let url = Url::parse(endpoint)
+        .map_err(|e| SpaceError::InvalidUri(format!("invalid notify endpoint URL: {e}")))?;
+    let scheme = url.scheme();
+    if !(scheme == "https" || (allow_development && scheme == "http")) {
+        return Err(SpaceError::InvalidUri(format!(
+            "notify endpoint URL scheme `{scheme}` is not allowed"
+        )));
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(SpaceError::InvalidUri(
+            "notify endpoint URL must not contain userinfo".into(),
+        ));
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err(SpaceError::InvalidUri(
+            "notify endpoint URL must not contain query or fragment".into(),
+        ));
+    }
+    if let Some(host) = url.host_str() {
+        let host_lower = host.to_ascii_lowercase();
+        let trimmed = host_lower.trim_end_matches('.');
+        let is_localhost_alias = trimmed == "localhost" || trimmed.ends_with(".localhost");
+        if is_localhost_alias && (!allow_development || host_lower != "localhost") {
+            return Err(SpaceError::InvalidUri(
+                "notify endpoint URL must not target localhost or *.localhost".into(),
+            ));
+        }
+    }
+    validate_url_with_development(&url, allow_development)
+        .map_err(|e| SpaceError::InvalidUri(format!("unsafe notify endpoint URL: {e}")))?;
+    Ok(url)
+}
+
+/// Synchronously confirms a `com.atproto.space.authorizeSpaceSync` notification endpoint
+/// via `com.atproto.space.confirmRegistration` before the host persists the registration.
+pub trait RegistrationConfirmer: MaybeSend + MaybeSync {
+    fn confirm<'a>(
+        &'a self,
+        endpoint: &'a Url,
+        input: &'a ConfirmRegistrationInput,
+    ) -> BoxFuture<'a, Result<ConfirmRegistrationOutput>>;
+}
+
+/// HTTP-backed [`RegistrationConfirmer`] posting `com.atproto.space.confirmRegistration`
+/// to the validated notification endpoint with redirects disabled and a bounded response size.
+#[derive(Clone)]
+pub struct HttpRegistrationConfirmer {
+    transport: SharedTransport,
+    allow_development_endpoints: bool,
+}
+
+impl core::fmt::Debug for HttpRegistrationConfirmer {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("HttpRegistrationConfirmer")
+            .field(
+                "allow_development_endpoints",
+                &self.allow_development_endpoints,
+            )
+            .finish_non_exhaustive()
+    }
+}
+
+impl HttpRegistrationConfirmer {
+    pub fn new(transport: SharedTransport) -> Self {
+        Self {
+            transport,
+            allow_development_endpoints: false,
+        }
+    }
+
+    #[must_use]
+    pub fn with_allow_development_endpoints(mut self, allow: bool) -> Self {
+        self.allow_development_endpoints = allow;
+        self
+    }
+}
+
+impl RegistrationConfirmer for HttpRegistrationConfirmer {
+    fn confirm<'a>(
+        &'a self,
+        endpoint: &'a Url,
+        input: &'a ConfirmRegistrationInput,
+    ) -> BoxFuture<'a, Result<ConfirmRegistrationOutput>> {
+        Box::pin(async move {
+            let mut url =
+                validate_notify_endpoint(endpoint.as_str(), self.allow_development_endpoints)?;
+            let base_path = url.path().trim_end_matches('/').to_owned();
+            url.set_path(&format!("{base_path}/xrpc/{CONFIRM_REGISTRATION_NSID}"));
+            url.set_query(None);
+            url.set_fragment(None);
+
+            let body = serde_json::to_vec(input)
+                .map_err(|e| SpaceError::MalformedPayload(e.to_string()))?;
+            let req = Request::builder()
+                .method(Method::POST)
+                .uri(url.as_str())
+                .header(CONTENT_TYPE, "application/json")
+                .body(HttpBytes::from(body))
+                .map_err(|e| SpaceError::Transport(e.to_string()))?;
+
+            let mut send_options = SendOptions::new();
+            send_options.max_response_bytes = Some(MAX_CONFIRM_REGISTRATION_RESPONSE_BYTES);
+            send_options.anonymous = true;
+            send_options.allow_loopback = self.allow_development_endpoints;
+
+            let resp = send_with_redirects(
+                self.transport.as_ref(),
+                req,
+                &send_options,
+                RedirectPolicy::Never,
+            )
+            .await
+            .map_err(|e| SpaceError::Transport(e.to_string()))?;
+
+            if !resp.status().is_success() {
+                return Err(registration_not_confirmed_error(&format!(
+                    "confirmRegistration returned HTTP {}",
+                    resp.status().as_u16()
+                )));
+            }
+            StrictJSON::validate(resp.body()).map_err(|_| {
+                registration_not_confirmed_error("confirmRegistration response was not strict JSON")
+            })?;
+            serde_json::from_slice(resp.body()).map_err(|_| {
+                registration_not_confirmed_error("confirmRegistration response was malformed")
+            })
+        })
+    }
+}
+
 /// Registered notification callback for a space syncer.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, Eq)]
 pub struct NotifyRegistration {
     pub space: SpaceRef,
     pub endpoint: String,
-    pub token: String,
-    pub challenge: String,
+    pub token: Zeroizing<String>,
+    pub challenge: Zeroizing<String>,
     pub confirmed: bool,
     pub created_at: i64,
+}
+
+impl PartialEq for NotifyRegistration {
+    fn eq(&self, other: &Self) -> bool {
+        let secret_eq = constant_time_eq(self.token.as_bytes(), other.token.as_bytes())
+            & constant_time_eq(self.challenge.as_bytes(), other.challenge.as_bytes());
+        secret_eq
+            && self.space == other.space
+            && self.endpoint == other.endpoint
+            && self.confirmed == other.confirmed
+            && self.created_at == other.created_at
+    }
 }
 
 impl core::fmt::Debug for NotifyRegistration {
@@ -207,6 +375,12 @@ pub trait SpaceHostBackend: MaybeSend + MaybeSync {
         limit: usize,
     ) -> BoxFuture<'a, Result<Vec<WriterState>>>;
 
+    /// Return the space's current `spaceRev`, or `Ok(None)` before the space's first update.
+    fn latest_space_rev<'a>(&'a self, space: &'a SpaceRef) -> BoxFuture<'a, Result<Option<Tid>>> {
+        let _ = space;
+        Box::pin(async move { Ok(None) })
+    }
+
     fn save_registration(&self, reg: NotifyRegistration) -> BoxFuture<'_, Result<()>>;
 
     fn confirm_registration<'a>(
@@ -259,7 +433,10 @@ struct InMemoryHostState {
     /// Lower bound on the current time, derived from issuance (`exp - MAX_CREDENTIAL_LIFETIME_SECS`)
     /// or explicit [`InMemorySpaceHostBackend::prune_expired`] calls; never decreases.
     clock_floor: i64,
-    registrations: HashMap<(SpaceRef, String), NotifyRegistration>,
+    /// Keyed by `(space, endpoint, sha256(token))` matching Proposal 0016 & upstream TS's
+    /// `(space, endpoint, token)` identity without storing an unzeroized plaintext token copy
+    /// in the map key or comparing plaintext tokens with non-constant-time `String::eq`.
+    registrations: HashMap<(SpaceRef, String, [u8; 32]), NotifyRegistration>,
     rev_counter: u64,
 }
 
@@ -345,6 +522,20 @@ impl InMemorySpaceHostBackend {
         let ts = base_micros.saturating_add(guard.rev_counter);
         let clk = (guard.rev_counter & 0x3ff) as u16;
         Tid::from_parts(ts, clk).map_err(|e| SpaceError::InvalidTid(e.to_string()))
+    }
+
+    /// Snapshot all stored notification registrations for `space`.
+    pub fn registrations(&self, space: &SpaceRef) -> Result<Vec<NotifyRegistration>> {
+        let guard = self
+            .state
+            .lock()
+            .map_err(|_| SpaceError::Storage("host backend mutex poisoned".into()))?;
+        Ok(guard
+            .registrations
+            .values()
+            .filter(|r| &r.space == space)
+            .cloned()
+            .collect())
     }
 }
 
@@ -606,15 +797,26 @@ impl SpaceHostBackend for InMemorySpaceHostBackend {
         })
     }
 
+    fn latest_space_rev<'a>(&'a self, space: &'a SpaceRef) -> BoxFuture<'a, Result<Option<Tid>>> {
+        Box::pin(async move {
+            let guard = self
+                .state
+                .lock()
+                .map_err(|_| SpaceError::Storage("host backend mutex poisoned".into()))?;
+            Ok(guard.latest_space_rev.get(space).cloned())
+        })
+    }
+
     fn save_registration(&self, reg: NotifyRegistration) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
             let mut guard = self
                 .state
                 .lock()
                 .map_err(|_| SpaceError::Storage("host backend mutex poisoned".into()))?;
+            let token_digest = ATProtoCrypto::sha256(reg.token.as_bytes());
             guard
                 .registrations
-                .insert((reg.space.clone(), reg.endpoint.clone()), reg);
+                .insert((reg.space.clone(), reg.endpoint.clone(), token_digest), reg);
             Ok(())
         })
     }
@@ -631,17 +833,27 @@ impl SpaceHostBackend for InMemorySpaceHostBackend {
                 .state
                 .lock()
                 .map_err(|_| SpaceError::Storage("host backend mutex poisoned".into()))?;
-            if let Some(reg) = guard
-                .registrations
-                .get_mut(&(space.clone(), endpoint.to_owned()))
-                && reg.token == token
-                && reg.challenge == challenge
+            let token_digest = ATProtoCrypto::sha256(token.as_bytes());
+            if let Some(reg) =
+                guard
+                    .registrations
+                    .get_mut(&(space.clone(), endpoint.to_owned(), token_digest))
+                && constant_time_eq(reg.token.as_bytes(), token.as_bytes())
+                && constant_time_eq(reg.challenge.as_bytes(), challenge.as_bytes())
             {
                 reg.confirmed = true;
                 return Ok(true);
             }
             Ok(false)
         })
+    }
+}
+
+fn registration_not_confirmed_error(detail: &str) -> SpaceError {
+    SpaceError::Xrpc {
+        status: 400,
+        error: "RegistrationNotConfirmed".to_owned(),
+        message: Some(detail.to_owned()),
     }
 }
 
@@ -677,8 +889,10 @@ pub struct SpaceHost<
     delegation_replay_store: Arc<S>,
     attestation_replay_store: Arc<dyn SignatureReplayStore>,
     presentation_replay_store: Arc<dyn SignatureReplayStore>,
+    registration_confirmer: Option<Arc<dyn RegistrationConfirmer>>,
     credential_ttl_secs: i64,
     require_presentation_nonce: bool,
+    allow_development_endpoints: bool,
 }
 
 impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> core::fmt::Debug
@@ -691,6 +905,14 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> core::
             .field(
                 "require_presentation_nonce",
                 &self.require_presentation_nonce,
+            )
+            .field(
+                "allow_development_endpoints",
+                &self.allow_development_endpoints,
+            )
+            .field(
+                "has_registration_confirmer",
+                &self.registration_confirmer.is_some(),
             )
             .finish_non_exhaustive()
     }
@@ -731,14 +953,44 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
             presentation_replay_store: Arc::new(
                 InMemorySignatureReplayCache::default().without_per_issuer_limit(),
             ),
+            registration_confirmer: None,
             credential_ttl_secs: DEFAULT_CREDENTIAL_TTL_SECS,
             require_presentation_nonce: false,
+            allow_development_endpoints: false,
         }
     }
 
     #[must_use]
     pub fn with_credential_ttl_secs(mut self, secs: i64) -> Self {
         self.credential_ttl_secs = secs.clamp(1, MAX_CREDENTIAL_LIFETIME_SECS);
+        self
+    }
+
+    /// Configure the synchronous [`RegistrationConfirmer`] used to verify `notify.endpoint`
+    /// via `com.atproto.space.confirmRegistration` BEFORE persisting any registration.
+    #[must_use]
+    pub fn with_registration_confirmer(
+        mut self,
+        confirmer: Arc<dyn RegistrationConfirmer>,
+    ) -> Self {
+        self.registration_confirmer = Some(confirmer);
+        self
+    }
+
+    /// Configure an [`HttpRegistrationConfirmer`] backed by `transport` for synchronous
+    /// `com.atproto.space.confirmRegistration` verification.
+    #[must_use]
+    pub fn with_http_registration_confirmer(mut self, transport: SharedTransport) -> Self {
+        let confirmer = HttpRegistrationConfirmer::new(transport)
+            .with_allow_development_endpoints(self.allow_development_endpoints);
+        self.registration_confirmer = Some(Arc::new(confirmer));
+        self
+    }
+
+    /// Allow (`true`) or forbid (`false`, default) loopback/HTTP development URLs for `notify.endpoint`.
+    #[must_use]
+    pub fn with_allow_development_endpoints(mut self, allow: bool) -> Self {
+        self.allow_development_endpoints = allow;
         self
     }
 
@@ -826,10 +1078,14 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
 
     /// Handle `com.atproto.space.authorizeSpaceSync`.
     ///
-    /// Verifies the bearer/embedded delegation JWT (`sub == input.space`, `aud == host_did`),
-    /// validates `input.credential_key` is a P-256 `did:key:`, checks space existence and policy
-    /// authorization, mints an `atproto-space-credential+jwt`, and records any pending notification
-    /// registration challenge.
+    /// Checks `SpaceDeleted` pre-auth uniformly (per Proposal 0016 / TS), validates
+    /// `input.credential_key` (P-256 `did:key:`) and any `input.notify` endpoint URL (HTTPS + SSRF)
+    /// and token length, verifies the bearer/embedded delegation JWT (`sub == input.space`,
+    /// `aud == ${host_did}#atproto_pds`), checks space existence and policy authorization,
+    /// synchronously confirms any notification registration endpoint BEFORE persisting it keyed by
+    /// `(space, endpoint, token)`, mints an `atproto-space-credential+jwt`, and returns the space's
+    /// current `spaceRev`.
+    #[allow(clippy::too_many_lines)]
     pub async fn handle_authorize_space_sync(
         &self,
         input: &AuthorizeSpaceSyncInput,
@@ -838,8 +1094,34 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
     ) -> Result<(AuthorizeSpaceSyncOutput, Option<NotifyRegistration>)> {
         let space = parse_space_ref(input.space.as_str())?;
         self.ensure_hosted_by_self(&space)?;
+
+        // Uniform pre-auth SpaceDeleted check (Proposal 0016 / TS authorizeSpaceSync.ts):
+        // returns SpaceDeleted (410) before delegation verification or any network DID fetch,
+        // so syncers can stop retrying deleted spaces without leaking past membership.
+        if let Some(hosted) = self.backend.get_space(&space).await?
+            && hosted.deleted
+        {
+            return Err(SpaceError::SpaceDeleted(space.as_str().to_owned()));
+        }
+
         let _ = P256DIDKey::parse(&input.credential_key)
             .map_err(|e| SpaceError::InvalidKemKey(e.to_string()))?;
+
+        let validated_notify = if let Some(notify) = &input.notify {
+            let endpoint_url = validate_notify_endpoint(
+                notify.endpoint.as_str(),
+                self.allow_development_endpoints,
+            )?;
+            if notify.token.is_empty() || notify.token.len() > MAX_NOTIFY_TOKEN_BYTES {
+                return Err(SpaceError::MalformedPayload(format!(
+                    "notify token must be 1..={MAX_NOTIFY_TOKEN_BYTES} bytes"
+                )));
+            }
+            Some((notify, endpoint_url))
+        } else {
+            None
+        };
+
         let raw_delegation = self
             .pre_verification_gate(delegation_jwt.or(input.delegation_token.as_deref()), &space)
             .await?;
@@ -908,6 +1190,49 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
             });
         }
 
+        let mut reg_out = None;
+        if let Some((notify, endpoint_url)) = validated_notify {
+            let confirmer = self.registration_confirmer.as_deref().ok_or_else(|| {
+                SpaceError::Configuration(
+                    "notification registration confirmer is not configured".into(),
+                )
+            })?;
+            let chal_bytes: [u8; 16] =
+                ATProtoCrypto::random_array().map_err(|e| SpaceError::KemError(e.to_string()))?;
+            let challenge = Zeroizing::new(Hex::encode(&chal_bytes));
+            let confirm_in = ConfirmRegistrationInput::new(
+                space.clone(),
+                notify.token.clone(),
+                (*challenge).clone(),
+            );
+            let confirm_out = confirmer
+                .confirm(&endpoint_url, &confirm_in)
+                .await
+                .map_err(|err| match err {
+                    SpaceError::Xrpc { ref error, .. } if error == "RegistrationNotConfirmed" => {
+                        err
+                    }
+                    _ => registration_not_confirmed_error(
+                        "notification endpoint failed registration confirmation",
+                    ),
+                })?;
+            if !constant_time_eq(confirm_out.challenge.as_bytes(), challenge.as_bytes()) {
+                return Err(registration_not_confirmed_error(
+                    "registration confirmation challenge mismatch",
+                ));
+            }
+            let reg = NotifyRegistration {
+                space: space.clone(),
+                endpoint: endpoint_url.as_str().to_owned(),
+                token: Zeroizing::new(notify.token.clone()),
+                challenge,
+                confirmed: true,
+                created_at: now_secs,
+            };
+            self.backend.save_registration(reg.clone()).await?;
+            reg_out = Some(reg);
+        }
+
         let jti = generate_jti()?;
         let exp = now_secs.saturating_add(self.credential_ttl_secs);
         let token = mint_credential_token(
@@ -924,23 +1249,9 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
             .record_issued_credential(&space, &user, &jti, exp)
             .await?;
 
-        let mut reg_out = None;
-        if let Some(notify) = &input.notify {
-            let chal_bytes: [u8; 16] =
-                ATProtoCrypto::random_array().map_err(|e| SpaceError::KemError(e.to_string()))?;
-            let reg = NotifyRegistration {
-                space: space.clone(),
-                endpoint: notify.endpoint.as_str().to_owned(),
-                token: notify.token.clone(),
-                challenge: Hex::encode(&chal_bytes),
-                confirmed: false,
-                created_at: now_secs,
-            };
-            self.backend.save_registration(reg.clone()).await?;
-            reg_out = Some(reg);
-        }
-
-        Ok((AuthorizeSpaceSyncOutput::new(token), reg_out))
+        let mut out = AuthorizeSpaceSyncOutput::new(token);
+        out.space_rev = self.backend.latest_space_rev(&space).await?;
+        Ok((out, reg_out))
     }
 
     /// Verify a Proposal 0016 client attestation JWT (`atproto-client-attestation+jwt`)
@@ -984,18 +1295,22 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
         Ok(claims)
     }
 
-    /// Build a `com.atproto.space.confirmRegistration#Input` payload for a pending registration.
+    /// Build a `com.atproto.space.confirmRegistration#Input` payload for a registration.
     pub fn build_confirm_registration(&self, reg: &NotifyRegistration) -> ConfirmRegistrationInput {
-        ConfirmRegistrationInput::new(reg.space.clone(), reg.token.clone(), reg.challenge.clone())
+        ConfirmRegistrationInput::new(
+            reg.space.clone(),
+            (*reg.token).clone(),
+            (*reg.challenge).clone(),
+        )
     }
 
-    /// Verify a `com.atproto.space.confirmRegistration#Output` echo and mark confirmed.
+    /// Verify a `com.atproto.space.confirmRegistration#Output` echo in constant time and mark confirmed.
     pub async fn verify_confirm_registration_response(
         &self,
         reg: &NotifyRegistration,
         output: &ConfirmRegistrationOutput,
     ) -> Result<()> {
-        if output.challenge != reg.challenge {
+        if !constant_time_eq(output.challenge.as_bytes(), reg.challenge.as_bytes()) {
             return Err(SpaceError::Unauthorized(
                 "registration confirmation challenge mismatch".into(),
             ));

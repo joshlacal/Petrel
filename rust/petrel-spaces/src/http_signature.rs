@@ -8,6 +8,7 @@ use petrel_crypto::{
     ATProtoSignatureVerificationOptions, P256DIDKey, PublicKey, curve::ATProtoKeyCurve,
 };
 use url::Url;
+use zeroize::Zeroize as _;
 
 use crate::error::{Result, SpaceError};
 use crate::sf::{
@@ -56,14 +57,24 @@ impl core::fmt::Debug for SpaceRequestHeaders {
     }
 }
 
+impl Drop for SpaceRequestHeaders {
+    fn drop(&mut self) {
+        self.authorization.zeroize();
+        self.signature.zeroize();
+    }
+}
+
 impl SpaceRequestHeaders {
-    /// Insert these four headers into an `http::HeaderMap`.
+    /// Insert these four headers into an `http::HeaderMap`, marking sensitive credential
+    /// and signature values with `HeaderValue::set_sensitive(true)`.
     pub fn apply_to_header_map(&self, headers: &mut HeaderMap) -> Result<()> {
         let parse_val = |v: &str| {
             http::HeaderValue::from_str(v)
                 .map_err(|e| SpaceError::MalformedHeader(format!("invalid header value: {e}")))
         };
-        headers.insert(http::header::AUTHORIZATION, parse_val(&self.authorization)?);
+        let mut auth_val = parse_val(&self.authorization)?;
+        auth_val.set_sensitive(true);
+        headers.insert(http::header::AUTHORIZATION, auth_val);
         headers.insert(
             http::header::HeaderName::from_static(SPACE_AUDIENCE_HEADER),
             parse_val(&self.atproto_space_audience)?,
@@ -72,10 +83,9 @@ impl SpaceRequestHeaders {
             http::header::HeaderName::from_static("signature-input"),
             parse_val(&self.signature_input)?,
         );
-        headers.insert(
-            http::header::HeaderName::from_static("signature"),
-            parse_val(&self.signature)?,
-        );
+        let mut sig_val = parse_val(&self.signature)?;
+        sig_val.set_sensitive(true);
+        headers.insert(http::header::HeaderName::from_static("signature"), sig_val);
         Ok(())
     }
 }
@@ -203,10 +213,12 @@ pub fn sign_credential_request_with_params(
         ));
     }
     if let Some(n) = nonce
-        && (n.is_empty() || n.len() > MAX_NONCE_BYTES)
+        && (n.is_empty()
+            || n.len() > MAX_NONCE_BYTES
+            || !n.bytes().all(|b| (0x20..=0x7E).contains(&b)))
     {
         return Err(SpaceError::InvalidSignatureHeader(format!(
-            "nonce must be 1..={MAX_NONCE_BYTES} bytes"
+            "nonce must be 1..={MAX_NONCE_BYTES} printable ASCII bytes"
         )));
     }
     if proof_key.algorithm() != JwtAlgorithm::ES256 {
@@ -702,9 +714,12 @@ fn validate_signature_params(
                 let s = v.as_string_strict().ok_or_else(|| {
                     SpaceError::InvalidSignatureHeader("nonce parameter must be a string".into())
                 })?;
-                if s.is_empty() || s.len() > max_nonce_bytes {
+                if s.is_empty()
+                    || s.len() > max_nonce_bytes
+                    || !s.bytes().all(|b| (0x20..=0x7E).contains(&b))
+                {
                     return Err(SpaceError::InvalidSignatureHeader(format!(
-                        "nonce must be 1..={max_nonce_bytes} bytes"
+                        "nonce must be 1..={max_nonce_bytes} printable ASCII bytes"
                     )));
                 }
                 nonce = Some(s.to_owned());
