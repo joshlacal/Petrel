@@ -39,7 +39,9 @@ pub fn space_host_audience(space_did: &Did) -> String {
 
 /// Validate an ATProto OAuth discoverable `client_id` HTTPS URL used by `atproto-client-attestation+jwt`.
 ///
-/// Rejects DIDs, non-HTTPS schemes, IP/localhost hosts, userinfo, and fragments.
+/// Rejects DIDs, non-HTTPS schemes, IP/localhost hosts, userinfo, fragments, explicit
+/// non-default ports, query strings (including an empty `?`), and an empty or root (`/`) path,
+/// matching the atproto OAuth discoverable `client_id` rules.
 pub fn validate_client_id_url(raw: &str) -> Result<Url> {
     let url = Url::parse(raw)
         .map_err(|e| SpaceError::InvalidUri(format!("invalid client_id URL '{raw}': {e}")))?;
@@ -56,6 +58,22 @@ pub fn validate_client_id_url(raw: &str) -> Result<Url> {
     if url.fragment().is_some() {
         return Err(SpaceError::InvalidUri(format!(
             "client_id URL must not contain a fragment: '{raw}'"
+        )));
+    }
+    // `Url::port()` is `None` for the scheme default (`:443` normalizes away).
+    if url.port().is_some() {
+        return Err(SpaceError::InvalidUri(format!(
+            "client_id URL must not specify a non-default port: '{raw}'"
+        )));
+    }
+    if url.query().is_some() {
+        return Err(SpaceError::InvalidUri(format!(
+            "client_id URL must not contain a query string: '{raw}'"
+        )));
+    }
+    if url.path().is_empty() || url.path() == "/" {
+        return Err(SpaceError::InvalidUri(format!(
+            "client_id URL must have a non-root path: '{raw}'"
         )));
     }
     match url.host() {
@@ -218,6 +236,13 @@ pub trait ClientJwksResolver: MaybeSend + MaybeSync {
     /// Resolve the public signing key from the client's published JWKS.
     ///
     /// When `force_refresh` is `true`, implementations should bypass cached metadata/JWKS.
+    ///
+    /// `client_id` and `kid` come from a token that has not been verified yet, so this is
+    /// called on behalf of unauthenticated callers. A network-backed implementation must
+    /// treat the URL as hostile: refuse redirects, cap the response size, send no
+    /// credentials, block private and loopback addresses after DNS resolution, keep a
+    /// negative cache per `client_id`, and rate-limit forced refreshes per `client_id`
+    /// so an unknown `kid` cannot be used to drive repeated fetches.
     fn resolve_client_jwks_key<'a>(
         &'a self,
         client_id: &'a Url,
@@ -968,6 +993,11 @@ pub async fn verify_client_attestation_token<R: ClientJwksResolver + ?Sized>(
         {
             return Ok(claims);
         }
+        // A key that was found under an explicit `kid` but does not verify is a bad
+        // signature, not a rotation: refetching would give any unauthenticated caller
+        // a second outbound fetch per request. Only a missing key, or a mismatch when
+        // the token names no `kid` (the sole key may have rotated), justifies a refresh.
+        Ok(_) if kid.is_some() => return Err(SpaceError::InvalidSignature),
         Ok(_) | Err(SpaceError::SigningKeyNotFound(_)) => {}
         Err(err) => return Err(err),
     }

@@ -42,7 +42,8 @@ pub trait SignatureReplayStore: MaybeSend + MaybeSync {
     /// Atomically check and record `key` while enforcing per-tenant quotas for `scopes`.
     ///
     /// Implementations should return [`SpaceError::TooManyRequests`] (`HTTP 429`) when a
-    /// per-tenant quota is exhausted, isolating tenants from one another.
+    /// per-tenant quota is exhausted, isolating tenants from one another, and likewise when a
+    /// global capacity bound is exhausted (fail closed: never evict unexpired entries).
     fn check_and_record_scoped<'a>(
         &'a self,
         key: &'a str,
@@ -112,6 +113,17 @@ impl ReplayState {
                 false
             }
         });
+    }
+
+    fn earliest_expiry_global(&self, now: i64) -> Option<u64> {
+        let earliest = self
+            .entries
+            .values()
+            .filter(|entry| entry.expires_at >= now)
+            .map(|entry| entry.expires_at)
+            .min()?;
+        let wait_secs = earliest.saturating_sub(now).saturating_add(1).max(1);
+        u64::try_from(wait_secs).ok()
     }
 
     fn earliest_expiry_for_tenant(&self, dim: QuotaDim, tenant: &str, now: i64) -> Option<u64> {
@@ -273,10 +285,10 @@ impl InMemorySignatureReplayCache {
                 guard.prune_expired(now);
             }
             if guard.entries.len() >= self.max_entries {
-                return Err(SpaceError::Storage(format!(
-                    "replay cache capacity exhausted ({} live entries)",
-                    self.max_entries
-                )));
+                // Fail closed WITHOUT evicting unexpired entries (eviction would reopen a
+                // replay window), but report a retryable `429` rather than a `500 Storage`.
+                let retry_after = guard.earliest_expiry_global(now);
+                return Err(SpaceError::TooManyRequests { retry_after });
             }
         }
 
@@ -350,31 +362,6 @@ pub fn replay_window_end(
         bound = bound.min(e.saturating_add(max_clock_skew_secs));
     }
     bound
-}
-
-/// Compute the bounded replay retention timestamp for an optional presentation `nonce`,
-/// capped at `min(credential_exp, now + max_signature_age_secs)` so presentations omitting
-/// `created`/`expires` cannot pin cache entries beyond `max_signature_age_secs` (default 300s)
-/// or past `credential_exp`.
-pub fn capped_presentation_replay_window_end(
-    created: Option<i64>,
-    expires: Option<i64>,
-    credential_exp: i64,
-    max_signature_age_secs: i64,
-    max_clock_skew_secs: i64,
-    credential_expiry_skew_secs: i64,
-    now: i64,
-) -> i64 {
-    let protocol_end = replay_window_end(
-        created,
-        expires,
-        credential_exp,
-        max_signature_age_secs,
-        max_clock_skew_secs,
-        credential_expiry_skew_secs,
-    );
-    let cap = credential_exp.min(now.saturating_add(max_signature_age_secs));
-    protocol_end.min(cap)
 }
 
 /// Check and record a verified credential presentation in `store` keyed by `(iss, nonce)`.
@@ -459,7 +446,7 @@ pub async fn check_presentation_replay_for_signer<S: SignatureReplayStore + ?Siz
 }
 
 /// Check and record an optional presentation `nonce` in `store`, enforcing per-signer, per-issuer,
-/// and per-space tenant quotas and capping retention at `min(credential_exp, now + max_signature_age_secs)`.
+/// and per-space tenant quotas and retaining each nonce for the full acceptance window of its signature.
 ///
 /// Presentations without a `nonce` are untracked (returns `Ok(())`), preserving Spec 0016 / TS / Go
 /// signature reuse semantics.
@@ -482,14 +469,18 @@ pub async fn check_presentation_replay_scoped<S: SignatureReplayStore + ?Sized>(
         return Ok(());
     };
     let key = replay_key_for_signer(iss, signer_kid, nonce);
-    let expires_at = capped_presentation_replay_window_end(
+    // Retain the nonce for the whole window in which this exact signature would
+    // still be accepted. A signature without `created`/`expires` stays valid until
+    // the credential expires (plus skew), so a shorter retention would let a
+    // captured request be replayed once the entry lapsed. Per-signer and
+    // per-space quotas bound how many entries one tenant can hold.
+    let expires_at = replay_window_end(
         created,
         expires,
         credential_exp,
         max_signature_age_secs,
         max_clock_skew_secs,
         credential_expiry_skew_secs,
-        now,
     );
     let scopes = ReplayTenantScopes {
         signer: Some(signer_kid),

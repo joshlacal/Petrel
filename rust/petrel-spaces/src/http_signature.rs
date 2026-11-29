@@ -297,6 +297,14 @@ pub async fn verify_credential_request_with_window<R: SigningKeyResolver + ?Size
 /// Performs all offline validation — JWT structure/claims/time bounds, `Atproto-Space-Audience`,
 /// RFC 9421 structure/timestamps, and offline `cnf.kid` proof-of-possession signature — BEFORE
 /// resolving the credential issuer's DID signing key via `resolver`.
+///
+/// **Network fetch for an unauthenticated issuer:** the `cnf.kid` proof-of-possession is
+/// self-signed by the presenter, so it authenticates nothing about `iss`. No issuer is pinned
+/// here, so `resolver` is invoked for whatever `iss` DID the (still unverified) credential
+/// names: a remote caller can make this call fetch a DID document of their choosing. Verifiers
+/// that know which space authority they expect should call
+/// [`verify_credential_headers_for_issuer`] (or [`verify_credential_request_for_issuer`]) so a
+/// foreign `iss` is rejected offline.
 #[allow(clippy::too_many_arguments)]
 pub async fn verify_credential_headers<R: SigningKeyResolver + ?Sized>(
     authorization_header: &str,
@@ -310,8 +318,105 @@ pub async fn verify_credential_headers<R: SigningKeyResolver + ?Sized>(
     max_nonce_bytes: usize,
     resolver: &R,
 ) -> Result<VerifiedSpaceHeaders> {
+    verify_credential_headers_inner(
+        authorization_header,
+        audience_header,
+        signature_input_header,
+        signature_header,
+        expected_audience,
+        None,
+        now_secs,
+        max_age_secs,
+        max_clock_skew_secs,
+        max_nonce_bytes,
+        resolver,
+    )
+    .await
+}
+
+/// Like [`verify_credential_headers`], but rejects (offline, before any DID resolution or
+/// signature work) a credential whose `iss` is not `expected_issuer`.
+#[allow(clippy::too_many_arguments)]
+pub async fn verify_credential_headers_for_issuer<R: SigningKeyResolver + ?Sized>(
+    authorization_header: &str,
+    audience_header: &str,
+    signature_input_header: &str,
+    signature_header: &str,
+    expected_audience: &str,
+    expected_issuer: &Did,
+    now_secs: i64,
+    max_age_secs: i64,
+    max_clock_skew_secs: i64,
+    max_nonce_bytes: usize,
+    resolver: &R,
+) -> Result<VerifiedSpaceHeaders> {
+    verify_credential_headers_inner(
+        authorization_header,
+        audience_header,
+        signature_input_header,
+        signature_header,
+        expected_audience,
+        Some(expected_issuer),
+        now_secs,
+        max_age_secs,
+        max_clock_skew_secs,
+        max_nonce_bytes,
+        resolver,
+    )
+    .await
+}
+
+/// Like [`verify_credential_request`] (default freshness bounds), but pins the credential
+/// issuer: a credential whose `iss` is not `expected_issuer` is rejected offline, before the
+/// issuer's DID is resolved.
+pub async fn verify_credential_request_for_issuer<R: SigningKeyResolver + ?Sized>(
+    headers: &HeaderMap,
+    expected_audience: &str,
+    expected_issuer: &Did,
+    now_secs: i64,
+    resolver: &R,
+) -> Result<VerifiedSpaceHeaders> {
+    let (auth_raw, audience_raw, sig_input_raw, sig_raw) = extract_presentation_headers(headers)?;
+    verify_credential_headers_inner(
+        auth_raw,
+        audience_raw,
+        &sig_input_raw,
+        &sig_raw,
+        expected_audience,
+        Some(expected_issuer),
+        now_secs,
+        MAX_HTTP_SIGNATURE_AGE_SECS,
+        MAX_HTTP_SIGNATURE_SKEW_SECS,
+        MAX_NONCE_BYTES,
+        resolver,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn verify_credential_headers_inner<R: SigningKeyResolver + ?Sized>(
+    authorization_header: &str,
+    audience_header: &str,
+    signature_input_header: &str,
+    signature_header: &str,
+    expected_audience: &str,
+    expected_issuer: Option<&Did>,
+    now_secs: i64,
+    max_age_secs: i64,
+    max_clock_skew_secs: i64,
+    max_nonce_bytes: usize,
+    resolver: &R,
+) -> Result<VerifiedSpaceHeaders> {
     let credential_jwt = extract_space_credential_jwt(authorization_header)?;
     let parsed = parse_and_validate_credential_offline(credential_jwt, now_secs)?;
+    if let Some(expected) = expected_issuer
+        && &parsed.iss != expected
+    {
+        return Err(SpaceError::Unauthorized(format!(
+            "credential issuer '{}' does not match expected issuer '{expected}'",
+            parsed.iss
+        )));
+    }
     let sig = verify_http_signature_against_key(
         authorization_header,
         audience_header,

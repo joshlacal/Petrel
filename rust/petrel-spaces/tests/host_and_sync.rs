@@ -3412,8 +3412,8 @@ fn cr03_remove_writer_preserves_monotonic_repo_rev_and_rejects_future_rev() {
 fn cr04_replay_isolation_per_tenant_429_quotas_and_capped_nonce_retention() {
     use http::HeaderMap;
     use petrel_spaces::{
-        InMemorySignatureReplayCache, capped_presentation_replay_window_end,
-        sign_credential_request_minimal, sign_credential_request_with_params,
+        InMemorySignatureReplayCache, replay_window_end, sign_credential_request_minimal,
+        sign_credential_request_with_params,
     };
 
     let now = 1_800_000_000_i64;
@@ -3476,14 +3476,15 @@ fn cr04_replay_isolation_per_tenant_429_quotas_and_capped_nonce_retention() {
     )
     .with_presentation_replay_store(presentation_cache);
 
-    // 1. Verify capped_presentation_replay_window_end caps optional nonce retention at min(cred.exp, now + 300).
+    // 1. A nonce is retained for the whole acceptance window of its signature: without
+    //    `created`/`expires` that is the credential expiry plus skew, never less.
     assert_eq!(
-        capped_presentation_replay_window_end(None, None, now + 900, 300, 60, 60, now),
-        now + 300
+        replay_window_end(None, None, now + 900, 300, 60, 60),
+        now + 960
     );
     assert_eq!(
-        capped_presentation_replay_window_end(None, None, now + 120, 300, 60, 60, now),
-        now + 120
+        replay_window_end(Some(now + 60), None, now + 900, 300, 60, 60),
+        now + 360
     );
 
     // 2. Mint credentials for signer_1 (space_a), signer_2 (space_a), signer_3 (space_b).
@@ -3611,6 +3612,16 @@ fn cr04_replay_isolation_per_tenant_429_quotas_and_capped_nonce_retention() {
         .unwrap();
     block_on(host.verify_presentation(&other_space_map, &space_b, now)).unwrap();
 
+    // The same signed request stays rejected for as long as its signature would be
+    // accepted: with no `created`/`expires` that is until the credential expires, so a
+    // replay after the 300 s signature-age window must still be refused.
+    for later in [now + 1, now + 301, now + 899] {
+        assert!(matches!(
+            block_on(host.verify_presentation(&other_space_map, &space_b, later)).unwrap_err(),
+            SpaceError::SignatureReplay
+        ));
+    }
+
     // 3. Presentation nonce exhaustion does NOT block delegation verification (isolated replay caches),
     //    and delegation per-issuer quota returns 429 while other users proceed cleanly.
     for jti in ["del-a-1", "del-a-2"] {
@@ -3671,7 +3682,571 @@ fn cr04_replay_isolation_per_tenant_429_quotas_and_capped_nonce_retention() {
     ))
     .unwrap();
 
-    // 4. Optional presentation nonces submitted without created/expires expire after now + 300s
-    //    (even though cred.exp is now + 900s), freeing signer_1's quota at now + 301!
-    block_on(host.verify_presentation(&third_map, &space_a, now + 301)).unwrap();
+    // 4. Optional presentation nonces submitted without created/expires are retained until the
+    //    credential expires (+ skew): such a signature stays acceptable that long, so expiring
+    //    the nonce earlier would reopen a replay window. signer_1's quota is still full at +301.
+    assert!(matches!(
+        block_on(host.verify_presentation(&third_map, &space_a, now + 301)),
+        Err(SpaceError::TooManyRequests { .. })
+    ));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Security review follow-ups (secreview): pre-verification gates, live policy re-check,
+// bookkeeping pruning, attestation quota keying, notify oracle, issuer pinning.
+// ---------------------------------------------------------------------------------------------
+
+mod secreview {
+    use super::*;
+    use http::HeaderMap;
+    use petrel_crypto::ATProtoJWTVerificationKey;
+    use petrel_spaces::{
+        HostedSpace, InMemorySignatureReplayCache, SigningKeyResolver, SpaceHostBackend,
+        StaticClientJwksResolver, mint_client_attestation_token, mint_delegation_token_with_cnf,
+        sign_credential_request_minimal, verify_credential_headers_for_issuer,
+        verify_credential_request_for_issuer,
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct CountingResolver {
+        inner: StaticDidResolver,
+        calls: Arc<AtomicUsize>,
+    }
+
+    impl SigningKeyResolver for CountingResolver {
+        fn resolve_signing_key<'a>(
+            &'a self,
+            did: &'a Did,
+            kid: &'a str,
+            force_refresh: bool,
+        ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<ATProtoJWTVerificationKey>>
+        {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            self.inner.resolve_signing_key(did, kid, force_refresh)
+        }
+    }
+
+    const NOW: i64 = 1_800_000_000;
+
+    fn host_did() -> Did {
+        Did::parse("did:web:host.example.com").unwrap()
+    }
+
+    fn space(skey: &str) -> SpaceRef {
+        parse_space_ref(&format!(
+            "at:space/did:web:host.example.com/blue.catbird.mlsChat/{skey}"
+        ))
+        .unwrap()
+    }
+
+    fn hosted(space: &SpaceRef, readers: &[&Did], writers: &[&Did], deleted: bool) -> HostedSpace {
+        HostedSpace {
+            space: space.clone(),
+            policy: OutputPolicy::MemberspacePolicy(Box::new(MemberspacePolicy::new())),
+            allowed_readers: readers.iter().map(|d| (*d).clone()).collect(),
+            allowed_writers: writers.iter().map(|d| (*d).clone()).collect(),
+            deleted,
+        }
+    }
+
+    fn assert_uniform_refusal(res: petrel_spaces::Result<impl core::fmt::Debug>) -> String {
+        match res {
+            Err(SpaceError::AuthorizationRefused { space, detail }) => {
+                format!("{space}|{detail:?}")
+                    .replace("3l2srv1missng", "S")
+                    .replace("3l2srv1delete", "S")
+                    .replace("3l2srv1exists", "S")
+            }
+            other => panic!("expected uniform AuthorizationRefused, got {other:?}"),
+        }
+    }
+
+    /// Item 1: authorizeSpaceSync must not resolve an unverified `iss` before the local
+    /// existence / deleted / policy gate, and that gate must not be an existence oracle.
+    #[test]
+    fn authorize_space_sync_gates_unverified_issuer_before_network_without_oracle() {
+        let host_did = host_did();
+        let host_kp = SigningKeyPair::generate_p256().unwrap();
+        let reader = Did::parse("did:plc:srvreader11111111111111").unwrap();
+        let outsider = Did::parse("did:plc:srvoutsider1111111111111").unwrap();
+        let reader_kp = SigningKeyPair::generate_p256().unwrap();
+        let outsider_kp = SigningKeyPair::generate_p256().unwrap();
+        let holder = SigningKeyPair::generate_p256().unwrap().did_key().unwrap();
+
+        let mut inner = StaticDidResolver::new();
+        inner.insert_keypair(&reader, &reader_kp, None);
+        inner.insert_keypair(&outsider, &outsider_kp, None);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let resolver = Arc::new(CountingResolver {
+            inner,
+            calls: calls.clone(),
+        });
+
+        let exists = space("3l2srv1exists");
+        let deleted = space("3l2srv1delete");
+        let missing = space("3l2srv1missng");
+        let backend = Arc::new(InMemorySpaceHostBackend::new());
+        backend
+            .put_space(hosted(&exists, &[&reader], &[], false))
+            .unwrap();
+        backend
+            .put_space(hosted(&deleted, &[&reader, &outsider], &[], true))
+            .unwrap();
+        let host = SpaceHost::with_in_memory_replay(host_did.clone(), host_kp, backend, resolver);
+
+        let attempt = |kp: &SigningKeyPair, iss: &Did, sp: &SpaceRef, jti: &str| {
+            let del = mint_delegation_token_with_cnf(
+                kp,
+                iss,
+                &host_did,
+                sp,
+                Some(&holder),
+                NOW,
+                NOW + 60,
+                Some(jti),
+                None,
+            )
+            .unwrap();
+            block_on(host.handle_authorize_space_sync(
+                &AuthorizeSpaceSyncInput::new(sp.clone(), holder.clone()),
+                Some(&del),
+                NOW,
+            ))
+        };
+
+        // Unauthorized issuer on an existing space, any issuer on a missing space, and an
+        // otherwise-authorized issuer on a deleted space: identical error, zero DID resolutions.
+        let r_a = assert_uniform_refusal(attempt(&outsider_kp, &outsider, &exists, "j-1"));
+        let r_b = assert_uniform_refusal(attempt(&outsider_kp, &outsider, &missing, "j-2"));
+        let r_c = assert_uniform_refusal(attempt(&reader_kp, &reader, &missing, "j-3"));
+        let r_d = assert_uniform_refusal(attempt(&outsider_kp, &outsider, &deleted, "j-4"));
+        let r_e = assert_uniform_refusal(attempt(&reader_kp, &reader, &deleted, "j-5"));
+        assert!(
+            r_a == r_b && r_b == r_c && r_c == r_d && r_d == r_e,
+            "{r_a} {r_b} {r_c} {r_d} {r_e}"
+        );
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            0,
+            "unverified iss was resolved"
+        );
+
+        // A forged delegation naming an authorized iss still fails signature verification
+        // (post-gate network step), and the authorized happy path still works.
+        let forged = attempt(&outsider_kp, &reader, &exists, "j-6");
+        assert!(forged.is_err(), "forged delegation accepted");
+        assert!(calls.load(Ordering::SeqCst) >= 1);
+        attempt(&reader_kp, &reader, &exists, "j-7").unwrap();
+    }
+
+    /// Item 2: a reader removed from policy loses access on the next presentation, before
+    /// credential expiry, with the same error shape as a revoked credential.
+    #[test]
+    fn verify_presentation_rechecks_policy_for_removed_reader() {
+        let host_did = host_did();
+        let host_kp = SigningKeyPair::generate_p256().unwrap();
+        let reader = Did::parse("did:plc:srvreader22222222222222").unwrap();
+        let reader_kp = SigningKeyPair::generate_p256().unwrap();
+        let holder_kp = SigningKeyPair::generate_p256().unwrap();
+        let holder = holder_kp.did_key().unwrap();
+        let mut resolver = StaticDidResolver::new();
+        resolver.insert_keypair(&reader, &reader_kp, None);
+        let sp = space("3l2srv2policy");
+        let backend = Arc::new(InMemorySpaceHostBackend::new());
+        backend
+            .put_space(hosted(&sp, &[&reader], &[], false))
+            .unwrap();
+        let host = SpaceHost::with_in_memory_replay(
+            host_did.clone(),
+            host_kp,
+            backend.clone(),
+            Arc::new(resolver),
+        )
+        .with_credential_ttl_secs(3600);
+
+        let del = mint_delegation_token_with_cnf(
+            &reader_kp,
+            &reader,
+            &host_did,
+            &sp,
+            Some(&holder),
+            NOW,
+            NOW + 60,
+            Some("del-policy"),
+            None,
+        )
+        .unwrap();
+        let (out, _) = block_on(host.handle_authorize_space_sync(
+            &AuthorizeSpaceSyncInput::new(sp.clone(), holder.clone()),
+            Some(&del),
+            NOW,
+        ))
+        .unwrap();
+        let hdrs = sign_credential_request_minimal(&out.credential, &holder_kp, host_did.as_str())
+            .unwrap();
+        let mut map = HeaderMap::new();
+        hdrs.apply_to_header_map(&mut map).unwrap();
+        block_on(host.verify_presentation(&map, &sp, NOW + 1)).unwrap();
+
+        // Remove the reader from policy WITHOUT calling revoke_user_credentials.
+        backend.put_space(hosted(&sp, &[], &[], false)).unwrap();
+        let refused = block_on(host.verify_presentation(&map, &sp, NOW + 2));
+        match refused {
+            Err(SpaceError::Xrpc { status, error, .. }) => {
+                assert_eq!(status, 401);
+                assert_eq!(error, "CredentialRevoked");
+            }
+            other => panic!("expected CredentialRevoked after policy removal, got {other:?}"),
+        }
+
+        // Re-admitting the reader restores access to the still-valid credential.
+        backend
+            .put_space(hosted(&sp, &[&reader], &[], false))
+            .unwrap();
+        block_on(host.verify_presentation(&map, &sp, NOW + 3)).unwrap();
+
+        // The holder lookup is exposed on the backend trait.
+        let jti = petrel_spaces::inspect_credential_token_unverified(&out.credential)
+            .unwrap()
+            .1
+            .jti;
+        assert_eq!(
+            block_on(backend.credential_holder(&sp, &jti)).unwrap(),
+            Some(reader)
+        );
+    }
+
+    /// Item 2 (compat): a backend that keeps the default `credential_holder` (None) still
+    /// compiles and skips the live re-check.
+    #[test]
+    fn default_credential_holder_is_none() {
+        struct Wrapper(InMemorySpaceHostBackend);
+        impl SpaceHostBackend for Wrapper {
+            fn get_space<'a>(
+                &'a self,
+                space: &'a SpaceRef,
+            ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<Option<HostedSpace>>>
+            {
+                self.0.get_space(space)
+            }
+            fn is_sync_authorized<'a>(
+                &'a self,
+                space: &'a SpaceRef,
+                user: &'a Did,
+            ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<bool>> {
+                self.0.is_sync_authorized(space, user)
+            }
+            fn record_issued_credential<'a>(
+                &'a self,
+                space: &'a SpaceRef,
+                user: &'a Did,
+                jti: &'a str,
+                expires_at: i64,
+            ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<()>> {
+                self.0
+                    .record_issued_credential(space, user, jti, expires_at)
+            }
+            fn is_credential_revoked<'a>(
+                &'a self,
+                space: &'a SpaceRef,
+                jti: &'a str,
+            ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<bool>> {
+                self.0.is_credential_revoked(space, jti)
+            }
+            fn revoke_user_credentials<'a>(
+                &'a self,
+                space: &'a SpaceRef,
+                user: &'a Did,
+            ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<Vec<String>>> {
+                self.0.revoke_user_credentials(space, user)
+            }
+            fn upsert_writer<'a>(
+                &'a self,
+                space: &'a SpaceRef,
+                repo: &'a Did,
+                repo_rev: &'a Tid,
+                data: &'a [u8],
+                space_rev: &'a Tid,
+            ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<Option<Tid>>> {
+                self.0.upsert_writer(space, repo, repo_rev, data, space_rev)
+            }
+            fn remove_writer<'a>(
+                &'a self,
+                space: &'a SpaceRef,
+                repo: &'a Did,
+                space_rev: &'a Tid,
+                now_secs: i64,
+            ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<Option<Option<Tid>>>>
+            {
+                self.0.remove_writer(space, repo, space_rev, now_secs)
+            }
+            fn list_writers<'a>(
+                &'a self,
+                space: &'a SpaceRef,
+                cursor: Option<&'a str>,
+                limit: usize,
+            ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<Vec<petrel_spaces::WriterState>>>
+            {
+                self.0.list_writers(space, cursor, limit)
+            }
+            fn save_registration(
+                &self,
+                reg: petrel_spaces::NotifyRegistration,
+            ) -> petrel_spaces::BoxFuture<'_, petrel_spaces::Result<()>> {
+                self.0.save_registration(reg)
+            }
+            fn confirm_registration<'a>(
+                &'a self,
+                space: &'a SpaceRef,
+                endpoint: &'a str,
+                token: &'a str,
+                challenge: &'a str,
+            ) -> petrel_spaces::BoxFuture<'a, petrel_spaces::Result<bool>> {
+                self.0
+                    .confirm_registration(space, endpoint, token, challenge)
+            }
+        }
+        let sp = space("3l2srv2deflt0");
+        let user = Did::parse("did:plc:srvdefault1111111111111").unwrap();
+        let w = Wrapper(InMemorySpaceHostBackend::new());
+        block_on(w.record_issued_credential(&sp, &user, "jti-d", NOW + 600)).unwrap();
+        assert_eq!(block_on(w.credential_holder(&sp, "jti-d")).unwrap(), None);
+    }
+
+    /// Item 3: issued / revoked credential bookkeeping is pruned past expiry + 60 s.
+    #[test]
+    fn in_memory_backend_prunes_expired_credential_bookkeeping() {
+        let sp = space("3l2srv3prune0");
+        let a = Did::parse("did:plc:srvprunea111111111111111").unwrap();
+        let b = Did::parse("did:plc:srvpruneb111111111111111").unwrap();
+        let backend = InMemorySpaceHostBackend::new();
+
+        for i in 0..50 {
+            block_on(backend.record_issued_credential(&sp, &a, &format!("a-{i}"), NOW + 600))
+                .unwrap();
+        }
+        block_on(backend.record_issued_credential(&sp, &b, "b-0", NOW + 600)).unwrap();
+        let revoked = block_on(backend.revoke_user_credentials(&sp, &b)).unwrap();
+        assert_eq!(revoked, vec!["b-0".to_owned()]);
+        assert_eq!(backend.tracked_credential_counts().unwrap(), (50, 1));
+        assert!(block_on(backend.is_credential_revoked(&sp, "b-0")).unwrap());
+
+        // Still within exp + 60 s: nothing pruned.
+        backend.prune_expired(NOW + 600 + 60).unwrap();
+        assert_eq!(backend.tracked_credential_counts().unwrap(), (50, 1));
+        assert!(block_on(backend.is_credential_revoked(&sp, "b-0")).unwrap());
+
+        // Automatic pruning on insert: a credential issued after the old ones are > 60 s past
+        // exp (issue time lower bound = exp - MAX_CREDENTIAL_LIFETIME_SECS) drops them.
+        let later_exp = NOW + 600 + 61 + 3600;
+        block_on(backend.record_issued_credential(&sp, &a, "a-late", later_exp)).unwrap();
+        assert_eq!(backend.tracked_credential_counts().unwrap(), (1, 0));
+        assert_eq!(
+            block_on(backend.credential_holder(&sp, "a-0")).unwrap(),
+            None
+        );
+        assert_eq!(
+            block_on(backend.credential_holder(&sp, "a-late")).unwrap(),
+            Some(a.clone())
+        );
+
+        // Explicit pruning by wall time.
+        backend.prune_expired(later_exp + 61).unwrap();
+        assert_eq!(backend.tracked_credential_counts().unwrap(), (0, 0));
+        assert_eq!(
+            block_on(backend.revoke_user_credentials(&sp, &a))
+                .unwrap()
+                .len(),
+            0
+        );
+    }
+
+    /// Item 5: the attestation issuer quota is keyed by client_id ORIGIN, so many client_id
+    /// URLs on one host share a single quota.
+    #[test]
+    fn attestation_issuer_quota_is_keyed_by_client_id_origin() {
+        let host_did = host_did();
+        let client_kp = SigningKeyPair::generate_p256().unwrap();
+        let mut jwks = StaticClientJwksResolver::new();
+        let ids = [
+            "https://app.example.com/a/client-metadata.json",
+            "https://app.example.com/b/client-metadata.json",
+            "https://app.example.com/c/client-metadata.json",
+        ];
+        for id in ids {
+            jwks.insert_keypair(id, "key-1", &client_kp).unwrap();
+        }
+        let other_origin = "https://other.example.com/client-metadata.json";
+        jwks.insert_keypair(other_origin, "key-1", &client_kp)
+            .unwrap();
+
+        let host = SpaceHost::with_in_memory_replay(
+            host_did.clone(),
+            SigningKeyPair::generate_p256().unwrap(),
+            Arc::new(InMemorySpaceHostBackend::new()),
+            Arc::new(StaticDidResolver::new()),
+        )
+        .with_attestation_replay_store(Arc::new(
+            InMemorySignatureReplayCache::default().with_per_issuer_limit(2),
+        ));
+        let verify = |id: &str, jti: &str| {
+            let att = mint_client_attestation_token(
+                &client_kp,
+                id,
+                &host_did,
+                "key-1",
+                NOW,
+                None,
+                Some(jti),
+            )
+            .unwrap();
+            block_on(host.verify_client_attestation(&att, NOW + 1, &jwks))
+        };
+        verify(ids[0], "att-1").unwrap();
+        verify(ids[1], "att-2").unwrap();
+        assert!(
+            matches!(
+                verify(ids[2], "att-3"),
+                Err(SpaceError::TooManyRequests { .. })
+            ),
+            "distinct client_id paths on one origin must share the issuer quota"
+        );
+        // Another origin has its own quota; replay key stays per client_id + jti.
+        verify(other_origin, "att-1").unwrap();
+        assert!(matches!(
+            verify(other_origin, "att-1"),
+            Err(SpaceError::TokenRejected { .. })
+        ));
+    }
+
+    /// Item 6: notifyRepoUpdate gives non-writers a uniform Forbidden (no existence oracle);
+    /// only allowed writers see the deleted-space distinction.
+    #[test]
+    fn notify_repo_update_has_no_existence_oracle_for_non_writers() {
+        let writer = Did::parse("did:plc:srvwriter66666666666666").unwrap();
+        let outsider = Did::parse("did:plc:srvoutsider6666666666666").unwrap();
+        let exists = space("3l2srv6exists");
+        let deleted = space("3l2srv6delete");
+        let missing = space("3l2srv6missng");
+        let backend = Arc::new(InMemorySpaceHostBackend::new());
+        backend
+            .put_space(hosted(&exists, &[], &[&writer], false))
+            .unwrap();
+        backend
+            .put_space(hosted(&deleted, &[], &[&writer], true))
+            .unwrap();
+        let host = SpaceHost::with_in_memory_replay(
+            host_did(),
+            SigningKeyPair::generate_p256().unwrap(),
+            backend.clone(),
+            Arc::new(StaticDidResolver::new()),
+        );
+        let rev = Tid::parse("3l2aaaaaaaaaa").unwrap();
+        let notify = |caller: &Did, sp: &SpaceRef| {
+            let space_rev = backend.next_space_rev(1_800_000_000_000_000).unwrap();
+            block_on(host.handle_notify_repo_update(
+                caller,
+                &NotifyRepoUpdateInput::new(
+                    sp.clone(),
+                    caller.clone(),
+                    rev.clone(),
+                    AtBytes(vec![0_u8; 32]),
+                ),
+                space_rev,
+                NOW,
+            ))
+        };
+        for sp in [&exists, &deleted, &missing] {
+            assert!(
+                matches!(notify(&outsider, sp), Err(SpaceError::Forbidden(_))),
+                "non-writer must get Forbidden for {sp}"
+            );
+        }
+        assert!(matches!(
+            notify(&writer, &deleted),
+            Err(SpaceError::SpaceDeleted(_))
+        ));
+        assert!(matches!(
+            notify(&writer, &missing),
+            Err(SpaceError::Forbidden(_))
+        ));
+        notify(&writer, &exists).unwrap();
+    }
+
+    /// Item 8: issuer-pinned credential verification rejects a foreign `iss` offline, before
+    /// any DID resolution (the unpinned variant resolves it).
+    #[test]
+    fn issuer_pinned_credential_verification_rejects_foreign_iss_offline() {
+        let host_did = host_did();
+        let attacker_did = Did::parse("did:web:attacker.example.com").unwrap();
+        let attacker_kp = SigningKeyPair::generate_p256().unwrap();
+        let host_kp = SigningKeyPair::generate_p256().unwrap();
+        let proof_kp = SigningKeyPair::generate_p256().unwrap();
+        let attacker_space = parse_space_ref(
+            "at:space/did:web:attacker.example.com/blue.catbird.mlsChat/3l2srv8atk01",
+        )
+        .unwrap();
+        let mut inner = StaticDidResolver::new();
+        inner.insert_keypair(&attacker_did, &attacker_kp, None);
+        inner.insert_keypair(&host_did, &host_kp, None);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let resolver = CountingResolver {
+            inner,
+            calls: calls.clone(),
+        };
+
+        let cred = mint_credential_token(
+            &attacker_kp,
+            &attacker_did,
+            &attacker_space,
+            &proof_kp.did_key().unwrap(),
+            NOW,
+            NOW + 600,
+            Some("jti-srv8"),
+            None,
+        )
+        .unwrap();
+        let hdrs = sign_credential_request_minimal(&cred, &proof_kp, host_did.as_str()).unwrap();
+        let mut map = HeaderMap::new();
+        hdrs.apply_to_header_map(&mut map).unwrap();
+
+        assert!(matches!(
+            block_on(verify_credential_request_for_issuer(
+                &map,
+                host_did.as_str(),
+                &host_did,
+                NOW,
+                &resolver,
+            )),
+            Err(SpaceError::Unauthorized(_))
+        ));
+        assert!(matches!(
+            block_on(verify_credential_headers_for_issuer(
+                &hdrs.authorization,
+                &hdrs.atproto_space_audience,
+                &hdrs.signature_input,
+                &hdrs.signature,
+                host_did.as_str(),
+                &host_did,
+                NOW,
+                petrel_spaces::MAX_HTTP_SIGNATURE_AGE_SECS,
+                petrel_spaces::MAX_HTTP_SIGNATURE_SKEW_SECS,
+                petrel_spaces::MAX_NONCE_BYTES,
+                &resolver,
+            )),
+            Err(SpaceError::Unauthorized(_))
+        ));
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+        // Pinned to the matching issuer: verifies (and resolves exactly that issuer).
+        block_on(verify_credential_request_for_issuer(
+            &map,
+            host_did.as_str(),
+            &attacker_did,
+            NOW,
+            &resolver,
+        ))
+        .unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
 }

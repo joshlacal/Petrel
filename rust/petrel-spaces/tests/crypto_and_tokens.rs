@@ -20,9 +20,9 @@ use petrel_spaces::{
     mint_credential_token, mint_delegation_token, parse_accept_signature, parse_space_ref,
     read_star_metadata, read_star_repo, read_star_repo_authenticated, sign_commit_mac,
     sign_credential_request, sign_credential_request_minimal, sign_record_mac,
-    verify_client_attestation_token, verify_commit_mac, verify_credential_request,
-    verify_credential_token, verify_delegation_token, verify_json_value_for_dag_cbor,
-    verify_record_cid, verify_record_mac, write_star_repo,
+    validate_client_id_url, verify_client_attestation_token, verify_commit_mac,
+    verify_credential_request, verify_credential_token, verify_delegation_token,
+    verify_json_value_for_dag_cbor, verify_record_cid, verify_record_mac, write_star_repo,
 };
 use serde_json::json;
 
@@ -565,7 +565,21 @@ fn replay_cache_fails_closed_when_live_capacity_exhausted() {
         60,
         50,
     ));
-    assert!(matches!(exhausted, Err(SpaceError::Storage(_))));
+    // Global cap exhaustion is a retryable 429 (never a 500 Storage error), with a retry_after
+    // hint derived from the earliest live expiry; still fail-closed (no eviction).
+    match exhausted {
+        Err(SpaceError::TooManyRequests { retry_after }) => {
+            assert!(
+                retry_after.is_some_and(|s| s >= 1),
+                "retry_after={retry_after:?}"
+            );
+        }
+        other => panic!("expected TooManyRequests on global cap, got {other:?}"),
+    }
+    assert_eq!(
+        SpaceError::TooManyRequests { retry_after: None }.http_status(),
+        429
+    );
 
     // Previously accepted live nonces must NOT have been evicted.
     assert!(matches!(
@@ -1951,6 +1965,11 @@ fn sp_new_02_client_attestation_ts_go_shape_jwks_verification_and_rejections() {
         "https://127.0.0.1/client-metadata.json",
         "https://user:pass@app.example.com/client-metadata.json",
         "https://app.example.com/client-metadata.json#frag",
+        "https://app.example.com:8443/client-metadata.json",
+        "https://app.example.com",
+        "https://app.example.com/",
+        "https://app.example.com/client-metadata.json?x=1",
+        "https://app.example.com/client-metadata.json?",
     ] {
         assert!(matches!(
             mint_client_attestation_token(
@@ -2090,14 +2109,18 @@ fn sp_new_02_client_attestation_ts_go_shape_jwks_verification_and_rejections() {
         new_key: ATProtoJWTVerificationKey::from_public_key(&key_2.public_key()),
         refreshes: refreshes.clone(),
     };
-    block_on(verify_client_attestation_token(
-        &go_shaped,
-        &expected_aud,
-        now + 10,
-        &rot_jwks,
-    ))
-    .unwrap();
-    assert_eq!(refreshes.load(Ordering::SeqCst), 1);
+    // An explicit kid whose cached key does not verify is a bad signature, not a rotation:
+    // no refresh (each refresh is an outbound fetch an unauthenticated caller could trigger).
+    assert!(matches!(
+        block_on(verify_client_attestation_token(
+            &go_shaped,
+            &expected_aud,
+            now + 10,
+            &rot_jwks,
+        )),
+        Err(SpaceError::InvalidSignature)
+    ));
+    assert_eq!(refreshes.load(Ordering::SeqCst), 0);
 
     // Rotation introducing a brand-new `kid` ("key-2") absent from cached JWKS (`SigningKeyNotFound` -> retry).
     let new_kid_refreshes = Arc::new(AtomicUsize::new(0));
@@ -2368,4 +2391,29 @@ fn sp_new_03_delegation_aud_fragment_and_3600s_credential_max_ttl() {
     .unwrap();
     let (_, issued_claims) = inspect_credential_token_unverified(&auth_out.credential).unwrap();
     assert_eq!(issued_claims.exp - issued_claims.iat, 3600);
+}
+
+#[test]
+fn client_id_url_enforces_discoverable_client_id_rules() {
+    for ok in [
+        "https://app.example.com/client-metadata.json",
+        "https://app.example.com:443/client-metadata.json",
+        "https://app.example.com/oauth/client.json",
+    ] {
+        assert!(validate_client_id_url(ok).is_ok(), "{ok} must be accepted");
+    }
+    for bad in [
+        "https://app.example.com:8443/client-metadata.json",
+        "https://app.example.com:1/client-metadata.json",
+        "https://app.example.com",
+        "https://app.example.com/",
+        "https://app.example.com/client-metadata.json?x=1",
+        "https://app.example.com/client-metadata.json?",
+        "https://app.example.com/?a=b",
+    ] {
+        assert!(
+            matches!(validate_client_id_url(bad), Err(SpaceError::InvalidUri(_))),
+            "{bad} must be rejected"
+        );
+    }
 }

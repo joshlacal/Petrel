@@ -35,8 +35,10 @@ pub use http_signature::{
     SPACE_AUDIENCE_HEADER, SPACE_AUTH_SCHEME, SPACE_SIGNATURE_ALG, SPACE_SIGNATURE_LABEL,
     SPACE_SIGNATURE_TAG, SpaceRequestHeaders, VerifiedHttpSignature, VerifiedSpaceHeaders,
     derive_audience, did_web_from_url, sign_credential_request, sign_credential_request_minimal,
-    sign_credential_request_with_params, verify_credential_headers, verify_credential_request,
-    verify_credential_request_with_window, verify_http_signature_against_key,
+    sign_credential_request_with_params, verify_credential_headers,
+    verify_credential_headers_for_issuer, verify_credential_request,
+    verify_credential_request_for_issuer, verify_credential_request_with_window,
+    verify_http_signature_against_key,
 };
 pub use kem::{
     decapsulate_p256, decode_p256_did_key, encapsulate_p256, encapsulate_p256_with_ephemeral,
@@ -63,9 +65,9 @@ pub use set_hash::{
 pub use signature_replay::{
     DEFAULT_MAX_ENTRIES_PER_ISSUER, DEFAULT_MAX_ENTRIES_PER_SIGNER, DEFAULT_MAX_ENTRIES_PER_SPACE,
     DEFAULT_REPLAY_CLOCK_SKEW_SECS, DEFAULT_REPLAY_MAX_ENTRIES, InMemorySignatureReplayCache,
-    ReplayTenantScopes, SignatureReplayStore, capped_presentation_replay_window_end,
-    check_presentation_replay, check_presentation_replay_for_signer,
-    check_presentation_replay_scoped, replay_key, replay_key_for_signer, replay_window_end,
+    ReplayTenantScopes, SignatureReplayStore, check_presentation_replay,
+    check_presentation_replay_for_signer, check_presentation_replay_scoped, replay_key,
+    replay_key_for_signer, replay_window_end,
 };
 pub use star::{
     DEFAULT_MAX_ARCHIVE_BYTES, SAFE_INT_MAX, SAFE_INT_MIN, STAR_MAGIC, STAR_VERSION,

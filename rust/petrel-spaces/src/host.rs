@@ -36,9 +36,9 @@ use crate::signature_replay::{
 };
 use crate::tokens::{
     ClientAttestationClaims, ClientJwksResolver, MAX_CREDENTIAL_LIFETIME_SECS, SigningKeyPair,
-    SigningKeyResolver, generate_jti, mint_credential_token, parse_and_validate_credential_offline,
-    space_host_audience, verify_client_attestation_token, verify_delegation_token,
-    verify_parsed_credential_with_key,
+    SigningKeyResolver, generate_jti, inspect_delegation_token_unverified, mint_credential_token,
+    parse_and_validate_credential_offline, space_host_audience, verify_client_attestation_token,
+    verify_delegation_token, verify_parsed_credential_with_key,
 };
 
 /// Default credential TTL minted by a `SpaceHost` (10 minutes, per Proposal 0016; configurable up to 3600s).
@@ -49,6 +49,10 @@ pub const MAX_CREDENTIALS_PER_REVOCATION_NOTICE: usize = 100;
 
 /// Maximum future clock skew permitted for incoming `notifyRepoUpdate` `repo_rev` TIDs (5 minutes).
 pub const MAX_FUTURE_REPO_REV_SKEW_SECS: i64 = 300;
+
+/// Grace period past a credential's `exp` during which [`InMemorySpaceHostBackend`] keeps its
+/// issuance / revocation bookkeeping before pruning it (covers verifier clock skew).
+pub const ISSUED_CREDENTIAL_PRUNE_SKEW_SECS: i64 = 60;
 
 /// Registered notification callback for a space syncer.
 #[derive(Clone, PartialEq, Eq)]
@@ -146,6 +150,27 @@ pub trait SpaceHostBackend: MaybeSend + MaybeSync {
         jti: &'a str,
     ) -> BoxFuture<'a, Result<bool>>;
 
+    /// Look up the user DID that the credential `jti` in `space` was issued to (as recorded by
+    /// [`Self::record_issued_credential`]).
+    ///
+    /// When this returns `Ok(Some(user))`, [`SpaceHost::verify_presentation`] re-checks
+    /// [`Self::is_sync_authorized`] for that user on every presentation, so removing a reader from
+    /// the space policy takes effect immediately instead of at credential expiry.
+    ///
+    /// The default implementation returns `Ok(None)` ("lookup unsupported"), which skips that
+    /// live re-check. Backends that keep the default MUST pair every policy removal with
+    /// [`Self::revoke_user_credentials`] (e.g. via
+    /// [`SpaceHost::revoke_user_credentials_and_build_notices`]); otherwise a removed reader keeps
+    /// access until its outstanding credentials expire (up to `MAX_CREDENTIAL_LIFETIME_SECS`).
+    fn credential_holder<'a>(
+        &'a self,
+        space: &'a SpaceRef,
+        jti: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Did>>> {
+        let _ = (space, jti);
+        Box::pin(async move { Ok(None) })
+    }
+
     fn revoke_user_credentials<'a>(
         &'a self,
         space: &'a SpaceRef,
@@ -193,13 +218,47 @@ pub trait SpaceHostBackend: MaybeSend + MaybeSync {
     ) -> BoxFuture<'a, Result<bool>>;
 }
 
+impl InMemoryHostState {
+    fn is_stale(&self, exp: i64) -> bool {
+        exp.saturating_add(ISSUED_CREDENTIAL_PRUNE_SKEW_SECS) < self.clock_floor
+    }
+
+    fn advance_floor(&mut self, floor: i64) {
+        if floor > self.clock_floor {
+            self.clock_floor = floor;
+        }
+    }
+
+    /// Drop issuance / revocation bookkeeping for credentials past `exp + skew`. Such
+    /// credentials already fail the offline `exp` check, so forgetting them is safe.
+    fn prune_stale_credentials(&mut self) {
+        let floor = self.clock_floor;
+        let stale = |exp: i64| exp.saturating_add(ISSUED_CREDENTIAL_PRUNE_SKEW_SECS) < floor;
+        self.issued_creds.retain(|_, list| {
+            list.retain(|(_, exp)| !stale(*exp));
+            !list.is_empty()
+        });
+        self.cred_holders.retain(|_, (_, exp)| !stale(*exp));
+        self.revoked_jtis.retain(|_, set| {
+            set.retain(|_, exp| !stale(*exp));
+            !set.is_empty()
+        });
+    }
+}
+
 #[derive(Default)]
 struct InMemoryHostState {
     spaces: HashMap<SpaceRef, HostedSpace>,
     writers: HashMap<SpaceRef, BTreeMap<Did, WriterState>>,
     latest_space_rev: HashMap<SpaceRef, Tid>,
     issued_creds: HashMap<(SpaceRef, Did), Vec<(String, i64)>>,
-    revoked_jtis: HashMap<SpaceRef, HashSet<String>>,
+    /// `(space, jti) -> (holder, exp)` index backing [`SpaceHostBackend::credential_holder`].
+    cred_holders: HashMap<(SpaceRef, String), (Did, i64)>,
+    /// `space -> jti -> exp` for revoked credentials (pruned once past expiry + skew).
+    revoked_jtis: HashMap<SpaceRef, HashMap<String, i64>>,
+    /// Lower bound on the current time, derived from issuance (`exp - MAX_CREDENTIAL_LIFETIME_SECS`)
+    /// or explicit [`InMemorySpaceHostBackend::prune_expired`] calls; never decreases.
+    clock_floor: i64,
     registrations: HashMap<(SpaceRef, String), NotifyRegistration>,
     rev_counter: u64,
 }
@@ -222,7 +281,12 @@ impl InMemorySpaceHostBackend {
         Self::default()
     }
 
-    /// Insert or replace a hosted space configuration.
+    /// Insert or replace a hosted space configuration (the policy-mutation API).
+    ///
+    /// This backend implements [`SpaceHostBackend::credential_holder`], so removing a user from
+    /// `allowed_readers` / `allowed_writers` here is enforced on that user's very next
+    /// presentation. Custom backends that keep the default `credential_holder` (returning `None`)
+    /// must instead pair every removal with [`SpaceHost::revoke_user_credentials_and_build_notices`].
     pub fn put_space(&self, space: HostedSpace) -> Result<()> {
         let mut guard = self
             .state
@@ -242,6 +306,33 @@ impl InMemorySpaceHostBackend {
             entry.deleted = true;
         }
         Ok(())
+    }
+
+    /// Prune issuance / revocation bookkeeping for credentials that expired more than
+    /// [`ISSUED_CREDENTIAL_PRUNE_SKEW_SECS`] before `now_secs`.
+    ///
+    /// Pruning also happens automatically on every issuance and lookup, using a lower bound on
+    /// the current time derived from issued credential expiries.
+    pub fn prune_expired(&self, now_secs: i64) -> Result<()> {
+        let mut guard = self
+            .state
+            .lock()
+            .map_err(|_| SpaceError::Storage("host backend mutex poisoned".into()))?;
+        guard.advance_floor(now_secs);
+        guard.prune_stale_credentials();
+        Ok(())
+    }
+
+    /// Number of tracked `(issued credential, revoked credential)` entries across all spaces.
+    pub fn tracked_credential_counts(&self) -> Result<(usize, usize)> {
+        let guard = self
+            .state
+            .lock()
+            .map_err(|_| SpaceError::Storage("host backend mutex poisoned".into()))?;
+        Ok((
+            guard.cred_holders.len(),
+            guard.revoked_jtis.values().map(HashMap::len).sum(),
+        ))
     }
 
     /// Generate a monotonically increasing test/host TID using internal sequence state.
@@ -297,11 +388,18 @@ impl SpaceHostBackend for InMemorySpaceHostBackend {
                 .state
                 .lock()
                 .map_err(|_| SpaceError::Storage("host backend mutex poisoned".into()))?;
+            // A credential is never minted with a lifetime above MAX_CREDENTIAL_LIFETIME_SECS, so
+            // `expires_at - MAX` is a lower bound on the issuance (current) time.
+            guard.advance_floor(expires_at.saturating_sub(MAX_CREDENTIAL_LIFETIME_SECS));
+            guard.prune_stale_credentials();
             guard
                 .issued_creds
                 .entry((space.clone(), user.clone()))
                 .or_default()
                 .push((jti.to_owned(), expires_at));
+            guard
+                .cred_holders
+                .insert((space.clone(), jti.to_owned()), (user.clone(), expires_at));
             Ok(())
         })
     }
@@ -312,14 +410,48 @@ impl SpaceHostBackend for InMemorySpaceHostBackend {
         jti: &'a str,
     ) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
-            let guard = self
+            let mut guard = self
                 .state
                 .lock()
                 .map_err(|_| SpaceError::Storage("host backend mutex poisoned".into()))?;
-            Ok(guard
+            let Some(exp) = guard
                 .revoked_jtis
                 .get(space)
-                .is_some_and(|set| set.contains(jti)))
+                .and_then(|m| m.get(jti))
+                .copied()
+            else {
+                return Ok(false);
+            };
+            if guard.is_stale(exp) {
+                guard.prune_stale_credentials();
+                return Ok(false);
+            }
+            Ok(true)
+        })
+    }
+
+    fn credential_holder<'a>(
+        &'a self,
+        space: &'a SpaceRef,
+        jti: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Did>>> {
+        Box::pin(async move {
+            let mut guard = self
+                .state
+                .lock()
+                .map_err(|_| SpaceError::Storage("host backend mutex poisoned".into()))?;
+            let Some((user, exp)) = guard
+                .cred_holders
+                .get(&(space.clone(), jti.to_owned()))
+                .cloned()
+            else {
+                return Ok(None);
+            };
+            if guard.is_stale(exp) {
+                guard.prune_stale_credentials();
+                return Ok(None);
+            }
+            Ok(Some(user))
         })
     }
 
@@ -337,12 +469,15 @@ impl SpaceHostBackend for InMemorySpaceHostBackend {
                 .issued_creds
                 .remove(&(space.clone(), user.clone()))
                 .unwrap_or_default();
-            let jtis: Vec<String> = removed.into_iter().map(|(jti, _)| jti).collect();
-            let rev_set = guard.revoked_jtis.entry(space.clone()).or_default();
-            for jti in &jtis {
-                rev_set.insert(jti.clone());
+            for (jti, _) in &removed {
+                guard.cred_holders.remove(&(space.clone(), jti.clone()));
             }
-            Ok(jtis)
+            let rev_set = guard.revoked_jtis.entry(space.clone()).or_default();
+            for (jti, exp) in &removed {
+                rev_set.insert(jti.clone(), *exp);
+            }
+            guard.prune_stale_credentials();
+            Ok(removed.into_iter().map(|(jti, _)| jti).collect())
         })
     }
 
@@ -510,9 +645,26 @@ impl SpaceHostBackend for InMemorySpaceHostBackend {
     }
 }
 
+fn credential_revoked_error() -> SpaceError {
+    SpaceError::Xrpc {
+        status: 401,
+        error: "CredentialRevoked".to_owned(),
+        message: Some("space credential has been revoked".to_owned()),
+    }
+}
+
 /// Space authority server protocol handler implementing `authorizeSpaceSync`,
 /// credential presentation verification, `listWriters`, `notifyRepoUpdate`, `removeWriter`,
 /// `getSpace`, registration confirmation, and credential revocation.
+///
+/// # Policy removal
+///
+/// [`SpaceHost::verify_presentation`] re-checks the space policy for the credential holder on
+/// every presentation only when the backend implements [`SpaceHostBackend::credential_holder`]
+/// (as [`InMemorySpaceHostBackend`] does). For backends that keep the default (`None`), removing a
+/// user from the policy MUST be paired with
+/// [`SpaceHost::revoke_user_credentials_and_build_notices`]; otherwise the user keeps access
+/// until their outstanding credentials expire.
 pub struct SpaceHost<
     B: SpaceHostBackend,
     R: SigningKeyResolver,
@@ -633,6 +785,45 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
         Ok(())
     }
 
+    /// `authorizeSpaceSync` pre-verification gate (offline + local backend only): the delegation
+    /// `iss` DID is still unauthenticated, so it is never resolved over the network before
+    /// confirming that the space exists, is live, and lists that DID as a syncer. Not-found /
+    /// deleted / not-authorized collapse into ONE error so unauthenticated callers get no oracle.
+    async fn pre_verification_gate<'t>(
+        &self,
+        raw_delegation: Option<&'t str>,
+        space: &SpaceRef,
+    ) -> Result<&'t str> {
+        let raw_delegation = raw_delegation
+            .ok_or_else(|| SpaceError::Unauthorized("missing delegation token".into()))?;
+        let (_, unverified) = inspect_delegation_token_unverified(raw_delegation)?;
+        let unverified_space = unverified.space_ref().map_err(|e| match e {
+            SpaceError::LegacySpaceUriRejected(_) => e,
+            other => SpaceError::InvalidSubject(other.to_string()),
+        })?;
+        if &unverified_space != space {
+            return Err(SpaceError::InvalidSubject(format!(
+                "delegation sub '{unverified_space}' does not match requested space '{space}'"
+            )));
+        }
+        let unverified_user = unverified.issuer_did()?;
+        let pre_gate_ok = match self.backend.get_space(space).await? {
+            Some(hosted) if !hosted.deleted => {
+                self.backend
+                    .is_sync_authorized(space, &unverified_user)
+                    .await?
+            }
+            _ => false,
+        };
+        if !pre_gate_ok {
+            return Err(SpaceError::AuthorizationRefused {
+                space: space.as_str().to_owned(),
+                detail: Some("delegation issuer is not authorized to sync space".to_owned()),
+            });
+        }
+        Ok(raw_delegation)
+    }
+
     /// Handle `com.atproto.space.authorizeSpaceSync`.
     ///
     /// Verifies the bearer/embedded delegation JWT (`sub == input.space`, `aud == host_did`),
@@ -649,11 +840,9 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
         self.ensure_hosted_by_self(&space)?;
         let _ = P256DIDKey::parse(&input.credential_key)
             .map_err(|e| SpaceError::InvalidKemKey(e.to_string()))?;
-
-        let raw_delegation = delegation_jwt
-            .or(input.delegation_token.as_deref())
-            .ok_or_else(|| SpaceError::Unauthorized("missing delegation token".into()))?;
-
+        let raw_delegation = self
+            .pre_verification_gate(delegation_jwt.or(input.delegation_token.as_deref()), &space)
+            .await?;
         let claims = verify_delegation_token(
             raw_delegation,
             &space_host_audience(&self.host_did),
@@ -774,9 +963,12 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
 
         let replay_key = format!("Space:attestation@{}\0{}", claims.iss, claims.jti);
         let expires_at = claims.exp.saturating_add(DEFAULT_REPLAY_CLOCK_SKEW_SECS);
+        // Quota tenant = client_id ORIGIN (scheme+host+port), not the full URL: one host can mint
+        // unlimited distinct client_id paths, which must all share a single issuer quota.
+        let issuer_origin = claims.client_id_url()?.origin().ascii_serialization();
         let scopes = ReplayTenantScopes {
             signer: None,
-            issuer: Some(claims.iss.as_str()),
+            issuer: Some(issuer_origin.as_str()),
             space: None,
         };
         if !self
@@ -874,11 +1066,17 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
             .is_credential_revoked(&space, &parsed.claims.jti)
             .await?
         {
-            return Err(SpaceError::Xrpc {
-                status: 401,
-                error: "CredentialRevoked".to_owned(),
-                message: Some("space credential has been revoked".to_owned()),
-            });
+            return Err(credential_revoked_error());
+        }
+        // Live policy re-check: a holder removed from the space policy is refused immediately
+        // (same shape as a revoked credential) when the backend can map jti -> holder.
+        if let Some(holder) = self
+            .backend
+            .credential_holder(&space, &parsed.claims.jti)
+            .await?
+            && !self.backend.is_sync_authorized(&space, &holder).await?
+        {
+            return Err(credential_revoked_error());
         }
 
         if self.require_presentation_nonce && sig.nonce.is_none() {
@@ -998,19 +1196,22 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
                 message: Some("Repo revision is in the future".to_owned()),
             });
         }
-        let hosted = self
+        // Membership first: callers who are not an allowed writer get one uniform Forbidden for
+        // missing / deleted / existing spaces (no existence oracle). Only allowed writers learn
+        // that the space was deleted.
+        let Some(hosted) = self
             .backend
             .get_space(&space)
             .await?
-            .ok_or_else(|| SpaceError::SpaceNotFound(space.as_str().to_owned()))?;
-        if hosted.deleted {
-            return Err(SpaceError::SpaceDeleted(space.as_str().to_owned()));
-        }
-        if !hosted.allowed_writers.contains(&input.repo) {
+            .filter(|hosted| hosted.allowed_writers.contains(&input.repo))
+        else {
             return Err(SpaceError::Forbidden(format!(
                 "{} is not an authorized writer for {space}",
                 input.repo
             )));
+        };
+        if hosted.deleted {
+            return Err(SpaceError::SpaceDeleted(space.as_str().to_owned()));
         }
         let prev = self
             .backend
