@@ -16,7 +16,11 @@ use petrel_api::generated::com::atproto::label::subscribe_labels::{
     Error as LabelsError, Info, Labels, Message as LabelsMessage, SubscribeLabels,
 };
 use petrel_core::{Datetime, DecodedSubscriptionFrame, Did, Uri, decode_subscription_frame};
-use petrel_firehose::{EventStreamError, EventStreamEvent, FirehoseStreamError, LabelSubscription};
+use petrel_firehose::{
+    EventStreamError, EventStreamEvent, FirehoseBackoffConfiguration, FirehoseStreamError,
+    FirehoseSubscriptionConfiguration, FirehoseWebSocketOptions, FirehoseWebSocketSessionFactory,
+    InMemoryFirehoseCursorStorage, LabelSubscription, default_websocket_factory,
+};
 use petrel_server::axum::{
     ServiceAuth, ServiceAuthLayer, ServiceAuthState, XrpcLxmBinding, XrpcRouter,
 };
@@ -95,6 +99,12 @@ fn sample_label() -> Label {
     )
 }
 
+fn loopback_firehose_factory() -> Arc<dyn FirehoseWebSocketSessionFactory> {
+    let mut options = FirehoseWebSocketOptions::new();
+    options.allow_loopback = true;
+    default_websocket_factory(options)
+}
+
 /// Expect an HTTP (non-upgraded) rejection with an XRPC error envelope.
 async fn expect_http_rejection(request: impl IntoClientRequest + Unpin, status: u16, error: &str) {
     match tokio_tungstenite::connect_async(request).await {
@@ -154,7 +164,13 @@ async fn round_trip_typed_messages_decode_with_firehose_client() {
 
     // The petrel-firehose consumer decodes the same stream.
     let service = url::Url::parse(&format!("http://{addr}")).unwrap();
-    let subscription = LabelSubscription::labels(&service);
+    let subscription = LabelSubscription::labels_with(
+        &service,
+        Arc::new(InMemoryFirehoseCursorStorage::new()),
+        FirehoseBackoffConfiguration::new(),
+        loopback_firehose_factory(),
+        false,
+    );
     let mut events = subscription.events();
     let first = timeout(WAIT, events.next())
         .await
@@ -224,10 +240,10 @@ async fn handler_error_sends_error_frame_then_closes() {
     ));
 
     // The firehose consumer surfaces the error frame as a typed stream error.
-    let subscription =
-        LabelSubscription::new(petrel_firehose::FirehoseSubscriptionConfiguration::new(
-            url::Url::parse(&url(addr, "?cursor=500")).unwrap(),
-        ));
+    let mut config =
+        FirehoseSubscriptionConfiguration::new(url::Url::parse(&url(addr, "?cursor=500")).unwrap());
+    config.session_factory = loopback_firehose_factory();
+    let subscription = LabelSubscription::new(config);
     let mut events = subscription.events();
     let _ = timeout(WAIT, events.next())
         .await
