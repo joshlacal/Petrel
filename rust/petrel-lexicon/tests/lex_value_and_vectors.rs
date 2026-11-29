@@ -333,3 +333,148 @@ fn unicode_escape_rejects_non_hex_signs_and_whitespace() {
         Some("A\u{00E9}")
     );
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn deeply_prefixed_nested_objects_wrapping_large_array_parse_linearly() {
+    // VD-01: 10 nested objects with 50 KiB keys (~500 KiB cumulative JSON-pointer prefix)
+    // wrapping a 50,000-element array. Eager `join_pointer` allocation per element previously
+    // triggered ~25 GiB of allocations/copies in both JSON and DAG-CBOR decoders.
+    let key = "k".repeat(50_000);
+    let depth = 10_usize;
+    let array_len = 50_000_usize;
+
+    let mut json = String::with_capacity(depth * (key.len() + 6) + array_len * 2 + 16);
+    for _ in 0..depth {
+        json.push_str("{\"");
+        json.push_str(&key);
+        json.push_str("\":");
+    }
+    json.push('[');
+    for i in 0..array_len {
+        if i > 0 {
+            json.push(',');
+        }
+        json.push('0');
+    }
+    json.push(']');
+    for _ in 0..depth {
+        json.push('}');
+    }
+
+    let parsed_json = LexValue::from_json_bytes(json.as_bytes(), ParseOptions::standard()).unwrap();
+    let cbor_bytes = parsed_json.to_dag_cbor();
+    let parsed_cbor = LexValue::from_dag_cbor(&cbor_bytes, ParseOptions::standard()).unwrap();
+
+    // Unwrap to the inner array and confirm exact length.
+    for parsed in [&parsed_json, &parsed_cbor] {
+        let mut cur = parsed.inner();
+        for _ in 0..depth {
+            cur = cur.as_object().unwrap().get(&key).unwrap();
+        }
+        let Value::Array(items) = cur else {
+            panic!("expected inner array, got {cur:?}");
+        };
+        assert_eq!(items.len(), array_len);
+    }
+
+    // Verify lazy RFC 6901 pointer formatting still reports exact escaped error paths.
+    let err_json = LexValue::from_json_bytes(br#"{"a/b":[{"c~d":1.5}]}"#, ParseOptions::standard())
+        .unwrap_err();
+    assert!(matches!(
+        err_json,
+        LexValueError::InvalidNumber { ref path, .. } if path == "/a~1b/0/c~0d"
+    ));
+
+    // Verify lazy RFC 6901 pointer formatting on DAG-CBOR errors as well (float at /a~1b/0/c~0d).
+    let mut bad_cbor = Vec::new();
+    bad_cbor.extend_from_slice(&[0xa1, 0x63, b'a', b'/', b'b']); // {"a/b":
+    bad_cbor.push(0x81); // [
+    bad_cbor.extend_from_slice(&[0xa1, 0x63, b'c', b'~', b'd']); // {"c~d":
+    bad_cbor.extend_from_slice(&[0xfb, 0x3f, 0xf8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]); // 1.5
+    let err_cbor = LexValue::from_dag_cbor(&bad_cbor, ParseOptions::standard()).unwrap_err();
+    assert!(matches!(
+        err_cbor,
+        LexValueError::InvalidCbor { ref path, .. } if path == "/a~1b/0/c~0d"
+    ));
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn parse_options_enforce_node_and_container_budgets_in_json_and_cbor() {
+    let tight_nodes = ParseOptions {
+        max_nodes: 5,
+        ..ParseOptions::standard()
+    };
+    // 1 array + 4 items = 5 nodes (ok); + 5 items = 6 nodes (exceeds).
+    let ok_arr = LexValue::from_json_bytes(b"[1,2,3,4]", tight_nodes).unwrap();
+    assert_eq!(
+        LexValue::from_dag_cbor(&ok_arr.to_dag_cbor(), tight_nodes).unwrap(),
+        ok_arr
+    );
+    assert!(matches!(
+        LexValue::from_json_bytes(b"[1,2,3,4,5]", tight_nodes),
+        Err(LexValueError::NodeLimitExceeded { limit: 5, .. })
+    ));
+    let too_many_nodes_cbor = LexValue::array(vec![Value::Integer(1); 5]).to_dag_cbor();
+    assert!(matches!(
+        LexValue::from_dag_cbor(&too_many_nodes_cbor, tight_nodes),
+        Err(LexValueError::NodeLimitExceeded { limit: 5, .. })
+    ));
+
+    // Objects/maps count both keys and values (1 root + 2*(1+1) = 5 ok, 3 entries = 7 exceeds).
+    let ok_obj = LexValue::from_json_bytes(br#"{"a":1,"b":2}"#, tight_nodes).unwrap();
+    assert_eq!(
+        LexValue::from_dag_cbor(&ok_obj.to_dag_cbor(), tight_nodes).unwrap(),
+        ok_obj
+    );
+    assert!(matches!(
+        LexValue::from_json_bytes(br#"{"a":1,"b":2,"c":3}"#, tight_nodes),
+        Err(LexValueError::NodeLimitExceeded { limit: 5, .. })
+    ));
+    let mut three_obj = BTreeMap::new();
+    three_obj.insert("a".to_owned(), Value::Integer(1));
+    three_obj.insert("b".to_owned(), Value::Integer(2));
+    three_obj.insert("c".to_owned(), Value::Integer(3));
+    assert!(matches!(
+        LexValue::from_dag_cbor(&LexValue::object(three_obj).to_dag_cbor(), tight_nodes),
+        Err(LexValueError::NodeLimitExceeded { limit: 5, .. })
+    ));
+
+    // Container element cap in JSON and CBOR.
+    let tight_container = ParseOptions {
+        max_container_elements: 2,
+        ..ParseOptions::standard()
+    };
+    assert!(matches!(
+        LexValue::from_json_bytes(b"[1,2,3]", tight_container),
+        Err(LexValueError::ContainerLimitExceeded { limit: 2, .. })
+    ));
+    assert!(matches!(
+        LexValue::from_dag_cbor(&[0x83, 1, 2, 3], tight_container),
+        Err(LexValueError::ContainerLimitExceeded { limit: 2, .. })
+    ));
+    assert!(matches!(
+        LexValue::from_json_bytes(br#"{"a":1,"b":2,"c":3}"#, tight_container),
+        Err(LexValueError::ContainerLimitExceeded { limit: 2, .. })
+    ));
+    assert!(matches!(
+        LexValue::from_dag_cbor(
+            &[0xa3, 0x61, b'a', 1, 0x61, b'b', 2, 0x61, b'c', 3],
+            tight_container
+        ),
+        Err(LexValueError::ContainerLimitExceeded { limit: 2, .. })
+    ));
+
+    // Nested CBOR array headers cannot double-spend node/byte budgets in LexValue::from_dag_cbor.
+    let mut nested_cbor_bomb = Vec::with_capacity(262_144);
+    for _ in 0..64 {
+        nested_cbor_bomb.push(0x9a);
+        nested_cbor_bomb.extend_from_slice(&60_000_u32.to_be_bytes());
+    }
+    nested_cbor_bomb.resize(262_144, 0xf6);
+    assert!(matches!(
+        LexValue::from_dag_cbor(&nested_cbor_bomb, ParseOptions::standard()),
+        Err(LexValueError::InvalidCbor { .. } | LexValueError::NodeLimitExceeded { .. })
+    ));
+}

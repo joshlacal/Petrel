@@ -988,6 +988,7 @@ impl<'a> LexiconDataValidator<'a> {
             maximum_depth: self.options.maximum_depth,
             require_raw_blob_cids: self.options.require_raw_blob_cids,
             require_blessed_cids: true,
+            ..ParseOptions::standard()
         };
         let blob = LexBlobRef::from_object(map, &parse_opts, path).map_err(|err| {
             LexiconValidationError::BlobValidation {
@@ -1247,6 +1248,7 @@ fn is_blob_ref(map: &BTreeMap<String, Value>) -> bool {
                 maximum_depth: 128,
                 require_raw_blob_cids: false,
                 require_blessed_cids: false,
+                ..ParseOptions::standard()
             },
             "",
         )
