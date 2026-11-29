@@ -21,6 +21,7 @@ use crate::{
         PendingOAuthFlow, SessionAuth,
     },
     rt::BoxFuture,
+    storage::StoreError,
     xrpc::{AuthCtx, AuthError, AuthProvider, UnauthorizedAction},
 };
 
@@ -323,6 +324,47 @@ impl AuthManager {
         if should_invalidate {
             self.invalidate_continuity().await;
         }
+        Ok(())
+    }
+
+    /// Invoked during [`AccountManager::remove_account`] while credentials are still present:
+    /// revokes remote sessions (OAuth and/or Legacy), deletes OAuth DPoP keys via the configured
+    /// [`crate::oauth::DpopKeyStore`], clears cached auth providers/nonces/refresh state, and
+    /// propagates storage deletion failures without altering active account selection.
+    pub(crate) async fn cleanup_account_for_removal(&self, did: &Did) -> Result<(), StoreError> {
+        let (legacy, oauth_provider) = {
+            let inner = self.state.lock().await;
+            match &inner.strategy {
+                ActiveStrategy::Legacy(strategy) => (Some(Arc::clone(strategy)), None),
+                ActiveStrategy::OAuth { provider, .. } => (None, Some(Arc::clone(provider))),
+                ActiveStrategy::None | ActiveStrategy::Gateway { .. } => (None, None),
+            }
+        };
+
+        if let Some(provider) = oauth_provider {
+            let mut guard = provider.lock().await;
+            if guard
+                .as_ref()
+                .is_some_and(|(cached_did, _)| cached_did == did)
+            {
+                *guard = None;
+            }
+        }
+
+        if let Some(legacy) = legacy {
+            let _ = legacy.revoke_session(did).await;
+            legacy.clear_account_state(did).await;
+        }
+
+        if let Some(ref oauth_client) = self.oauth_client
+            && let Err(err) = oauth_client.logout_preserving_selection(did).await
+        {
+            return match err {
+                OAuthError::Store(store_err) => Err(store_err),
+                other => Err(StoreError::Other(other.to_string())),
+            };
+        }
+
         Ok(())
     }
 

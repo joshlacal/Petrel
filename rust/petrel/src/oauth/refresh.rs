@@ -1,4 +1,8 @@
-use std::{collections::VecDeque, future::Future, sync::Arc};
+use std::{
+    collections::{HashSet, VecDeque},
+    future::Future,
+    sync::Arc,
+};
 
 use async_lock::MutexGuardArc;
 use futures_util::future::{Either, select};
@@ -436,23 +440,116 @@ impl OAuthClient {
 
     /// Tries upstream revocation, then clears local tokens, nonces and the DPoP key.
     pub async fn logout(&self, did: &Did) -> Result<bool, OAuthError> {
+        self.logout_inner(did, true).await
+    }
+
+    /// Tries upstream revocation and clears local OAuth tokens, nonces, refresh state, and all
+    /// referenced DPoP keys without modifying active account selection (which
+    /// [`crate::account::AccountManager::remove_account`] updates atomically in the catalog).
+    pub(crate) async fn logout_preserving_selection(&self, did: &Did) -> Result<bool, OAuthError> {
+        self.logout_inner(did, false).await
+    }
+
+    async fn logout_inner(&self, did: &Did, clear_selection: bool) -> Result<bool, OAuthError> {
         let lock = self.account_lock(did);
         let mut state = lock.lock().await;
-        let Some(record) = self.read_record(did, &mut state).await? else {
+
+        let committed = self.storage.get_session(did).await?;
+        let durable_pending = self.storage.get_pending_refresh(did).await?;
+        let mem_pending = state.pending.clone();
+
+        let mut dpop_key_ids: Vec<String> = Vec::new();
+        let mut dpop_jkts: Vec<String> = Vec::new();
+        let mut collect = |record: &SessionRecord| {
+            if !record.dpop_key_id.is_empty() && !dpop_key_ids.contains(&record.dpop_key_id) {
+                dpop_key_ids.push(record.dpop_key_id.clone());
+            }
+            if !record.dpop_jkt.is_empty() && !dpop_jkts.contains(&record.dpop_jkt) {
+                dpop_jkts.push(record.dpop_jkt.clone());
+            }
+        };
+        if let Some(ref record) = committed {
+            collect(record);
+        }
+        if let Some(ref pending) = durable_pending {
+            collect(&pending.record);
+        }
+        if let Some(ref pending) = mem_pending {
+            collect(&pending.record);
+        }
+
+        let active_record = if let Some(ref curr) = committed {
+            mem_pending
+                .as_ref()
+                .filter(|p| p.based_on == curr.generation())
+                .or_else(|| {
+                    durable_pending
+                        .as_ref()
+                        .filter(|p| p.based_on == curr.generation())
+                })
+                .map_or(Some(curr), |p| Some(&p.record))
+        } else {
+            mem_pending
+                .as_ref()
+                .or(durable_pending.as_ref())
+                .map(|p| &p.record)
+        };
+        let Some(record) = active_record else {
+            *state = RefreshState::default();
             return Ok(false);
         };
-        let revoked = self.revoke_record(&record).await;
 
-        let pending_result = self.storage.delete_pending_session(did).await;
-        let session_result = self.storage.delete_session(did).await;
-        let key_result = self.keys.delete(&record.dpop_key_id).await;
-        self.protocol.nonces.clear_key(&record.dpop_jkt);
-        self.resource_nonces.clear_key(&record.dpop_jkt);
+        let revoked = self.revoke_record(record).await;
+
+        let mut first_error: Option<StoreError> = None;
+        let mut deleted_keys = HashSet::with_capacity(dpop_key_ids.len());
+        for key_id in &dpop_key_ids {
+            match self.keys.delete(key_id).await {
+                Ok(()) => {
+                    deleted_keys.insert(key_id.as_str());
+                }
+                Err(err) => {
+                    if first_error.is_none() {
+                        first_error = Some(err);
+                    }
+                }
+            }
+        }
+
+        let pending_key_cleared = durable_pending.as_ref().is_none_or(|p| {
+            p.record.dpop_key_id.is_empty() || deleted_keys.contains(p.record.dpop_key_id.as_str())
+        });
+        if pending_key_cleared
+            && let Err(err) = self.storage.delete_pending_session(did).await
+            && first_error.is_none()
+        {
+            first_error = Some(err);
+        }
+
+        let session_key_cleared = committed.as_ref().is_none_or(|r| {
+            r.dpop_key_id.is_empty() || deleted_keys.contains(r.dpop_key_id.as_str())
+        });
+        if session_key_cleared
+            && let Err(err) = self.storage.delete_session(did).await
+            && first_error.is_none()
+        {
+            first_error = Some(err);
+        }
+
+        for jkt in &dpop_jkts {
+            self.protocol.nonces.clear_key(jkt);
+            self.resource_nonces.clear_key(jkt);
+        }
         *state = RefreshState::default();
-        pending_result?;
-        session_result?;
-        key_result?;
-        let selection_result = self.storage.clear_current_did_if_selected(did).await;
+
+        if let Some(err) = first_error {
+            return Err(err.into());
+        }
+        let selection_result = if clear_selection {
+            self.storage.clear_current_did_if_selected(did).await
+        } else {
+            Ok(())
+        };
         drop(state);
         self.storage
             .emit_auth_event(&AuthEvent::Logout { did: did.clone() });

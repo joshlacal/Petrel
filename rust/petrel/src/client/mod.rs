@@ -1,6 +1,10 @@
 //! High-level AT Protocol client facade coordinating XRPC, auth, accounts, labelers, and blobs.
 
-use std::{collections::BTreeMap, fmt, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    fmt,
+    sync::{Arc, Weak},
+};
 
 use async_lock::RwLock;
 use bytes::Bytes;
@@ -10,15 +14,22 @@ use petrel_core::{AtIdentifier, Did, Handle, xrpc::XrpcRequest};
 use url::Url;
 
 use crate::{
-    account::{AccountError, AccountManager, AccountSwitchCoordinator, AccountSwitchError},
+    account::{
+        AccountError, AccountManager, AccountRemovalHandler, AccountSwitchCoordinator,
+        AccountSwitchError,
+    },
     auth::{
         AccountStatus, AccountStatusError, AuthContinuitySnapshot, AuthContinuityTransactionResult,
         AuthManager, AuthManagerError, AuthMode, PasswordLoginResult,
     },
     media::{ImageMetadataStripper, ImageMetadataStrippingError},
     net::{RequestDeduplicator, SharedTransport, TransportError},
-    oauth::{Account, OAuthClient, OAuthIdentityResolver, OAuthStartOptions, PendingOAuthFlow},
-    storage::SessionStore,
+    oauth::{
+        Account, OAuthClient, OAuthError, OAuthIdentityResolver, OAuthStartOptions,
+        PendingOAuthFlow,
+    },
+    rt::BoxFuture,
+    storage::{SessionStore, StoreError},
     xrpc::{
         AuthError, AuthProvider, CallOptions, Error as XrpcClientError, ResponseMetadata, XrpcBody,
         XrpcClient, XrpcLabeler, XrpcResponse,
@@ -89,6 +100,7 @@ impl AtProtoClient {
         allow_loopback: bool,
     ) -> Result<Self, ClientError> {
         let account_manager = Arc::new(AccountManager::new(storage));
+        let oauth_client_for_handler = oauth_client.clone();
         let auth_manager = Arc::new(AuthManager::new(
             auth_mode,
             Arc::clone(&account_manager),
@@ -98,6 +110,10 @@ impl AtProtoClient {
             base_url.clone(),
             allow_loopback,
         )?);
+        account_manager.set_account_removal_handler(Some(Arc::new(ClientAccountRemovalHandler {
+            auth_manager: Arc::downgrade(&auth_manager),
+            oauth_client: oauth_client_for_handler,
+        })));
         let service_dids = default_service_dids();
         let xrpc = build_xrpc_client(
             &base_url,
@@ -653,4 +669,39 @@ fn build_xrpc_client(
         client = client.with_labelers(labelers.to_vec());
     }
     Ok(client)
+}
+
+/// Default [`AccountRemovalHandler`] installed by [`AtProtoClient::new`].
+///
+/// Holds a [`Weak`] reference to [`AuthManager`] to avoid an `Arc` cycle between
+/// `AccountManager` and `AuthManager`, while keeping an optional fallback handle to
+/// [`OAuthClient`] if `AccountManager` outlives `AtProtoClient`.
+struct ClientAccountRemovalHandler {
+    auth_manager: Weak<AuthManager>,
+    oauth_client: Option<Arc<OAuthClient>>,
+}
+
+impl AccountRemovalHandler for ClientAccountRemovalHandler {
+    fn on_remove<'a>(&'a self, did: &'a Did) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let _ = self.on_remove_credentials(did).await;
+        })
+    }
+
+    fn on_remove_credentials<'a>(&'a self, did: &'a Did) -> BoxFuture<'a, Result<(), StoreError>> {
+        Box::pin(async move {
+            if let Some(auth_manager) = self.auth_manager.upgrade() {
+                return auth_manager.cleanup_account_for_removal(did).await;
+            }
+            if let Some(ref oauth_client) = self.oauth_client
+                && let Err(err) = oauth_client.logout_preserving_selection(did).await
+            {
+                return match err {
+                    OAuthError::Store(store_err) => Err(store_err),
+                    other => Err(StoreError::Other(other.to_string())),
+                };
+            }
+            Ok(())
+        })
+    }
 }

@@ -3,7 +3,7 @@
 mod coordinator;
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     fmt,
     sync::{
         Arc,
@@ -27,6 +27,18 @@ pub use coordinator::{AccountSwitchCoordinator, AccountSwitchError};
 pub trait AccountRemovalHandler: MaybeSend + MaybeSync {
     /// Revokes remote session state for `did` before local removal proceeds.
     fn on_remove<'a>(&'a self, did: &'a Did) -> BoxFuture<'a, ()>;
+
+    /// Revokes remote session state and performs fallible local credential cleanup (such as
+    /// deleting keys from a custom [`crate::oauth::DpopKeyStore`]) during
+    /// [`AccountManager::remove_account`].
+    ///
+    /// The default implementation delegates to [`Self::on_remove`] and returns `Ok(())`.
+    fn on_remove_credentials<'a>(&'a self, did: &'a Did) -> BoxFuture<'a, Result<(), StoreError>> {
+        Box::pin(async move {
+            self.on_remove(did).await;
+            Ok(())
+        })
+    }
 }
 
 impl<F> AccountRemovalHandler for F
@@ -242,30 +254,35 @@ impl AccountManager {
     }
 
     /// Removes `did`, invoking any registered removal handler first while credentials still exist,
-    /// then clearing session/DPoP/account data and conditionally auto-switching to another account
-    /// atomically in the catalog only if `did` is still the active selection.
+    /// then deleting all referenced DPoP keys, OAuth/pending/legacy sessions, and—only once local
+    /// credential deletion succeeds—removing the catalog entry and conditionally auto-switching to
+    /// another account atomically if `did` is still the active selection.
     pub async fn remove_account(&self, did: &Did) -> Result<(), AccountError> {
         let handler = self
             .removal_handler
             .lock()
             .ok()
             .and_then(|guard| guard.clone());
-        if let Some(handler) = handler {
-            handler.on_remove(did).await;
+
+        if let Some(handler) = handler
+            && let Err(err) = handler.on_remove_credentials(did).await
+        {
+            self.cache.lock().await.remove(did);
+            // Do not delete OAuth session records when the handler failed (for example, a custom
+            // `DpopKeyStore` could not erase its key) so a retry can still discover `dpop_key_id`.
+            let _ = self
+                .storage
+                .secrets()
+                .delete(
+                    self.storage.namespace(),
+                    &format!("legacySession.{}", did.as_str()),
+                )
+                .await;
+            return Err(AccountError::Store(err));
         }
 
         self.cache.lock().await.remove(did);
-        let _ = self.storage.delete_session(did).await;
-        let _ = self.storage.delete_pending_session(did).await;
-        let _ = self.storage.delete_dpop_key(did.as_str()).await;
-        let _ = self
-            .storage
-            .secrets()
-            .delete(
-                self.storage.namespace(),
-                &format!("legacySession.{}", did.as_str()),
-            )
-            .await;
+        self.delete_local_credentials(did).await?;
 
         let auto_switch = self.auto_switch_on_removal.load(Ordering::Relaxed);
         let (previous, current) = self
@@ -277,6 +294,113 @@ impl AccountManager {
             self.selection_epoch.fetch_add(1, Ordering::AcqRel);
         }
         Ok(())
+    }
+
+    async fn delete_local_credentials(&self, did: &Did) -> Result<(), StoreError> {
+        let mut first_error: Option<StoreError> = None;
+        let mut record_err = |err: StoreError| {
+            if first_error.is_none() {
+                first_error = Some(err);
+            }
+        };
+
+        // Read committed and pending OAuth sessions before deleting them so we collect every
+        // referenced `dpop_key_id` rather than deleting only the DID string.
+        let mut dpop_key_ids: Vec<String> = Vec::new();
+        let (session_readable, session_key_id) = match self.storage.get_session(did).await {
+            Ok(Some(record)) => {
+                let key_id = record.dpop_key_id;
+                if !key_id.is_empty() && !dpop_key_ids.contains(&key_id) {
+                    dpop_key_ids.push(key_id.clone());
+                }
+                (true, Some(key_id))
+            }
+            Ok(None) => (true, None),
+            Err(err) => {
+                record_err(err);
+                (false, None)
+            }
+        };
+        let (pending_readable, pending_key_id) = match self.storage.get_pending_refresh(did).await {
+            Ok(Some(pending)) => {
+                let key_id = pending.record.dpop_key_id;
+                if !key_id.is_empty() && !dpop_key_ids.contains(&key_id) {
+                    dpop_key_ids.push(key_id.clone());
+                }
+                (true, Some(key_id))
+            }
+            Ok(None) => (true, None),
+            Err(err) => {
+                record_err(err);
+                (false, None)
+            }
+        };
+
+        let mut deleted_keys = HashSet::with_capacity(dpop_key_ids.len());
+        for key_id in &dpop_key_ids {
+            match self.storage.delete_dpop_key(key_id).await {
+                Ok(()) => {
+                    deleted_keys.insert(key_id.as_str());
+                }
+                Err(err) => record_err(err),
+            }
+        }
+
+        // Preserve legacy `dpopKey.<did>` cleanup only when distinct and actually present.
+        if !dpop_key_ids.iter().any(|id| id == did.as_str()) {
+            let legacy_dpop_key = format!("dpopKey.{}", did.as_str());
+            match self
+                .storage
+                .secrets()
+                .get(self.storage.namespace(), &legacy_dpop_key)
+                .await
+            {
+                Ok(Some(_)) => {
+                    if let Err(err) = self.storage.delete_dpop_key(did.as_str()).await {
+                        record_err(err);
+                    }
+                }
+                Ok(None) => {}
+                Err(err) => record_err(err),
+            }
+        }
+
+        let pending_key_cleared = pending_key_id
+            .as_deref()
+            .is_none_or(|id| id.is_empty() || deleted_keys.contains(id));
+        if pending_readable
+            && pending_key_cleared
+            && let Err(err) = self.storage.delete_pending_session(did).await
+        {
+            record_err(err);
+        }
+
+        let session_key_cleared = session_key_id
+            .as_deref()
+            .is_none_or(|id| id.is_empty() || deleted_keys.contains(id));
+        if session_readable
+            && session_key_cleared
+            && let Err(err) = self.storage.delete_session(did).await
+        {
+            record_err(err);
+        }
+
+        if let Err(err) = self
+            .storage
+            .secrets()
+            .delete(
+                self.storage.namespace(),
+                &format!("legacySession.{}", did.as_str()),
+            )
+            .await
+        {
+            record_err(err);
+        }
+
+        match first_error {
+            Some(err) => Err(err),
+            None => Ok(()),
+        }
     }
 }
 
@@ -521,5 +645,177 @@ mod tests {
         // Removed account cannot be resurrected by `update_account`.
         assert!(!mgr.update_account(&account(CAROL)).await.unwrap());
         assert!(mgr.get_account(&carol).await.unwrap().is_none());
+    }
+
+    struct FailingDeleteSecretStore {
+        inner: MemorySecretStore,
+        fail_key: std::sync::Mutex<Option<String>>,
+    }
+
+    impl FailingDeleteSecretStore {
+        fn new(fail_key: Option<String>) -> Self {
+            Self {
+                inner: MemorySecretStore::new(),
+                fail_key: std::sync::Mutex::new(fail_key),
+            }
+        }
+
+        fn clear_failure(&self) {
+            *self.fail_key.lock().unwrap() = None;
+        }
+    }
+
+    impl SecretStore for FailingDeleteSecretStore {
+        fn get<'a>(
+            &'a self,
+            namespace: &'a str,
+            key: &'a str,
+        ) -> BoxFuture<'a, Result<Option<Vec<u8>>, StoreError>> {
+            self.inner.get(namespace, key)
+        }
+
+        fn put<'a>(
+            &'a self,
+            namespace: &'a str,
+            key: &'a str,
+            value: &'a [u8],
+        ) -> BoxFuture<'a, Result<(), StoreError>> {
+            self.inner.put(namespace, key, value)
+        }
+
+        fn delete<'a>(
+            &'a self,
+            namespace: &'a str,
+            key: &'a str,
+        ) -> BoxFuture<'a, Result<(), StoreError>> {
+            Box::pin(async move {
+                if self.fail_key.lock().unwrap().as_deref() == Some(key) {
+                    return Err(StoreError::Unavailable(format!(
+                        "injected delete error: {key}"
+                    )));
+                }
+                self.inner.delete(namespace, key).await
+            })
+        }
+
+        fn take<'a>(
+            &'a self,
+            namespace: &'a str,
+            key: &'a str,
+        ) -> BoxFuture<'a, Result<Option<Vec<u8>>, StoreError>> {
+            self.inner.take(namespace, key)
+        }
+
+        fn delete_namespace<'a>(
+            &'a self,
+            namespace: &'a str,
+        ) -> BoxFuture<'a, Result<(), StoreError>> {
+            self.inner.delete_namespace(namespace)
+        }
+
+        fn compare_and_swap<'a>(
+            &'a self,
+            namespace: &'a str,
+            key: &'a str,
+            expected: Option<&'a [u8]>,
+            new: Option<&'a [u8]>,
+        ) -> BoxFuture<'a, Result<bool, StoreError>> {
+            self.inner.compare_and_swap(namespace, key, expected, new)
+        }
+    }
+
+    fn make_session_record(
+        did: &Did,
+        dpop_key_id: &str,
+        access_token: &str,
+    ) -> crate::oauth::SessionRecord {
+        let session: crate::oauth::Session = serde_json::from_value(serde_json::json!({
+            "did": did,
+            "access_token": access_token,
+            "refresh_token": "refresh-tok",
+            "created_at": 1_700_000_000_u64,
+            "expires_in": 3600_u64,
+            "scope": "atproto transition:generic"
+        }))
+        .unwrap();
+        crate::oauth::SessionRecord {
+            account: account(did.as_str()),
+            session,
+            dpop_key_id: dpop_key_id.to_owned(),
+            dpop_jkt: "thumbprint".to_owned(),
+        }
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+    #[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
+    async fn remove_account_deletes_real_session_and_pending_dpop_keys_and_surfaces_errors() {
+        let alice: Did = ALICE.parse().unwrap();
+        let committed_key_id = "random-committed-dpop-key-id-1234";
+        let pending_key_id = "random-pending-dpop-key-id-5678";
+
+        let backend = Arc::new(FailingDeleteSecretStore::new(Some(format!(
+            "dpopKey.{committed_key_id}"
+        ))));
+        let store = SessionStore::new(backend.clone(), "acct-dpop").unwrap();
+        let mgr = AccountManager::new(store.clone());
+
+        let committed = make_session_record(&alice, committed_key_id, "jwt-committed");
+        let pending = crate::storage::PendingRefresh {
+            based_on: committed.generation(),
+            record: make_session_record(&alice, pending_key_id, "jwt-pending"),
+        };
+
+        store
+            .save_dpop_key(committed_key_id, &[11_u8; 32])
+            .await
+            .unwrap();
+        store
+            .save_dpop_key(pending_key_id, &[22_u8; 32])
+            .await
+            .unwrap();
+        store
+            .save_dpop_key(alice.as_str(), &[33_u8; 32])
+            .await
+            .unwrap();
+        store.save_session(&committed).await.unwrap();
+        store.save_pending_refresh(&pending).await.unwrap();
+        mgr.add_account(&account(ALICE)).await.unwrap();
+
+        // First removal fails while deleting the real committed DPoP key:
+        // error MUST be surfaced, catalog entry MUST stay present, and committed session
+        // MUST remain so retry can still locate `committed_key_id`, while independent keys
+        // (pending key + legacy DID fallback key) are already erased.
+        let err = mgr.remove_account(&alice).await.unwrap_err();
+        assert!(matches!(
+            err,
+            AccountError::Store(StoreError::Unavailable(_))
+        ));
+        assert!(mgr.get_account(&alice).await.unwrap().is_some());
+        assert!(
+            store
+                .get_dpop_key(committed_key_id)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(store.get_session(&alice).await.unwrap().is_some());
+        assert!(store.get_dpop_key(pending_key_id).await.unwrap().is_none());
+        assert!(store.get_pending_refresh(&alice).await.unwrap().is_none());
+        assert!(store.get_dpop_key(alice.as_str()).await.unwrap().is_none());
+
+        // Once the storage fault clears, retrying `remove_account` cleans up the remaining
+        // real DPoP key, session, and account catalog entry completely.
+        backend.clear_failure();
+        mgr.remove_account(&alice).await.unwrap();
+        assert!(
+            store
+                .get_dpop_key(committed_key_id)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(store.get_session(&alice).await.unwrap().is_none());
+        assert!(mgr.get_account(&alice).await.unwrap().is_none());
     }
 }

@@ -1847,3 +1847,307 @@ async fn legacy_refresh_cancellation_breaks_arc_cycle_and_releases_abandoned_ref
     assert_eq!(weak_strategy.strong_count(), 0);
     assert_eq!(dropped_count.load(Ordering::SeqCst), 1);
 }
+
+struct TrackingKeyStore {
+    keys: std::sync::Mutex<HashMap<String, Arc<dyn petrel::crypto::DpopSigner>>>,
+    deleted: std::sync::Mutex<Vec<String>>,
+    fail_delete: std::sync::atomic::AtomicBool,
+}
+
+impl petrel::oauth::DpopKeyStore for TrackingKeyStore {
+    fn create<'a>(
+        &'a self,
+        id: &'a str,
+    ) -> BoxFuture<'a, Result<Arc<dyn petrel::crypto::DpopSigner>, petrel::storage::StoreError>>
+    {
+        Box::pin(async move {
+            let signer: Arc<dyn petrel::crypto::DpopSigner> =
+                Arc::new(petrel::crypto::SoftwareDpopSigner::generate().unwrap());
+            self.keys
+                .lock()
+                .unwrap()
+                .insert(id.to_owned(), Arc::clone(&signer));
+            Ok(signer)
+        })
+    }
+
+    fn get<'a>(
+        &'a self,
+        id: &'a str,
+    ) -> BoxFuture<
+        'a,
+        Result<Option<Arc<dyn petrel::crypto::DpopSigner>>, petrel::storage::StoreError>,
+    > {
+        Box::pin(async move { Ok(self.keys.lock().unwrap().get(id).cloned()) })
+    }
+
+    fn delete<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<(), petrel::storage::StoreError>> {
+        Box::pin(async move {
+            if self.fail_delete.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(petrel::storage::StoreError::Unavailable(format!(
+                    "key delete blocked: {id}"
+                )));
+            }
+            self.keys.lock().unwrap().remove(id);
+            self.deleted.lock().unwrap().push(id.to_owned());
+            Ok(())
+        })
+    }
+}
+
+struct RevokeTrackingTransport {
+    revoke_calls: std::sync::atomic::AtomicUsize,
+    revoked_tokens: std::sync::Mutex<Vec<String>>,
+}
+
+impl HttpTransport for RevokeTrackingTransport {
+    fn send(
+        &self,
+        request: Request<Bytes>,
+        _options: &SendOptions,
+    ) -> impl std::future::Future<Output = Result<Response<Bytes>, TransportError>> + Send {
+        let path = request.uri().path().to_owned();
+        let body = String::from_utf8_lossy(request.body()).into_owned();
+        if path == "/oauth/revoke" {
+            self.revoke_calls
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.revoked_tokens.lock().unwrap().push(body);
+        }
+        async move {
+            Ok(Response::builder()
+                .status(StatusCode::OK)
+                .header("DPoP-Nonce", "nonce-1")
+                .body(Bytes::new())
+                .unwrap())
+        }
+    }
+}
+
+fn revoke_test_as_metadata() -> petrel::oauth::AuthorizationServerMetadata {
+    petrel::oauth::AuthorizationServerMetadata {
+        issuer: "https://as.revoke.example".to_owned(),
+        authorization_endpoint: Some("https://as.revoke.example/oauth/authorize".to_owned()),
+        token_endpoint: Some("https://as.revoke.example/oauth/token".to_owned()),
+        pushed_authorization_request_endpoint: Some(
+            "https://as.revoke.example/oauth/par".to_owned(),
+        ),
+        revocation_endpoint: Some("https://as.revoke.example/oauth/revoke".to_owned()),
+        response_types_supported: vec!["code".to_owned()],
+        grant_types_supported: vec!["authorization_code".to_owned(), "refresh_token".to_owned()],
+        code_challenge_methods_supported: vec!["S256".to_owned()],
+        token_endpoint_auth_methods_supported: vec!["none".to_owned()],
+        token_endpoint_auth_signing_alg_values_supported: vec![],
+        scopes_supported: vec!["atproto".to_owned()],
+        dpop_signing_alg_values_supported: vec!["ES256".to_owned()],
+        authorization_response_iss_parameter_supported: Some(true),
+        require_pushed_authorization_requests: Some(true),
+        client_id_metadata_document_supported: Some(true),
+        require_request_uri_registration: None,
+        protected_resources: Some(vec!["https://pds.revoke.example".to_owned()]),
+    }
+}
+
+async fn seed_revocable_oauth_session(
+    store: &SessionStore,
+    key_store: &TrackingKeyStore,
+    did: &Did,
+    key_id: &str,
+) {
+    use petrel::oauth::{DpopKeyStore, Session, SessionRecord};
+
+    let signer = key_store.create(key_id).await.unwrap();
+    let jkt = signer.public_jwk().thumbprint().unwrap();
+    let account = Account {
+        did: did.clone(),
+        handle: None,
+        pds: "https://pds.revoke.example".to_owned(),
+        authorization_server: Some(revoke_test_as_metadata()),
+        expected_issuer: Some("https://as.revoke.example".to_owned()),
+    };
+    let session: Session = serde_json::from_value(serde_json::json!({
+        "did": did,
+        "access_token": "oauth-access-token",
+        "refresh_token": "oauth-refresh-secret",
+        "created_at": 1_700_000_000_u64,
+        "expires_in": 3600_u64,
+        "scope": "atproto transition:generic"
+    }))
+    .unwrap();
+    store.save_account(&account).await.unwrap();
+    store
+        .save_session(&SessionRecord {
+            account,
+            session,
+            dpop_key_id: key_id.to_owned(),
+            dpop_jkt: jkt,
+        })
+        .await
+        .unwrap();
+    store.save_current_did(did).await.unwrap();
+}
+
+#[tokio::test]
+async fn client_remove_account_revokes_oauth_and_cleans_custom_dpop_key_store() {
+    use petrel::oauth::{ClientAuth, DpopKeyStore, OAuthClient, OAuthConfig};
+    use petrel::storage::StoreError;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    let transport = Arc::new(RevokeTrackingTransport {
+        revoke_calls: AtomicUsize::new(0),
+        revoked_tokens: std::sync::Mutex::new(Vec::new()),
+    });
+    let resolver = Arc::new(FakeResolver::new());
+    let store = SessionStore::new(Arc::new(MemorySecretStore::new()), "oauth-rm-client").unwrap();
+    let key_store = Arc::new(TrackingKeyStore {
+        keys: std::sync::Mutex::new(HashMap::new()),
+        deleted: std::sync::Mutex::new(Vec::new()),
+        fail_delete: AtomicBool::new(true),
+    });
+
+    let oauth_cfg = OAuthConfig::new(
+        "https://client.example/oauth-client-metadata.json",
+        Url::parse("example.client:/callback").unwrap(),
+        "atproto transition:generic",
+        ClientAuth::Public,
+    )
+    .unwrap();
+    let oauth_client = Arc::new(
+        OAuthClient::new(
+            transport.clone(),
+            resolver.clone(),
+            store.clone(),
+            oauth_cfg,
+        )
+        .unwrap()
+        .with_key_store(key_store.clone()),
+    );
+
+    let alice: Did = ALICE_DID.parse().unwrap();
+    let pds = Url::parse("https://pds.revoke.example").unwrap();
+    let random_key_id = "random-opaque-dpop-key-9999";
+    seed_revocable_oauth_session(&store, &key_store, &alice, random_key_id).await;
+
+    let client = AtProtoClient::new(
+        pds,
+        transport.clone(),
+        store.clone(),
+        resolver,
+        Some(oauth_client),
+        AuthMode::PublicOAuth,
+        false,
+    )
+    .unwrap();
+
+    // 1. Custom `DpopKeyStore::delete` failure must be surfaced by `AtProtoClient::remove_account`
+    //    and keep the catalog entry + session intact for retry, while still attempting upstream revocation.
+    let err = client.remove_account(&alice).await.unwrap_err();
+    assert!(matches!(
+        err,
+        petrel::client::ClientError::Account(petrel::account::AccountError::Store(
+            StoreError::Unavailable(_)
+        ))
+    ));
+    assert!(transport.revoke_calls.load(Ordering::SeqCst) >= 1);
+    assert!(
+        transport
+            .revoked_tokens
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|body| body.contains("oauth-refresh-secret"))
+    );
+    assert!(
+        client
+            .account_manager()
+            .get_account(&alice)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(key_store.get(random_key_id).await.unwrap().is_some());
+
+    // 2. Once custom key store deletion succeeds, retrying `remove_account` deletes the real
+    //    random DPoP key, clears the session, and removes the catalog entry.
+    key_store.fail_delete.store(false, Ordering::SeqCst);
+    client.remove_account(&alice).await.unwrap();
+    assert!(key_store.get(random_key_id).await.unwrap().is_none());
+    assert_eq!(
+        *key_store.deleted.lock().unwrap(),
+        vec![random_key_id.to_owned()]
+    );
+    assert!(store.get_session(&alice).await.unwrap().is_none());
+    assert!(
+        client
+            .account_manager()
+            .get_account(&alice)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(client.get_did().await.unwrap(), None);
+
+    // 3. Dropping `AtProtoClient` must not leak via an `Arc` cycle between AccountManager and AuthManager.
+    let weak_auth = Arc::downgrade(client.auth_manager());
+    let weak_acct = Arc::downgrade(client.account_manager());
+    drop(client);
+    assert_eq!(weak_auth.strong_count(), 0);
+    assert_eq!(weak_acct.strong_count(), 0);
+}
+
+#[tokio::test]
+async fn client_remove_account_revokes_legacy_session_remotely() {
+    let pds = Url::parse("https://pds.legacy-rm.test").unwrap();
+    let mut state = FakePdsState::new("https://pds.legacy-rm.test");
+    state.accounts.insert(ALICE_DID.to_owned(), alice_account());
+
+    let net = Arc::new(FakePdsNetwork::new(vec![state]));
+    let resolver = Arc::new(FakeResolver::new());
+    resolver.register(ALICE_DID, ALICE_HANDLE, &pds);
+
+    let store = SessionStore::new(Arc::new(MemorySecretStore::new()), "legacy-rm-client").unwrap();
+    let client = AtProtoClient::new(
+        pds,
+        net.clone(),
+        store.clone(),
+        resolver,
+        None,
+        AuthMode::Legacy,
+        false,
+    )
+    .unwrap();
+
+    client
+        .login_with_password(ALICE_HANDLE, ALICE_PASSWORD, None)
+        .await
+        .unwrap();
+    let alice: Did = ALICE_DID.parse().unwrap();
+    assert_eq!(
+        net.calls("https://pds.legacy-rm.test", "deleteSession")
+            .len(),
+        0
+    );
+
+    client.remove_account(&alice).await.unwrap();
+    assert_eq!(
+        net.calls("https://pds.legacy-rm.test", "deleteSession")
+            .len(),
+        1
+    );
+    assert!(
+        store
+            .secrets()
+            .get(store.namespace(), &format!("legacySession.{ALICE_DID}"))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        client
+            .account_manager()
+            .get_account(&alice)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(client.get_did().await.unwrap(), None);
+}

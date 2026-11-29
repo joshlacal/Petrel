@@ -661,6 +661,13 @@ impl LegacyPasswordStrategy {
             .await
     }
 
+    pub(crate) async fn clear_account_state(&self, did: &Did) {
+        self.account_statuses.lock().await.remove(did);
+        self.last_refresh_attempt.lock().await.remove(did);
+        self.last_successful_refresh.lock().await.remove(did);
+        self.circuit_breaker.reset(did).await;
+    }
+
     async fn delete_server_session(&self, refresh_jwt: &str, pds_url: &Url) -> bool {
         let mut url = pds_url.clone();
         let Ok(mut segments) = url.path_segments_mut() else {
