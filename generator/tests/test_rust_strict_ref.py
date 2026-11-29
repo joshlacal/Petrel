@@ -181,6 +181,46 @@ class RustStrictRefTests(unittest.TestCase):
         self.assertIn('&["value"]', rust)
         self.assertIn('"blue.catbird.test.record"', rust)
         self.assertIn("unexpected key `{key}` in strict reference", rust)
+        # LB-06: decode_strict_ref unconditionally calls T::from_value_strict(raw)
+        # regardless of whether the enclosing struct is lenient.
+        self.assertIn("T::from_value_strict(raw)", rust)
+        self.assertNotIn("reader.is_strict()", rust)
+
+    def test_lb06_strict_ref_supports_tri_state_and_lenient_enclosing_object(self):
+        lexicon = {
+            "lexicon": 1,
+            "id": "blue.catbird.test.lenientStrictRefHost",
+            "defs": {
+                "main": {
+                    "type": "object",
+                    "nullable": ["triStrict"],
+                    "properties": {
+                        "optStrict": {
+                            "type": "ref",
+                            "ref": "#inner",
+                            "x-security-strict-decode": True,
+                        },
+                        "triStrict": {
+                            "type": "ref",
+                            "ref": "#inner",
+                            "x-security-strict-decode": True,
+                        },
+                    },
+                },
+                "inner": {
+                    "type": "object",
+                    "properties": {
+                        "count": {"type": "integer"},
+                    },
+                },
+            },
+        }
+        rust = RustCodeGenerator(lexicon).convert()
+        self.assertIn("T::from_value_strict(raw)", rust)
+        self.assertNotIn("reader.is_strict()", rust)
+        self.assertIn('.optional_raw("optStrict")', rust)
+        self.assertIn('reader.optional_nullable::<petrel_core::Value>("triStrict")?', rust)
+        self.assertIn("Some(petrel_core::Nullable::Value(raw))", rust)
 
     def test_external_strict_ref_uses_corpus_registry_and_unresolved_or_non_ref_fail(self):
         external = {

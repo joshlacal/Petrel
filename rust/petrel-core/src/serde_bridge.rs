@@ -59,7 +59,7 @@
 //! provided `try_from_value` that hands the value back on error; the
 //! generated code does not need to change.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::de::Error as _;
 use serde::ser::Error as _;
@@ -191,11 +191,60 @@ where
     T::from_value(value).map_err(D::Error::custom)
 }
 
+/// Body of a strict generated `impl serde::Deserialize` (XRPC inputs).
+///
+/// Parses the wire value with [`ValueVisitor::STRICT`] (rejecting JSON floats,
+/// duplicate keys, and malformed `$link`/`$bytes` lookalikes even in untyped
+/// [`Value`] positions) and decodes via [`FromValue::from_value_strict`].
+///
+/// # Errors
+///
+/// Returns the underlying serde error if parsing fails or strict typed
+/// decoding fails.
+pub fn deserialize_strict<'de, T, D>(deserializer: D) -> Result<T, D::Error>
+where
+    T: FromValue,
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::DeserializeSeed as _;
+    let value = ValueVisitor::STRICT.deserialize(deserializer)?;
+    T::from_value_strict(value).map_err(D::Error::custom)
+}
+
 fn mismatch(expected: &'static str, found: &Value) -> DecodeError {
     DecodeError::TypeMismatch {
         expected,
         found: found.kind(),
     }
+}
+
+fn reject_floats(value: &Value) -> Result<(), DecodeError> {
+    let mut stack: Vec<(Option<&str>, &Value)> = vec![(None, value)];
+    while let Some((field, current)) = stack.pop() {
+        match current {
+            Value::Float(_) => {
+                let err = DecodeError::Custom(
+                    "floats are not allowed in the AT Protocol data model".to_owned(),
+                );
+                return Err(match field {
+                    Some(name) => err.in_field(name),
+                    None => err,
+                });
+            }
+            Value::Array(items) => {
+                for item in items.iter().rev() {
+                    stack.push((field, item));
+                }
+            }
+            Value::Object(map) => {
+                for (key, item) in map.iter().rev() {
+                    stack.push((Some(key.as_str()), item));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 impl ToValue for Value {
@@ -206,6 +255,11 @@ impl ToValue for Value {
 
 impl FromValue for Value {
     fn from_value(value: Value) -> Result<Self, DecodeError> {
+        Ok(value)
+    }
+
+    fn from_value_strict(value: Value) -> Result<Self, DecodeError> {
+        reject_floats(&value)?;
         Ok(value)
     }
 }
@@ -453,6 +507,14 @@ impl ObjectReader {
         }
     }
 
+    /// Removes and returns the raw wire value for `name`, if present, without
+    /// treating `null` as absent. Used by `x-security-strict-decode` optional
+    /// references so explicit `null` is still rejected even when the enclosing
+    /// reader is lenient.
+    pub fn optional_raw(&mut self, name: &str) -> Option<Value> {
+        self.fields.remove(name)
+    }
+
     /// Wire names of the optional fields that failed to decode so far. Only
     /// a lenient reader collects any; [`finish_strict`](Self::finish_strict)
     /// turns them into an error after the fact.
@@ -469,6 +531,35 @@ impl ObjectReader {
         Ok(self.finish())
     }
 
+    fn validate_and_filter_type(
+        &mut self,
+        expected_type: &str,
+        keep_matching: bool,
+    ) -> Result<(), DecodeError> {
+        let Some(type_val) = self.fields.get("$type") else {
+            return Ok(());
+        };
+        if type_val.as_str() == Some(expected_type) {
+            if !keep_matching {
+                self.fields.remove("$type");
+            }
+            return Ok(());
+        }
+        if self.strict {
+            return match type_val.as_str() {
+                Some(found) if !found.is_empty() => Err(DecodeError::TypeIdMismatch {
+                    expected: expected_type.to_owned(),
+                    found: found.to_owned(),
+                }),
+                _ => Err(DecodeError::InvalidType),
+            };
+        }
+        // Lenient mode: never retain an arbitrary or malformed wire `$type`
+        // that conflicts with this type's canonical identifier.
+        self.fields.remove("$type");
+        Ok(())
+    }
+
     /// Finishes a record (or anything else that writes its own `$type`):
     /// everything not read (minus `$type`) plus the raw form of every degraded
     /// field, or `None` when there is nothing. This is the type's
@@ -478,14 +569,60 @@ impl ObjectReader {
         self.finish_preserving_type()
     }
 
+    /// Finishes a record whose canonical `$type` is `expected_type`.
+    ///
+    /// In strict mode, a present `$type` that does not match `expected_type`
+    /// is rejected. In both modes, `$type` is removed from `extra_data`
+    /// because the record writes its canonical `$type` itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DecodeError::TypeIdMismatch`] or [`DecodeError::InvalidType`]
+    /// in strict mode when `$type` is present and does not match `expected_type`.
+    pub fn finish_for_type(
+        mut self,
+        expected_type: &str,
+    ) -> Result<Option<BTreeMap<String, Value>>, DecodeError> {
+        self.validate_and_filter_type(expected_type, false)?;
+        self.fields.append(&mut self.degraded);
+        Ok((!self.fields.is_empty()).then_some(self.fields))
+    }
+
     /// Finishes an object that does not write its own `$type` (a named or
-    /// inline object def): like [`finish`](Self::finish), but a `$type` the
-    /// input carried stays in `extra_data`, so re-encoding writes it back and
-    /// the DAG-CBOR bytes (and CID) do not change. An absent `$type` stays
-    /// absent.
+    /// inline object def): like [`finish`](Self::finish), but a valid string
+    /// `$type` the input carried stays in `extra_data`, so re-encoding writes
+    /// it back and the DAG-CBOR bytes (and CID) do not change. An absent
+    /// `$type` stays absent, and a non-string or empty `$type` is discarded.
     pub fn finish_preserving_type(mut self) -> Option<BTreeMap<String, Value>> {
+        if let Some(type_val) = self.fields.get("$type")
+            && !matches!(type_val, Value::String(tag) if !tag.is_empty())
+        {
+            self.fields.remove("$type");
+        }
         self.fields.append(&mut self.degraded);
         (!self.fields.is_empty()).then_some(self.fields)
+    }
+
+    /// Finishes a named or inline object whose canonical `$type` is
+    /// `expected_type`.
+    ///
+    /// If the wire object carries `$type == expected_type`, it is preserved in
+    /// `extra_data` so re-encoding keeps the exact bytes and CID. Any other
+    /// `$type` (conflicting, empty, or non-string) is rejected in strict mode
+    /// and stripped in lenient mode so an arbitrary wire `$type` is never
+    /// retained or re-emitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DecodeError::TypeIdMismatch`] or [`DecodeError::InvalidType`]
+    /// in strict mode when `$type` is present and does not match `expected_type`.
+    pub fn finish_preserving_type_for(
+        mut self,
+        expected_type: &str,
+    ) -> Result<Option<BTreeMap<String, Value>>, DecodeError> {
+        self.validate_and_filter_type(expected_type, true)?;
+        self.fields.append(&mut self.degraded);
+        Ok((!self.fields.is_empty()).then_some(self.fields))
     }
 }
 
@@ -493,6 +630,7 @@ impl ObjectReader {
 #[derive(Debug, Default)]
 pub struct ObjectWriter {
     fields: BTreeMap<String, Value>,
+    declared_fields: BTreeSet<String>,
 }
 
 impl ObjectWriter {
@@ -525,6 +663,7 @@ impl ObjectWriter {
         name: &str,
         value: &(impl ToValue + ?Sized),
     ) -> Result<(), EncodeError> {
+        self.declared_fields.insert(name.to_owned());
         self.put(name, value)
     }
 
@@ -534,6 +673,7 @@ impl ObjectWriter {
         name: &str,
         value: &Option<T>,
     ) -> Result<(), EncodeError> {
+        self.declared_fields.insert(name.to_owned());
         match value {
             Some(value) => self.put(name, value),
             None => Ok(()),
@@ -546,6 +686,7 @@ impl ObjectWriter {
         name: &str,
         value: &Option<T>,
     ) -> Result<(), EncodeError> {
+        self.declared_fields.insert(name.to_owned());
         match value {
             Some(value) => self.put(name, value),
             None => self.put(name, &Value::Null),
@@ -562,19 +703,247 @@ impl ObjectWriter {
         self.optional(name, value)
     }
 
-    /// Writes `extra_data` back. A key that a typed field already wrote is
-    /// skipped, which is what makes "the raw form of a degraded field is
-    /// written back only while the typed field is `None`" true.
-    pub fn extra(&mut self, extra: Option<&BTreeMap<String, Value>>) {
+    fn write_extra_filtered(
+        &mut self,
+        extra: Option<&BTreeMap<String, Value>>,
+        expected_type: Option<&str>,
+        skip_declared: bool,
+    ) {
         for (key, value) in extra.into_iter().flatten() {
+            if skip_declared && self.declared_fields.contains(key.as_str()) {
+                continue;
+            }
+            if key == "$type" {
+                if self.fields.contains_key("$type") {
+                    continue;
+                }
+                let allowed = match expected_type {
+                    Some(expected) => value.as_str() == Some(expected),
+                    None => matches!(value, Value::String(tag) if !tag.is_empty()),
+                };
+                if !allowed {
+                    continue;
+                }
+            }
             self.fields
                 .entry(key.clone())
                 .or_insert_with(|| value.clone());
         }
     }
 
+    /// Writes `extra_data` back. A key that a typed field already wrote is
+    /// skipped, which is what makes "the raw form of a degraded field is
+    /// written back only while the typed field is `None`" true.
+    ///
+    /// Canonical `$type` written via [`with_type`](Self::with_type) is never
+    /// overridden, and non-string or empty `$type` entries are skipped.
+    pub fn extra(&mut self, extra: Option<&BTreeMap<String, Value>>) {
+        self.write_extra_filtered(extra, None, false);
+    }
+
+    /// Like [`extra`](Self::extra), but also drops any `$type` entry in
+    /// `extra_data` that does not match `expected_type`, preventing arbitrary
+    /// wire `$type` values from overriding or spoofing an object's canonical
+    /// discriminator.
+    pub fn extra_for_type(&mut self, extra: Option<&BTreeMap<String, Value>>, expected_type: &str) {
+        self.write_extra_filtered(extra, Some(expected_type), false);
+    }
+
+    /// Writes only genuinely unknown keys from `extra_data`, skipping every
+    /// declared field passed to [`field`](Self::field),
+    /// [`optional`](Self::optional), [`required_nullable`](Self::required_nullable),
+    /// or [`optional_nullable`](Self::optional_nullable).
+    ///
+    /// Use this when re-encoding after mutations so clearing an optional field
+    /// to `None` never resurrects a previously degraded malformed value.
+    pub fn extra_unknown_only(&mut self, extra: Option<&BTreeMap<String, Value>>) {
+        self.write_extra_filtered(extra, None, true);
+    }
+
+    /// Like [`extra_unknown_only`](Self::extra_unknown_only), also enforcing
+    /// that any preserved `$type` matches `expected_type`.
+    pub fn extra_unknown_only_for_type(
+        &mut self,
+        extra: Option<&BTreeMap<String, Value>>,
+        expected_type: &str,
+    ) {
+        self.write_extra_filtered(extra, Some(expected_type), true);
+    }
+
     /// The finished object.
     pub fn finish(self) -> Value {
         Value::Object(self.fields)
+    }
+}
+
+/// Removes a single wire key from an object's `extra_data` map, collapsing an
+/// emptied map back to `None`.
+///
+/// Generated `clear_<field>` helpers call this alongside setting the typed
+/// field to `None` so a degraded raw value is never resurrected on re-encode.
+pub fn clear_extra_key(extra: &mut Option<BTreeMap<String, Value>>, key: &str) {
+    if let Some(map) = extra {
+        map.remove(key);
+        if map.is_empty() {
+            *extra = None;
+        }
+    }
+}
+
+/// Removes every declared field key from an object's `extra_data` map,
+/// collapsing an emptied map back to `None`.
+pub fn strip_declared_extra_keys(extra: &mut Option<BTreeMap<String, Value>>, declared: &[&str]) {
+    if let Some(map) = extra {
+        for key in declared {
+            map.remove(*key);
+        }
+        if map.is_empty() {
+            *extra = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Debug, PartialEq)]
+    struct StrictInputSample {
+        note: Option<i64>,
+        payload: Value,
+    }
+
+    impl FromValue for StrictInputSample {
+        fn from_value(value: Value) -> Result<Self, DecodeError> {
+            let mut reader = ObjectReader::new_strict(value)?;
+            Ok(Self {
+                note: reader.optional("note")?,
+                payload: reader.required("payload")?,
+            })
+        }
+    }
+
+    impl<'de> serde::Deserialize<'de> for StrictInputSample {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            deserialize_strict(deserializer)
+        }
+    }
+
+    #[test]
+    fn lb06_deserialize_strict_rejects_floats_in_untyped_value_and_malformed_optionals() {
+        let valid: StrictInputSample =
+            serde_json::from_slice(br#"{"note":7,"payload":{"ok":true}}"#).unwrap();
+        assert_eq!(valid.note, Some(7));
+
+        // JSON float inside untyped Value position MUST be rejected via ValueVisitor::STRICT.
+        assert!(serde_json::from_slice::<StrictInputSample>(br#"{"payload":{"x":1.5}}"#).is_err());
+        // Malformed optional field and non-nullable null (LB-03) MUST be rejected.
+        assert!(
+            serde_json::from_slice::<StrictInputSample>(br#"{"note":"bad","payload":{}}"#).is_err()
+        );
+        assert!(
+            serde_json::from_slice::<StrictInputSample>(br#"{"note":null,"payload":{}}"#).is_err()
+        );
+        // Value::from_value_strict also rejects pre-parsed Value::Float trees.
+        let float_tree: Value = from_json(br#"{"nested":[2.5]}"#).unwrap();
+        assert!(Value::from_value_strict(float_tree).is_err());
+    }
+
+    #[test]
+    fn lb06_canonical_type_is_protected_on_read_and_write() {
+        let spoofed: Value = from_json(br#"{"$type":"evil.spoof","n":1,"future":true}"#).unwrap();
+
+        // Strict reader rejects conflicting $type.
+        let mut strict_reader = ObjectReader::new_strict(spoofed.clone()).unwrap();
+        let _: i64 = strict_reader.required("n").unwrap();
+        assert!(matches!(
+            strict_reader.finish_preserving_type_for("com.example.good"),
+            Err(DecodeError::TypeIdMismatch { .. })
+        ));
+
+        // Lenient reader strips conflicting $type rather than preserving it in extra_data.
+        let mut lenient_reader = ObjectReader::new(spoofed.clone()).unwrap();
+        let _: i64 = lenient_reader.required("n").unwrap();
+        let extra = lenient_reader
+            .finish_preserving_type_for("com.example.good")
+            .unwrap()
+            .unwrap();
+        assert!(!extra.contains_key("$type"));
+        assert_eq!(extra.get("future"), Some(&Value::Bool(true)));
+
+        // Matching canonical $type IS preserved.
+        let canonical: Value = from_json(br#"{"$type":"com.example.good","n":1}"#).unwrap();
+        let mut matching_reader = ObjectReader::new(canonical.clone()).unwrap();
+        let _: i64 = matching_reader.required("n").unwrap();
+        let matching_extra = matching_reader
+            .finish_preserving_type_for("com.example.good")
+            .unwrap();
+        let mut writer = ObjectWriter::new();
+        writer.field("n", &1_i64).unwrap();
+        writer.extra_for_type(matching_extra.as_ref(), "com.example.good");
+        assert_eq!(writer.finish(), canonical);
+
+        // Manually injected conflicting $type in extra_data cannot override canonical $type
+        // on either `with_type` or `extra_for_type`.
+        let poisoned = BTreeMap::from([
+            ("$type".to_owned(), Value::String("evil.spoof".to_owned())),
+            ("future".to_owned(), Value::Integer(9)),
+        ]);
+        let mut record_writer = ObjectWriter::with_type("com.example.record");
+        record_writer.extra(Some(&poisoned));
+        let encoded_record = record_writer.finish();
+        assert_eq!(
+            encoded_record.as_object().unwrap().get("$type"),
+            Some(&Value::String("com.example.record".to_owned()))
+        );
+
+        let mut obj_writer = ObjectWriter::new();
+        obj_writer.extra_for_type(Some(&poisoned), "com.example.good");
+        let encoded_obj = obj_writer.finish();
+        assert!(!encoded_obj.as_object().unwrap().contains_key("$type"));
+        assert_eq!(
+            encoded_obj.as_object().unwrap().get("future"),
+            Some(&Value::Integer(9))
+        );
+    }
+
+    #[test]
+    fn lb06_extra_unknown_only_and_clear_helpers_prevent_degraded_resurrection() {
+        let degraded: Value = from_json(br#"{"note":"malformed","future":7}"#).unwrap();
+        let mut reader = ObjectReader::new(degraded).unwrap();
+        let note: Option<i64> = reader.optional("note").unwrap();
+        assert_eq!(note, None);
+        let mut extra = reader.finish();
+
+        // `extra_unknown_only` skips declared optional fields even when they are `None`.
+        let mut writer = ObjectWriter::new();
+        writer.optional::<i64>("note", &None).unwrap();
+        writer.extra_unknown_only(extra.as_ref());
+        let written = writer.finish();
+        assert!(!written.as_object().unwrap().contains_key("note"));
+        assert_eq!(
+            written.as_object().unwrap().get("future"),
+            Some(&Value::Integer(7))
+        );
+
+        // `clear_extra_key` drops the degraded entry so subsequent `extra()` will not resurrect it.
+        clear_extra_key(&mut extra, "note");
+        let mut writer2 = ObjectWriter::new();
+        writer2.optional::<i64>("note", &None).unwrap();
+        writer2.extra(extra.as_ref());
+        let written2 = writer2.finish();
+        assert!(!written2.as_object().unwrap().contains_key("note"));
+        assert_eq!(
+            written2.as_object().unwrap().get("future"),
+            Some(&Value::Integer(7))
+        );
+
+        // `strip_declared_extra_keys` drops all declared keys and collapses empty map to None.
+        let mut only_degraded = Some(BTreeMap::from([(
+            "note".to_owned(),
+            Value::String("bad".to_owned()),
+        )]));
+        strip_declared_extra_keys(&mut only_degraded, &["note", "other"]);
+        assert_eq!(only_degraded, None);
     }
 }

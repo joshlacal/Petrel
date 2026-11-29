@@ -275,9 +275,127 @@ class RustCodeGenerationTests(unittest.TestCase):
         input_start = code.index("impl petrel_core::FromValue for InputUnion")
         input_impl = code[input_start : code.index("fn from_value_strict", input_start)]
         self.assertIn("Self::decode_member(value, true)", input_impl)
+        input_de_start = code.index("impl<'de> serde::Deserialize<'de> for InputUnion")
+        input_de = code[input_de_start : code.index("}", input_de_start + 120) + 1]
+        self.assertIn("petrel_core::serde_bridge::deserialize_strict(deserializer)", input_de)
         output_start = code.index("impl petrel_core::FromValue for OutputUnion")
         output_impl = code[output_start : code.index("fn from_value_strict", output_start)]
         self.assertIn("Self::decode_member(value, false)", output_impl)
+
+    def test_lb06_ref_and_object_xrpc_inputs_use_strict_wrapper_and_deserialize_strict(self):
+        proc = {
+            "lexicon": 1,
+            "id": "com.example.refInput",
+            "defs": {
+                "main": {
+                    "type": "procedure",
+                    "input": {
+                        "encoding": "application/json",
+                        "schema": {"type": "ref", "ref": "#payload"},
+                    },
+                },
+                "payload": {
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                        "name": {"type": "string"},
+                        "count": {"type": "integer"},
+                    },
+                },
+            },
+        }
+        code = RustCodeGenerator(proc).convert()
+        self.assertIn("pub struct Input(pub Payload);", code)
+        self.assertIn("<Payload as petrel_core::FromValue>::from_value_strict(value).map(Self)", code)
+        self.assertIn("petrel_core::serde_bridge::deserialize_strict(deserializer)", code)
+        # Payload itself retains extra_data clearing helpers and canonical $type checks.
+        self.assertIn("pub fn strip_degraded_fields(&mut self)", code)
+        self.assertIn("pub fn clear_count(&mut self)", code)
+        self.assertIn("reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?", code)
+        self.assertIn("writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);", code)
+
+    def test_lb02_rejects_trailing_newlines_and_manifest_code_injection(self):
+        from base_code_generator import (
+            DEF_NAME_PATTERN,
+            ERROR_NAME_PATTERN,
+            NSID_PATTERN,
+            PROPERTY_NAME_PATTERN,
+            REF_PATTERN,
+            validate_lexicon_schema,
+        )
+        from rust_type_converter import (
+            validate_rust_path,
+            validate_rust_property_type_overrides,
+            validate_rust_type,
+        )
+
+        # All 5 regexes reject trailing newlines (no `$` bypass).
+        self.assertIsNone(NSID_PATTERN.match("com.example.foo\n"))
+        self.assertIsNone(DEF_NAME_PATTERN.match("main\n"))
+        self.assertIsNone(PROPERTY_NAME_PATTERN.match("field\n"))
+        self.assertIsNone(ERROR_NAME_PATTERN.match("BadReq\n"))
+        self.assertIsNone(REF_PATTERN.match("#main\n"))
+        self.assertIsNone(REF_PATTERN.match("com.example.foo#bar\n"))
+
+        with self.assertRaises(ValueError):
+            validate_lexicon_schema({
+                "lexicon": 1,
+                "id": "com.example.foo\n",
+                "defs": {"main": {"type": "object", "properties": {}}},
+            })
+
+        # Valid Rust paths & generic types are accepted.
+        self.assertEqual(validate_rust_path("crate::generated"), "crate::generated")
+        self.assertEqual(validate_rust_path("petrel_api::generated"), "petrel_api::generated")
+        self.assertEqual(
+            validate_rust_type("std::collections::BTreeMap<String, petrel_core::Value>"),
+            "std::collections::BTreeMap<String, petrel_core::Value>",
+        )
+
+        # Malicious code-injection strings are rejected in crate_path, reference_crate, overrides.
+        for bad_path in (
+            "crate::generated; fn evil() {}",
+            "crate::generated\nuse evil::*;",
+            "crate::unsafe",
+            "crate::",
+            "",
+            "::crate::foo",
+        ):
+            with self.assertRaises(ValueError, msg=bad_path):
+                validate_rust_path(bad_path)
+
+        for bad_type in (
+            "String; pub evil: ()",
+            "String\n/* comment */",
+            "Box<dyn Fn()>",
+            "Vec<String>>",
+            "Vec<>",
+            "String /* comment */",
+            "",
+        ):
+            with self.assertRaises(ValueError, msg=bad_type):
+                validate_rust_type(bad_type)
+
+        with self.assertRaises(ValueError):
+            validate_rust_property_type_overrides(
+                {"com.example.foo": {"Output.bad": "String; fn pwn() {}"}},
+                lexicon_scoped=True,
+            )
+
+        sample_lex = {
+            "lexicon": 1,
+            "id": "com.example.simple",
+            "defs": {"main": {"type": "object", "properties": {"x": {"type": "string"}}}},
+        }
+        with self.assertRaises(ValueError):
+            RustCodeGenerator(sample_lex, crate_path="crate; fn pwn() {}").convert()
+        with self.assertRaises(ValueError):
+            RustCodeGenerator(sample_lex, reference_crate="petrel_api\n//").convert()
+        with self.assertRaises(ValueError):
+            RustCodeGenerator(
+                sample_lex,
+                property_type_overrides={"Simple.x": "String; fn pwn() {}"},
+            ).convert()
 
     def test_petrel_api_cargo_features_match_computed_namespace_graph(self):
         manifest = json.loads((GENERATOR_DIR / "manifests" / "petrel-core.json").read_text(encoding="utf-8"))

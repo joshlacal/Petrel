@@ -294,7 +294,45 @@ class RustUnionAndEnumGenerationTests(unittest.TestCase):
         self.assertIn("Self::Unknown(value) => value.as_str(),", src)
         self.assertIn("other => Self::Unknown(other.to_owned()),", src)
         self.assertIn("type Err = core::convert::Infallible;", src)
-        self.assertNotIn("DecodeError::Custom", src)
+        # LB-05: lenient FromValue keeps Unknown(raw), while from_value_strict and
+        # FromQueryValue reject unlisted values with DecodeError::Custom.
+        from_val_start = src.index("fn from_value(")
+        from_strict_start = src.index("fn from_value_strict(")
+        query_start = src.index("fn from_query_value(")
+        self.assertIn("_ => Self::Unknown(raw),", src[from_val_start:from_strict_start])
+        self.assertNotIn("DecodeError::Custom", src[from_val_start:from_strict_start])
+        self.assertIn("DecodeError::Custom", src[from_strict_start:query_start])
+        self.assertIn("DecodeError::Custom", src[query_start:])
+
+    def test_lb02_rust_string_literal_escapes_bidi_and_control_characters(self):
+        from rust_enum_generator import rust_string_literal
+
+        for cp in (
+            0x00,
+            0x07,
+            0x1B,
+            0x7F,
+            0x85,
+            0x200E,
+            0x200F,
+            0x061C,
+            0x202A,
+            0x202B,
+            0x202C,
+            0x202D,
+            0x202E,
+            0x2066,
+            0x2067,
+            0x2068,
+            0x2069,
+            0x2028,
+            0x2029,
+            0xFEFF,
+        ):
+            lit = rust_string_literal(f"a{chr(cp)}b")
+            self.assertNotIn(chr(cp), lit, f"raw U+{cp:04X} survived in {lit!r}")
+            if cp != 0x00:
+                self.assertIn(f"\\u{{{cp:x}}}", lit)
 
     def test_a_union_decodes_its_member_without_the_tag_it_writes_back(self):
         lexicon = {

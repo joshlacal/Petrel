@@ -11,11 +11,17 @@ from __future__ import annotations
 from collections import Counter
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
+import unicodedata
 
 from rust_type_converter import rust_pascal_case
 from utils import normalize_ref
 
 _VARIANT_NON_ALNUM_RE = re.compile(r"[^A-Za-z0-9]+")
+# Unicode control (Cc), format (Cf — includes BiDi overrides/isolates/marks
+# U+202A..U+202E, U+2066..U+2069, U+200E, U+200F, U+061C), and surrogate (Cs)
+# characters are always emitted as explicit `\u{...}` escapes in generated Rust
+# string literals to prevent Trojan Source spoofing and invisible controls.
+_ESCAPED_STRING_CATEGORIES = frozenset({"Cc", "Cf", "Cs"})
 
 
 def _segment_pascal(segment: str) -> str:
@@ -38,7 +44,12 @@ def rust_string_literal(value: str) -> str:
     for char in value:
         if char in escapes:
             encoded.append(escapes[char])
-        elif ord(char) < 0x20 or ord(char) == 0x7F or char in ("\u2028", "\u2029"):
+        elif (
+            ord(char) < 0x20
+            or ord(char) == 0x7F
+            or char in ("\u2028", "\u2029")
+            or unicodedata.category(char) in _ESCAPED_STRING_CATEGORIES
+        ):
             encoded.append(f"\\u{{{ord(char):x}}}")
         else:
             encoded.append(char)
@@ -364,7 +375,10 @@ class RustEnumGenerator:
         lines.append(
             "    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {"
         )
-        lines.append("        petrel_core::serde_bridge::deserialize(deserializer)")
+        if xrpc_input:
+            lines.append("        petrel_core::serde_bridge::deserialize_strict(deserializer)")
+        else:
+            lines.append("        petrel_core::serde_bridge::deserialize(deserializer)")
         lines.append("    }")
         lines.append("}")
         rendered = "\n".join(lines)
@@ -635,6 +649,19 @@ class RustEnumGenerator:
         lines.append("            _ => Self::Unknown(raw),")
         lines.append("        })")
         lines.append("    }")
+        lines.append("")
+        lines.append(
+            "    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {"
+        )
+        lines.append("        let raw = String::from_value(value)?;")
+        lines.append("        match raw.as_str() {")
+        for entry in entries:
+            lines.append(f"            {entry['wire_literal']} => Ok(Self::{entry['name']}),")
+        lines.append(
+            f'            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{{raw}}` for {enum_name}"))),'
+        )
+        lines.append("        }")
+        lines.append("    }")
         lines.append("}")
         lines.append("")
         lines.append(f"impl petrel_core::xrpc::QueryValue for {enum_name} {{")
@@ -645,10 +672,13 @@ class RustEnumGenerator:
         lines.append("")
         lines.append(f"impl petrel_core::xrpc::FromQueryValue for {enum_name} {{")
         lines.append("    fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {")
-        lines.append("        Ok(match value.parse::<Self>() {")
-        lines.append("            Ok(parsed) => parsed,")
-        lines.append("            Err(never) => match never {},")
-        lines.append("        })")
+        lines.append("        match value {")
+        for entry in entries:
+            lines.append(f"            {entry['wire_literal']} => Ok(Self::{entry['name']}),")
+        lines.append(
+            f'            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{{value}}` for {enum_name}"))),'
+        )
+        lines.append("        }")
         lines.append("    }")
         lines.append("}")
         lines.append("")

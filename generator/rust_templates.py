@@ -96,4 +96,7 @@ class RustTemplateManager:
         self.subscription_template = self.env.get_template("subscription.rs.jinja")
         self.space_template = self.env.get_template("space.rs.jinja")
         self.type_alias_template = self.env.get_template("type_alias.rs.jinja")
+        self.strict_input_wrapper_template = self.env.get_template(
+            "strict_input_wrapper.rs.jinja"
+        )
         self.strict_ref_helper_template = self.env.get_template("strict_ref_helper.rs.jinja")

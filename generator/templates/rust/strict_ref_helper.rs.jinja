@@ -3,7 +3,6 @@ fn decode_strict_ref<T: petrel_core::FromValue>(
     allowed_keys: &[&str],
     expected_type_id: &str,
     field_name: &str,
-    strict: bool,
 ) -> Result<T, petrel_core::DecodeError> {
     let map = raw.as_object().ok_or_else(|| {
         petrel_core::DecodeError::TypeMismatch {
@@ -41,5 +40,7 @@ fn decode_strict_ref<T: petrel_core::FromValue>(
         }
     }
 
-    petrel_core::decode_value(raw, strict).map_err(|err| err.in_field(field_name))
+    // `x-security-strict-decode` refs always decode strictly regardless of
+    // whether the enclosing object/record/output is lenient.
+    T::from_value_strict(raw).map_err(|err| err.in_field(field_name))
 }
