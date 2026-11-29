@@ -15,6 +15,8 @@ std = []
 serde = []
 wasm = ["getrandom/js"]
 wasm-js = ["wasm"]
+# Deprecated (RUSTSEC-2026-0543: `chrono` is unmaintained). Retained temporarily
+# for existing downstream callers; prefer `time` or `jiff` for new code.
 chrono = ["dep:chrono"]
 time = ["dep:time"]
 jiff = ["dep:jiff"]

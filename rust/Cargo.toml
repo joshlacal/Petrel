@@ -63,7 +63,7 @@ blake3 = { version = "1.8", default-features = false, features = ["pure"] }
 p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std", "jwk"] }
 k256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
 getrandom = "0.2"
-aes-gcm = "0.10"
+aes-gcm = { version = "0.10", features = ["zeroize"] }
 bs58 = "0.5"
 zeroize = "1"
 subtle = { version = "2.6", default-features = false }
@@ -101,6 +101,7 @@ web-sys = "0.3"
 gloo-timers = { version = "0.4", features = ["futures"] }
 
 # Optional interop (feature-gated in petrel-core by Lane A)
+# Deprecated (RUSTSEC-2026-0543: chrono is unmaintained); prefer `time` or `jiff`.
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 time = { version = "0.3", default-features = false, features = ["std"] }
 jiff = { version = "0.2", default-features = false, features = ["std"] }
