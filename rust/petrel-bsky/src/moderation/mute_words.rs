@@ -48,6 +48,9 @@ pub fn match_mute_words(
 
     for mute_word in muted_words {
         let muted_word_chars: Vec<char> = mute_word.value.to_lowercase().chars().collect();
+        if muted_word_chars.is_empty() {
+            continue;
+        }
         let muted_length = utf16_length(&muted_word_chars);
 
         if let Some(expires_at) = &mute_word.expires_at
@@ -65,7 +68,10 @@ pub fn match_mute_words(
             continue;
         }
 
-        if tags.iter().any(|tag| tag == &muted_word_chars) {
+        let targets_tag = mute_word.targets.iter().any(|t| t.as_str() == "tag");
+        let targets_content = mute_word.targets.iter().any(|t| t.as_str() == "content");
+
+        if targets_tag && tags.iter().any(|tag| tag == &muted_word_chars) {
             matches.push(MuteWordMatch {
                 word: mute_word.clone(),
                 predicate: mute_word.value.clone(),
@@ -73,7 +79,7 @@ pub fn match_mute_words(
             continue;
         }
 
-        if !mute_word.targets.iter().any(|t| t.as_str() == "content") {
+        if !targets_content {
             continue;
         }
 
@@ -149,10 +155,7 @@ fn utf16_length(chars: &[char]) -> usize {
 }
 
 fn contains_slice(haystack: &[char], needle: &[char]) -> bool {
-    if needle.is_empty() {
-        return true;
-    }
-    if haystack.len() < needle.len() {
+    if needle.is_empty() || haystack.len() < needle.len() {
         return false;
     }
     haystack

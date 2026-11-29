@@ -229,39 +229,69 @@ impl RichText {
     }
 
     /// Inserts `insert_text` at `byte_index` (clamped), shifting and expanding facets.
+    ///
+    /// If `byte_index` falls inside a multi-byte UTF-8 character, facet offsets are remapped
+    /// using the post-lossy byte positions so subsequent facets never drift.
     pub fn insert(&mut self, insert_text: &str, byte_index: i64) {
-        let bytes = self.text.as_bytes();
-        let len_i64 = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
+        if insert_text.is_empty() {
+            return;
+        }
+        let len_i64 = i64::try_from(self.text.len()).unwrap_or(i64::MAX);
         let index_i64 = byte_index.clamp(0, len_i64);
-        let index = usize::try_from(index_i64).unwrap_or(bytes.len());
-        let inserted = insert_text.as_bytes();
+        let index = usize::try_from(index_i64).unwrap_or(self.text.len());
 
-        let mut combined = Vec::with_capacity(bytes.len() + inserted.len());
-        combined.extend_from_slice(&bytes[..index]);
-        combined.extend_from_slice(inserted);
-        combined.extend_from_slice(&bytes[index..]);
-        self.text = String::from_utf8_lossy(&combined).into_owned();
+        let (new_text, remap) = splice_utf8_bytes(&self.text, index, index, insert_text);
+        self.text = new_text;
 
-        let added = i64::try_from(inserted.len()).unwrap_or(i64::MAX);
-        if added == 0 || self.facets.is_empty() {
+        if self.facets.is_empty() {
             return;
         }
         for facet in &mut self.facets {
             let start = facet.index.byte_start;
             let end = facet.index.byte_end;
             if index_i64 <= start {
-                facet.index.byte_start = start.saturating_add(added);
-                facet.index.byte_end = end.saturating_add(added);
+                facet.index.byte_start = if start >= remap.post_cut {
+                    start.saturating_add(remap.tail_delta)
+                } else {
+                    remap.rep_end
+                };
+                facet.index.byte_end = if end >= remap.post_cut {
+                    end.saturating_add(remap.tail_delta)
+                } else {
+                    remap.after_cut_new
+                };
             } else if index_i64 < end {
-                facet.index.byte_end = end.saturating_add(added);
+                facet.index.byte_start = if start <= remap.pre_cut {
+                    start
+                } else {
+                    remap.pre_cut
+                };
+                facet.index.byte_end = if end >= remap.post_cut {
+                    end.saturating_add(remap.tail_delta)
+                } else {
+                    remap.after_cut_new
+                };
+            } else {
+                facet.index.byte_start = if start <= remap.pre_cut {
+                    start
+                } else {
+                    remap.pre_cut
+                };
+                facet.index.byte_end = if end <= remap.pre_cut {
+                    end
+                } else {
+                    remap.rep_start
+                };
             }
         }
     }
 
     /// Deletes bytes in `[byte_start, byte_end)` (clamped), adjusting or dropping affected facets.
+    ///
+    /// If either cut lands inside a multi-byte UTF-8 character, facet offsets are remapped
+    /// using the post-lossy byte positions so subsequent facets never drift.
     pub fn delete(&mut self, byte_start: i64, byte_end: i64) {
-        let bytes = self.text.as_bytes();
-        let len_i64 = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
+        let len_i64 = i64::try_from(self.text.len()).unwrap_or(i64::MAX);
         let remove_start = byte_start.clamp(0, len_i64);
         let remove_end = byte_end.clamp(0, len_i64);
         if remove_start >= remove_end {
@@ -269,32 +299,57 @@ impl RichText {
         }
         let rs = usize::try_from(remove_start).unwrap_or(0);
         let re = usize::try_from(remove_end).unwrap_or(rs);
-        let mut combined = Vec::with_capacity(bytes.len() - (re - rs));
-        combined.extend_from_slice(&bytes[..rs]);
-        combined.extend_from_slice(&bytes[re..]);
-        self.text = String::from_utf8_lossy(&combined).into_owned();
+
+        let (new_text, remap) = splice_utf8_bytes(&self.text, rs, re, "");
+        self.text = new_text;
 
         if self.facets.is_empty() {
             return;
         }
-        let removed = remove_end - remove_start;
         self.facets.retain_mut(|facet| {
             let mut start = facet.index.byte_start;
             let mut end = facet.index.byte_end;
             if remove_start <= start && remove_end >= end {
                 return false;
             } else if remove_start > end {
-                // Entirely after facet: unchanged.
+                if start > remap.pre_cut {
+                    start = remap.pre_cut;
+                }
+                if end > remap.pre_cut {
+                    end = remap.rep_start;
+                }
             } else if remove_start > start && remove_start <= end && remove_end > end {
-                end = remove_start;
+                if start > remap.pre_cut {
+                    start = remap.pre_cut;
+                }
+                end = remap.rep_start;
             } else if remove_start >= start && remove_end <= end {
-                end = end.saturating_sub(removed);
+                if start > remap.pre_cut {
+                    start = remap.pre_cut;
+                }
+                end = if end >= remap.post_cut {
+                    end.saturating_add(remap.tail_delta)
+                } else {
+                    remap.after_cut_new
+                };
             } else if remove_start < start && remove_end >= start && remove_end <= end {
-                start = remove_start;
-                end = end.saturating_sub(removed);
+                start = remap.after_cut_new;
+                end = if end >= remap.post_cut {
+                    end.saturating_add(remap.tail_delta)
+                } else {
+                    remap.after_cut_new
+                };
             } else if remove_end < start {
-                start = start.saturating_sub(removed);
-                end = end.saturating_sub(removed);
+                start = if start >= remap.post_cut {
+                    start.saturating_add(remap.tail_delta)
+                } else {
+                    remap.after_cut_new
+                };
+                end = if end >= remap.post_cut {
+                    end.saturating_add(remap.tail_delta)
+                } else {
+                    remap.after_cut_new
+                };
             }
             if start >= end {
                 return false;
@@ -405,24 +460,51 @@ impl RichText {
             .collect()
     }
 
-    /// Returns a cleaned copy of the rich text with runs of 3+ line breaks collapsed to `\n\n`.
+    /// Returns a cleaned copy of the rich text with runs of 3+ line breaks collapsed to `\n\n`
+    /// in a single `O(N + F)` pass.
     #[must_use]
     pub fn sanitized(&self, clean_newlines: bool) -> Self {
         if !clean_newlines {
             return self.clone();
         }
-        let mut result = self.clone();
-        while let Some((remove_start, remove_end)) = find_excess_newlines(&result.text) {
-            let before = result.text.clone();
-            let rs = i64::try_from(remove_start).unwrap_or(i64::MAX);
-            let re = i64::try_from(remove_end).unwrap_or(i64::MAX);
-            result.delete(rs, re);
-            if result.text == before {
-                break;
-            }
-            result.insert("\n\n", rs);
+        let runs = find_all_excess_newline_runs(&self.text);
+        if runs.is_empty() {
+            return self.clone();
         }
-        result
+
+        let mut new_text = String::with_capacity(self.text.len());
+        let mut cursor = 0usize;
+        let mut run_info: Vec<(i64, i64, i64)> = Vec::with_capacity(runs.len());
+        let mut cumulative_delta: i64 = 0;
+
+        for (run_start, run_end) in runs {
+            new_text.push_str(&self.text[cursor..run_start]);
+            new_text.push_str("\n\n");
+            let start_pos = i64::try_from(run_start).unwrap_or(i64::MAX);
+            let end_pos = i64::try_from(run_end).unwrap_or(i64::MAX);
+            run_info.push((start_pos, end_pos, cumulative_delta));
+            cumulative_delta = cumulative_delta.saturating_add(2 - (end_pos - start_pos));
+            cursor = run_end;
+        }
+        new_text.push_str(&self.text[cursor..]);
+
+        let mut new_facets = Vec::with_capacity(self.facets.len());
+        for facet in &self.facets {
+            let mapped_start =
+                remap_sanitized_start(facet.index.byte_start, &run_info, cumulative_delta);
+            let mapped_end = remap_sanitized_end(facet.index.byte_end, &run_info, cumulative_delta);
+            if mapped_start < mapped_end {
+                let mut cloned = facet.clone();
+                cloned.index.byte_start = mapped_start;
+                cloned.index.byte_end = mapped_end;
+                new_facets.push(cloned);
+            }
+        }
+
+        Self {
+            text: new_text,
+            facets: new_facets,
+        }
     }
 
     /// Shortens an HTTP/HTTPS URL for display (dropping scheme and truncating paths > 15 chars to 13 + `...`).
@@ -479,40 +561,51 @@ impl RichText {
             if !is_link {
                 continue;
             }
-            let bytes = result.text.as_bytes().to_vec();
+            let text_len = result.text.len();
             let start_i64 = result.facets[pos].index.byte_start;
             let end_i64 = result.facets[pos].index.byte_end;
-            let len_i64 = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
+            let len_i64 = i64::try_from(text_len).unwrap_or(i64::MAX);
             if start_i64 < 0 || start_i64 >= end_i64 || end_i64 > len_i64 {
                 continue;
             }
             let start = usize::try_from(start_i64).unwrap_or(0);
             let end = usize::try_from(end_i64).unwrap_or(start);
-            let shown = Self::slice_bytes(&bytes, start_i64, end_i64);
+            let shown = Self::slice_bytes(result.text.as_bytes(), start_i64, end_i64);
             let shortened = Self::shortened_url(&shown);
             if shortened == shown {
                 continue;
             }
-            let replacement = shortened.as_bytes();
-            let mut combined = Vec::with_capacity(bytes.len() - (end - start) + replacement.len());
-            combined.extend_from_slice(&bytes[..start]);
-            combined.extend_from_slice(replacement);
-            combined.extend_from_slice(&bytes[end..]);
-            result.text = String::from_utf8_lossy(&combined).into_owned();
+            let (new_text, remap) = splice_utf8_bytes(&result.text, start, end, &shortened);
+            result.text = new_text;
 
-            let rep_len = i64::try_from(replacement.len()).unwrap_or(i64::MAX);
-            let delta = rep_len - (end_i64 - start_i64);
             for (other, candidate) in result.facets.iter_mut().enumerate() {
                 let other_start = candidate.index.byte_start;
                 let other_end = candidate.index.byte_end;
                 if other == pos {
-                    candidate.index.byte_start = start_i64;
-                    candidate.index.byte_end = start_i64.saturating_add(rep_len);
+                    candidate.index.byte_start = remap.rep_start;
+                    candidate.index.byte_end = remap.rep_end;
                 } else if other_start >= end_i64 {
-                    candidate.index.byte_start = other_start.saturating_add(delta);
-                    candidate.index.byte_end = other_end.saturating_add(delta);
+                    candidate.index.byte_start = if other_start >= remap.post_cut {
+                        other_start.saturating_add(remap.tail_delta)
+                    } else {
+                        remap.after_cut_new
+                    };
+                    candidate.index.byte_end = if other_end >= remap.post_cut {
+                        other_end.saturating_add(remap.tail_delta)
+                    } else {
+                        remap.after_cut_new
+                    };
                 } else if other_start <= start_i64 && other_end >= end_i64 {
-                    candidate.index.byte_end = other_end.saturating_add(delta);
+                    candidate.index.byte_start = if other_start <= remap.pre_cut {
+                        other_start
+                    } else {
+                        remap.pre_cut
+                    };
+                    candidate.index.byte_end = if other_end >= remap.post_cut {
+                        other_end.saturating_add(remap.tail_delta)
+                    } else {
+                        remap.after_cut_new
+                    };
                 }
             }
         }
@@ -578,13 +671,36 @@ impl RichTextSegment {
         }
     }
 
-    /// Returns the link feature of this segment, if present.
+    /// Returns the raw link feature of this segment, if present.
+    ///
+    /// Note: ATProto link facets carry arbitrary RFC 3986 URIs (which may include dangerous
+    /// schemes such as `javascript:` or `data:`). UI and browser renderers MUST use
+    /// [`Self::safe_link_uri`] before turning a link facet into a clickable hyperlink.
     #[must_use]
     pub fn link(&self) -> Option<&Link> {
         self.facet.as_ref()?.features.iter().find_map(|f| match f {
             FacetFeatures::Link(link) => Some(link.as_ref()),
             _ => None,
         })
+    }
+
+    /// Returns the link URI only if it parses as a safe `https` or `http` URL with a non-empty
+    /// host and no ASCII control characters, rejecting dangerous schemes such as `javascript:`,
+    /// `data:`, `vbscript:`, and `file:`.
+    #[must_use]
+    pub fn safe_link_uri(&self) -> Option<&str> {
+        let raw = self.link()?.uri.as_str();
+        if raw.bytes().any(|b| b <= 0x20 || b == 0x7F) {
+            return None;
+        }
+        let parsed = url::Url::parse(raw).ok()?;
+        if !matches!(parsed.scheme(), "https" | "http") {
+            return None;
+        }
+        if parsed.host_str().is_none_or(str::is_empty) {
+            return None;
+        }
+        Some(raw)
     }
 
     /// Returns the mention feature of this segment, if present.
@@ -648,8 +764,82 @@ fn is_newline_gap_char(ch: char) -> bool {
     ) || is_ecmascript_whitespace(ch)
 }
 
-fn find_excess_newlines(text: &str) -> Option<(usize, usize)> {
+struct SpliceRemap {
+    pre_cut: i64,
+    post_cut: i64,
+    rep_start: i64,
+    rep_end: i64,
+    after_cut_new: i64,
+    tail_delta: i64,
+}
+
+fn floor_char_boundary(text: &str, idx: usize) -> usize {
+    let mut i = idx.min(text.len());
+    while i > 0 && !text.is_char_boundary(i) {
+        i -= 1;
+    }
+    i
+}
+
+fn ceil_char_boundary(text: &str, idx: usize) -> usize {
+    let mut i = idx.min(text.len());
+    while i < text.len() && !text.is_char_boundary(i) {
+        i += 1;
+    }
+    i
+}
+
+fn splice_utf8_bytes(text: &str, rs: usize, re: usize, replacement: &str) -> (String, SpliceRemap) {
+    let bytes = text.as_bytes();
+    let pre_cut = floor_char_boundary(text, rs);
+    let post_cut = ceil_char_boundary(text, re);
+
+    let (middle_lossy, prefix_lossy_len) = if pre_cut == rs && post_cut == re {
+        (replacement.to_owned(), 0usize)
+    } else {
+        let mut middle_raw =
+            Vec::with_capacity((rs - pre_cut) + replacement.len() + (post_cut - re));
+        middle_raw.extend_from_slice(&bytes[pre_cut..rs]);
+        middle_raw.extend_from_slice(replacement.as_bytes());
+        middle_raw.extend_from_slice(&bytes[re..post_cut]);
+        let lossy = String::from_utf8_lossy(&middle_raw).into_owned();
+        let prefix_len = String::from_utf8_lossy(&bytes[pre_cut..rs]).len();
+        (lossy, prefix_len)
+    };
+
+    let mut out = String::with_capacity(pre_cut + middle_lossy.len() + (text.len() - post_cut));
+    out.push_str(&text[..pre_cut]);
+    out.push_str(&middle_lossy);
+    out.push_str(&text[post_cut..]);
+
+    let pre_cut_i64 = i64::try_from(pre_cut).unwrap_or(i64::MAX);
+    let post_cut_i64 = i64::try_from(post_cut).unwrap_or(i64::MAX);
+    let middle_len_i64 = i64::try_from(middle_lossy.len()).unwrap_or(i64::MAX);
+    let after_cut_new = pre_cut_i64.saturating_add(middle_len_i64);
+    let rep_start = pre_cut_i64
+        .saturating_add(i64::try_from(prefix_lossy_len).unwrap_or(i64::MAX))
+        .min(after_cut_new);
+    let rep_end = rep_start
+        .saturating_add(i64::try_from(replacement.len()).unwrap_or(i64::MAX))
+        .min(after_cut_new);
+    let tail_delta = after_cut_new - post_cut_i64;
+
+    (
+        out,
+        SpliceRemap {
+            pre_cut: pre_cut_i64,
+            post_cut: post_cut_i64,
+            rep_start,
+            rep_end,
+            after_cut_new,
+            tail_delta,
+        },
+    )
+}
+
+fn find_all_excess_newline_runs(text: &str) -> Vec<(usize, usize)> {
     let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let mut runs = Vec::new();
     let mut i = 0;
     while i < chars.len() {
         let (start_byte, ch) = chars[i];
@@ -676,16 +866,40 @@ fn find_excess_newlines(text: &str) -> Option<(usize, usize)> {
             }
         }
         if breaks >= 2 {
-            let end_byte = if pos < chars.len() {
-                chars[pos].0
-            } else {
-                text.len()
-            };
-            return Some((start_byte, end_byte));
+            let end_byte = byte_end_of(text, &chars, pos);
+            runs.push((start_byte, end_byte));
         }
-        i += 1;
+        i = pos;
     }
-    None
+    runs
+}
+
+fn remap_sanitized_start(pos: i64, runs: &[(i64, i64, i64)], total_delta: i64) -> i64 {
+    let idx = runs.partition_point(|r| r.1 <= pos);
+    if let Some(&(rs, _re, delta_before)) = runs.get(idx) {
+        if pos < rs {
+            pos.saturating_add(delta_before)
+        } else {
+            // pos is inside [rs, re): maps right after the inserted "\n\n".
+            rs.saturating_add(delta_before).saturating_add(2)
+        }
+    } else {
+        pos.saturating_add(total_delta)
+    }
+}
+
+fn remap_sanitized_end(pos: i64, runs: &[(i64, i64, i64)], total_delta: i64) -> i64 {
+    let idx = runs.partition_point(|r| r.1 < pos);
+    if let Some(&(rs, _re, delta_before)) = runs.get(idx) {
+        if pos <= rs {
+            pos.saturating_add(delta_before)
+        } else {
+            // pos is inside (rs, re]: maps right before the inserted "\n\n".
+            rs.saturating_add(delta_before)
+        }
+    } else {
+        pos.saturating_add(total_delta)
+    }
 }
 
 fn detect_all(text: &str) -> Vec<RichTextDetection> {

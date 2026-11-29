@@ -310,16 +310,52 @@ async fn open_session_store_first_run_creates_private_dir_and_persists_accounts(
     let reopened = open_session_store_in(base.path(), "load-first-run").unwrap();
     assert_eq!(reopened.get_current_did().await.unwrap(), Some(did));
 
-    // Also exercise the real temp_dir entrypoint (resolving OS temp symlinks before open).
+    // LB-15: Encryption key must NOT be predictable SHA256(namespace); opening the same directory
+    // with SHA256(namespace) must fail with KeyMismatch.
+    let weak_key: [u8; 32] = <sha2::Sha256 as sha2::Digest>::digest(b"load-first-run").into();
+    assert!(
+        petrel::storage::FileSecretStore::open(&expected_dir, &weak_key).is_err(),
+        "LB-15: store must not use predictable SHA256(namespace) encryption key"
+    );
+
+    // LB-15: Default store base directory must be user-private (NOT /tmp).
+    let default_base = petrel_load::default_session_store_base_dir().unwrap();
+    let canon_tmp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+    let canon_default = std::fs::canonicalize(&default_base).unwrap();
+    assert!(
+        !canon_default.starts_with(&canon_tmp),
+        "LB-15: default store dir {} must not live in world-writable temp dir {}",
+        canon_default.display(),
+        canon_tmp.display()
+    );
+
     let unique_ns = format!("load-first-run-{}", std::process::id());
-    let temp_store_dir = std::fs::canonicalize(std::env::temp_dir())
-        .unwrap()
-        .join(format!("petrel-load-store-{unique_ns}"));
-    let _ = std::fs::remove_dir_all(&temp_store_dir);
-    let _cleanup = TempDirCleanup(temp_store_dir.clone());
-    let temp_store = open_session_store(&unique_ns).unwrap();
-    assert!(temp_store_dir.is_dir());
-    drop(temp_store);
+    let private_store_dir = canon_default.join(format!("petrel-load-store-{unique_ns}"));
+    let _ = std::fs::remove_dir_all(&private_store_dir);
+    let _cleanup = TempDirCleanup(private_store_dir.clone());
+    let default_store = open_session_store(&unique_ns).unwrap();
+    assert!(private_store_dir.is_dir());
+    drop(default_store);
+
+    // LB-15: allow_loopback check must be restricted strictly to loopback hosts, never any http:// host.
+    assert!(petrel_load::is_loopback_base_url(
+        &Url::parse("http://127.0.0.1:8080").unwrap()
+    ));
+    assert!(petrel_load::is_loopback_base_url(
+        &Url::parse("http://localhost:3000").unwrap()
+    ));
+    assert!(petrel_load::is_loopback_base_url(
+        &Url::parse("http://[::1]:3000").unwrap()
+    ));
+    assert!(!petrel_load::is_loopback_base_url(
+        &Url::parse("http://evil.example.com").unwrap()
+    ));
+    assert!(!petrel_load::is_loopback_base_url(
+        &Url::parse("http://169.254.169.254").unwrap()
+    ));
+    assert!(!petrel_load::is_loopback_base_url(
+        &Url::parse("https://bsky.social").unwrap()
+    ));
 }
 
 #[tokio::test]
@@ -889,11 +925,12 @@ async fn omitted_base_url_uses_stored_account_pds_for_authenticated_run_cli() {
     });
 
     let unique_ns = format!("load-stored-pds-{}", std::process::id());
-    let temp_store_dir = std::fs::canonicalize(std::env::temp_dir())
+    let default_base = petrel_load::default_session_store_base_dir().unwrap();
+    let private_store_dir = std::fs::canonicalize(&default_base)
         .unwrap()
         .join(format!("petrel-load-store-{unique_ns}"));
-    let _ = std::fs::remove_dir_all(&temp_store_dir);
-    let _cleanup = TempDirCleanup(temp_store_dir);
+    let _ = std::fs::remove_dir_all(&private_store_dir);
+    let _cleanup = TempDirCleanup(private_store_dir);
 
     let store = open_session_store(&unique_ns).unwrap();
     let signer = SoftwareDpopSigner::generate().unwrap();

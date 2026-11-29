@@ -6,7 +6,9 @@ use petrel_api::generated::app::bsky::graph::defs::ListViewBasic;
 use petrel_api::generated::com::atproto::label::defs::Label;
 use petrel_core::{Datetime, Did};
 
-use crate::label_set::{LabelExt, LabelKey, current_datetime};
+#[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
+use crate::label_set::current_datetime;
+use crate::label_set::{LabelExt, LabelKey};
 
 use super::behavior::{
     LabelTarget, LabelValueDefinitionFlag, ModerationAction, ModerationBehavior, ModerationContext,
@@ -292,6 +294,9 @@ impl ModerationDecision {
     /// Evaluates one label against the system clock and appends a cause if it applies.
     ///
     /// Negation labels (`neg == Some(true)`) and expired labels (`exp <= now`) never add causes.
+    /// Only available when a wall clock is configured; clockless `wasm32` callers must use
+    /// [`Self::add_label_at`].
+    #[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
     pub fn add_label(&mut self, target: LabelTarget, label: &Label, options: &ModerationOptions) {
         let now = current_datetime();
         self.add_label_with_time(target, label, options, now.as_ref());
@@ -309,8 +314,18 @@ impl ModerationDecision {
     }
 
     /// Resolves `(src, uri, val)` replacement/negation across `labels` and applies active,
-    /// unexpired labels in their winning order.
+    /// unexpired labels at explicit `now` in their winning order.
     pub fn add_labels_at(
+        &mut self,
+        target: LabelTarget,
+        labels: &[Label],
+        options: &ModerationOptions,
+        now: &Datetime,
+    ) {
+        self.add_labels_with_time(target, labels, options, Some(now));
+    }
+
+    pub(crate) fn add_labels_with_time(
         &mut self,
         target: LabelTarget,
         labels: &[Label],
@@ -346,6 +361,9 @@ impl ModerationDecision {
     }
 
     /// Evaluates one label with an optional reference timestamp and appends a cause if active.
+    ///
+    /// When `now` is `None`, labels carrying an `exp` timestamp are conservatively skipped rather
+    /// than treated as never-expiring.
     pub(crate) fn add_label_with_time(
         &mut self,
         target: LabelTarget,
@@ -356,22 +374,24 @@ impl ModerationDecision {
         if label.is_negation() {
             return;
         }
-        if let Some(now) = now
-            && label.is_expired(now)
-        {
+        if label.exp.is_some() && now.is_none_or(|ts| label.is_expired(ts)) {
             return;
         }
+        // Built-in label definitions (including adult labels `porn`, `sexual`, `nudity`,
+        // `graphic-media`, `gore` and system labels `!hide`, `!warn`, `!no-unauthenticated`)
+        // always take precedence over custom labeler definitions so subscribed labelers cannot
+        // weaken adult gating or drop self-labels via `NoSelf`.
         let builtins = builtin_label_definitions();
-        let built_in = builtins.get(&label.val).cloned();
-        let definition = if is_custom_label_value(&label.val) {
-            options
-                .label_defs
-                .get(&label.src)
-                .and_then(|defs| defs.iter().find(|d| d.identifier == label.val).cloned())
-                .or(built_in)
-        } else {
-            built_in
-        };
+        let definition = builtins.get(&label.val).cloned().or_else(|| {
+            if is_custom_label_value(&label.val) {
+                options
+                    .label_defs
+                    .get(&label.src)
+                    .and_then(|defs| defs.iter().find(|d| d.identifier == label.val).cloned())
+            } else {
+                None
+            }
+        });
         let Some(label_def) = definition else {
             return;
         };

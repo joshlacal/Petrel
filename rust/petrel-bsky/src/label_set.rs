@@ -241,6 +241,10 @@ impl LabelSet {
     }
 
     /// Applies one label against the system clock, returning `true` if accepted.
+    ///
+    /// Only available when a wall clock is configured (native builds or `wasm` feature).
+    /// Clockless `wasm32` callers must use [`Self::apply_at`] or [`Self::try_apply_at`].
+    #[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
     pub fn apply(&mut self, label: Label) -> bool {
         let now = current_datetime();
         self.try_apply_internal(None, label, now.as_ref())
@@ -257,7 +261,26 @@ impl LabelSet {
         self.apply_event_internal(expected_src, event, Some(now))
     }
 
+    /// Applies a stream event bound to `expected_src` against explicit `now`.
+    pub fn apply_event_for_at(
+        &mut self,
+        expected_src: &Did,
+        event: LabelStreamEvent,
+        now: &Datetime,
+    ) -> LabelEventOutcome {
+        self.apply_event_internal(Some(expected_src), event, Some(now))
+    }
+
+    /// Applies a stream event (`Labels` applies each label in order and updates `cursor`) against explicit `now`.
+    pub fn apply_event_at(&mut self, event: LabelStreamEvent, now: &Datetime) {
+        let _ = self.apply_event_internal(None, event, Some(now));
+    }
+
     /// Applies a stream event bound to `expected_src` using the system clock.
+    ///
+    /// Only available when a wall clock is configured (native builds or `wasm` feature).
+    /// Clockless `wasm32` callers must use [`Self::apply_event_for_at`] or [`Self::try_apply_event_at`].
+    #[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
     pub fn apply_event_for(
         &mut self,
         expected_src: &Did,
@@ -268,6 +291,10 @@ impl LabelSet {
     }
 
     /// Applies a stream event (`Labels` applies each label in order and updates `cursor`).
+    ///
+    /// Only available when a wall clock is configured (native builds or `wasm` feature).
+    /// Clockless `wasm32` callers must use [`Self::apply_event_at`] or [`Self::try_apply_event_at`].
+    #[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
     pub fn apply_event(&mut self, event: LabelStreamEvent) {
         let now = current_datetime();
         let _ = self.apply_event_internal(None, event, now.as_ref());
@@ -411,15 +438,9 @@ fn cmp_datetime(a: &Datetime, b: &Datetime) -> std::cmp::Ordering {
     (a.unix_seconds(), a.subsec_nanos()).cmp(&(b.unix_seconds(), b.subsec_nanos()))
 }
 
+#[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
 pub(crate) fn current_datetime() -> Option<Datetime> {
-    #[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
-    {
-        Datetime::now().ok()
-    }
-    #[cfg(not(any(not(target_arch = "wasm32"), feature = "wasm")))]
-    {
-        None
-    }
+    Datetime::now().ok()
 }
 
 fn add_duration_clamped(now: &Datetime, delta: Duration) -> Datetime {

@@ -19,6 +19,7 @@ use petrel_api::generated::app::bsky::notification::list_notifications::Notifica
 use petrel_api::generated::com::atproto::label::defs::Label;
 use petrel_core::{Datetime, Did, FromValue, Value};
 
+#[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
 use crate::label_set::current_datetime;
 
 pub use behavior::{
@@ -42,6 +43,10 @@ pub struct Moderation;
 
 impl Moderation {
     /// Evaluates an account and its profile record against the system clock.
+    ///
+    /// Only available when a wall clock is configured; clockless `wasm32` callers must use
+    /// [`Self::moderate_profile_at`].
+    #[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
     #[must_use]
     pub fn moderate_profile<S: ModerationSubjectProfile + ?Sized>(
         subject: &S,
@@ -72,9 +77,19 @@ impl Moderation {
         ])
     }
 
-    /// Evaluates a post, its quoted post (if any, downgraded), and its author.
+    /// Evaluates a post, its quoted post (if any, downgraded), and its author at explicit `now`.
     #[must_use]
     pub fn moderate_post(
+        subject: &PostView,
+        options: &ModerationOptions,
+        now: &Datetime,
+    ) -> ModerationDecision {
+        Self::moderate_post_at(subject, options, now)
+    }
+
+    /// Evaluates a post, its quoted post (if any, downgraded), and its author at explicit `now`.
+    #[must_use]
+    pub fn moderate_post_at(
         subject: &PostView,
         options: &ModerationOptions,
         now: &Datetime,
@@ -88,6 +103,10 @@ impl Moderation {
     }
 
     /// Evaluates a notification and its author against the system clock.
+    ///
+    /// Only available when a wall clock is configured; clockless `wasm32` callers must use
+    /// [`Self::moderate_notification_at`].
+    #[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
     #[must_use]
     pub fn moderate_notification(
         subject: &Notification,
@@ -116,7 +135,7 @@ impl Moderation {
             Some(subject.author.did.clone()),
             is_viewer(&subject.author.did, options),
         );
-        decision.add_labels_at(
+        decision.add_labels_with_time(
             LabelTarget::Content,
             subject.labels.as_deref().unwrap_or(&[]),
             options,
@@ -130,6 +149,10 @@ impl Moderation {
     }
 
     /// Evaluates a feed generator and its creator against the system clock.
+    ///
+    /// Only available when a wall clock is configured; clockless `wasm32` callers must use
+    /// [`Self::moderate_feed_generator_at`].
+    #[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
     #[must_use]
     pub fn moderate_feed_generator(
         subject: &GeneratorView,
@@ -158,7 +181,7 @@ impl Moderation {
             Some(subject.creator.did.clone()),
             is_viewer(&subject.creator.did, options),
         );
-        decision.add_labels_at(
+        decision.add_labels_with_time(
             LabelTarget::Content,
             subject.labels.as_deref().unwrap_or(&[]),
             options,
@@ -172,6 +195,10 @@ impl Moderation {
     }
 
     /// Evaluates a user list and its creator (or list AT URI authority for `ListViewBasic`).
+    ///
+    /// Only available when a wall clock is configured; clockless `wasm32` callers must use
+    /// [`Self::moderate_user_list_at`].
+    #[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
     #[must_use]
     pub fn moderate_user_list<S: ModerationSubjectUserList + ?Sized>(
         subject: &S,
@@ -201,7 +228,7 @@ impl Moderation {
                 Some(creator.did.clone()),
                 is_viewer(&creator.did, options),
             );
-            decision.add_labels_at(
+            decision.add_labels_with_time(
                 LabelTarget::Content,
                 subject.labels().unwrap_or(&[]),
                 options,
@@ -219,7 +246,7 @@ impl Moderation {
             .as_ref()
             .is_some_and(|did| is_viewer(did, options));
         let mut decision = ModerationDecision::new(creator_did, is_me);
-        decision.add_labels_at(
+        decision.add_labels_with_time(
             LabelTarget::Content,
             subject.labels().unwrap_or(&[]),
             options,
@@ -229,6 +256,10 @@ impl Moderation {
     }
 
     /// Evaluates an account's status record together with the account itself.
+    ///
+    /// Only available when a wall clock is configured; clockless `wasm32` callers must use
+    /// [`Self::moderate_status_at`].
+    #[cfg(any(not(target_arch = "wasm32"), feature = "wasm"))]
     #[must_use]
     pub fn moderate_status<S: ModerationSubjectProfile + ?Sized>(
         subject: &S,
@@ -258,7 +289,7 @@ impl Moderation {
             is_viewer(subject.did(), options),
         );
         if let Some(status) = subject.moderation_status() {
-            decision.add_labels_at(
+            decision.add_labels_with_time(
                 LabelTarget::Content,
                 status.labels.as_deref().unwrap_or(&[]),
                 options,
@@ -299,7 +330,7 @@ fn decide_account<S: ModerationSubjectProfile + ?Sized>(
         .filter(|label| !is_profile_record_label(label) || label.val == "!no-unauthenticated")
         .cloned()
         .collect();
-    decision.add_labels_at(LabelTarget::Account, &account_labels, options, now);
+    decision.add_labels_with_time(LabelTarget::Account, &account_labels, options, now);
     decision
 }
 
@@ -319,7 +350,7 @@ fn decide_profile<S: ModerationSubjectProfile + ?Sized>(
         .filter(|label| is_profile_record_label(label))
         .cloned()
         .collect();
-    decision.add_labels_at(LabelTarget::Profile, &profile_labels, options, now);
+    decision.add_labels_with_time(LabelTarget::Profile, &profile_labels, options, now);
     decision
 }
 
@@ -355,7 +386,7 @@ fn decide_post_subject(
         LabelTarget::Content,
         subject.labels.as_deref().unwrap_or(&[]),
         options,
-        Some(now),
+        now,
     );
     decision.add_hidden(is_hidden(subject, &options.prefs.hidden_posts));
     if !decision.is_me {
@@ -399,7 +430,7 @@ fn decide_quoted_post(
         Some(subject.author.did.clone()),
         is_viewer(&subject.author.did, options),
     );
-    decision.add_labels_at(
+    decision.add_labels_with_time(
         LabelTarget::Content,
         subject.labels.as_deref().unwrap_or(&[]),
         options,
@@ -487,11 +518,43 @@ fn match_all_mute_words(
                 images.images.iter().map(|img| img.alt.clone()).collect()
             }
             Some(PostEmbed::Gallery(gallery)) => gallery_alts(gallery),
+            Some(PostEmbed::Video(video)) => video.alt.iter().cloned().collect(),
+            Some(PostEmbed::RecordWithMedia(rwm)) => match &rwm.media {
+                petrel_api::generated::app::bsky::embed::record_with_media::RecordWithMediaMedia::Images(images) => {
+                    images.images.iter().map(|img| img.alt.clone()).collect()
+                }
+                petrel_api::generated::app::bsky::embed::record_with_media::RecordWithMediaMedia::Gallery(gallery) => {
+                    gallery_alts(gallery)
+                }
+                petrel_api::generated::app::bsky::embed::record_with_media::RecordWithMediaMedia::Video(video) => {
+                    video.alt.iter().cloned().collect()
+                }
+                petrel_api::generated::app::bsky::embed::record_with_media::RecordWithMediaMedia::External(_)
+                | petrel_api::generated::app::bsky::embed::record_with_media::RecordWithMediaMedia::Unknown(_) => {
+                    Vec::new()
+                }
+            },
             _ => Vec::new(),
         };
         let alt_matches = first_alt_mute_match(muted_words, &alts, &languages, post_author, now);
         if !alt_matches.is_empty() {
             return alt_matches;
+        }
+        if let Some(PostEmbed::RecordWithMedia(rwm)) = post.embed.as_ref()
+            && let petrel_api::generated::app::bsky::embed::record_with_media::RecordWithMediaMedia::External(external) = &rwm.media
+        {
+            let ext_matches = match_mute_words(
+                muted_words,
+                &link_card_text(&external.external.title, &external.external.description),
+                None,
+                None,
+                Some(&[]),
+                Some(post_author),
+                now,
+            );
+            if !ext_matches.is_empty() {
+                return ext_matches;
+            }
         }
     }
 
@@ -547,6 +610,11 @@ fn match_embed_mute_words(
             Some(post_author),
             now,
         ),
+        Some(PostViewEmbed::VideoView(video)) => {
+            let languages = language_tags(post);
+            let alts: Vec<String> = video.alt.iter().cloned().collect();
+            first_alt_mute_match(muted_words, &alts, &languages, post_author, now)
+        }
         Some(PostViewEmbed::RecordWithMediaView(view)) => {
             if let ViewRecordUnion::ViewRecord(record) = &view.record.record
                 && let Some(quoted) = decode_post_record(&record.value)
@@ -567,6 +635,10 @@ fn match_embed_mute_words(
                     let alts = gallery_view_alts(gallery);
                     first_alt_mute_match(muted_words, &alts, &languages, post_author, now)
                 }
+                petrel_api::generated::app::bsky::embed::record_with_media::ViewMedia::VideoView(video) => {
+                    let alts: Vec<String> = video.alt.iter().cloned().collect();
+                    first_alt_mute_match(muted_words, &alts, &languages, post_author, now)
+                }
                 petrel_api::generated::app::bsky::embed::record_with_media::ViewMedia::ExternalView(external) => {
                     match_mute_words(
                         muted_words,
@@ -578,7 +650,9 @@ fn match_embed_mute_words(
                         now,
                     )
                 }
-                _ => Vec::new(),
+                petrel_api::generated::app::bsky::embed::record_with_media::ViewMedia::Unknown(_) => {
+                    Vec::new()
+                }
             }
         }
         _ => Vec::new(),
@@ -629,6 +703,10 @@ fn match_quoted_post(
             first_match(&alts, &languages)
         }
         Some(PostEmbed::Gallery(gallery)) => first_match(&gallery_alts(gallery), &languages),
+        Some(PostEmbed::Video(video)) => {
+            let alts: Vec<String> = video.alt.iter().cloned().collect();
+            first_match(&alts, &languages)
+        }
         Some(PostEmbed::External(external)) => match_mute_words(
             muted_words,
             &link_card_text(&external.external.title, &external.external.description),
@@ -658,7 +736,13 @@ fn match_quoted_post(
                 petrel_api::generated::app::bsky::embed::record_with_media::RecordWithMediaMedia::Gallery(gallery) => {
                     first_match(&gallery_alts(gallery), &[])
                 }
-                _ => Vec::new(),
+                petrel_api::generated::app::bsky::embed::record_with_media::RecordWithMediaMedia::Video(video) => {
+                    let alts: Vec<String> = video.alt.iter().cloned().collect();
+                    first_match(&alts, &languages)
+                }
+                petrel_api::generated::app::bsky::embed::record_with_media::RecordWithMediaMedia::Unknown(_) => {
+                    Vec::new()
+                }
             }
         }
         _ => Vec::new(),
