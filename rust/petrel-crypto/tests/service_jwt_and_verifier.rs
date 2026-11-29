@@ -943,3 +943,151 @@ async fn replay_store_scopes_by_issuer_evicts_expired_before_capacity_and_bounds
             .unwrap()
     );
 }
+
+fn sign_raw_service_jwt(key: &P256Keypair, typ: Option<&str>, lxm: Option<&str>) -> String {
+    let header = match typ {
+        Some(t) => serde_json::json!({ "alg": "ES256", "typ": t }),
+        None => serde_json::json!({ "alg": "ES256" }),
+    };
+    let mut claims = serde_json::json!({
+        "iss": ISSUER,
+        "aud": AUDIENCE,
+        "iat": 1_700_000_000_i64,
+        "exp": 1_700_000_060_i64,
+        "jti": "cr01-jti",
+    });
+    if let Some(m) = lxm {
+        claims["lxm"] = serde_json::Value::String(m.to_owned());
+    }
+    let header_b64 = JWTBase64URL::encode(&serde_json::to_vec(&header).unwrap());
+    let claims_b64 = JWTBase64URL::encode(&serde_json::to_vec(&claims).unwrap());
+    let signing_input = format!("{header_b64}.{claims_b64}");
+    let sig = key.sign_sync(signing_input.as_bytes()).unwrap();
+    format!("{signing_input}.{}", JWTBase64URL::encode(&sig))
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn service_auth_enforces_rfc8725_typ_allowlist_and_rejects_spaces_and_prefixed_oauth_jwts() {
+    let key = P256Keypair::generate().unwrap();
+    let slot = format!("{ISSUER}#atproto");
+    let resolver = Arc::new(RecordingKeyResolver::new(
+        HashMap::from([(slot, key.public_key().clone())]),
+        None,
+        None,
+    ));
+    let verifier =
+        ServiceAuthVerifier::new(ServiceAuthAudience::exactly(AUDIENCE), resolver.clone());
+    let vopts = ServiceJWTVerifyOptions {
+        expected_audience: Some(AUDIENCE),
+        expected_method: Some(METHOD),
+        now: now_pinned(),
+        ..Default::default()
+    };
+
+    // Allowed typ values per RFC 8725 §3.11: absent, "jwt", or "application/jwt"
+    // (ASCII case-insensitive after stripping any ';' media-type parameters).
+    for allowed in [
+        None,
+        Some("JWT"),
+        Some("jwt"),
+        Some("Jwt"),
+        Some("application/jwt"),
+        Some("APPLICATION/JWT"),
+        Some("application/jwt; charset=utf-8"),
+        Some("application/jwt ; charset=utf-8"),
+        Some("jwt; charset=utf-8"),
+    ] {
+        let token = sign_raw_service_jwt(&key, allowed, Some(METHOD));
+        let auth = verifier
+            .verify_token_at(
+                &token,
+                &ServiceAuthMethodPolicy::Exactly(METHOD.into()),
+                now_pinned(),
+            )
+            .await
+            .unwrap_or_else(|e| panic!("expected typ={allowed:?} to pass, got {e:?}"));
+        assert_eq!(auth.issuer, ISSUER);
+        assert!(ServiceJWT::inspect(&token).is_ok());
+        assert!(ServiceJWT::verify_with_public_key(&token, key.public_key(), &vopts).is_ok());
+    }
+
+    // Disallowed typ values — Spaces JWTs, application/-prefixed OAuth/DPoP JWTs, custom types,
+    // empty/whitespace-padded/control-char types — must be rejected with DisallowedTokenType
+    // BEFORE key resolution in ServiceAuthVerifier AND rejected in ServiceJWT::inspect/verify.
+    let before_lookups = resolver.take_lookups().len();
+    for disallowed in [
+        "atproto-space-delegation+jwt",
+        "atproto-client-attestation+jwt",
+        "atproto-space-credential+jwt",
+        "application/atproto-space-delegation+jwt",
+        "at+jwt",
+        "refresh+jwt",
+        "dpop+jwt",
+        "application/at+jwt",
+        "APPLICATION/AT+JWT",
+        "application/dpop+jwt",
+        "application/refresh+jwt",
+        "application/at+jwt; charset=utf-8",
+        "custom+jwt",
+        "",
+        " jwt",
+        "jwt ",
+        "application/jwt;\r\nfoo=bar",
+    ] {
+        let token = sign_raw_service_jwt(&key, Some(disallowed), Some(METHOD));
+        let err = verifier
+            .verify_token_at(&token, &ServiceAuthMethodPolicy::Optional, now_pinned())
+            .await
+            .expect_err(&format!("expected typ={disallowed:?} to be rejected"));
+        assert_eq!(
+            err,
+            ServiceAuthError::DisallowedTokenType(disallowed.to_owned()),
+            "typ={disallowed:?}"
+        );
+        assert_eq!(err.xrpc_error_name(), "BadJwtType");
+        assert!(ServiceJWT::inspect(&token).is_err());
+        assert!(ServiceJWT::verify_with_public_key(&token, key.public_key(), &vopts).is_err());
+    }
+    assert_eq!(
+        resolver.take_lookups().len(),
+        before_lookups,
+        "disallowed typ must fail before any DID key resolution"
+    );
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn service_auth_specification_claims_require_typ_and_reject_spaces_typ() {
+    let key = P256Keypair::generate().unwrap();
+    let resolver = Arc::new(StaticServiceAuthKeyResolver::new(HashMap::from([(
+        ISSUER.to_owned(),
+        key.public_key().clone(),
+    )])));
+    let mut strict_cfg = ServiceAuthVerifierConfig::new(ServiceAuthAudience::exactly(AUDIENCE));
+    strict_cfg.required_claims = ServiceAuthRequiredClaims::SPECIFICATION;
+    let strict_verifier = ServiceAuthVerifier::from_config(strict_cfg, resolver, None);
+
+    assert_eq!(
+        strict_verifier
+            .verify_token_at(
+                &sign_raw_service_jwt(&key, None, Some(METHOD)),
+                &ServiceAuthMethodPolicy::Optional,
+                now_pinned(),
+            )
+            .await,
+        Err(ServiceAuthError::MissingClaim("typ".into()))
+    );
+    assert_eq!(
+        strict_verifier
+            .verify_token_at(
+                &sign_raw_service_jwt(&key, Some("atproto-space-delegation+jwt"), None),
+                &ServiceAuthMethodPolicy::Optional,
+                now_pinned(),
+            )
+            .await,
+        Err(ServiceAuthError::DisallowedTokenType(
+            "atproto-space-delegation+jwt".into()
+        ))
+    );
+}

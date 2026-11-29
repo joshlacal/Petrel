@@ -203,7 +203,7 @@ impl ServiceAuthVerifier {
             ));
         }
         if let Some(typ) = header.typ.as_deref()
-            && ServiceJWT::is_disallowed_type(typ)
+            && !ServiceJWT::is_allowed_type(typ)
         {
             return Err(ServiceAuthError::DisallowedTokenType(typ.to_owned()));
         }

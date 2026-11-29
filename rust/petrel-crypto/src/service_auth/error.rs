@@ -14,7 +14,7 @@ pub enum ServiceAuthError {
     UnsupportedAuthorizationScheme,
     /// The token is not a well-formed compact JWS with valid claims.
     MalformedToken(String),
-    /// The header `typ` marks the token as an OAuth or DPoP token (`at+jwt`, `refresh+jwt`, `dpop+jwt`).
+    /// The header `typ` is not in the RFC 8725 §3.11 service-auth allowlist (`jwt` / `application/jwt`).
     DisallowedTokenType(String),
     /// `exp` is in the past beyond the allowed clock skew.
     Expired,

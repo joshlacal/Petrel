@@ -647,10 +647,20 @@ impl ServiceJWT {
         })
     }
 
-    pub(crate) fn is_disallowed_type(typ: &str) -> bool {
-        ["at+jwt", "refresh+jwt", "dpop+jwt"]
-            .iter()
-            .any(|disallowed| disallowed.eq_ignore_ascii_case(typ))
+    /// RFC 8725 §3.11 allowlist for service-auth JWT `typ` values.
+    ///
+    /// Accepts only `"jwt"` or `"application/jwt"` (ASCII case-insensitive after stripping any
+    /// `;` media-type parameters). Absent `typ` (`None`) is allowed by callers unless
+    /// `ServiceAuthRequiredClaims::TYPE` is configured.
+    pub(crate) fn is_allowed_type(typ: &str) -> bool {
+        if typ.bytes().any(|b| b < 0x20 || b == 0x7F) {
+            return false;
+        }
+        let media_type = match typ.split_once(';') {
+            Some((before, _)) => before.trim_end_matches([' ', '\t']),
+            None => typ,
+        };
+        media_type.eq_ignore_ascii_case("jwt") || media_type.eq_ignore_ascii_case("application/jwt")
     }
 
     pub(crate) fn is_allowed_algorithm(alg: &str) -> bool {
@@ -667,7 +677,7 @@ impl ServiceJWT {
             ));
         }
         if let Some(typ) = header.typ.as_deref()
-            && Self::is_disallowed_type(typ)
+            && !Self::is_allowed_type(typ)
         {
             return Some(ServiceAuthError::DisallowedTokenType(typ.to_owned()));
         }
