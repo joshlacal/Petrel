@@ -1,16 +1,96 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use async_lock::Mutex;
 use petrel::rt::{BoxFuture, MaybeSend, MaybeSync};
 use petrel_oauth_scopes::{
-    AtProtoScope, IncludeScope, LexiconPermissionSet, OAuthScopeAdmissionError,
-    OAuthScopeAdmissionPolicy, OAuthScopeBudget, OAuthUnknownScopePolicy, ScopeSet,
+    AccountPermission, AtProtoScope, BlobPermission, IncludeScope, LexiconPermissionSet,
+    OAuthScopeAdmissionError, OAuthScopeAdmissionPolicy, OAuthScopeBudget,
+    OAuthUnknownScopePolicy, RepoPermission, RpcPermission, ScopeSet, SpaceManageOp,
+    SpaceOperation, SpacePermission, SpaceTarget,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::store::{OAuthCachedLexicon, OAuthLexiconCache};
 use crate::support::{OAuthClock, StrictJson, SystemOAuthClock};
+
+/// Policy governing how newly added permissions in a resolved `include:` permission set
+/// are handled on token refresh.
+///
+/// Permission removals (shrinks) are always applied immediately on refresh regardless of
+/// this policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum IncludeRefreshGrowthPolicy {
+    /// Apply newly added permissions immediately on refresh (default; matches ATProto
+    /// `specs/permission/en.mdx` and the reference TypeScript OAuth provider).
+    #[default]
+    Apply,
+    /// Keep the existing consent-time permissions active, apply shrinks immediately, and
+    /// record newly added scopes as a pending upgrade on the session so the next
+    /// interactive authorization can display only the incremental scopes.
+    RequireReconsent,
+    /// Never grant newly added permissions on refresh (apply shrinks immediately, keep
+    /// remaining consent-time permissions pinned).
+    Pinned,
+}
+
+/// Audit record of one `include:` permission-set Lexicon pinned at consent or refresh time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OAuthPinnedPermissionSet {
+    /// Canonical `include:<nsid>[?aud=...]` scope token.
+    pub scope: String,
+    /// Lexicon permission-set NSID.
+    pub nsid: String,
+    /// Resolved Lexicon record CID, when provided by the resolver.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cid: Option<String>,
+    /// Authority DID that published the Lexicon, when provided by the resolver.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_did: Option<String>,
+    /// Concrete scopes expanded from this permission set.
+    pub expanded_scopes: Vec<String>,
+}
+
+/// Pending incremental permissions detected on token refresh under
+/// [`IncludeRefreshGrowthPolicy::RequireReconsent`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OAuthPendingScopeUpgrade {
+    /// Newly added concrete scopes requiring user re-consent.
+    pub added_scopes: Vec<String>,
+    /// Candidate full concrete expanded scope string if the user approves the upgrade.
+    pub candidate_expanded_scope: String,
+    /// Candidate pinned permission-set records (including updated Lexicon CIDs).
+    pub candidate_permission_sets: Vec<OAuthPinnedPermissionSet>,
+    /// Unix timestamp when the growth was detected.
+    pub detected_at_secs: i64,
+}
+
+/// Structured event emitted whenever a session's expanded `include:` permissions change on refresh.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OAuthPermissionChangeEvent {
+    pub session_id: String,
+    pub client_id: String,
+    pub did: String,
+    pub policy: IncludeRefreshGrowthPolicy,
+    /// Newly added concrete scopes that were applied immediately (`Apply`).
+    pub applied_added_scopes: Vec<String>,
+    /// Newly added concrete scopes held for user re-consent (`RequireReconsent`) or declined (`Pinned`).
+    pub pending_added_scopes: Vec<String>,
+    /// Concrete scopes removed because the upstream permission set shrank.
+    pub removed_scopes: Vec<String>,
+    /// Previous pinned permission sets before this refresh.
+    pub previous_permission_sets: Vec<OAuthPinnedPermissionSet>,
+    /// Current pinned permission sets effective after this refresh.
+    pub current_permission_sets: Vec<OAuthPinnedPermissionSet>,
+    /// Unix timestamp when the refresh evaluated the change.
+    pub changed_at_secs: i64,
+}
+
+/// Optional observer notified whenever a session's `include:` permissions change on refresh,
+/// allowing connected-apps UIs to surface a "permissions updated" badge or audit feed.
+pub trait OAuthPermissionChangeObserver: MaybeSend + MaybeSync {
+    fn on_permission_change(&self, event: OAuthPermissionChangeEvent);
+}
 
 /// Lifecycle stage at which OAuth scope resolution is evaluated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -57,12 +137,14 @@ pub struct OAuthScopeDescription {
 /// Result of admitting and expanding an authorization scope request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OAuthExpandedScopeSet {
-    /// Admitted tokens as granted to the client (may still retain `include:` or expanded scopes depending on stage).
+    /// Admitted tokens as granted to the client (preserves `include:` wire tokens).
     pub admitted: ScopeSet,
-    /// Fully expanded scopes after resolving `include:` permission sets.
+    /// Fully expanded concrete scopes after resolving `include:` permission sets (contains no `include:` tokens).
     pub expanded: ScopeSet,
     /// Localized UI descriptions for consent screens.
     pub descriptions: Vec<OAuthScopeDescription>,
+    /// Pinned `include:` permission-set Lexicon metadata (including CIDs) for audit & UI.
+    pub permission_sets: Vec<OAuthPinnedPermissionSet>,
 }
 
 impl OAuthExpandedScopeSet {
@@ -515,8 +597,9 @@ impl OAuthLexiconScopeResolution for PetrelOAuthScopeResolver {
     ) -> BoxFuture<'a, Result<OAuthExpandedScopeSet, OAuthScopeResolutionError>> {
         Box::pin(async move {
             let admitted = OAuthScopeAdmissionPolicy::admit(requested, declared, unknown)?;
-            let mut expanded_raw = admitted.raw_scopes().clone();
+            let mut expanded_raw: BTreeSet<String> = BTreeSet::new();
             let mut descriptions = Vec::new();
+            let mut permission_sets = Vec::new();
             let mut include_count = 0usize;
 
             for scope in admitted.scopes() {
@@ -547,14 +630,24 @@ impl OAuthLexiconScopeResolution for PetrelOAuthScopeResolver {
                                 .wire_scope_string()
                                 .unwrap_or_else(|_| format!("include:{nsid}"));
                             descriptions.push(OAuthScopeDescription {
-                                scope: wire_str,
+                                scope: wire_str.clone(),
                                 title: set.localized_title(languages).map(str::to_owned),
                                 detail: set.localized_detail(languages).map(str::to_owned),
                                 source_nsid: Some(nsid.to_owned()),
                             });
-                            for expanded in Self::expand_include(include, set)? {
-                                expanded_raw.insert(expanded);
+                            let mut set_expanded = Self::expand_include(include, set)?;
+                            set_expanded.sort();
+                            set_expanded.dedup();
+                            for expanded in &set_expanded {
+                                expanded_raw.insert(expanded.clone());
                             }
+                            permission_sets.push(OAuthPinnedPermissionSet {
+                                scope: wire_str,
+                                nsid: nsid.to_owned(),
+                                cid: doc.cid.clone(),
+                                source_did: doc.source_did.clone(),
+                                expanded_scopes: set_expanded,
+                            });
                         }
                         Ok(OAuthLexiconResolution::NotFound) => {
                             return Err(OAuthScopeResolutionError::ResolutionFailed {
@@ -576,6 +669,7 @@ impl OAuthLexiconScopeResolution for PetrelOAuthScopeResolver {
                         }
                     }
                 } else if let Ok(wire) = scope.wire_scope_string() {
+                    expanded_raw.insert(wire.clone());
                     descriptions.push(OAuthScopeDescription {
                         scope: wire,
                         title: None,
@@ -583,6 +677,9 @@ impl OAuthLexiconScopeResolution for PetrelOAuthScopeResolver {
                         source_nsid: None,
                     });
                 }
+            }
+            for rejected in admitted.rejected().keys() {
+                expanded_raw.insert(rejected.clone());
             }
 
             let expanded = ScopeSet::from_raw_scopes(expanded_raw);
@@ -595,7 +692,207 @@ impl OAuthLexiconScopeResolution for PetrelOAuthScopeResolver {
                 admitted,
                 expanded,
                 descriptions,
+                permission_sets,
             })
         })
+    }
+}
+
+/// Result of reconciling a session's consent-time expanded scopes against freshly resolved
+/// `include:` permission sets on token refresh.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct IncludeRefreshReconciliation {
+    pub effective_expanded: ScopeSet,
+    pub applied_added_scopes: Vec<String>,
+    pub pending_added_scopes: Vec<String>,
+    pub removed_scopes: Vec<String>,
+    pub pending_upgrade: Option<OAuthPendingScopeUpgrade>,
+}
+
+fn decompose_atomic_scopes(set: &ScopeSet) -> BTreeSet<String> {
+    let mut atoms = BTreeSet::new();
+    for scope in set.scopes() {
+        match scope {
+            AtProtoScope::Include(_) => {}
+            AtProtoScope::Repo(p) => {
+                let params = p.parameters();
+                for collection in params.multiple("collection") {
+                    for action in params.multiple("action") {
+                        if let Ok(wire) = RepoPermission::scope_needed(collection, action) {
+                            atoms.insert(wire);
+                        }
+                    }
+                }
+            }
+            AtProtoScope::Rpc(p) => {
+                let params = p.parameters();
+                let aud = params.single("aud").unwrap_or("*");
+                for lxm in params.multiple("lxm") {
+                    if let Ok(wire) = RpcPermission::scope_needed(lxm, aud) {
+                        atoms.insert(wire);
+                    }
+                }
+            }
+            AtProtoScope::Blob(p) => {
+                for accept in p.parameters().multiple("accept") {
+                    if let Ok(wire) = BlobPermission::scope_needed(accept) {
+                        atoms.insert(wire);
+                    }
+                }
+            }
+            AtProtoScope::Account(p) => {
+                let params = p.parameters();
+                let attr = params.single("attr").unwrap_or("");
+                for action in params.multiple("action") {
+                    if let Ok(wire) = AccountPermission::scope_needed(attr, action) {
+                        atoms.insert(wire);
+                    }
+                }
+            }
+            AtProtoScope::Space(p) => {
+                let target = SpaceTarget::new(p.space_type(), p.authority(), p.skey());
+                let mut emitted = false;
+                for verb in p.manage() {
+                    if let Some(op) = SpaceManageOp::parse(verb)
+                        && let Ok(wire) =
+                            SpacePermission::scope_needed(target, SpaceOperation::Manage(op))
+                    {
+                        atoms.insert(wire);
+                        emitted = true;
+                    }
+                }
+                let collections = p.collections();
+                for action in p.actions() {
+                    match action.as_str() {
+                        "read" => {
+                            if let Ok(wire) =
+                                SpacePermission::scope_needed(target, SpaceOperation::Read)
+                            {
+                                atoms.insert(wire);
+                                emitted = true;
+                            }
+                        }
+                        "read_self" => {
+                            if let Ok(wire) =
+                                SpacePermission::scope_needed(target, SpaceOperation::ReadSelf)
+                            {
+                                atoms.insert(wire);
+                                emitted = true;
+                            }
+                        }
+                        "create" | "update" | "delete" if !collections.is_empty() => {
+                            for collection in collections {
+                                let op = match action.as_str() {
+                                    "create" => SpaceOperation::Create { collection },
+                                    "update" => SpaceOperation::Update { collection },
+                                    _ => SpaceOperation::Delete { collection },
+                                };
+                                if let Ok(wire) = SpacePermission::scope_needed(target, op) {
+                                    atoms.insert(wire);
+                                    emitted = true;
+                                }
+                            }
+                        }
+                        _ => {
+                            if let Ok(wire) = scope.wire_scope_string() {
+                                atoms.insert(wire);
+                                emitted = true;
+                            }
+                        }
+                    }
+                }
+                if !emitted && let Ok(wire) = scope.wire_scope_string() {
+                    atoms.insert(wire);
+                }
+            }
+            _ => {
+                if let Ok(wire) = scope.wire_scope_string() {
+                    atoms.insert(wire);
+                }
+            }
+        }
+    }
+    for rejected in set.rejected().keys() {
+        atoms.insert(rejected.clone());
+    }
+    atoms
+}
+
+fn scope_set_covers_token(set: &ScopeSet, token: &str) -> bool {
+    match AtProtoScope::parse(token) {
+        Ok(parsed) => set.covers_scope(&parsed),
+        Err(_) => set.raw_scopes().contains(token),
+    }
+}
+
+pub(crate) fn reconcile_refreshed_include_scopes(
+    old_expanded: &ScopeSet,
+    new_expanded: &ScopeSet,
+    new_permission_sets: &[OAuthPinnedPermissionSet],
+    policy: IncludeRefreshGrowthPolicy,
+    now_secs: i64,
+) -> IncludeRefreshReconciliation {
+    let old_atoms = decompose_atomic_scopes(old_expanded);
+    let new_atoms = decompose_atomic_scopes(new_expanded);
+
+    let removed_scopes: Vec<String> = old_atoms
+        .iter()
+        .filter(|atom| !scope_set_covers_token(new_expanded, atom))
+        .cloned()
+        .collect();
+    let added_scopes: Vec<String> = new_atoms
+        .iter()
+        .filter(|atom| !scope_set_covers_token(old_expanded, atom))
+        .cloned()
+        .collect();
+
+    // Intersection of old and new concrete grants: applies all shrinks (including wildcard
+    // narrowing) while refusing all growth (including wildcard widening).
+    let mut intersection: BTreeSet<String> = BTreeSet::new();
+    for atom in &old_atoms {
+        if scope_set_covers_token(new_expanded, atom) {
+            intersection.insert(atom.clone());
+        }
+    }
+    for atom in &new_atoms {
+        if scope_set_covers_token(old_expanded, atom) {
+            intersection.insert(atom.clone());
+        }
+    }
+
+    match policy {
+        IncludeRefreshGrowthPolicy::Apply => IncludeRefreshReconciliation {
+            effective_expanded: new_expanded.clone(),
+            applied_added_scopes: added_scopes,
+            pending_added_scopes: Vec::new(),
+            removed_scopes,
+            pending_upgrade: None,
+        },
+        IncludeRefreshGrowthPolicy::RequireReconsent => {
+            let pending_upgrade = if added_scopes.is_empty() {
+                None
+            } else {
+                Some(OAuthPendingScopeUpgrade {
+                    added_scopes: added_scopes.clone(),
+                    candidate_expanded_scope: new_expanded.scope_string(),
+                    candidate_permission_sets: new_permission_sets.to_vec(),
+                    detected_at_secs: now_secs,
+                })
+            };
+            IncludeRefreshReconciliation {
+                effective_expanded: ScopeSet::from_raw_scopes(intersection),
+                applied_added_scopes: Vec::new(),
+                pending_added_scopes: added_scopes,
+                removed_scopes,
+                pending_upgrade,
+            }
+        }
+        IncludeRefreshGrowthPolicy::Pinned => IncludeRefreshReconciliation {
+            effective_expanded: ScopeSet::from_raw_scopes(intersection),
+            applied_added_scopes: Vec::new(),
+            pending_added_scopes: added_scopes,
+            removed_scopes,
+            pending_upgrade: None,
+        },
     }
 }

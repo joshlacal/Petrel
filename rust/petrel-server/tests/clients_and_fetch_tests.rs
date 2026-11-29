@@ -130,13 +130,33 @@ fn client_metadata_validation_enforces_atproto_profile() {
         .is_ok()
     );
 
-    // Mismatched host in redirect_uri for web app
-    let bad_redirect = serde_json::json!({
+    // Multi-origin https:// redirect_uri is allowed for web clients (SV-05 / TS parity),
+    // while localhost/private/userinfo/http redirect_uris are rejected.
+    let multi_origin_web = serde_json::json!({
         "client_id": "https://app.example.com/oauth/client.json",
         "application_type": "web",
         "grant_types": ["authorization_code"],
         "response_types": ["code"],
         "redirect_uris": ["https://other.example.com/cb"],
+        "scope": "atproto",
+        "token_endpoint_auth_method": "none",
+        "dpop_bound_access_tokens": true
+    })
+    .to_string();
+    assert!(
+        OAuthClientMetadata::decode_validated(
+            "https://app.example.com/oauth/client.json",
+            multi_origin_web.as_bytes()
+        )
+        .is_ok()
+    );
+
+    let bad_redirect = serde_json::json!({
+        "client_id": "https://app.example.com/oauth/client.json",
+        "application_type": "web",
+        "grant_types": ["authorization_code"],
+        "response_types": ["code"],
+        "redirect_uris": ["https://localhost/cb"],
         "scope": "atproto",
         "token_endpoint_auth_method": "none",
         "dpop_bound_access_tokens": true
@@ -215,6 +235,10 @@ impl MockRemoteTransport {
 }
 
 impl OAuthRemoteTransport for MockRemoteTransport {
+    fn pins_connections(&self) -> bool {
+        true
+    }
+
     fn fetch<'a>(
         &'a self,
         url: &'a Url,
@@ -261,7 +285,10 @@ async fn client_metadata_loader_caches_handles_304_and_fetches_jwks_uri() {
 
     let transport = Arc::new(MockRemoteTransport::new());
     let mut h1 = OAuthHttpHeaders::default();
+    h1.set("Content-Type", "application/json");
     h1.set("ETag", "\"v1\"");
+    let mut jwks_headers = OAuthHttpHeaders::default();
+    jwks_headers.set("Content-Type", "application/jwk-set+json");
     transport
         .push(
             client_id,
@@ -277,7 +304,7 @@ async fn client_metadata_loader_caches_handles_304_and_fetches_jwks_uri() {
             jwks_uri,
             OAuthRemoteFetchResponse {
                 status: 200,
-                headers: OAuthHttpHeaders::default(),
+                headers: jwks_headers.clone(),
                 body: jwks_bytes.clone(),
             },
         )
@@ -297,7 +324,7 @@ async fn client_metadata_loader_caches_handles_304_and_fetches_jwks_uri() {
             jwks_uri,
             OAuthRemoteFetchResponse {
                 status: 200,
-                headers: OAuthHttpHeaders::default(),
+                headers: jwks_headers.clone(),
                 body: jwks_bytes.clone(),
             },
         )
@@ -307,7 +334,7 @@ async fn client_metadata_loader_caches_handles_304_and_fetches_jwks_uri() {
             jwks_uri,
             OAuthRemoteFetchResponse {
                 status: 200,
-                headers: OAuthHttpHeaders::default(),
+                headers: jwks_headers,
                 body: jwks_bytes,
             },
         )

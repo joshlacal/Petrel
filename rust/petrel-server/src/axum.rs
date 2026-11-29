@@ -118,7 +118,7 @@ where
             let srv = srv.clone();
             let options = options.clone();
             async move {
-                match axum_to_oauth_request(req, &options).await {
+                match axum_to_oauth_request(req, &options, true).await {
                     Ok(oauth_req) => oauth_to_axum_response(srv.handle(oauth_req).await),
                     Err(BodyTooLarge) => oauth_payload_too_large(options.body_limit),
                 }
@@ -169,7 +169,7 @@ where
             let cab = cab.clone();
             let options = options.clone();
             async move {
-                match axum_to_oauth_request(req, &options).await {
+                match axum_to_oauth_request(req, &options, false).await {
                     Ok(oauth_req) => oauth_to_axum_response(cab.handle(oauth_req).await),
                     Err(BodyTooLarge) => oauth_payload_too_large(options.body_limit),
                 }
@@ -194,6 +194,7 @@ where
 async fn axum_to_oauth_request(
     req: Request<Body>,
     options: &AxumAdapterOptions,
+    use_original_uri: bool,
 ) -> Result<OAuthHttpRequest, BodyTooLarge> {
     let client_ip = match &options.client_ip_source {
         ClientIpSource::ConnectInfo => {
@@ -224,8 +225,16 @@ async fn axum_to_oauth_request(
         }
     }
     let bytes = read_limited(&parts.headers, body, options.body_limit).await?;
-    let mut out = OAuthHttpRequest::new(parts.method.as_str(), parts.uri.path());
-    if let Some(q) = parts.uri.query() {
+    let effective_uri = if use_original_uri {
+        parts
+            .extensions
+            .get::<OriginalUri>()
+            .map_or(&parts.uri, |orig| &orig.0)
+    } else {
+        &parts.uri
+    };
+    let mut out = OAuthHttpRequest::new(parts.method.as_str(), effective_uri.path());
+    if let Some(q) = effective_uri.query() {
         out = out.with_query(q);
     }
     out = out.with_headers(headers).with_body(bytes.to_vec());

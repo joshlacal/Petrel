@@ -7,7 +7,7 @@ use zeroize::Zeroize as _;
 use crate::clients::OAuthResolvedClientMetadata;
 use crate::error::OAuthServerError;
 use crate::http::OAuthHttpResponse;
-use crate::lexicon::OAuthScopeDescription;
+use crate::lexicon::{OAuthPinnedPermissionSet, OAuthScopeDescription};
 use crate::store::OAuthGrantBinding;
 
 /// Decision submitted by the consent form POST handler.
@@ -70,6 +70,8 @@ pub struct OAuthAuthorizationPageRequest {
     pub redirect_uri: String,
     pub requested_scope: String,
     pub scope_descriptions: Vec<OAuthScopeDescription>,
+    /// Consent-time pinned `include:` permission-set Lexicon metadata (including CIDs).
+    pub permission_sets: Vec<OAuthPinnedPermissionSet>,
     pub login_hint: Option<String>,
     pub error_message: Option<String>,
 }
@@ -84,6 +86,7 @@ impl fmt::Debug for OAuthAuthorizationPageRequest {
             .field("redirect_uri", &self.redirect_uri)
             .field("requested_scope", &self.requested_scope)
             .field("scope_descriptions", &self.scope_descriptions)
+            .field("permission_sets", &self.permission_sets)
             .field("login_hint", &self.login_hint)
             .field("error_message", &self.error_message)
             .finish()
@@ -163,9 +166,38 @@ impl OAuthInterfaceRendering for DefaultOAuthHtmlRenderer {
                 let _ = write!(scopes_html, "<li><strong>{title}</strong>{detail}</li>");
             }
 
+            let redirect_notice_html = match (
+                url::Url::parse(&request.client.metadata.client_id).ok(),
+                url::Url::parse(&request.redirect_uri).ok(),
+            ) {
+                (Some(client_url), Some(redirect_url)) => {
+                    if let Some(redirect_host) = redirect_url.host_str() {
+                        let client_host = client_url.host_str().unwrap_or("");
+                        let host_differs = !redirect_host.eq_ignore_ascii_case(client_host)
+                            || redirect_url.port_or_known_default()
+                                != client_url.port_or_known_default();
+                        if host_differs {
+                            let display_host = match redirect_url.port() {
+                                Some(port) => format!("{redirect_host}:{port}"),
+                                None => redirect_host.to_owned(),
+                            };
+                            format!(
+                                "<p>Redirect host: <code>{}</code></p>",
+                                Self::escape_html(&display_host)
+                            )
+                        } else {
+                            String::new()
+                        }
+                    } else {
+                        String::new()
+                    }
+                }
+                _ => String::new(),
+            };
+
             let html = format!(
                 "<!doctype html><html><head><meta charset=\"utf-8\"><title>Authorize {client_name}</title></head>\
-<body><h1>Authorize {client_name}</h1><p>Client: <code>{client_id}</code></p>{error_html}\
+<body><h1>Authorize {client_name}</h1><p>Client: <code>{client_id}</code></p>{redirect_notice_html}{error_html}\
 <ul>{scopes_html}</ul>\
 <form method=\"POST\" action=\"{action}\">\
 <input type=\"hidden\" name=\"flow_id\" value=\"{flow_id}\">\
@@ -198,27 +230,45 @@ impl OAuthInterfaceRendering for DefaultOAuthHtmlRenderer {
     }
 }
 
+fn is_safe_csp_source_token(token: &str) -> bool {
+    !token.is_empty()
+        && token
+            .bytes()
+            .all(|b| (0x21..=0x7E).contains(&b) && !matches!(b, b';' | b',' | b'\'' | b'"'))
+}
+
 fn form_action_source(redirect_uri: &str) -> Option<String> {
     let url = url::Url::parse(redirect_uri).ok()?;
+    if !url.username().is_empty() || url.password().is_some() || url.fragment().is_some() {
+        return None;
+    }
     let scheme = url.scheme().to_ascii_lowercase();
-    if !scheme
-        .bytes()
-        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.'))
+    let mut scheme_bytes = scheme.bytes();
+    if !scheme_bytes.next().is_some_and(|b| b.is_ascii_lowercase())
+        || !scheme_bytes.all(|b| {
+            b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.')
+        })
     {
         return None;
     }
-    if matches!(scheme.as_str(), "https" | "http")
-        && let Some(host) = url.host_str()
-    {
+    let candidate = if matches!(scheme.as_str(), "https" | "http") {
+        let host = url.host_str()?;
         let host_text = if host.contains(':') && !host.starts_with('[') {
             format!("[{host}]")
         } else {
             host.to_owned()
         };
-        return match url.port() {
-            Some(port) => Some(format!("{scheme}://{host_text}:{port}")),
-            None => Some(format!("{scheme}://{host_text}")),
-        };
-    }
-    Some(format!("{scheme}:"))
+        let path = url.path();
+        match url.port() {
+            Some(port) => format!("{scheme}://{host_text}:{port}{path}"),
+            None => format!("{scheme}://{host_text}{path}"),
+        }
+    } else {
+        // Private-use reverse-DNS schemes must not carry an authority.
+        if url.host_str().is_some() || !scheme.contains('.') {
+            return None;
+        }
+        format!("{scheme}:")
+    };
+    is_safe_csp_source_token(&candidate).then_some(candidate)
 }

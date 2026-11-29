@@ -84,7 +84,7 @@ async fn full_public_and_confidential_oauth_flows_rotation_and_revocation() {
                 OAuthResourceVerificationMode::Stateless {
                     issuer: TEST_ISSUER.into(),
                     jwks,
-                    expected_audience: Some(TEST_ISSUER.into()),
+                    expected_audience: TEST_ISSUER.into(),
                 },
                 petrel_server::dpop::OAuthDpopNonceService::with_defaults(
                     petrel_server::support::OAuthKeyedDigest::new(vec![7_u8; 32]).unwrap(),
@@ -1442,8 +1442,40 @@ async fn path_bearing_issuer_sets_matching_csrf_cookie_path_and_completes_author
             .contains("\"issuer\":\"https://auth.example.com/auth\"")
     );
 
+    // Unprefixed /oauth/* paths MUST NOT fall through when the issuer carries a path prefix (SV-17).
+    let unprefixed_par = client
+        .send_post(
+            "/oauth/par",
+            &[
+                ("response_type", "code"),
+                ("code_challenge", &challenge),
+                ("code_challenge_method", "S256"),
+                ("state", &state),
+                ("redirect_uri", &redirect),
+                ("scope", "atproto transition:generic"),
+            ],
+        )
+        .await;
+    assert_eq!(unprefixed_par.status, 404);
+
     // Axum Router::nest("/auth", oauth_router(...)) also emits matching cookie path and submits
-    let request_uri_2 = client.push_request("atproto transition:generic").await;
+    let par_resp_2 = client
+        .send_post(
+            "/auth/oauth/par",
+            &[
+                ("response_type", "code"),
+                ("code_challenge", &challenge),
+                ("code_challenge_method", "S256"),
+                ("state", &state),
+                ("redirect_uri", &redirect),
+                ("scope", "atproto transition:generic"),
+            ],
+        )
+        .await;
+    assert_eq!(par_resp_2.status, 201, "PAR 2 failed: {}", par_resp_2.text());
+    let par_parsed_2: common::ParResponse =
+        serde_json::from_slice(&par_resp_2.body).expect("PAR 2 json");
+    let request_uri_2 = par_parsed_2.request_uri;
     let nested_query = format!(
         "client_id={}&request_uri={}",
         OAuthForm::encode_component(&client.client_id),
@@ -1508,7 +1540,26 @@ async fn path_bearing_issuer_sets_matching_csrf_cookie_path_and_completes_author
         TestServer::new_with_issuer("http://127.0.0.1:8080/auth", OAuthAccessTokenFormat::Opaque)
             .await;
     let mut http_client = TestClient::web(&http_harness);
-    let http_uri = http_client.push_request("atproto transition:generic").await;
+    let http_challenge = http_client.challenge();
+    let http_redirect = http_client.redirect_uri.clone();
+    let http_state = http_client.state.clone();
+    let http_par = http_client
+        .send_post(
+            "/auth/oauth/par",
+            &[
+                ("response_type", "code"),
+                ("code_challenge", &http_challenge),
+                ("code_challenge_method", "S256"),
+                ("state", &http_state),
+                ("redirect_uri", &http_redirect),
+                ("scope", "atproto transition:generic"),
+            ],
+        )
+        .await;
+    assert_eq!(http_par.status, 201, "HTTP PAR failed: {}", http_par.text());
+    let http_uri = serde_json::from_slice::<common::ParResponse>(&http_par.body)
+        .expect("HTTP PAR json")
+        .request_uri;
     let http_query = format!(
         "client_id={}&request_uri={}",
         OAuthForm::encode_component(&http_client.client_id),
@@ -1542,12 +1593,11 @@ async fn revoke_enforces_client_ownership_and_confidential_authentication() {
         .sign_in(ALICE_HANDLE, "alice-password", "atproto transition:generic")
         .await;
 
-    // 1. Omitted client_id cannot revoke a confidential client's token
+    // 1. Omitted client_id cannot revoke a confidential client's token; returns uniform 200 (SV-09)
     let omitted_client = harness
         .post_form("/oauth/revoke", &[("token", &c_tok.refresh_token)], &[])
         .await;
-    assert_eq!(omitted_client.status, 401);
-    assert!(omitted_client.text().contains("invalid_client"));
+    assert_eq!(omitted_client.status, 200);
 
     // 2. Unrelated public client_id cannot bypass confidential auth or revoke confidential session
     let wrong_public_for_conf = harness
@@ -1575,7 +1625,7 @@ async fn revoke_enforces_client_ownership_and_confidential_authentication() {
         .await;
     assert_eq!(wrong_public_for_web.status, 200);
 
-    // 4. Confidential client with valid assertion + wrong DPoP key cannot revoke its session
+    // 4. Confidential client with valid assertion + wrong DPoP key cannot revoke its session (uniform 200)
     let wrong_dpop_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
     let conf_assertion = conf.make_client_assertion();
     let wrong_dpop_proof = make_dpop_proof(
@@ -1602,7 +1652,7 @@ async fn revoke_enforces_client_ownership_and_confidential_authentication() {
             &[("DPoP", &wrong_dpop_proof)],
         )
         .await;
-    assert_eq!(conf_wrong_dpop.status, 401);
+    assert_eq!(conf_wrong_dpop.status, 200);
 
     // Both sessions remain active and can still refresh
     let c_refreshed = conf
@@ -1637,9 +1687,43 @@ async fn revoke_enforces_client_ownership_and_confidential_authentication() {
     let w_tok2: common::TokenResponse =
         serde_json::from_slice(&w_refreshed.body).expect("refresh json");
 
-    // 5. Public client session can still be revoked without client_id (RFC 7009 / ATProto parity)
-    let web_revoked = harness
+    // 5a. DPoP-bound public client session CANNOT be revoked without matching DPoP proof (SV-09)
+    let web_no_dpop = harness
         .post_form("/oauth/revoke", &[("token", &w_tok2.access_token)], &[])
+        .await;
+    assert_eq!(web_no_dpop.status, 200);
+    let web_still_active = web
+        .send_post(
+            "/oauth/token",
+            &[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", &w_tok2.refresh_token),
+            ],
+        )
+        .await;
+    assert_eq!(
+        web_still_active.status, 200,
+        "DPoP-bound public session must remain active after unauthenticated revoke"
+    );
+    let w_tok3: common::TokenResponse =
+        serde_json::from_slice(&web_still_active.body).expect("refresh json");
+
+    // 5b. Public client session IS revoked when presenting matching DPoP proof (even without client_id)
+    let web_dpop_proof = make_dpop_proof(
+        &web.dpop_key,
+        "POST",
+        &format!("{TEST_ISSUER}/oauth/revoke"),
+        web.nonce.as_deref(),
+        None,
+        harness.clock.now_secs(),
+        "web-rev-dpop-1",
+    );
+    let web_revoked = harness
+        .post_form(
+            "/oauth/revoke",
+            &[("token", &w_tok3.access_token)],
+            &[("DPoP", &web_dpop_proof)],
+        )
         .await;
     assert_eq!(web_revoked.status, 200);
     let web_after = web
@@ -1647,7 +1731,7 @@ async fn revoke_enforces_client_ownership_and_confidential_authentication() {
             "/oauth/token",
             &[
                 ("grant_type", "refresh_token"),
-                ("refresh_token", &w_tok2.refresh_token),
+                ("refresh_token", &w_tok3.refresh_token),
             ],
         )
         .await;
@@ -1709,6 +1793,7 @@ async fn spent_refresh_token_from_wrong_client_or_dpop_key_does_not_revoke_legit
             next_session_expires_at_secs: harness.clock.now_secs() + 3600,
             now_secs: harness.clock.now_secs(),
             access_token_minter: None,
+            refreshed_scope_update: None,
         })
         .await
         .unwrap();
@@ -1729,6 +1814,7 @@ async fn spent_refresh_token_from_wrong_client_or_dpop_key_does_not_revoke_legit
             next_session_expires_at_secs: harness.clock.now_secs() + 3600,
             now_secs: harness.clock.now_secs(),
             access_token_minter: None,
+            refreshed_scope_update: None,
         })
         .await
         .unwrap();
@@ -1933,6 +2019,8 @@ async fn opportunistic_purging_skips_static_routes_and_throttles_per_interval() 
             client_id: WEB_CLIENT_ID.into(),
             redirect_uri: common::WEB_REDIRECT.into(),
             scope: "atproto".into(),
+            expanded_scope: None,
+            permission_sets: Vec::new(),
             state: None,
             code_challenge: "c".into(),
             dpop_jkt: Some("j".into()),
@@ -2745,7 +2833,7 @@ async fn refresh_and_initial_grant_cap_jwt_exp_and_expires_in_at_session_hard_ex
         OAuthResourceVerificationMode::Stateless {
             issuer: TEST_ISSUER.into(),
             jwks,
-            expected_audience: Some(TEST_ISSUER.into()),
+            expected_audience: TEST_ISSUER.into(),
         },
         petrel_server::dpop::OAuthDpopNonceService::with_defaults(
             petrel_server::support::OAuthKeyedDigest::new(vec![7_u8; 32]).unwrap(),

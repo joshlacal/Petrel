@@ -9,6 +9,7 @@ use zeroize::Zeroize as _;
 
 use crate::dpop::OAuthDpopReplayChecker;
 use crate::error::OAuthServerError;
+use crate::lexicon::{OAuthPendingScopeUpgrade, OAuthPinnedPermissionSet};
 use crate::support::{ConstantTime, OAuthPkce};
 
 /// Whether a grant is bound directly to a DID or to an explicit device-scoped sub-account.
@@ -69,6 +70,10 @@ pub struct OAuthPushedAuthorizationRequest {
     pub client_id: String,
     pub redirect_uri: String,
     pub scope: String,
+    /// Concrete expanded scopes captured at PAR admission time (`None` when identical to `scope` with no `include:`).
+    pub expanded_scope: Option<String>,
+    /// Pinned `include:` permission-set metadata (including Lexicon CIDs) captured at PAR time.
+    pub permission_sets: Vec<OAuthPinnedPermissionSet>,
     pub code_challenge: String,
     pub state: Option<String>,
     pub response_mode: OAuthResponseMode,
@@ -86,6 +91,10 @@ pub struct OAuthBrowserFlowRecord {
     pub client_id: String,
     pub redirect_uri: String,
     pub scope: String,
+    /// Concrete expanded scopes snapshotted at consent display time.
+    pub expanded_scope: Option<String>,
+    /// Pinned `include:` permission-set metadata (including Lexicon CIDs) shown at consent time.
+    pub permission_sets: Vec<OAuthPinnedPermissionSet>,
     pub code_challenge: String,
     pub state: Option<String>,
     pub response_mode: OAuthResponseMode,
@@ -103,6 +112,10 @@ pub struct OAuthAuthorizationCode {
     pub client_id: String,
     pub redirect_uri: String,
     pub scope: String,
+    /// Concrete expanded scopes frozen at consent approval time.
+    pub expanded_scope: Option<String>,
+    /// Pinned `include:` permission-set metadata (including Lexicon CIDs) frozen at consent time.
+    pub permission_sets: Vec<OAuthPinnedPermissionSet>,
     pub code_challenge: String,
     pub dpop_jkt: Option<String>,
     pub binding: OAuthGrantBinding,
@@ -125,6 +138,14 @@ pub struct OAuthSession {
     pub session_id: String,
     pub client_id: String,
     pub scope: String,
+    /// Consent/refresh-time concrete expanded scopes enforced by resource servers without live re-resolution.
+    pub expanded_scope: Option<String>,
+    /// Pinned `include:` permission-set Lexicon metadata (including CIDs) for audit & connected-apps UI.
+    pub permission_sets: Vec<OAuthPinnedPermissionSet>,
+    /// Pending incremental permissions detected on refresh under `IncludeRefreshGrowthPolicy::RequireReconsent`.
+    pub pending_scope_upgrade: Option<OAuthPendingScopeUpgrade>,
+    /// Unix timestamp of the most recent refresh-time permission change (for connected-apps UI).
+    pub permissions_updated_at_secs: Option<i64>,
     pub dpop_jkt: Option<String>,
     pub binding: OAuthGrantBinding,
     pub access_token_digest: Vec<u8>,
@@ -357,6 +378,15 @@ pub trait OAuthAccessTokenMinting: MaybeSend + MaybeSync {
     ) -> Result<OAuthMintedAccessToken, OAuthServerError>;
 }
 
+/// Updated expanded-scope & permission-set metadata applied atomically during refresh rotation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OAuthRefreshedScopeUpdate {
+    pub expanded_scope: Option<String>,
+    pub permission_sets: Vec<OAuthPinnedPermissionSet>,
+    pub pending_scope_upgrade: Option<OAuthPendingScopeUpgrade>,
+    pub permissions_updated_at_secs: Option<i64>,
+}
+
 /// Parameters for rotating a refresh token atomically.
 #[derive(Clone)]
 pub struct RotateRefreshTokenParams<'a> {
@@ -370,6 +400,8 @@ pub struct RotateRefreshTokenParams<'a> {
     pub now_secs: i64,
     /// Optional atomic access-token minter (used for `at+jwt` tokens binding session claims).
     pub access_token_minter: Option<&'a dyn OAuthAccessTokenMinting>,
+    /// Optional refresh-time re-expanded `include:` permission-set update applied before minting.
+    pub refreshed_scope_update: Option<OAuthRefreshedScopeUpdate>,
 }
 
 impl std::fmt::Debug for RotateRefreshTokenParams<'_> {
@@ -630,12 +662,18 @@ impl Default for InMemoryOAuthStoreLimits {
 const AMORTIZED_REPLAY_SWEEP_BATCH: usize = 64;
 /// Maximum retired refresh digests retained per session to bound single-session rotation history.
 const MAX_RETIRED_REFRESH_PER_SESSION: usize = 1_024;
+/// Maximum failed binding checks from the bound `client_id` before an unspent code is invalidated.
+const MAX_CODE_BINDING_FAILURES_MATCHING_CLIENT: u8 = 3;
+/// Maximum total failed binding checks across any caller before an unspent code is invalidated.
+const MAX_CODE_BINDING_FAILURES_TOTAL: u8 = 5;
 
 #[derive(Default)]
 struct InMemoryState {
     requests: HashMap<Vec<u8>, OAuthPushedAuthorizationRequest>,
     browser_flows: HashMap<Vec<u8>, OAuthBrowserFlowRecord>,
     codes: HashMap<Vec<u8>, OAuthAuthorizationCode>,
+    /// Per-code failed binding check counters `(matching_client_failures, total_failures)`.
+    code_binding_failures: HashMap<Vec<u8>, (u8, u8)>,
     spent_codes: HashMap<Vec<u8>, OAuthAuthorizationCode>,
     spent_codes_by_session: HashMap<String, Vec<Vec<u8>>>,
     pending_session_revocations: HashMap<String, (i64, i64)>,
@@ -1056,6 +1094,8 @@ impl OAuthCodeStore for InMemoryOAuthStore {
                     record.created_at_secs,
                     |v| v.expires_at_secs,
                 );
+                st.code_binding_failures
+                    .retain(|k, _| st.codes.contains_key(k));
                 if st.codes.len() >= self.limits.max_codes {
                     return Err(OAuthServerError::Unavailable(
                         "authorization code store capacity exceeded".into(),
@@ -1063,6 +1103,7 @@ impl OAuthCodeStore for InMemoryOAuthStore {
                 }
             }
             st.codes_next_expiry = st.codes_next_expiry.min(record.expires_at_secs);
+            st.code_binding_failures.remove(&record.code_digest);
             st.codes.insert(record.code_digest.clone(), record);
             Ok(())
         })
@@ -1096,9 +1137,24 @@ impl OAuthCodeStore for InMemoryOAuthStore {
             };
             if params.now_secs >= rec.expires_at_secs {
                 st.codes.remove(params.code_digest);
+                st.code_binding_failures.remove(params.code_digest);
                 return Ok(OAuthCodeConsumeResult::NotFound);
             }
             if !authorization_code_bindings_match(&rec, &params) {
+                let entry = st
+                    .code_binding_failures
+                    .entry(params.code_digest.to_vec())
+                    .or_insert((0, 0));
+                if ConstantTime::equal(&rec.client_id, params.client_id) {
+                    entry.0 = entry.0.saturating_add(1);
+                }
+                entry.1 = entry.1.saturating_add(1);
+                if entry.0 >= MAX_CODE_BINDING_FAILURES_MATCHING_CLIENT
+                    || entry.1 >= MAX_CODE_BINDING_FAILURES_TOTAL
+                {
+                    st.codes.remove(params.code_digest);
+                    st.code_binding_failures.remove(params.code_digest);
+                }
                 return Ok(OAuthCodeConsumeResult::BindingMismatch);
             }
             if !st.spent_codes.contains_key(params.code_digest)
@@ -1113,6 +1169,7 @@ impl OAuthCodeStore for InMemoryOAuthStore {
                 }
             }
             st.codes.remove(params.code_digest);
+            st.code_binding_failures.remove(params.code_digest);
             let digest = params.code_digest.to_vec();
             st.spent_codes_next_expiry = st.spent_codes_next_expiry.min(rec.expires_at_secs);
             st.spent_codes.insert(digest.clone(), rec.clone());
@@ -1327,6 +1384,14 @@ impl OAuthTokenStore for InMemoryOAuthStore {
             updated.access_token_expires_at_secs = params
                 .next_access_expires_at_secs
                 .min(updated.expires_at_secs);
+            if let Some(scope_update) = params.refreshed_scope_update {
+                updated.expanded_scope = scope_update.expanded_scope;
+                updated.permission_sets = scope_update.permission_sets;
+                updated.pending_scope_upgrade = scope_update.pending_scope_upgrade;
+                if let Some(changed_at) = scope_update.permissions_updated_at_secs {
+                    updated.permissions_updated_at_secs = Some(changed_at);
+                }
+            }
 
             let issued_access_token = if let Some(minter) = params.access_token_minter {
                 let mut minted = minter.mint_access_token_for_rotation(&updated)?;
@@ -1510,6 +1575,11 @@ impl OAuthDeviceAccountStore for InMemoryOAuthStore {
             let st = &mut *st;
             let key = (device_id.clone(), account_id.clone());
             if let Some(existing) = st.device_accounts.get(&key) {
+                if !ConstantTime::equal(&existing.did, &did) {
+                    return Err(OAuthServerError::Unauthorized(
+                        "device account is already bound to a different DID".into(),
+                    ));
+                }
                 return Ok(existing.clone());
             }
             let per_device = st
@@ -1631,6 +1701,8 @@ impl OAuthStorePurging for InMemoryOAuthStore {
             sweep_with_watermark(&mut st.codes, &mut st.codes_next_expiry, now_secs, |v| {
                 v.expires_at_secs
             });
+            st.code_binding_failures
+                .retain(|k, _| st.codes.contains_key(k));
             compact_order(&st.requests, &mut st.requests_order, |v| v.created_at_secs);
             compact_order(&st.browser_flows, &mut st.browser_flows_order, |v| {
                 v.created_at_secs
@@ -1691,6 +1763,8 @@ mod tests {
             client_id: "https://app.example/client.json".into(),
             redirect_uri: "https://app.example/cb".into(),
             scope: "atproto".into(),
+            expanded_scope: None,
+            permission_sets: Vec::new(),
             code_challenge: OAuthPkce::s256_challenge(
                 "verifier-0123456789012345678901234567890123456789",
             ),
@@ -1710,6 +1784,8 @@ mod tests {
             client_id: "https://app.example/client.json".into(),
             redirect_uri: "https://app.example/cb".into(),
             scope: "atproto".into(),
+            expanded_scope: None,
+            permission_sets: Vec::new(),
             code_challenge: OAuthPkce::s256_challenge(
                 "verifier-0123456789012345678901234567890123456789",
             ),
@@ -1728,6 +1804,8 @@ mod tests {
             client_id: "https://app.example/client.json".into(),
             redirect_uri: "https://app.example/cb".into(),
             scope: "atproto".into(),
+            expanded_scope: None,
+            permission_sets: Vec::new(),
             code_challenge: OAuthPkce::s256_challenge(
                 "verifier-0123456789012345678901234567890123456789",
             ),
@@ -1746,6 +1824,10 @@ mod tests {
             session_id: id.to_owned(),
             client_id: "https://app.example/client.json".into(),
             scope: "atproto".into(),
+            expanded_scope: None,
+            permission_sets: Vec::new(),
+            pending_scope_upgrade: None,
+            permissions_updated_at_secs: None,
             dpop_jkt: Some("jkt-1".into()),
             binding: OAuthGrantBinding::Subject {
                 did: "did:plc:alice234567234567abcdefg".into(),

@@ -25,6 +25,9 @@ pub struct OAuthAccessTokenClaims {
     pub jti: String,
     pub client_id: String,
     pub scope: String,
+    /// Consent/refresh-time concrete expanded scopes when `scope` contains `include:` sets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expanded_scope: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cnf: Option<OAuthDpopCnf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -41,6 +44,7 @@ pub struct MintTokenPairInput<'a> {
     pub session_id: &'a str,
     pub client_id: &'a str,
     pub scope: &'a str,
+    pub expanded_scope: Option<&'a str>,
     pub dpop_jkt: &'a str,
     pub binding: &'a OAuthGrantBinding,
     pub now_secs: i64,
@@ -123,6 +127,7 @@ impl OAuthTokenMinter<'_> {
                 jti: self.random.uuid_v4()?.to_string(),
                 client_id: input.client_id.to_owned(),
                 scope: input.scope.to_owned(),
+                expanded_scope: input.expanded_scope.map(str::to_owned),
                 cnf: Some(OAuthDpopCnf {
                     jkt: input.dpop_jkt.to_owned(),
                 }),

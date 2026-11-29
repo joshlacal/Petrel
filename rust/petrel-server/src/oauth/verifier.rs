@@ -1,8 +1,6 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 
-use async_lock::Mutex;
-use petrel_oauth_scopes::{OAuthScopeAdmissionPolicy, OAuthUnknownScopePolicy, ScopeSet};
+use petrel_oauth_scopes::{AtProtoScope, ScopeSet};
 
 use crate::dpop::{
     DpopValidationContext, OAuthDpopError, OAuthDpopNonceService, OAuthDpopProofValidator,
@@ -13,7 +11,6 @@ use crate::http::OAuthHttpHeaders;
 use crate::jose::{
     OAuthCompactJwt, OAuthJsonWebKeySet, OAuthJwsAlgorithm, OAuthJwtVerificationConstraints,
 };
-use crate::lexicon::{OAuthLexiconScopeResolution, OAuthScopeResolutionStage};
 use crate::oauth::tokens::OAuthAccessTokenClaims;
 use crate::store::{OAuthGrantBinding, OAuthReplayStore, OAuthTokenStore, ReplayStoreDpopChecker};
 use crate::support::{DigestPurpose, OAuthClock, OAuthKeyedDigest};
@@ -79,16 +76,27 @@ pub struct OAuthResourceChallenge {
     pub dpop_nonce: Option<String>,
 }
 
+fn sanitize_www_authenticate_description(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        if ch.is_ascii() && (0x20..=0x7E).contains(&(ch as u32)) && ch != '"' && ch != '\\' {
+            out.push(ch);
+        } else if ch == '"' {
+            out.push('\'');
+        }
+    }
+    out
+}
+
 impl OAuthResourceChallenge {
     pub(crate) fn unauthorized(
         error: &'static str,
         description: impl Into<String>,
         nonce: Option<String>,
     ) -> Self {
-        let desc = description.into();
-        let escaped = desc.replace('"', "'");
+        let desc = sanitize_www_authenticate_description(&description.into());
         let www_authenticate = format!(
-            "DPoP algs=\"ES256 ES256K\", error=\"{error}\", error_description=\"{escaped}\""
+            "DPoP algs=\"ES256 ES256K\", error=\"{error}\", error_description=\"{desc}\""
         );
         Self {
             status: 401,
@@ -109,10 +117,13 @@ pub enum OAuthResourceVerificationMode {
         keyed_digest: OAuthKeyedDigest,
     },
     /// Verifies self-contained `at+jwt` tokens offline against issuer JWKS (no token store lookup).
+    ///
+    /// `expected_audience` is mandatory and non-empty so tokens minted for another resource server
+    /// cannot be replayed here.
     Stateless {
         issuer: String,
         jwks: OAuthJsonWebKeySet,
-        expected_audience: Option<String>,
+        expected_audience: String,
     },
 }
 
@@ -140,8 +151,6 @@ pub struct OAuthResourceServerVerifier {
     replay_checker: Arc<dyn OAuthDpopReplayChecker>,
     clock: Arc<dyn OAuthClock>,
     require_dpop_nonce: bool,
-    scope_resolver: Option<Arc<dyn OAuthLexiconScopeResolution>>,
-    scope_cache: Mutex<HashMap<String, (i64, ScopeSet)>>,
 }
 
 impl std::fmt::Debug for OAuthResourceServerVerifier {
@@ -163,6 +172,16 @@ impl OAuthClock for ClockBox {
     }
 }
 
+struct ResolvedTokenBinding {
+    session_id: Option<String>,
+    client_id: String,
+    binding: OAuthGrantBinding,
+    scope: String,
+    expanded_scope: Option<String>,
+    expected_jkt: String,
+    expires_at_secs: i64,
+}
+
 impl OAuthResourceServerVerifier {
     /// Builds a resource server verifier sharing `nonce_service`, `keyed_digest`, and `replay_store`.
     pub fn new(
@@ -182,8 +201,6 @@ impl OAuthResourceServerVerifier {
             replay_checker,
             clock,
             require_dpop_nonce: true,
-            scope_resolver: None,
-            scope_cache: Mutex::new(HashMap::new()),
         }
     }
 
@@ -191,13 +208,6 @@ impl OAuthResourceServerVerifier {
     #[must_use]
     pub fn with_require_dpop_nonce(mut self, required: bool) -> Self {
         self.require_dpop_nonce = required;
-        self
-    }
-
-    /// Installs an optional `include:` permission-set expander for incoming grants.
-    #[must_use]
-    pub fn with_scope_resolver(mut self, resolver: Arc<dyn OAuthLexiconScopeResolution>) -> Self {
-        self.scope_resolver = Some(resolver);
         self
     }
 
@@ -213,8 +223,15 @@ impl OAuthResourceServerVerifier {
         url: &str,
         headers: &OAuthHttpHeaders,
     ) -> Result<OAuthAccessGrant, OAuthResourceChallenge> {
-        let auth_vals = headers.values("Authorization");
         let current_nonce = self.dpop_validator.current_nonce();
+        if let Err(err) = headers.validate() {
+            return Err(OAuthResourceChallenge::unauthorized(
+                "invalid_request",
+                err.to_string(),
+                Some(current_nonce),
+            ));
+        }
+        let auth_vals = headers.values("Authorization");
         if auth_vals.is_empty() {
             return Err(OAuthResourceChallenge::unauthorized(
                 "invalid_token",
@@ -241,7 +258,7 @@ impl OAuthResourceServerVerifier {
         }
 
         let now = self.clock.now_secs();
-        let (session_id, client_id, binding, scope_str, expected_jkt, expires_at_secs) = self
+        let resolved = self
             .resolve_token_binding(token, now, &current_nonce)
             .await?;
 
@@ -249,7 +266,7 @@ impl OAuthResourceServerVerifier {
             method,
             url,
             expected_access_token: Some(token),
-            expected_jkt: Some(&expected_jkt),
+            expected_jkt: Some(&resolved.expected_jkt),
             require_nonce: self.require_dpop_nonce,
         };
         if let Err(err) = self
@@ -273,19 +290,61 @@ impl OAuthResourceServerVerifier {
             });
         }
 
-        let raw_scopes = ScopeSet::from_scope_string(&scope_str);
-        let expanded_scopes = self.expand_grant_scopes(&raw_scopes).await;
+        let raw_scopes = ScopeSet::from_scope_string(&resolved.scope);
+        let expanded_scopes =
+            Self::materialize_expanded_scopes(&raw_scopes, resolved.expanded_scope.as_deref())
+                .ok_or_else(|| {
+                    OAuthResourceChallenge::unauthorized(
+                        "invalid_token",
+                        "access token contains unexpanded include permission set",
+                        Some(current_nonce),
+                    )
+                })?;
 
         Ok(OAuthAccessGrant {
-            session_id,
-            client_id,
-            did: binding.did().to_owned(),
-            binding,
+            session_id: resolved.session_id,
+            client_id: resolved.client_id,
+            did: resolved.binding.did().to_owned(),
+            binding: resolved.binding,
             raw_scopes,
             expanded_scopes,
-            dpop_jkt: expected_jkt,
-            expires_at_secs,
+            dpop_jkt: resolved.expected_jkt,
+            expires_at_secs: resolved.expires_at_secs,
         })
+    }
+
+    /// Materializes concrete expanded scopes strictly from consent/refresh-time stored scopes.
+    ///
+    /// Never performs live `include:` resolution at resource-access time; fails closed (`None`)
+    /// whenever an unexpanded `include:` token is present.
+    fn materialize_expanded_scopes(
+        raw_scopes: &ScopeSet,
+        stored_expanded: Option<&str>,
+    ) -> Option<ScopeSet> {
+        let has_raw_include = raw_scopes
+            .scopes()
+            .iter()
+            .any(|s| matches!(s, AtProtoScope::Include(_)));
+        match stored_expanded {
+            Some(expanded_str) => {
+                let expanded = ScopeSet::from_scope_string(expanded_str);
+                if expanded
+                    .scopes()
+                    .iter()
+                    .any(|s| matches!(s, AtProtoScope::Include(_)))
+                {
+                    return None;
+                }
+                Some(expanded)
+            }
+            None => {
+                if has_raw_include {
+                    None
+                } else {
+                    Some(raw_scopes.clone())
+                }
+            }
+        }
     }
 
     async fn resolve_token_binding(
@@ -293,17 +352,7 @@ impl OAuthResourceServerVerifier {
         token: &str,
         now: i64,
         current_nonce: &str,
-    ) -> Result<
-        (
-            Option<String>,
-            String,
-            OAuthGrantBinding,
-            String,
-            String,
-            i64,
-        ),
-        OAuthResourceChallenge,
-    > {
+    ) -> Result<ResolvedTokenBinding, OAuthResourceChallenge> {
         match &self.mode {
             OAuthResourceVerificationMode::Shared {
                 token_store,
@@ -341,26 +390,34 @@ impl OAuthResourceServerVerifier {
                         Some(current_nonce.to_owned()),
                     )
                 })?;
-                Ok((
-                    Some(session.session_id),
-                    session.client_id,
-                    session.binding,
-                    session.scope,
-                    jkt,
-                    session.access_token_expires_at_secs,
-                ))
+                Ok(ResolvedTokenBinding {
+                    session_id: Some(session.session_id),
+                    client_id: session.client_id,
+                    binding: session.binding,
+                    scope: session.scope,
+                    expanded_scope: session.expanded_scope,
+                    expected_jkt: jkt,
+                    expires_at_secs: session.access_token_expires_at_secs,
+                })
             }
             OAuthResourceVerificationMode::Stateless {
                 issuer,
                 jwks,
                 expected_audience,
             } => {
+                if expected_audience.trim().is_empty() {
+                    return Err(OAuthResourceChallenge::unauthorized(
+                        "invalid_token",
+                        "stateless resource verifier requires a non-empty expected_audience",
+                        Some(current_nonce.to_owned()),
+                    ));
+                }
                 let mut constraints = OAuthJwtVerificationConstraints::new(now);
                 constraints.allowed_algorithms =
                     vec![OAuthJwsAlgorithm::Es256, OAuthJwsAlgorithm::Es256k];
                 constraints.expected_type = Some("at+jwt".to_owned());
                 constraints.expected_issuer = Some(issuer.clone());
-                constraints.expected_audience.clone_from(expected_audience);
+                constraints.expected_audience = Some(expected_audience.clone());
                 constraints.require_issued_at = true;
                 constraints.require_expiration = true;
                 let verified = OAuthCompactJwt::verify_with_jwks::<OAuthAccessTokenClaims>(
@@ -391,55 +448,16 @@ impl OAuthResourceServerVerifier {
                     },
                     _ => OAuthGrantBinding::Subject { did: c.sub },
                 };
-                Ok((c.session_id, c.client_id, binding, c.scope, jkt, c.exp))
+                Ok(ResolvedTokenBinding {
+                    session_id: c.session_id,
+                    client_id: c.client_id,
+                    binding,
+                    scope: c.scope,
+                    expanded_scope: c.expanded_scope,
+                    expected_jkt: jkt,
+                    expires_at_secs: c.exp,
+                })
             }
         }
-    }
-
-    async fn expand_grant_scopes(&self, raw_scopes: &ScopeSet) -> ScopeSet {
-        const SCOPE_CACHE_TTL_SECS: i64 = 60;
-        const SCOPE_CACHE_MAX_ENTRIES: usize = 2048;
-
-        let Some(ref resolver) = self.scope_resolver else {
-            return raw_scopes.clone();
-        };
-        let cache_key = raw_scopes.scope_string();
-        let now = self.clock.now_secs();
-        {
-            let guard = self.scope_cache.lock().await;
-            if let Some((expires_at, cached)) = guard.get(&cache_key)
-                && now < *expires_at
-            {
-                return cached.clone();
-            }
-        }
-        let empty_langs: &[&str] = &[];
-        let expanded = match resolver
-            .resolve_scopes(
-                raw_scopes,
-                raw_scopes,
-                OAuthUnknownScopePolicy::Ignore,
-                OAuthScopeResolutionStage::Authorization,
-                empty_langs,
-            )
-            .await
-        {
-            Ok(outcome) => outcome.expanded,
-            Err(_) => OAuthScopeAdmissionPolicy::admit(
-                raw_scopes,
-                raw_scopes,
-                OAuthUnknownScopePolicy::Ignore,
-            )
-            .unwrap_or_else(|_| raw_scopes.clone()),
-        };
-        let mut guard = self.scope_cache.lock().await;
-        if guard.len() >= SCOPE_CACHE_MAX_ENTRIES && !guard.contains_key(&cache_key) {
-            guard.retain(|_, (exp, _)| now < *exp);
-            if guard.len() >= SCOPE_CACHE_MAX_ENTRIES {
-                guard.clear();
-            }
-        }
-        guard.insert(cache_key, (now + SCOPE_CACHE_TTL_SECS, expanded.clone()));
-        expanded
     }
 }
