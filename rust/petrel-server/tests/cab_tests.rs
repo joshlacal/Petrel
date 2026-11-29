@@ -219,7 +219,8 @@ async fn cab_enforces_denied_jkts_aud_allowlist_origin_policy_rate_limit_and_non
         .await;
     assert_eq!(r_origin.status, 403);
 
-    // Rate limit exhaustion on unauthenticated GETs -> 429 (2 prior GETs + 2 more -> 5th hits 429)
+    // Static read-only endpoints with an unknown client IP are never limited by a shared bucket
+    // (they must not be globally lockable), so repeated GETs keep succeeding.
     let mut app = cab_router::<()>(cab.clone());
     assert_eq!(
         app.call(Request::get("/health").body(Body::empty()).unwrap())
@@ -239,7 +240,7 @@ async fn cab_enforces_denied_jkts_aud_allowlist_origin_policy_rate_limit_and_non
         .call(Request::get("/health").body(Body::empty()).unwrap())
         .await
         .unwrap();
-    assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(resp.status(), StatusCode::OK);
 
     // Distinct DPoP caller (`other_key`) has its own jkt rate-limit bucket even when remote_address is None
     let other_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
@@ -775,8 +776,9 @@ async fn cab_isolates_unauth_flood_and_ip_spraying_from_authenticated_dpop_clien
         );
     }
 
-    // 2. IP-spraying saturates ip_rate_limiter (max_keys = 3), yet a valid DPoP client arriving
-    // from a brand-new IP still succeeds because jkt_rate_limiter is isolated.
+    // 2. IP-spraying saturates ip_rate_limiter (max_keys = 3); new IPs beyond the map capacity
+    // fail open on public routes, and a valid DPoP client arriving from a brand-new IP still
+    // succeeds.
     for ip_idx in 0..5 {
         let resp = cab
             .handle(
@@ -784,7 +786,7 @@ async fn cab_isolates_unauth_flood_and_ip_spraying_from_authenticated_dpop_clien
                     .with_remote_address(format!("10.0.0.{ip_idx}")),
             )
             .await;
-        assert_eq!(resp.status, if ip_idx < 3 { 200 } else { 429 });
+        assert_eq!(resp.status, 200);
     }
 
     let sprayed_legit_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
@@ -855,4 +857,277 @@ async fn cab_in_memory_replay_store_is_capacity_bounded_and_evicts_expired_via_h
     assert_eq!(store.len().await, 3);
     assert!(!store.record_if_fresh(vec![2], 120, 110).await.unwrap());
     assert!(store.record_if_fresh(vec![1], 150, 110).await.is_err());
+}
+
+fn make_cab_with_replay_store(
+    mutate: impl FnOnce(&mut CabServerConfig),
+    replay_store: Arc<InMemoryCabReplayStore>,
+) -> (Arc<CabServerCore>, Arc<TestClock>) {
+    let key =
+        OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, Some("cab-key-1".into())).unwrap();
+    let key_store = CabKeyStore::new(vec![key], "cab-key-1").unwrap();
+    let mut cfg = CabServerConfig::new(
+        "https://cab.example.com",
+        "https://cab.example.com/oauth-client-metadata.json",
+    );
+    cfg.allowed_audiences = vec!["https://auth.example.com".into()];
+    mutate(&mut cfg);
+    let clock = Arc::new(TestClock::new(1_700_000_000));
+    let cab = Arc::new(
+        CabServerCore::with_clock_and_random(
+            cfg,
+            key_store,
+            &[11_u8; 32],
+            Arc::new(InMemoryCabDeviceStore::new()),
+            replay_store,
+            clock.clone(),
+            Arc::new(TestRandom::new()),
+        )
+        .unwrap(),
+    );
+    (cab, clock)
+}
+
+fn mint_request(proof: &str, ip: Option<&str>) -> OAuthHttpRequest {
+    let mut headers = OAuthHttpHeaders::new([("DPoP", proof)]);
+    headers.set("Content-Type", "application/x-www-form-urlencoded");
+    let mut req = OAuthHttpRequest::new("POST", "/oauth/client-assertion")
+        .with_headers(headers)
+        .with_body(b"aud=https%3A%2F%2Fauth.example.com".to_vec());
+    if let Some(ip) = ip {
+        req = req.with_remote_address(ip);
+    }
+    req
+}
+
+fn register_request(proof: &str, device_id: &str, ip: Option<&str>) -> OAuthHttpRequest {
+    let mut headers = OAuthHttpHeaders::new([("DPoP", proof)]);
+    headers.set("Content-Type", "application/json");
+    let mut req = OAuthHttpRequest::new("POST", "/v1/devices/register")
+        .with_headers(headers)
+        .with_body(serde_json::to_vec(&serde_json::json!({ "device_id": device_id })).unwrap());
+    if let Some(ip) = ip {
+        req = req.with_remote_address(ip);
+    }
+    req
+}
+
+/// Item A: a rate-limited DPoP request must not consume a replay-store slot, and the same
+/// (never-accepted) proof must remain usable once the limit window passes.
+#[tokio::test]
+async fn cab_rate_limited_dpop_requests_do_not_consume_replay_store_capacity() {
+    let replay = Arc::new(InMemoryCabReplayStore::with_capacity(1_000));
+    let (cab, clock) = make_cab_with_replay_store(
+        |c| {
+            c.rate_limit_max_requests = 1;
+            c.rate_limit_window_secs = 60;
+        },
+        replay.clone(),
+    );
+    let key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    let url = "https://cab.example.com/oauth/client-assertion";
+    let p1 = make_dpop_proof(&key, "POST", url, None, None, clock.now_secs(), "rl-1");
+    assert_eq!(
+        cab.handle(mint_request(&p1, Some("198.51.100.7")))
+            .await
+            .status,
+        200
+    );
+    assert_eq!(replay.len().await, 1);
+
+    let p2 = make_dpop_proof(&key, "POST", url, None, None, clock.now_secs(), "rl-2");
+    // Distinct IPs (and no IP at all) so the request passes the IP pre-check and reaches the
+    // post-signature per-jkt limit.
+    for idx in 0..5 {
+        let ip = format!("198.51.100.{}", 20 + idx);
+        let resp = cab.handle(mint_request(&p2, Some(&ip))).await;
+        assert_eq!(resp.status, 429, "{}", resp.text());
+    }
+    let resp = cab.handle(mint_request(&p2, None)).await;
+    assert_eq!(resp.status, 429, "{}", resp.text());
+    assert_eq!(
+        replay.len().await,
+        1,
+        "rate-limited proofs must not be recorded in the replay store"
+    );
+
+    clock.advance(61);
+    let retried = cab.handle(mint_request(&p2, Some("198.51.100.7"))).await;
+    assert_eq!(
+        retried.status,
+        200,
+        "a proof that was only rate limited must not be treated as replayed: {}",
+        retried.text()
+    );
+    // Real replays are still rejected.
+    clock.advance(61);
+    let replayed = cab.handle(mint_request(&p2, Some("198.51.100.8"))).await;
+    assert_eq!(replayed.status, 400);
+    assert!(replayed.text().contains("invalid_dpop_proof"));
+}
+
+/// Item B: attacker-minted jkts that fill the jkt limiter's bucket map must not 429 every new
+/// key; existing buckets keep being enforced.
+#[tokio::test]
+async fn cab_jkt_limiter_fails_open_for_new_keys_when_bucket_map_is_full() {
+    let (cab, clock) = make_cab_with_replay_store(
+        |c| {
+            c.rate_limit_max_requests = 2;
+            c.rate_limit_window_secs = 60;
+            c.rate_limit_max_keys = 3;
+        },
+        Arc::new(InMemoryCabReplayStore::new()),
+    );
+    let reg_url = "https://cab.example.com/v1/devices/register";
+    let first = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    for idx in 0..2 {
+        let proof = make_dpop_proof(
+            &first,
+            "POST",
+            reg_url,
+            None,
+            None,
+            clock.now_secs(),
+            &format!("first-{idx}"),
+        );
+        let ip = format!("192.0.2.{idx}");
+        let resp = cab
+            .handle(register_request(
+                &proof,
+                &format!("first-dev-{idx}"),
+                Some(&ip),
+            ))
+            .await;
+        assert_eq!(resp.status, 201, "{}", resp.text());
+    }
+    // Fill the jkt bucket map with freshly minted keys from distinct IPs.
+    for idx in 0..4 {
+        let k = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+        let proof = make_dpop_proof(
+            &k,
+            "POST",
+            reg_url,
+            None,
+            None,
+            clock.now_secs(),
+            &format!("sybil-{idx}"),
+        );
+        let ip = format!("192.0.2.{}", 10 + idx);
+        let resp = cab
+            .handle(register_request(
+                &proof,
+                &format!("sybil-dev-{idx}"),
+                Some(&ip),
+            ))
+            .await;
+        assert_eq!(resp.status, 201, "sybil {idx}: {}", resp.text());
+    }
+    // A brand-new legitimate key is still admitted.
+    let legit = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    let proof = make_dpop_proof(
+        &legit,
+        "POST",
+        reg_url,
+        None,
+        None,
+        clock.now_secs(),
+        "legit-1",
+    );
+    let resp = cab
+        .handle(register_request(&proof, "legit-dev", Some("192.0.2.200")))
+        .await;
+    assert_eq!(
+        resp.status,
+        201,
+        "new jkt must not be globally locked out: {}",
+        resp.text()
+    );
+    // The already-tracked key is still limited.
+    let proof = make_dpop_proof(
+        &first,
+        "POST",
+        reg_url,
+        None,
+        None,
+        clock.now_secs(),
+        "first-3",
+    );
+    let resp = cab
+        .handle(register_request(&proof, "first-dev-3", Some("192.0.2.201")))
+        .await;
+    assert_eq!(resp.status, 429);
+}
+
+/// Item C: static public endpoints are never globally lockable; `/nonce` keeps a generous
+/// shared limit when the client IP is unknown; new IPs fail open when the IP map is full; IPv6
+/// clients are aggregated to their /64.
+#[tokio::test]
+async fn cab_public_endpoints_cannot_be_globally_locked_out() {
+    let (cab, _clock) = make_cab_with_replay_store(
+        |c| {
+            c.rate_limit_max_requests = 2;
+            c.rate_limit_window_secs = 60;
+            c.rate_limit_max_keys = 3;
+        },
+        Arc::new(InMemoryCabReplayStore::new()),
+    );
+    // Unknown IP: static endpoints never 429 regardless of volume.
+    for _ in 0..10 {
+        for path in ["/health", "/.well-known/jwks.json"] {
+            let resp = cab.handle(OAuthHttpRequest::new("GET", path)).await;
+            assert_eq!(resp.status, 200, "{path}");
+        }
+    }
+    // Unknown IP: /nonce uses a generous shared bucket, not the per-IP limit.
+    for _ in 0..10 {
+        let resp = cab.handle(OAuthHttpRequest::new("POST", "/nonce")).await;
+        assert_eq!(resp.status, 200);
+    }
+    // Known IP: per-IP limit still enforced.
+    for idx in 0..3 {
+        let resp = cab
+            .handle(OAuthHttpRequest::new("GET", "/health").with_remote_address("198.51.100.1"))
+            .await;
+        assert_eq!(resp.status, if idx < 2 { 200 } else { 429 });
+    }
+    // IP spray fills the map; new IPs are admitted (fail open), existing ones stay enforced.
+    for idx in 0..10 {
+        let resp = cab
+            .handle(
+                OAuthHttpRequest::new("GET", "/health")
+                    .with_remote_address(format!("10.1.0.{idx}")),
+            )
+            .await;
+        assert_eq!(resp.status, 200, "sprayed ip {idx}");
+    }
+    let resp = cab
+        .handle(OAuthHttpRequest::new("GET", "/health").with_remote_address("198.51.100.1"))
+        .await;
+    assert_eq!(resp.status, 429);
+
+    // IPv6 addresses within one /64 share a bucket.
+    let (cab6, _) = make_cab_with_replay_store(
+        |c| {
+            c.rate_limit_max_requests = 2;
+            c.rate_limit_window_secs = 60;
+        },
+        Arc::new(InMemoryCabReplayStore::new()),
+    );
+    for (idx, ip) in [
+        "2001:db8:1:2::1",
+        "2001:db8:1:2::2",
+        "[2001:db8:1:2:ffff::3]:443",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let resp = cab6
+            .handle(OAuthHttpRequest::new("GET", "/health").with_remote_address(ip))
+            .await;
+        assert_eq!(resp.status, if idx < 2 { 200 } else { 429 }, "{ip}");
+    }
+    let other64 = cab6
+        .handle(OAuthHttpRequest::new("GET", "/health").with_remote_address("2001:db8:1:3::1"))
+        .await;
+    assert_eq!(other64.status, 200);
 }

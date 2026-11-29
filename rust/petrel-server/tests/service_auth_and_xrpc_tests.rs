@@ -911,4 +911,54 @@ async fn axum_dpop_rejects_absolute_uri_and_http2_authority_when_public_base_url
         .await
         .unwrap();
     assert_eq!(fb_bad_proto.status(), StatusCode::UNAUTHORIZED);
+
+    // Item K: with the fallback explicitly enabled, an HTTP/2 request carrying the host only in
+    // `:authority` (no Host header) is accepted and its authority is used for `htu`.
+    let h2_fb_proof = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://api.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-fb-h2-authority",
+    );
+    let h2_req = Request::builder()
+        .method("GET")
+        .version(axum::http::Version::HTTP_2)
+        .uri("https://api.example.com/protected")
+        .header("X-Forwarded-Proto", "https")
+        .header("Authorization", format!("DPoP {}", tokens.access_token))
+        .header("DPoP", &h2_fb_proof)
+        .body(Body::empty())
+        .unwrap();
+    assert!(h2_req.headers().get("host").is_none());
+    let h2_fb_ok = fb_app.call(h2_req).await.unwrap();
+    assert_eq!(h2_fb_ok.status(), StatusCode::OK);
+
+    // A proof bound to a different host than `:authority` is still rejected.
+    let h2_fb_wrong = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://other.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-fb-h2-wrong",
+    );
+    let h2_wrong = fb_app
+        .call(
+            Request::builder()
+                .method("GET")
+                .version(axum::http::Version::HTTP_2)
+                .uri("https://api.example.com/protected")
+                .header("X-Forwarded-Proto", "https")
+                .header("Authorization", format!("DPoP {}", tokens.access_token))
+                .header("DPoP", &h2_fb_wrong)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(h2_wrong.status(), StatusCode::UNAUTHORIZED);
 }

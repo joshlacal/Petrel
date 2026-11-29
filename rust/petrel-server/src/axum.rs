@@ -404,6 +404,15 @@ fn reconstruct_request_url(
         ));
     }
     let scheme = validated_forwarded_proto(&parts.headers)?;
+    // HTTP/2 and HTTP/3 carry the target host in `:authority` (surfaced as the request URI's
+    // authority) and usually send no Host header. Only on this explicitly enabled dev fallback
+    // path, accept it when no Host header is present.
+    if parts.headers.get(HOST).is_none()
+        && let Some(authority) = parts.uri.authority()
+    {
+        let host = validated_host_value(authority.as_str(), scheme)?;
+        return Ok(format!("{scheme}://{host}{path}"));
+    }
     let host = validated_host_header(&parts.headers, scheme)?;
     Ok(format!("{scheme}://{host}{path}"))
 }
@@ -457,6 +466,14 @@ fn validated_host_header<'a>(
     let host = first.to_str().map_err(|_| {
         OAuthResourceChallenge::unauthorized("invalid_token", "invalid Host header", None)
     })?;
+    validated_host_value(host, scheme)
+}
+
+/// Validates an RFC 9110 `host[:port]` value (no userinfo/path/whitespace).
+fn validated_host_value<'a>(
+    host: &'a str,
+    scheme: &str,
+) -> Result<&'a str, OAuthResourceChallenge> {
     if host.is_empty()
         || host.contains('@')
         || host.ends_with(':')
@@ -1133,8 +1150,21 @@ impl XrpcRouteOptions {
     }
 }
 
-/// Marks `route` as the typed XRPC route for `nsid`, so [`ServiceAuth`] binds `lxm` to it.
-pub(crate) fn bind_route_nsid<S>(route: MethodRouter<S>, nsid: &'static str) -> MethodRouter<S>
+/// Marks a hand-built `route` as the XRPC route for `nsid`, so [`ServiceAuth`] binds the
+/// token's `lxm` claim to that NSID exactly as typed [`XrpcRouter`] routes do.
+///
+/// Use this for routes merged via [`XrpcRouter::merge_router`] (or any plain [`Router`]) that
+/// authenticate with [`ServiceAuth`]: without it they fall back to the state's default policy,
+/// which by default ([`ServiceAuthMethodPolicy::Optional`]) accepts tokens with no `lxm`. The
+/// binding defaults to [`XrpcLxmBinding::Required`]; layer an [`XrpcLxmBinding`] extension
+/// (or use [`XrpcRouter::with_lxm_binding`]) to override it.
+///
+/// ```ignore
+/// let route = bind_xrpc_route_nsid(get(handler), "com.example.getThing");
+/// let router = XrpcRouter::new()
+///     .merge_router(Router::new().route("/xrpc/com.example.getThing", route));
+/// ```
+pub fn bind_xrpc_route_nsid<S>(route: MethodRouter<S>, nsid: &'static str) -> MethodRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {
@@ -1304,7 +1334,7 @@ where
                 }
             },
         );
-        self.add_route(R::NSID, options.apply(bind_route_nsid(route, R::NSID)))
+        self.add_route(R::NSID, options.apply(bind_xrpc_route_nsid(route, R::NSID)))
     }
 
     /// Registers a typed XRPC `Procedure` (`POST /xrpc/{R::NSID}`) with strict JSON `R::Input` and JSON `R::Output`.
@@ -1398,7 +1428,7 @@ where
                 }
             },
         );
-        self.add_route(R::NSID, options.apply(bind_route_nsid(route, R::NSID)))
+        self.add_route(R::NSID, options.apply(bind_xrpc_route_nsid(route, R::NSID)))
     }
 
     /// Registers a typed XRPC `Procedure` (`POST /xrpc/{R::NSID}`) with empty input (`R::Input = ()`) and empty output.

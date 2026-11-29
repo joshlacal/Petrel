@@ -21,8 +21,8 @@ use petrel_api::generated::com::atproto::repo::upload_blob::UploadBlob;
 use petrel_core::{CidString, Datetime, XrpcRequest};
 use petrel_server::axum::{
     AxumAdapterOptions, ClientIpSource, DpopNonceLayer, ServiceAuth, ServiceAuthRejection,
-    ServiceAuthState, XrpcLxmBinding, XrpcRouteOptions, XrpcRouter, cab_router_with_options,
-    oauth_router_with_options,
+    ServiceAuthState, XrpcLxmBinding, XrpcRouteOptions, XrpcRouter, bind_xrpc_route_nsid,
+    cab_router_with_options, oauth_router_with_options,
 };
 use petrel_server::cab::{
     CabKeyStore, CabServerConfig, CabServerCore, InMemoryCabDeviceStore, InMemoryCabReplayStore,
@@ -312,6 +312,31 @@ async fn authenticated_routes_require_lxm_equal_to_route_nsid_by_default() {
         .unwrap();
     assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(body_json(wrong).await["error"], "BadJwtLexiconMethod");
+}
+
+/// Item J: hand-built routes merged into an `XrpcRouter` can bind their NSID publicly, so a
+/// token without `lxm` is rejected instead of accepted under the `Optional` default.
+#[tokio::test]
+async fn hand_built_merged_routes_can_bind_nsid_and_require_lxm() {
+    let h = Harness::new();
+    let nsid = get_timeline::GetTimeline::NSID;
+    let uri = "/xrpc/app.bsky.feed.getTimeline";
+    let handler = |ServiceAuth(grant): ServiceAuth| async move { grant.issuer };
+    let mut bound: Router = XrpcRouter::<ServiceAuthState>::new()
+        .merge_router(Router::new().route(uri, bind_xrpc_route_nsid(get(handler), nsid)))
+        .with_state(h.state.clone());
+    let ok = bound.call(bearer(uri, &h.token(Some(nsid)))).await.unwrap();
+    assert_eq!(ok.status(), StatusCode::OK);
+    let missing = bound.call(bearer(uri, &h.token(None))).await.unwrap();
+    assert_eq!(missing.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(body_json(missing).await["error"], "BadJwtLexiconMethod");
+
+    // Without the binding, the Optional default accepts an lxm-less token (documented gap).
+    let mut unbound: Router = XrpcRouter::<ServiceAuthState>::new()
+        .merge_router(Router::new().route(uri, get(handler)))
+        .with_state(h.state.clone());
+    let accepted = unbound.call(bearer(uri, &h.token(None))).await.unwrap();
+    assert_eq!(accepted.status(), StatusCode::OK);
 }
 
 #[tokio::test]
@@ -646,19 +671,32 @@ async fn cab_rate_limit_keys_on_trusted_proxy_header_when_configured() {
 #[tokio::test]
 async fn cab_ignores_forwarded_header_unless_configured() {
     let mut app: Router = cab_router_with_options(make_cab(1), AxumAdapterOptions::default());
-    // Without ConnectInfo and without a trusted header, everyone shares the unauth bucket.
-    assert_eq!(
-        app.call(health(Some("203.0.113.1")))
-            .await
+    // Without ConnectInfo and without a trusted header, the client IP is unknown, so failed
+    // DPoP requests share the single unauthenticated bucket regardless of X-Forwarded-For.
+    // (Static endpoints such as /health are deliberately never limited by a shared bucket.)
+    let bad_dpop = |xff: &str| {
+        Request::post("/v1/assertions")
+            .header("X-Forwarded-For", xff)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .header("DPoP", "not.a.valid-jwt")
+            .body(Body::from("aud=https%3A%2F%2Fauth.example.com"))
             .unwrap()
-            .status(),
-        StatusCode::OK
+    };
+    assert_eq!(
+        app.call(bad_dpop("203.0.113.1")).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
     );
     assert_eq!(
-        app.call(health(Some("203.0.113.2")))
-            .await
-            .unwrap()
-            .status(),
+        app.call(bad_dpop("203.0.113.2")).await.unwrap().status(),
         StatusCode::TOO_MANY_REQUESTS
     );
+    for _ in 0..5 {
+        assert_eq!(
+            app.call(health(Some("203.0.113.3")))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::OK
+        );
+    }
 }

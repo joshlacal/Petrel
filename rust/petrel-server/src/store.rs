@@ -1,5 +1,5 @@
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::sync::Arc;
 
 use async_lock::Mutex;
@@ -89,6 +89,8 @@ pub struct OAuthBrowserFlowRecord {
     pub response_mode: OAuthResponseMode,
     pub dpop_jkt: Option<String>,
     pub login_hint: Option<String>,
+    /// Creation time; drives capacity sweeps and oldest-first eviction in bounded stores.
+    pub created_at_secs: i64,
     pub expires_at_secs: i64,
 }
 
@@ -493,28 +495,47 @@ impl OAuthServerStores {
 
 /// Hard capacity limits for every table in [`InMemoryOAuthStore`].
 ///
-/// Security-critical tables (`replay`, `requests`, `browser_flows`, `codes`, `spent_codes`,
-/// `sessions`, `device_accounts`) evict expired entries first and fail closed with
-/// [`OAuthServerError::Unavailable`] when full of unexpired entries. Reconstructible caches
-/// (`client_metadata`, `lexicons`) evict expired entries first and then the oldest entry by
-/// `fetched_at_secs`.
+/// Every table evicts expired entries first. After that:
+///
+/// - Security-state tables (`replay`, `codes`, `spent_codes`) fail closed with
+///   [`OAuthServerError::Unavailable`] when full of unexpired entries; nothing unexpired is ever
+///   evicted from them.
+/// - Pre-authentication flow state (`requests` = PAR, `browser_flows`) holds no security state an
+///   attacker could benefit from dropping, so at capacity the **oldest** entry is evicted (that
+///   user simply restarts their login) instead of rejecting every new login.
+/// - `sessions` are capped per account (`max_sessions_per_account`, oldest of that account
+///   evicted first) so one account looping logins cannot exhaust the global cap; the global
+///   `max_sessions` cap still fails closed.
+/// - `device_accounts` are capped per device (`max_accounts_per_device`, oldest evicted); the
+///   global `max_device_accounts` cap still fails closed, so a caller able to mint unlimited
+///   distinct device ids can still exhaust it. Deployments exposing device-account creation to
+///   untrusted callers should use a persistent store.
+/// - Reconstructible caches (`client_metadata`, `lexicons`) evict the oldest entry by
+///   `fetched_at_secs`.
+///
+/// Capacity sweeps are skipped while no stored entry can have expired yet (per-table next-expiry
+/// watermark), so a flood at capacity does not re-scan the table under the store lock each call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct InMemoryOAuthStoreLimits {
     /// Maximum unexpired replay digests across all namespaces (default 100,000; fails closed).
     pub max_replay_entries: usize,
-    /// Maximum active Pushed Authorization Requests (default 10,000; fails closed).
+    /// Maximum active Pushed Authorization Requests (default 10,000; evicts expired then oldest).
     pub max_requests: usize,
-    /// Maximum active interactive browser consent flows (default 10,000; fails closed).
+    /// Maximum active interactive browser consent flows (default 10,000; evicts expired then oldest).
     pub max_browser_flows: usize,
     /// Maximum unconsumed authorization codes (default 10,000; fails closed).
     pub max_codes: usize,
     /// Maximum spent authorization codes retained for replay detection (default 50,000; fails closed).
     pub max_spent_codes: usize,
-    /// Maximum stored OAuth sessions (default 50,000; fails closed).
+    /// Maximum stored OAuth sessions across all accounts (default 1,000,000; fails closed).
     pub max_sessions: usize,
+    /// Maximum stored sessions per account (subject DID) (default 64; evicts that account's oldest).
+    pub max_sessions_per_account: usize,
     /// Maximum device-scoped account bindings (default 50,000; fails closed).
     pub max_device_accounts: usize,
+    /// Maximum account bindings per device id (default 64; evicts that device's oldest).
+    pub max_accounts_per_device: usize,
     /// Maximum cached client metadata documents (default 4,096; evicts expired then oldest).
     pub max_client_metadata: usize,
     /// Maximum cached resolved lexicon documents (default 1,024; evicts expired then oldest).
@@ -529,8 +550,10 @@ impl Default for InMemoryOAuthStoreLimits {
             max_browser_flows: 10_000,
             max_codes: 10_000,
             max_spent_codes: 50_000,
-            max_sessions: 50_000,
+            max_sessions: 1_000_000,
+            max_sessions_per_account: 64,
             max_device_accounts: 50_000,
+            max_accounts_per_device: 64,
             max_client_metadata: 4_096,
             max_lexicons: 1_024,
         }
@@ -560,12 +583,138 @@ struct InMemoryState {
     client_metadata: HashMap<String, OAuthCachedClientMetadata>,
     device_accounts: HashMap<(String, String), OAuthDeviceAccount>,
     lexicons: HashMap<String, OAuthCachedLexicon>,
-    last_now_secs: Option<i64>,
+    /// Insertion-ordered `(created_at, digest)` queues (lazily pruned) for oldest-first eviction.
+    requests_order: VecDeque<(i64, Vec<u8>)>,
+    browser_flows_order: VecDeque<(i64, Vec<u8>)>,
+    /// Session ids per subject DID, for the per-account session cap.
+    sessions_by_did: HashMap<String, Vec<String>>,
+    /// Account ids per device id in insertion order, for the per-device account cap.
+    device_accounts_by_device: HashMap<String, VecDeque<String>>,
+    /// Lower bounds on the earliest expiry in each table; capacity sweeps are skipped while
+    /// `now` is below them. `0` (the default) is a conservative "unknown".
+    requests_next_expiry: i64,
+    browser_flows_next_expiry: i64,
+    codes_next_expiry: i64,
+    sessions_next_expiry: i64,
+    spent_codes_next_expiry: i64,
+    client_metadata_next_expiry: i64,
+    lexicons_next_expiry: i64,
+}
+
+/// Effective end of a session's lifetime (`expires_at_secs` capped by `hard_expires_at_secs`).
+fn session_expiry(s: &OAuthSession) -> i64 {
+    s.hard_expires_at_secs
+        .map_or(s.expires_at_secs, |hard| hard.min(s.expires_at_secs))
+}
+
+/// Removes entries with `expiry(v) <= now` unless `now` is below the table's next-expiry
+/// watermark, then recomputes the watermark. Returns the number of removed entries.
+fn sweep_with_watermark<K, V>(
+    map: &mut HashMap<K, V>,
+    watermark: &mut i64,
+    now: i64,
+    expiry: impl Fn(&V) -> i64,
+) -> usize
+where
+    K: Eq + std::hash::Hash,
+{
+    if now < *watermark {
+        return 0;
+    }
+    let before = map.len();
+    map.retain(|_, v| now < expiry(v));
+    *watermark = map.values().map(&expiry).min().unwrap_or(i64::MAX);
+    before - map.len()
+}
+
+/// Evicts the oldest live entry according to the lazily pruned insertion queue `order`.
+fn evict_oldest<V>(
+    map: &mut HashMap<Vec<u8>, V>,
+    order: &mut VecDeque<(i64, Vec<u8>)>,
+    stamp: impl Fn(&V) -> i64,
+) {
+    while let Some((created, key)) = order.pop_front() {
+        if map.get(&key).is_some_and(|v| stamp(v) == created) {
+            map.remove(&key);
+            return;
+        }
+    }
+    if let Some(key) = map
+        .iter()
+        .min_by_key(|(_, v)| stamp(v))
+        .map(|(k, _)| k.clone())
+    {
+        map.remove(&key);
+    }
+}
+
+/// Drops stale queue entries once the queue outgrows the live map, bounding queue memory.
+fn compact_order<V>(
+    map: &HashMap<Vec<u8>, V>,
+    order: &mut VecDeque<(i64, Vec<u8>)>,
+    stamp: impl Fn(&V) -> i64,
+) {
+    if order.len() > map.len().saturating_mul(2).max(64) {
+        order.retain(|(created, key)| map.get(key).is_some_and(|v| stamp(v) == *created));
+    }
 }
 
 impl InMemoryState {
-    fn observe_now(&mut self, now_secs: i64) {
-        self.last_now_secs = Some(now_secs);
+    /// Removes a session and every token index entry pointing at it. Spent authorization codes
+    /// (replay state) are intentionally left in place.
+    fn remove_session_and_indexes(&mut self, id: &str) -> Option<OAuthSession> {
+        let s = self.sessions.remove(id)?;
+        self.access_index.remove(&s.access_token_digest);
+        if let Some(ref rt) = s.refresh_token_digest {
+            self.refresh_index.remove(rt);
+        }
+        if let Some(ref prev) = s.previous_refresh_token_digest {
+            self.prev_refresh_index.remove(prev);
+        }
+        if let Some(spent) = self.spent_refresh_by_session.remove(id) {
+            for digest in spent {
+                self.prev_refresh_index.remove(&digest);
+            }
+        }
+        let did = s.binding.did();
+        if let Some(ids) = self.sessions_by_did.get_mut(did) {
+            ids.retain(|other| other != id);
+            if ids.is_empty() {
+                self.sessions_by_did.remove(did);
+            }
+        }
+        Some(s)
+    }
+
+    /// Evicts one session of `did` (inactive ones first, then the oldest by `created_at_secs`).
+    fn evict_oldest_session_of(&mut self, did: &str, now_secs: i64) {
+        let Some(ids) = self.sessions_by_did.get(did) else {
+            return;
+        };
+        let victim = ids
+            .iter()
+            .filter_map(|id| self.sessions.get(id))
+            .min_by_key(|s| (s.is_active_at(now_secs), s.created_at_secs))
+            .map(|s| s.session_id.clone());
+        if let Some(victim) = victim {
+            self.remove_session_and_indexes(&victim);
+            // The victim's spent codes may now be orphaned; force the next orphan sweep.
+            self.spent_codes_next_expiry = i64::MIN;
+        }
+    }
+
+    fn maybe_purge_expired_sessions(&mut self, now_secs: i64) -> usize {
+        if now_secs < self.sessions_next_expiry {
+            return 0;
+        }
+        self.purge_expired_sessions(now_secs)
+    }
+
+    fn maybe_purge_orphaned_spent_codes(&mut self, now_secs: i64) -> usize {
+        if now_secs < self.spent_codes_next_expiry {
+            return 0;
+        }
+        self.purge_orphaned_spent_codes(now_secs)
     }
 
     /// Pops expired replay digests (`exp <= now_secs`), optionally bounded to `max_pops` pops
@@ -603,33 +752,23 @@ impl InMemoryState {
         let expired_ids: Vec<String> = self
             .sessions
             .iter()
-            .filter(|(_, s)| {
-                now_secs >= s.expires_at_secs
-                    || s.hard_expires_at_secs.is_some_and(|hard| now_secs >= hard)
-            })
+            .filter(|(_, s)| now_secs >= session_expiry(s))
             .map(|(id, _)| id.clone())
             .collect();
         for id in &expired_ids {
-            if let Some(s) = self.sessions.remove(id) {
-                self.access_index.remove(&s.access_token_digest);
-                if let Some(rt) = s.refresh_token_digest {
-                    self.refresh_index.remove(&rt);
-                }
-                if let Some(prev) = s.previous_refresh_token_digest {
-                    self.prev_refresh_index.remove(&prev);
-                }
-            }
-            if let Some(spent) = self.spent_refresh_by_session.remove(id) {
-                for digest in spent {
-                    self.prev_refresh_index.remove(&digest);
-                }
-            }
+            self.remove_session_and_indexes(id);
             if let Some(code_digests) = self.spent_codes_by_session.remove(id) {
                 for code_digest in code_digests {
                     self.spent_codes.remove(&code_digest);
                 }
             }
         }
+        self.sessions_next_expiry = self
+            .sessions
+            .values()
+            .map(session_expiry)
+            .min()
+            .unwrap_or(i64::MAX);
         expired_ids.len()
     }
 
@@ -651,6 +790,15 @@ impl InMemoryState {
                 }
             }
         }
+        // Remaining spent codes that already expired belong to live sessions and are removed
+        // with them, so only not-yet-expired codes bound the next orphan sweep.
+        self.spent_codes_next_expiry = self
+            .spent_codes
+            .values()
+            .map(|rec| rec.expires_at_secs)
+            .filter(|&exp| exp > now_secs)
+            .min()
+            .unwrap_or(i64::MAX);
         orphaned.len()
     }
 }
@@ -689,7 +837,9 @@ impl InMemoryOAuthStore {
         limits.max_codes = limits.max_codes.max(1);
         limits.max_spent_codes = limits.max_spent_codes.max(1);
         limits.max_sessions = limits.max_sessions.max(1);
+        limits.max_sessions_per_account = limits.max_sessions_per_account.max(1);
         limits.max_device_accounts = limits.max_device_accounts.max(1);
+        limits.max_accounts_per_device = limits.max_accounts_per_device.max(1);
         limits.max_client_metadata = limits.max_client_metadata.max(1);
         limits.max_lexicons = limits.max_lexicons.max(1);
         Self {
@@ -721,20 +871,29 @@ impl OAuthRequestStore for InMemoryOAuthStore {
     ) -> BoxFuture<'_, Result<(), OAuthServerError>> {
         Box::pin(async move {
             let mut st = self.state.lock().await;
-            st.observe_now(record.created_at_secs);
+            let st = &mut *st;
             if !st.requests.contains_key(&record.request_uri_digest)
                 && st.requests.len() >= self.limits.max_requests
             {
-                let cutoff = record.created_at_secs;
-                st.requests.retain(|_, v| cutoff < v.expires_at_secs);
-                if st.requests.len() >= self.limits.max_requests {
-                    return Err(OAuthServerError::Unavailable(
-                        "pushed authorization request store capacity exceeded".into(),
-                    ));
+                sweep_with_watermark(
+                    &mut st.requests,
+                    &mut st.requests_next_expiry,
+                    record.created_at_secs,
+                    |v| v.expires_at_secs,
+                );
+                // PARs carry no security state: evict the oldest rather than block every login.
+                while st.requests.len() >= self.limits.max_requests {
+                    evict_oldest(&mut st.requests, &mut st.requests_order, |v| {
+                        v.created_at_secs
+                    });
                 }
             }
+            st.requests_next_expiry = st.requests_next_expiry.min(record.expires_at_secs);
+            st.requests_order
+                .push_back((record.created_at_secs, record.request_uri_digest.clone()));
             st.requests
                 .insert(record.request_uri_digest.clone(), record);
+            compact_order(&st.requests, &mut st.requests_order, |v| v.created_at_secs);
             Ok(())
         })
     }
@@ -747,7 +906,6 @@ impl OAuthRequestStore for InMemoryOAuthStore {
         let digest = request_uri_digest.to_vec();
         Box::pin(async move {
             let mut st = self.state.lock().await;
-            st.observe_now(now_secs);
             let Some(rec) = st.requests.remove(&digest) else {
                 return Ok(None);
             };
@@ -766,20 +924,32 @@ impl OAuthBrowserSessionStore for InMemoryOAuthStore {
     ) -> BoxFuture<'_, Result<(), OAuthServerError>> {
         Box::pin(async move {
             let mut st = self.state.lock().await;
+            let st = &mut *st;
             if !st.browser_flows.contains_key(&record.flow_id_digest)
                 && st.browser_flows.len() >= self.limits.max_browser_flows
             {
-                if let Some(cutoff) = st.last_now_secs {
-                    st.browser_flows.retain(|_, v| cutoff < v.expires_at_secs);
-                }
-                if st.browser_flows.len() >= self.limits.max_browser_flows {
-                    return Err(OAuthServerError::Unavailable(
-                        "browser flow store capacity exceeded".into(),
-                    ));
+                sweep_with_watermark(
+                    &mut st.browser_flows,
+                    &mut st.browser_flows_next_expiry,
+                    record.created_at_secs,
+                    |v| v.expires_at_secs,
+                );
+                // Browser flows carry no security state: evict the oldest rather than block
+                // every login.
+                while st.browser_flows.len() >= self.limits.max_browser_flows {
+                    evict_oldest(&mut st.browser_flows, &mut st.browser_flows_order, |v| {
+                        v.created_at_secs
+                    });
                 }
             }
+            st.browser_flows_next_expiry = st.browser_flows_next_expiry.min(record.expires_at_secs);
+            st.browser_flows_order
+                .push_back((record.created_at_secs, record.flow_id_digest.clone()));
             st.browser_flows
                 .insert(record.flow_id_digest.clone(), record);
+            compact_order(&st.browser_flows, &mut st.browser_flows_order, |v| {
+                v.created_at_secs
+            });
             Ok(())
         })
     }
@@ -792,7 +962,6 @@ impl OAuthBrowserSessionStore for InMemoryOAuthStore {
         let digest = flow_id_digest.to_vec();
         Box::pin(async move {
             let mut st = self.state.lock().await;
-            st.observe_now(now_secs);
             let Some(rec) = st.browser_flows.remove(&digest) else {
                 return Ok(None);
             };
@@ -811,18 +980,23 @@ impl OAuthCodeStore for InMemoryOAuthStore {
     ) -> BoxFuture<'_, Result<(), OAuthServerError>> {
         Box::pin(async move {
             let mut st = self.state.lock().await;
-            st.observe_now(record.created_at_secs);
+            let st = &mut *st;
             if !st.codes.contains_key(&record.code_digest)
                 && st.codes.len() >= self.limits.max_codes
             {
-                let cutoff = record.created_at_secs;
-                st.codes.retain(|_, v| cutoff < v.expires_at_secs);
+                sweep_with_watermark(
+                    &mut st.codes,
+                    &mut st.codes_next_expiry,
+                    record.created_at_secs,
+                    |v| v.expires_at_secs,
+                );
                 if st.codes.len() >= self.limits.max_codes {
                     return Err(OAuthServerError::Unavailable(
                         "authorization code store capacity exceeded".into(),
                     ));
                 }
             }
+            st.codes_next_expiry = st.codes_next_expiry.min(record.expires_at_secs);
             st.codes.insert(record.code_digest.clone(), record);
             Ok(())
         })
@@ -834,7 +1008,6 @@ impl OAuthCodeStore for InMemoryOAuthStore {
     ) -> BoxFuture<'a, Result<OAuthCodeConsumeResult, OAuthServerError>> {
         Box::pin(async move {
             let mut st = self.state.lock().await;
-            st.observe_now(params.now_secs);
             if let Some(spent_rec) = st.spent_codes.get(params.code_digest).cloned() {
                 if !authorization_code_bindings_match(&spent_rec, &params) {
                     return Ok(OAuthCodeConsumeResult::BindingMismatch);
@@ -865,8 +1038,8 @@ impl OAuthCodeStore for InMemoryOAuthStore {
             if !st.spent_codes.contains_key(params.code_digest)
                 && st.spent_codes.len() >= self.limits.max_spent_codes
             {
-                st.purge_expired_sessions(params.now_secs);
-                st.purge_orphaned_spent_codes(params.now_secs);
+                st.maybe_purge_expired_sessions(params.now_secs);
+                st.maybe_purge_orphaned_spent_codes(params.now_secs);
                 if st.spent_codes.len() >= self.limits.max_spent_codes {
                     return Err(OAuthServerError::Unavailable(
                         "spent authorization code store capacity exceeded".into(),
@@ -875,6 +1048,7 @@ impl OAuthCodeStore for InMemoryOAuthStore {
             }
             st.codes.remove(params.code_digest);
             let digest = params.code_digest.to_vec();
+            st.spent_codes_next_expiry = st.spent_codes_next_expiry.min(rec.expires_at_secs);
             st.spent_codes.insert(digest.clone(), rec.clone());
             st.spent_codes_by_session
                 .entry(rec.session_id.clone())
@@ -905,15 +1079,23 @@ impl OAuthTokenStore for InMemoryOAuthStore {
     ) -> BoxFuture<'_, Result<(), OAuthServerError>> {
         Box::pin(async move {
             let mut st = self.state.lock().await;
-            st.observe_now(session.created_at_secs);
-            if !st.sessions.contains_key(&session.session_id)
-                && st.sessions.len() >= self.limits.max_sessions
-            {
-                st.purge_expired_sessions(session.created_at_secs);
+            let st = &mut *st;
+            let did = session.binding.did().to_owned();
+            let is_new = !st.sessions.contains_key(&session.session_id);
+            if is_new {
+                // Per-account cap first, so one account looping logins recycles its own
+                // oldest sessions instead of exhausting the global cap.
+                let account_sessions = st.sessions_by_did.get(&did).map_or(0, Vec::len);
+                if account_sessions >= self.limits.max_sessions_per_account {
+                    st.evict_oldest_session_of(&did, session.created_at_secs);
+                }
                 if st.sessions.len() >= self.limits.max_sessions {
-                    return Err(OAuthServerError::Unavailable(
-                        "session store capacity exceeded".into(),
-                    ));
+                    st.maybe_purge_expired_sessions(session.created_at_secs);
+                    if st.sessions.len() >= self.limits.max_sessions {
+                        return Err(OAuthServerError::Unavailable(
+                            "session store capacity exceeded".into(),
+                        ));
+                    }
                 }
             }
             if let Some(previous) = st.sessions.get(&session.session_id).cloned() {
@@ -921,7 +1103,21 @@ impl OAuthTokenStore for InMemoryOAuthStore {
                 if let Some(ref old_rt) = previous.refresh_token_digest {
                     st.refresh_index.remove(old_rt);
                 }
+                let previous_did = previous.binding.did();
+                if previous_did != did
+                    && let Some(ids) = st.sessions_by_did.get_mut(previous_did)
+                {
+                    ids.retain(|id| id != &session.session_id);
+                    if ids.is_empty() {
+                        st.sessions_by_did.remove(previous_did);
+                    }
+                }
             }
+            let ids = st.sessions_by_did.entry(did).or_default();
+            if !ids.contains(&session.session_id) {
+                ids.push(session.session_id.clone());
+            }
+            st.sessions_next_expiry = st.sessions_next_expiry.min(session_expiry(&session));
             let pending_revocation = st.pending_session_revocations.remove(&session.session_id);
             if let Some((revoked_at, _)) = pending_revocation {
                 session.revoked_at_secs.get_or_insert(revoked_at);
@@ -999,7 +1195,6 @@ impl OAuthTokenStore for InMemoryOAuthStore {
     ) -> BoxFuture<'a, Result<OAuthRefreshRotationResult, OAuthServerError>> {
         Box::pin(async move {
             let mut st = self.state.lock().await;
-            st.observe_now(params.now_secs);
             if let Some(replayed_session_id) = st
                 .prev_refresh_index
                 .get(params.presented_refresh_digest)
@@ -1098,6 +1293,7 @@ impl OAuthTokenStore for InMemoryOAuthStore {
                 .insert(updated.access_token_digest.clone(), session_id.clone());
             st.refresh_index
                 .insert(params.next_refresh_digest, session_id.clone());
+            st.sessions_next_expiry = st.sessions_next_expiry.min(session_expiry(&updated));
             st.sessions.insert(session_id, updated.clone());
 
             Ok(OAuthRefreshRotationResult::Rotated {
@@ -1158,7 +1354,6 @@ impl OAuthReplayStore for InMemoryOAuthStore {
     ) -> BoxFuture<'_, Result<bool, OAuthServerError>> {
         Box::pin(async move {
             let mut st = self.state.lock().await;
-            st.observe_now(now_secs);
             // Amortized expiry sweep so standalone callers (OAuthResourceServerVerifier /
             // OAuthReplayStoreServiceAuthAdapter) that never call `purge_expired` do not leak
             // expired replay entries indefinitely.
@@ -1210,9 +1405,13 @@ impl OAuthClientMetadataCache for InMemoryOAuthStore {
             if !st.client_metadata.contains_key(&entry.client_id)
                 && st.client_metadata.len() >= self.limits.max_client_metadata
             {
-                let cutoff = entry.fetched_at_secs;
-                st.client_metadata
-                    .retain(|_, v| cutoff < v.stale_until_secs.max(v.expires_at_secs));
+                let st = &mut *st;
+                sweep_with_watermark(
+                    &mut st.client_metadata,
+                    &mut st.client_metadata_next_expiry,
+                    entry.fetched_at_secs,
+                    |v| v.stale_until_secs.max(v.expires_at_secs),
+                );
                 if st.client_metadata.len() >= self.limits.max_client_metadata
                     && let Some(oldest_key) = st
                         .client_metadata
@@ -1223,6 +1422,9 @@ impl OAuthClientMetadataCache for InMemoryOAuthStore {
                     st.client_metadata.remove(&oldest_key);
                 }
             }
+            st.client_metadata_next_expiry = st
+                .client_metadata_next_expiry
+                .min(entry.stale_until_secs.max(entry.expires_at_secs));
             st.client_metadata.insert(entry.client_id.clone(), entry);
             Ok(())
         })
@@ -1239,11 +1441,22 @@ impl OAuthDeviceAccountStore for InMemoryOAuthStore {
     ) -> BoxFuture<'_, Result<OAuthDeviceAccount, OAuthServerError>> {
         Box::pin(async move {
             let mut st = self.state.lock().await;
-            st.observe_now(now_secs);
+            let st = &mut *st;
             let key = (device_id.clone(), account_id.clone());
             if let Some(existing) = st.device_accounts.get(&key) {
                 return Ok(existing.clone());
             }
+            let per_device = st
+                .device_accounts_by_device
+                .get(&device_id)
+                .map_or(0, VecDeque::len);
+            if per_device >= self.limits.max_accounts_per_device
+                && let Some(accounts) = st.device_accounts_by_device.get_mut(&device_id)
+                && let Some(oldest) = accounts.pop_front()
+            {
+                st.device_accounts.remove(&(device_id.clone(), oldest));
+            }
+            // Global cap stays fail-closed (see `InMemoryOAuthStoreLimits` docs).
             if st.device_accounts.len() >= self.limits.max_device_accounts {
                 return Err(OAuthServerError::Unavailable(
                     "device account store capacity exceeded".into(),
@@ -1255,6 +1468,10 @@ impl OAuthDeviceAccountStore for InMemoryOAuthStore {
                 did,
                 created_at_secs: now_secs,
             };
+            st.device_accounts_by_device
+                .entry(created.device_id.clone())
+                .or_default()
+                .push_back(created.account_id.clone());
             st.device_accounts.insert(key, created.clone());
             Ok(created)
         })
@@ -1288,9 +1505,13 @@ impl OAuthLexiconCache for InMemoryOAuthStore {
             if !st.lexicons.contains_key(&entry.nsid)
                 && st.lexicons.len() >= self.limits.max_lexicons
             {
-                let cutoff = entry.fetched_at_secs;
-                st.lexicons
-                    .retain(|_, v| cutoff < v.stale_until_secs.max(v.expires_at_secs));
+                let st = &mut *st;
+                sweep_with_watermark(
+                    &mut st.lexicons,
+                    &mut st.lexicons_next_expiry,
+                    entry.fetched_at_secs,
+                    |v| v.stale_until_secs.max(v.expires_at_secs),
+                );
                 if st.lexicons.len() >= self.limits.max_lexicons
                     && let Some(oldest_key) = st
                         .lexicons
@@ -1301,6 +1522,9 @@ impl OAuthLexiconCache for InMemoryOAuthStore {
                     st.lexicons.remove(&oldest_key);
                 }
             }
+            st.lexicons_next_expiry = st
+                .lexicons_next_expiry
+                .min(entry.stale_until_secs.max(entry.expires_at_secs));
             st.lexicons.insert(entry.nsid.clone(), entry);
             Ok(())
         })
@@ -1311,7 +1535,6 @@ impl OAuthStorePurging for InMemoryOAuthStore {
     fn purge_expired(&self, now_secs: i64) -> BoxFuture<'_, Result<usize, OAuthServerError>> {
         Box::pin(async move {
             let mut st = self.state.lock().await;
-            st.observe_now(now_secs);
             let before = st.requests.len()
                 + st.browser_flows.len()
                 + st.codes.len()
@@ -1319,16 +1542,48 @@ impl OAuthStorePurging for InMemoryOAuthStore {
                 + st.client_metadata.len()
                 + st.lexicons.len();
 
-            st.requests.retain(|_, v| now_secs < v.expires_at_secs);
-            st.browser_flows.retain(|_, v| now_secs < v.expires_at_secs);
-            st.codes.retain(|_, v| now_secs < v.expires_at_secs);
+            let st = &mut *st;
+            // Force full sweeps (watermark reset) and recompute every watermark.
+            st.requests_next_expiry = i64::MIN;
+            st.browser_flows_next_expiry = i64::MIN;
+            st.codes_next_expiry = i64::MIN;
+            st.client_metadata_next_expiry = i64::MIN;
+            st.lexicons_next_expiry = i64::MIN;
+            st.spent_codes_next_expiry = i64::MIN;
+            sweep_with_watermark(
+                &mut st.requests,
+                &mut st.requests_next_expiry,
+                now_secs,
+                |v| v.expires_at_secs,
+            );
+            sweep_with_watermark(
+                &mut st.browser_flows,
+                &mut st.browser_flows_next_expiry,
+                now_secs,
+                |v| v.expires_at_secs,
+            );
+            sweep_with_watermark(&mut st.codes, &mut st.codes_next_expiry, now_secs, |v| {
+                v.expires_at_secs
+            });
+            compact_order(&st.requests, &mut st.requests_order, |v| v.created_at_secs);
+            compact_order(&st.browser_flows, &mut st.browser_flows_order, |v| {
+                v.created_at_secs
+            });
             st.sweep_expired_replay(now_secs, None);
             st.pending_session_revocations
                 .retain(|_, (_, exp)| now_secs < *exp);
-            st.client_metadata
-                .retain(|_, v| now_secs < v.stale_until_secs.max(v.expires_at_secs));
-            st.lexicons
-                .retain(|_, v| now_secs < v.stale_until_secs.max(v.expires_at_secs));
+            sweep_with_watermark(
+                &mut st.client_metadata,
+                &mut st.client_metadata_next_expiry,
+                now_secs,
+                |v| v.stale_until_secs.max(v.expires_at_secs),
+            );
+            sweep_with_watermark(
+                &mut st.lexicons,
+                &mut st.lexicons_next_expiry,
+                now_secs,
+                |v| v.stale_until_secs.max(v.expires_at_secs),
+            );
 
             let expired_sessions = st.purge_expired_sessions(now_secs);
             let orphaned_spent = st.purge_orphaned_spent_codes(now_secs);
@@ -1356,7 +1611,9 @@ mod tests {
             max_codes: cap,
             max_spent_codes: cap,
             max_sessions: cap,
+            max_sessions_per_account: 64,
             max_device_accounts: cap,
+            max_accounts_per_device: 64,
             max_client_metadata: cap,
             max_lexicons: cap,
         }
@@ -1380,7 +1637,7 @@ mod tests {
         }
     }
 
-    fn flow(id: u8, expires: i64) -> OAuthBrowserFlowRecord {
+    fn flow_at(id: u8, created: i64, expires: i64) -> OAuthBrowserFlowRecord {
         OAuthBrowserFlowRecord {
             flow_id_digest: vec![id],
             csrf_token_digest: vec![id],
@@ -1394,6 +1651,7 @@ mod tests {
             response_mode: OAuthResponseMode::Query,
             dpop_jkt: None,
             login_hint: None,
+            created_at_secs: created,
             expires_at_secs: expires,
         }
     }
@@ -1484,31 +1742,74 @@ mod tests {
         );
         assert_eq!(store.replay_len().await, 2);
 
-        // 2. PAR requests: fails closed when full of unexpired entries, evicts expired first.
+        // 2. PAR requests: evicts expired first, then the oldest (never fails closed).
         store.store_pushed_request(par(1, 100, 110)).await.unwrap();
-        store.store_pushed_request(par(2, 100, 120)).await.unwrap();
-        assert!(matches!(
-            store.store_pushed_request(par(3, 105, 130)).await,
-            Err(OAuthServerError::Unavailable(_))
-        ));
-        store.store_pushed_request(par(3, 115, 150)).await.unwrap();
-
-        // 3. Browser flows: fails closed when full, evicts expired using observed time.
-        store.store_browser_flow(flow(1, 120)).await.unwrap();
-        store.store_browser_flow(flow(2, 130)).await.unwrap();
-        assert!(matches!(
-            store.store_browser_flow(flow(3, 140)).await,
-            Err(OAuthServerError::Unavailable(_))
-        ));
-        // Advance observed time past flow(1) expiry via consume_browser_flow miss.
+        store.store_pushed_request(par(2, 101, 120)).await.unwrap();
+        store.store_pushed_request(par(3, 105, 130)).await.unwrap();
         assert!(
             store
-                .consume_browser_flow(&[99], 125)
+                .consume_pushed_request(&[1], 105)
                 .await
                 .unwrap()
                 .is_none()
         );
-        store.store_browser_flow(flow(3, 150)).await.unwrap();
+        store.store_pushed_request(par(4, 115, 150)).await.unwrap();
+        assert!(
+            store
+                .consume_pushed_request(&[2], 115)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            store
+                .consume_pushed_request(&[3], 116)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            store
+                .consume_pushed_request(&[4], 116)
+                .await
+                .unwrap()
+                .is_some()
+        );
+
+        // 3. Browser flows: evicts expired (by the new flow's own created_at), then oldest.
+        store
+            .store_browser_flow(flow_at(1, 100, 120))
+            .await
+            .unwrap();
+        store
+            .store_browser_flow(flow_at(2, 101, 130))
+            .await
+            .unwrap();
+        store
+            .store_browser_flow(flow_at(3, 102, 140))
+            .await
+            .unwrap();
+        assert!(
+            store
+                .consume_browser_flow(&[1], 102)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            store
+                .consume_browser_flow(&[2], 102)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            store
+                .consume_browser_flow(&[3], 102)
+                .await
+                .unwrap()
+                .is_some()
+        );
 
         // 4. Authorization codes: fails closed when full, evicts expired first.
         store
@@ -1795,5 +2096,271 @@ mod tests {
                 .unwrap()
         );
         assert_eq!(store.replay_len().await, 2);
+    }
+
+    /// Item E: a pre-auth flood of PARs / browser flows must not block new logins.
+    #[tokio::test]
+    async fn par_and_browser_flow_floods_evict_oldest_instead_of_failing_closed() {
+        let store = InMemoryOAuthStore::with_limits(small_limits(3));
+        for id in 0..10_u8 {
+            let created = 1_000 + i64::from(id);
+            store
+                .store_pushed_request(par(id, created, created + 90))
+                .await
+                .unwrap();
+            store
+                .store_browser_flow(flow_at(id, created, created + 600))
+                .await
+                .unwrap();
+        }
+        for id in 0..7_u8 {
+            assert!(
+                store
+                    .consume_pushed_request(&[id], 1_010)
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+            assert!(
+                store
+                    .consume_browser_flow(&[id], 1_010)
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        for id in 7..10_u8 {
+            assert!(
+                store
+                    .consume_pushed_request(&[id], 1_010)
+                    .await
+                    .unwrap()
+                    .is_some()
+            );
+            assert!(
+                store
+                    .consume_browser_flow(&[id], 1_010)
+                    .await
+                    .unwrap()
+                    .is_some()
+            );
+        }
+    }
+
+    /// Item H: the browser-flow capacity sweep uses the new flow's own clock, so it works on a
+    /// fresh store (no prior observed time) and expired flows are reclaimed before any eviction.
+    #[tokio::test]
+    async fn browser_flow_sweep_uses_record_created_at_on_fresh_store() {
+        let store = InMemoryOAuthStore::with_limits(small_limits(2));
+        store
+            .store_browser_flow(flow_at(1, 100, 110))
+            .await
+            .unwrap();
+        store
+            .store_browser_flow(flow_at(2, 100, 500))
+            .await
+            .unwrap();
+        // Created after flow 1 expired: flow 1 is swept, flow 2 (unexpired, oldest) survives.
+        store
+            .store_browser_flow(flow_at(3, 200, 600))
+            .await
+            .unwrap();
+        assert!(
+            store
+                .consume_browser_flow(&[2], 201)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            store
+                .consume_browser_flow(&[3], 201)
+                .await
+                .unwrap()
+                .is_some()
+        );
+    }
+
+    /// Item E guard: replay, code and spent-code tables stay fail-closed.
+    #[tokio::test]
+    async fn security_state_tables_still_fail_closed_at_capacity() {
+        let store = InMemoryOAuthStore::with_limits(small_limits(1));
+        assert!(
+            store
+                .record_if_fresh(OAuthReplayNamespace::DpopProof, vec![1], 200, 100)
+                .await
+                .unwrap()
+        );
+        assert!(
+            store
+                .record_if_fresh(OAuthReplayNamespace::DpopProof, vec![2], 200, 100)
+                .await
+                .is_err()
+        );
+        assert!(
+            !store
+                .record_if_fresh(OAuthReplayNamespace::DpopProof, vec![1], 200, 150)
+                .await
+                .unwrap()
+        );
+        store
+            .store_authorization_code(auth_code(1, "s1", 100, 200))
+            .await
+            .unwrap();
+        assert!(
+            store
+                .store_authorization_code(auth_code(2, "s2", 100, 200))
+                .await
+                .is_err()
+        );
+    }
+
+    fn account_session(id: &str, did: &str, created: i64) -> OAuthSession {
+        let mut s = session(id, created, created + 1_000_000);
+        s.binding = OAuthGrantBinding::Subject {
+            did: did.to_owned(),
+        };
+        s.refresh_token_digest = Some(format!("rt-{id}").into_bytes());
+        s
+    }
+
+    /// Item F: one account looping logins recycles its own sessions instead of locking out the
+    /// global session table; other accounts are unaffected.
+    #[tokio::test]
+    async fn per_account_session_cap_evicts_that_accounts_oldest_session() {
+        let mut limits = small_limits(10);
+        limits.max_sessions_per_account = 3;
+        let store = InMemoryOAuthStore::with_limits(limits);
+        store
+            .store_session(account_session("bob-1", "did:plc:bob", 100))
+            .await
+            .unwrap();
+        for i in 0..50 {
+            store
+                .store_session(account_session(
+                    &format!("mal-{i}"),
+                    "did:plc:mallory",
+                    101 + i,
+                ))
+                .await
+                .unwrap();
+        }
+        let sessions = store.snapshot_sessions().await;
+        assert_eq!(sessions.len(), 4);
+        let mut mallory: Vec<_> = sessions
+            .iter()
+            .filter(|s| s.binding.did() == "did:plc:mallory")
+            .map(|s| s.session_id.clone())
+            .collect();
+        mallory.sort();
+        assert_eq!(mallory, ["mal-47", "mal-48", "mal-49"]);
+        // Evicted sessions' token indexes are gone too.
+        assert!(
+            store
+                .lookup_by_access_token_digest(b"mal-0")
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            store
+                .lookup_by_token_digest(b"rt-mal-0")
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            store
+                .lookup_by_token_digest(b"rt-mal-49")
+                .await
+                .unwrap()
+                .is_some()
+        );
+        // Another account still logs in; bob's session survived.
+        store
+            .store_session(account_session("carol-1", "did:plc:carol", 200))
+            .await
+            .unwrap();
+        assert!(store.lookup_session("bob-1").await.unwrap().is_some());
+        assert_eq!(InMemoryOAuthStoreLimits::default().max_sessions, 1_000_000);
+        assert_eq!(
+            InMemoryOAuthStoreLimits::default().max_sessions_per_account,
+            64
+        );
+    }
+
+    /// Item F: per-device account cap evicts that device's oldest binding.
+    #[tokio::test]
+    async fn per_device_account_cap_evicts_that_devices_oldest_account() {
+        let mut limits = small_limits(100);
+        limits.max_accounts_per_device = 2;
+        let store = InMemoryOAuthStore::with_limits(limits);
+        for i in 0..5 {
+            store
+                .create_or_get_device_account(
+                    "dev-1".into(),
+                    format!("acct-{i}"),
+                    "did:plc:x".into(),
+                    100 + i,
+                )
+                .await
+                .unwrap();
+        }
+        store
+            .create_or_get_device_account("dev-2".into(), "acct-0".into(), "did:plc:y".into(), 200)
+            .await
+            .unwrap();
+        for i in 0..3 {
+            assert!(
+                store
+                    .lookup_device_account("dev-1", &format!("acct-{i}"))
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        for i in 3..5 {
+            assert!(
+                store
+                    .lookup_device_account("dev-1", &format!("acct-{i}"))
+                    .await
+                    .unwrap()
+                    .is_some()
+            );
+        }
+        assert!(
+            store
+                .lookup_device_account("dev-2", "acct-0")
+                .await
+                .unwrap()
+                .is_some()
+        );
+    }
+
+    /// Item G: at capacity with nothing expired yet, the sweep is skipped via the watermark, and
+    /// once the earliest expiry passes the sweep runs again.
+    #[tokio::test]
+    async fn capacity_sweeps_are_gated_by_next_expiry_watermark() {
+        let store = InMemoryOAuthStore::with_limits(small_limits(2));
+        store
+            .store_authorization_code(auth_code(1, "s1", 100, 150))
+            .await
+            .unwrap();
+        store
+            .store_authorization_code(auth_code(2, "s2", 100, 200))
+            .await
+            .unwrap();
+        assert!(
+            store
+                .store_authorization_code(auth_code(3, "s3", 120, 300))
+                .await
+                .is_err()
+        );
+        assert_eq!(store.state.lock().await.codes_next_expiry, 150);
+        store
+            .store_authorization_code(auth_code(3, "s3", 150, 300))
+            .await
+            .unwrap();
+        assert_eq!(store.state.lock().await.codes_next_expiry, 200);
     }
 }

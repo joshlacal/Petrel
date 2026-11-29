@@ -200,6 +200,32 @@ impl fmt::Debug for OAuthDpopProofValidator {
     }
 }
 
+/// A signature-verified DPoP proof whose replay digest has not been recorded yet.
+#[must_use = "the replay digest must be recorded before the proof is accepted"]
+pub(crate) struct PendingDpopReplay {
+    digest: Vec<u8>,
+    expires_at: i64,
+}
+
+impl PendingDpopReplay {
+    /// Records the replay digest, failing if the proof's `jti` was already used.
+    pub(crate) async fn record(
+        self,
+        replay_checker: &dyn OAuthDpopReplayChecker,
+    ) -> Result<(), OAuthDpopError> {
+        let fresh = replay_checker
+            .record_if_fresh(self.digest, self.expires_at)
+            .await
+            .map_err(|err| OAuthDpopError::InvalidDpopProof(err.to_string()))?;
+        if !fresh {
+            return Err(OAuthDpopError::InvalidDpopProof(
+                "DPoP jti was replayed".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 impl OAuthDpopProofValidator {
     /// Default maximum age for DPoP `iat` claims (300 seconds).
     pub const DEFAULT_MAX_AGE_SECS: i64 = 300;
@@ -260,6 +286,11 @@ impl OAuthDpopProofValidator {
         ctx: DpopValidationContext<'_>,
         replay_checker: &dyn OAuthDpopReplayChecker,
     ) -> Result<OAuthValidatedDpopProof, OAuthDpopError> {
+        let proof = Self::single_dpop_header(headers)?;
+        self.validate_proof(proof, ctx, replay_checker).await
+    }
+
+    fn single_dpop_header(headers: &OAuthHttpHeaders) -> Result<&str, OAuthDpopError> {
         let vals = headers.values("DPoP");
         if vals.is_empty() {
             return Err(OAuthDpopError::InvalidDpopProof(
@@ -271,8 +302,7 @@ impl OAuthDpopProofValidator {
                 "multiple DPoP headers are not allowed".into(),
             ));
         }
-        self.validate_proof(vals[0].trim(), ctx, replay_checker)
-            .await
+        Ok(vals[0].trim())
     }
 
     /// Validates a compact DPoP JWT string.
@@ -282,12 +312,36 @@ impl OAuthDpopProofValidator {
         ctx: DpopValidationContext<'_>,
         replay_checker: &dyn OAuthDpopReplayChecker,
     ) -> Result<OAuthValidatedDpopProof, OAuthDpopError> {
+        let (validated, pending) = self.verify_proof_without_replay(proof_jwt, &ctx)?;
+        pending.record(replay_checker).await?;
+        Ok(validated)
+    }
+
+    /// Like [`Self::validate_headers`] but stops before recording the replay digest, so callers
+    /// can apply rate limits between signature verification and replay-store insertion (a
+    /// rate-limited request then never consumes replay-store capacity).
+    pub(crate) fn verify_headers_without_replay(
+        &self,
+        headers: &OAuthHttpHeaders,
+        ctx: &DpopValidationContext<'_>,
+    ) -> Result<(OAuthValidatedDpopProof, PendingDpopReplay), OAuthDpopError> {
+        let proof = Self::single_dpop_header(headers)?;
+        self.verify_proof_without_replay(proof, ctx)
+    }
+
+    fn verify_proof_without_replay(
+        &self,
+        proof_jwt: &str,
+        ctx: &DpopValidationContext<'_>,
+    ) -> Result<(OAuthValidatedDpopProof, PendingDpopReplay), OAuthDpopError> {
         if proof_jwt.is_empty() {
             return Err(OAuthDpopError::InvalidDpopProof("empty DPoP header".into()));
         }
         let now_secs = self.clock.now_secs();
         let mut constraints = OAuthJwtVerificationConstraints::new(now_secs);
-        constraints.allowed_algorithms = self.allowed_algorithms.clone();
+        constraints
+            .allowed_algorithms
+            .clone_from(&self.allowed_algorithms);
         constraints.expected_type = Some("dpop+jwt".to_owned());
         constraints.require_issued_at = true;
         constraints.maximum_age_secs = Some(self.max_proof_age_secs);
@@ -312,7 +366,7 @@ impl OAuthDpopProofValidator {
             ));
         }
 
-        let validated = self.validate_claims_and_nonce(&jkt, verified.claims, &ctx, now_secs)?;
+        let validated = self.validate_claims_and_nonce(&jkt, verified.claims, ctx, now_secs)?;
 
         // Scope replay digest to `jkt` + `jti` so independent clients choosing colliding `jti` don't block each other.
         let replay_key = format!("{jkt}\0{}", validated.jti);
@@ -325,17 +379,13 @@ impl OAuthDpopProofValidator {
             .saturating_add(self.max_proof_age_secs)
             .saturating_add(self.clock_skew_secs)
             .saturating_add(1);
-        let fresh = replay_checker
-            .record_if_fresh(replay_digest, expires_at)
-            .await
-            .map_err(|err| OAuthDpopError::InvalidDpopProof(err.to_string()))?;
-        if !fresh {
-            return Err(OAuthDpopError::InvalidDpopProof(
-                "DPoP jti was replayed".into(),
-            ));
-        }
-
-        Ok(validated)
+        Ok((
+            validated,
+            PendingDpopReplay {
+                digest: replay_digest,
+                expires_at,
+            },
+        ))
     }
 
     fn validate_claims_and_nonce(

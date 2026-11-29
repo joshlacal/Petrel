@@ -715,6 +715,7 @@ impl OAuthAuthorizationServer {
             response_mode: par.response_mode,
             dpop_jkt: par.dpop_jkt,
             login_hint: par.login_hint.clone(),
+            created_at_secs: now,
             expires_at_secs: now + self.config.browser_flow_ttl_secs,
         };
         if self

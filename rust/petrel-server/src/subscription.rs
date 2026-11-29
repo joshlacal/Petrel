@@ -68,7 +68,7 @@ use petrel_core::{
 };
 use tokio::sync::{Notify, mpsc};
 
-use crate::axum::{XrpcParams, XrpcRejection, XrpcRouter, bind_route_nsid};
+use crate::axum::{XrpcParams, XrpcRejection, XrpcRouter, bind_xrpc_route_nsid};
 
 /// ATProto error name sent when a consumer cannot keep up with the stream.
 pub const CONSUMER_TOO_SLOW: &str = "ConsumerTooSlow";
@@ -565,6 +565,6 @@ where
                 }
             },
         );
-        self.merge_router(Router::new().route(&path, bind_route_nsid(route, Sub::NSID)))
+        self.merge_router(Router::new().route(&path, bind_xrpc_route_nsid(route, Sub::NSID)))
     }
 }

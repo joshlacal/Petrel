@@ -42,29 +42,126 @@ pub trait ServiceAuthReplayStore: MaybeSend + MaybeSync {
 /// Nonces remembered for one issuer, each with the time it may be forgotten.
 type IssuerNonces = HashMap<String, SystemTime>;
 
-/// Extracts the parent domain zone (last two DNS labels, or sole label) for `did:web` issuers
-/// to limit subdomain Sybil flooding against the shared in-memory replay store.
+/// Well-known multi-tenant hosting suffixes treated as public suffixes: every tenant directly
+/// below one of them is its own zone (`a.github.io` and `b.github.io` never share a cap).
+const MULTI_TENANT_HOSTING_SUFFIXES: &[&str] = &[
+    "github.io",
+    "gitlab.io",
+    "pages.dev",
+    "workers.dev",
+    "vercel.app",
+    "netlify.app",
+    "web.app",
+    "firebaseapp.com",
+    "herokuapp.com",
+    "fly.dev",
+    "onrender.com",
+    "glitch.me",
+    "deno.dev",
+    "azurewebsites.net",
+    "cloudfront.net",
+    "amazonaws.com",
+];
+
+/// Generic second-level labels under two-letter ccTLDs (`co.uk`, `com.au`, `ac.jp`, ...).
+const GENERIC_CCTLD_SECOND_LEVELS: &[&str] = &["co", "com", "org", "net", "ac", "gov", "edu"];
+
+/// Decodes the `%3A` / `%5B` / `%5D` escapes `did:web` uses for ports and IPv6 brackets.
+fn decode_did_web_authority(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some(idx) = rest.find('%') {
+        out.push_str(&rest[..idx]);
+        let esc = rest.get(idx + 1..idx + 3).unwrap_or("");
+        match esc.to_ascii_uppercase().as_str() {
+            "3A" => out.push(':'),
+            "5B" => out.push('['),
+            "5D" => out.push(']'),
+            _ => {
+                out.push('%');
+                rest = &rest[idx + 1..];
+                continue;
+            }
+        }
+        rest = &rest[idx + 3..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Derives the rate-limiting "parent zone" for a `did:web` issuer so subdomain Sybils under a
+/// single registrable domain share one cap, without merging unrelated tenants:
+///
+/// - IP literals (IPv4, IPv6, bracketed, with or without an encoded port) are their own zone;
+/// - tenants of well-known multi-tenant hosting suffixes ([`MULTI_TENANT_HOSTING_SUFFIXES`]) get
+///   `suffix + one label` (`alice.github.io`);
+/// - two-letter ccTLDs with a generic or short (≤ 3 chars) second level use three labels
+///   (`bbc.co.uk`);
+/// - everything else uses the last two labels (`evil.example`).
+///
+/// This is a heuristic, not a full Public Suffix List.
 fn did_web_parent_zone(issuer: &str) -> Option<String> {
+    use std::net::{IpAddr, Ipv6Addr};
+
     let rest = issuer.strip_prefix("did:web:")?;
-    let authority = rest.split('#').next().unwrap_or(rest);
-    let host_part = authority.split(':').next().unwrap_or(authority);
-    let host = host_part
-        .split("%3A")
+    let rest = rest.split('#').next().unwrap_or(rest);
+    let rest = rest.split('?').next().unwrap_or(rest);
+    let decoded = decode_did_web_authority(rest).to_ascii_lowercase();
+
+    // Bracketed IPv6 literal: `[2001:db8::1]` optionally followed by `:port` / path.
+    if let Some(inner) = decoded.strip_prefix('[') {
+        let host = inner.split(']').next().unwrap_or(inner);
+        return (!host.is_empty()).then(|| format!("[{host}]"));
+    }
+    // Bare IPv6 literal (the whole decoded identifier, or the identifier minus a `:path` / port).
+    if decoded.parse::<Ipv6Addr>().is_ok() {
+        return Some(decoded);
+    }
+    if decoded.matches(':').count() >= 2
+        && let Some((head, _)) = decoded.rsplit_once(':')
+        && head.parse::<Ipv6Addr>().is_ok()
+    {
+        return Some(head.to_owned());
+    }
+
+    // `did:web` separates the host from the path (and decoded port) with ':'.
+    let host = decoded
+        .split(':')
         .next()
-        .and_then(|s| s.split("%3a").next())
-        .unwrap_or(host_part)
+        .unwrap_or(&decoded)
         .trim_end_matches('.');
     if host.is_empty() {
         return None;
     }
-    let lower = host.to_ascii_lowercase();
-    let mut labels = lower.rsplit('.');
-    let tld = labels.next()?;
-    let zone = match labels.next() {
-        Some(second) => format!("{second}.{tld}"),
-        None => tld.to_owned(),
+    if host.parse::<IpAddr>().is_ok() {
+        return Some(host.to_owned());
+    }
+
+    for suffix in MULTI_TENANT_HOSTING_SUFFIXES {
+        if host == *suffix {
+            return Some(host.to_owned());
+        }
+        if let Some(prefix) = host.strip_suffix(suffix)
+            && let Some(prefix) = prefix.strip_suffix('.')
+        {
+            let tenant = prefix.rsplit('.').next().unwrap_or(prefix);
+            return Some(format!("{tenant}.{suffix}"));
+        }
+    }
+
+    let labels: Vec<&str> = host.rsplit('.').collect();
+    let take = match labels.as_slice() {
+        [tld, second, _, ..]
+            if tld.len() == 2
+                && (GENERIC_CCTLD_SECOND_LEVELS.contains(second) || second.len() <= 3) =>
+        {
+            3
+        }
+        _ => 2,
     };
-    Some(zone)
+    let mut zone: Vec<&str> = labels.into_iter().take(take).collect();
+    zone.reverse();
+    Some(zone.join("."))
 }
 
 #[derive(Default)]
@@ -127,12 +224,25 @@ impl ReplayState {
 
 /// Process-local [`ServiceAuthReplayStore`] with capacity-bounded, min-heap expiry pruning.
 ///
+/// **Fail-closed, single-process, development / single-tenant default.** When any limit below is
+/// reached by unexpired nonces, new tokens are *rejected* ([`ReplayStoreError::CapacityExceeded`])
+/// rather than accepted unrecorded. The global cap is shared by every issuer: `did:plc`
+/// identities are cheap to mint, so many distinct `did:plc` issuers (each within its per-issuer
+/// limit) can together fill the global cap and deny service to everyone until their tokens
+/// expire. Production multi-tenant verifiers should supply a shared [`ServiceAuthReplayStore`]
+/// (Postgres, Redis, ...) sized for their traffic and enforce a short maximum token lifetime so
+/// entries expire quickly.
+///
 /// Three limits bound memory and isolate noisy tenants:
 /// - a global capacity of unexpired nonces (default [`Self::DEFAULT_CAPACITY`]),
 /// - a per-issuer limit (default [`Self::DEFAULT_PER_ISSUER_CAPACITY`]), and
 /// - a per-parent-domain zone limit for `did:web` issuers (default
 ///   [`Self::DEFAULT_PER_PARENT_ZONE_CAPACITY`]) so subdomain Sybils under a single domain cannot
-///   exhaust global store capacity.
+///   exhaust global store capacity. The zone is a heuristic registrable domain: IP-literal hosts
+///   are their own zone, tenants of well-known hosting suffixes (`github.io`, `pages.dev`, ...)
+///   and `*.co.uk`-style ccTLD registrations are separate zones. Configure it with
+///   [`Self::with_per_parent_zone_capacity`] / [`Self::with_optional_per_parent_zone_capacity`]
+///   (`None` disables it).
 ///
 /// Expired entries are evicted via a min-heap in `O(1)` when nothing is expired and `O(k log N)`
 /// amortized as entries expire, before any limit is reported as exceeded.
@@ -227,6 +337,20 @@ impl InMemoryServiceAuthReplayStore {
         self.per_parent_zone_capacity = Some(limit.max(1));
         self.custom_per_parent_zone_capacity = true;
         self
+    }
+
+    /// Sets (`Some`) or disables (`None`) the `did:web` per-parent-domain zone limit.
+    #[must_use]
+    pub fn with_optional_per_parent_zone_capacity(self, limit: Option<usize>) -> Self {
+        match limit {
+            Some(limit) => self.with_per_parent_zone_capacity(limit),
+            None => self.without_per_parent_zone_capacity(),
+        }
+    }
+
+    /// Configured `did:web` per-parent-domain zone limit (`None` when disabled).
+    pub const fn per_parent_zone_capacity(&self) -> Option<usize> {
+        self.per_parent_zone_capacity
     }
 
     /// Removes the `did:web` per-parent-domain zone limit.
@@ -498,5 +622,86 @@ mod tests {
                 .unwrap()
         );
         assert_eq!(store.len(), 3);
+    }
+
+    #[test]
+    fn did_web_parent_zone_handles_ip_literals_public_suffixes_and_cctlds() {
+        let zone = did_web_parent_zone;
+        // Ordinary registrable domains.
+        assert_eq!(
+            zone("did:web:a.evil.example").as_deref(),
+            Some("evil.example")
+        );
+        assert_eq!(
+            zone("did:web:example.com%3A8443").as_deref(),
+            Some("example.com")
+        );
+        assert_eq!(
+            zone("did:web:example.com:user:alice").as_deref(),
+            Some("example.com")
+        );
+        // Multi-tenant hosting suffixes: each tenant is its own zone.
+        assert_eq!(zone("did:web:a.github.io").as_deref(), Some("a.github.io"));
+        assert_eq!(zone("did:web:b.github.io").as_deref(), Some("b.github.io"));
+        assert_eq!(
+            zone("did:web:x.y.pages.dev").as_deref(),
+            Some("y.pages.dev")
+        );
+        assert_eq!(
+            zone("did:web:bucket.s3.amazonaws.com").as_deref(),
+            Some("s3.amazonaws.com")
+        );
+        // ccTLD with generic / short second level.
+        assert_eq!(zone("did:web:a.bbc.co.uk").as_deref(), Some("bbc.co.uk"));
+        assert_eq!(zone("did:web:b.itv.co.uk").as_deref(), Some("itv.co.uk"));
+        assert_eq!(zone("did:web:x.foo.ne.jp").as_deref(), Some("foo.ne.jp"));
+        assert_eq!(zone("did:web:x.example.de").as_deref(), Some("example.de"));
+        // IP literals are their own zone (not last-two-octets / first IPv6 group).
+        assert_eq!(zone("did:web:10.0.0.1").as_deref(), Some("10.0.0.1"));
+        assert_eq!(zone("did:web:10.0.0.1%3A8080").as_deref(), Some("10.0.0.1"));
+        assert_ne!(zone("did:web:10.0.0.1"), zone("did:web:192.168.0.1"));
+        assert_eq!(
+            zone("did:web:%5B2001:db8::1%5D%3A443").as_deref(),
+            Some("[2001:db8::1]")
+        );
+        assert_eq!(
+            zone("did:web:[2001:db8::2]").as_deref(),
+            Some("[2001:db8::2]")
+        );
+        assert_eq!(zone("did:web:2001:db8::1").as_deref(), Some("2001:db8::1"));
+        assert_ne!(zone("did:web:2001:db8::1"), zone("did:web:2001:db8::2"));
+        assert_eq!(zone("did:plc:abc"), None);
+    }
+
+    #[tokio::test]
+    async fn hosting_suffix_tenants_do_not_share_a_parent_zone_cap() {
+        let clock = Arc::new(Mutex::new(1_700_000_000));
+        let store = pinned_store(100, clock)
+            .with_per_issuer_capacity(2)
+            .with_optional_per_parent_zone_capacity(Some(2));
+        assert_eq!(store.per_parent_zone_capacity(), Some(2));
+        for nonce in ["a", "b"] {
+            assert!(
+                store
+                    .claim(nonce, "did:web:attacker.github.io", ts(1_700_000_050))
+                    .await
+                    .unwrap()
+            );
+        }
+        assert!(
+            store
+                .claim("a", "did:web:victim.github.io", ts(1_700_000_050))
+                .await
+                .unwrap()
+        );
+        assert!(
+            store
+                .claim("a", "did:web:victim.co.uk", ts(1_700_000_050))
+                .await
+                .unwrap()
+        );
+        let disabled = pinned_store(100, Arc::new(Mutex::new(1_700_000_000)))
+            .with_optional_per_parent_zone_capacity(None);
+        assert_eq!(disabled.per_parent_zone_capacity(), None);
     }
 }

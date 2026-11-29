@@ -112,7 +112,9 @@ pub struct CabServerConfig {
     pub rate_limit_max_requests: usize,
     /// Sliding window length in seconds in [`CabRateLimiter`].
     pub rate_limit_window_secs: i64,
-    /// Maximum distinct rate-limit bucket keys tracked before stale eviction / fail-closed rejection (default 10,000).
+    /// Maximum distinct rate-limit bucket keys tracked per limiter (default 10,000). When a
+    /// limiter's map is full of live buckets, already-tracked keys stay enforced and new keys are
+    /// admitted without a bucket (fail open), so key spraying cannot lock out new clients.
     pub rate_limit_max_keys: usize,
 }
 
@@ -415,7 +417,50 @@ impl CabRateLimiterState {
     }
 }
 
+/// Shared `/nonce` budget per rate-limit window when the client IP is unknown (no
+/// `remote_address`). Deliberately generous: it only exists to cap nonce-minting CPU, and a
+/// single shared bucket must not let one caller starve everyone else.
+pub const UNKNOWN_IP_NONCE_SHARED_MAX_PER_WINDOW: usize = 6_000;
+/// Window length for [`UNKNOWN_IP_NONCE_SHARED_MAX_PER_WINDOW`].
+pub const UNKNOWN_IP_NONCE_SHARED_WINDOW_SECS: i64 = 60;
+
+/// Rate-limit bucket key for a client address. IPv6 clients are aggregated to their `/64`
+/// (one subscriber allocation); IPv4-mapped IPv6 addresses are keyed as IPv4. Accepts bare
+/// addresses and `ip:port` / `[v6]:port` socket addresses; anything else is keyed verbatim.
+pub(crate) fn ip_bucket_key(remote_address: &str) -> String {
+    use std::net::{IpAddr, SocketAddr};
+    let trimmed = remote_address.trim();
+    let ip = trimmed
+        .parse::<IpAddr>()
+        .ok()
+        .or_else(|| trimmed.parse::<SocketAddr>().ok().map(|sa| sa.ip()))
+        .or_else(|| {
+            trimmed
+                .strip_prefix('[')
+                .and_then(|r| r.strip_suffix(']'))
+                .and_then(|r| r.parse::<IpAddr>().ok())
+        });
+    match ip {
+        Some(IpAddr::V4(v4)) => format!("ip:{v4}"),
+        Some(IpAddr::V6(v6)) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return format!("ip:{v4}");
+            }
+            let seg = v6.segments();
+            format!(
+                "ip6:{:x}:{:x}:{:x}:{:x}::/64",
+                seg[0], seg[1], seg[2], seg[3]
+            )
+        }
+        None => format!("ip:{trimmed}"),
+    }
+}
+
 /// Simple sliding-window per-key rate limiter for CAB endpoints with bounded bucket capacity.
+///
+/// [`Self::check`] fails closed for new keys once `max_keys` live buckets exist; the CAB server
+/// itself only uses that mode for single shared buckets and uses fail-open recording for keyed
+/// (IP / `jkt`) limits.
 #[derive(Debug)]
 pub struct CabRateLimiter {
     max_requests: usize,
@@ -705,8 +750,8 @@ impl CabServerCore {
             config.rate_limit_max_keys,
         );
         let public_unauth_rate_limiter = CabRateLimiter::with_max_keys(
-            config.rate_limit_max_requests,
-            config.rate_limit_window_secs,
+            UNKNOWN_IP_NONCE_SHARED_MAX_PER_WINDOW,
+            UNKNOWN_IP_NONCE_SHARED_WINDOW_SECS,
             1,
         );
         let unauth_dpop_rate_limiter = CabRateLimiter::with_max_keys(
@@ -756,9 +801,14 @@ impl CabServerCore {
                 "/v1/devices/register" | "/oauth/client-assertion" | "/v1/assertions"
             )
         );
+        // Per-IP limit for public routes. Fails open for new IPs when the IP map is full, so an
+        // IP spray cannot lock out every new client; tracked IPs stay enforced.
         if !is_dpop_route
             && let Some(ip) = req.remote_address.as_deref()
-            && let Err(err) = self.ip_rate_limiter.check(&format!("ip:{ip}"), now).await
+            && let Err(err) = self
+                .ip_rate_limiter
+                .record_if_room(&ip_bucket_key(ip), now)
+                .await
         {
             return self.error_response(&err, None);
         }
@@ -776,11 +826,11 @@ impl CabServerCore {
                 | "/oauth/client-assertion"
                 | "/v1/assertions",
             ) => Self::cors_preflight(),
-            ("GET", "/health") => self.handle_health(&req, now).await,
+            ("GET", "/health") => self.handle_health(),
             ("GET", "/.well-known/oauth-client-metadata.json" | "/oauth-client-metadata.json") => {
-                self.handle_client_metadata(&req, now).await
+                self.handle_client_metadata()
             }
-            ("GET", "/.well-known/jwks.json") => self.handle_jwks(&req, now).await,
+            ("GET", "/.well-known/jwks.json") => self.handle_jwks(),
             ("POST", "/nonce" | "/v1/nonce") => self.handle_nonce(&req, now).await,
             ("POST", "/v1/devices/register") => self.handle_register_device(&req, now).await,
             ("POST", "/oauth/client-assertion" | "/v1/assertions") => {
@@ -818,14 +868,17 @@ impl CabServerCore {
         resp
     }
 
-    async fn check_unauth_rate_limit(
+    /// `/nonce` without a known client IP shares one generous bucket
+    /// ([`UNKNOWN_IP_NONCE_SHARED_MAX_PER_WINDOW`]). Static read-only endpoints (metadata, JWKS,
+    /// health) are never limited by a shared bucket, so they cannot be globally locked out.
+    async fn check_unknown_ip_nonce_limit(
         &self,
         req: &OAuthHttpRequest,
         now: i64,
     ) -> Result<(), CabRequestError> {
         if req.remote_address.is_none() {
             self.public_unauth_rate_limiter
-                .check("unauth:public", now)
+                .check("unauth:nonce", now)
                 .await?;
         }
         Ok(())
@@ -840,7 +893,7 @@ impl CabServerCore {
     ) -> Result<(), CabRequestError> {
         if let Some(ip) = req.remote_address.as_deref() {
             self.ip_rate_limiter
-                .check_existing_only(&format!("ip:{ip}"), now)
+                .check_existing_only(&ip_bucket_key(ip), now)
                 .await?;
         }
         Ok(())
@@ -855,7 +908,7 @@ impl CabServerCore {
         original_err: &CabRequestError,
     ) -> OAuthHttpResponse {
         let limit_res = match req.remote_address.as_deref() {
-            Some(ip) => self.ip_rate_limiter.check(&format!("ip:{ip}"), now).await,
+            Some(ip) => self.ip_rate_limiter.check(&ip_bucket_key(ip), now).await,
             None => {
                 self.unauth_dpop_rate_limiter
                     .check("unauth:dpop", now)
@@ -868,36 +921,31 @@ impl CabServerCore {
         }
     }
 
-    /// Enforces per-`jkt` throttling unconditionally (independent of `remote_address`) and
-    /// records the client IP if bucket room permits without letting IP-spraying starve valid keys.
+    /// Charges a signature-verified DPoP request to its IP bucket and then its per-`jkt` bucket
+    /// (independent of `remote_address`). Both fail open for keys that cannot get a bucket when
+    /// the map is full: `jkt`s are attacker-mintable (e.g. on `/v1/devices/register`), so a
+    /// fail-closed `jkt` map would be a global lockout. Flood control is the IP limiter's job.
     async fn check_authenticated_dpop_rate_limits(
         &self,
         req: &OAuthHttpRequest,
         jkt: &str,
         now: i64,
     ) -> Result<(), CabRequestError> {
-        self.jkt_rate_limiter
-            .check(&format!("jkt:{jkt}"), now)
-            .await?;
         if let Some(ip) = req.remote_address.as_deref() {
             self.ip_rate_limiter
-                .record_if_room(&format!("ip:{ip}"), now)
+                .record_if_room(&ip_bucket_key(ip), now)
                 .await?;
         }
-        Ok(())
+        self.jkt_rate_limiter
+            .record_if_room(&format!("jkt:{jkt}"), now)
+            .await
     }
 
-    async fn handle_health(&self, req: &OAuthHttpRequest, now: i64) -> OAuthHttpResponse {
-        if let Err(err) = self.check_unauth_rate_limit(req, now).await {
-            return self.error_response(&err, None);
-        }
+    fn handle_health(&self) -> OAuthHttpResponse {
         self.json_response(200, &serde_json::json!({"status": "ok"}), false)
     }
 
-    async fn handle_client_metadata(&self, req: &OAuthHttpRequest, now: i64) -> OAuthHttpResponse {
-        if let Err(err) = self.check_unauth_rate_limit(req, now).await {
-            return self.error_response(&err, None);
-        }
+    fn handle_client_metadata(&self) -> OAuthHttpResponse {
         match &self.config.client_metadata {
             Some(doc) => self.json_response(200, doc, false),
             None => self.error_response(
@@ -911,10 +959,7 @@ impl CabServerCore {
         }
     }
 
-    async fn handle_jwks(&self, req: &OAuthHttpRequest, now: i64) -> OAuthHttpResponse {
-        if let Err(err) = self.check_unauth_rate_limit(req, now).await {
-            return self.error_response(&err, None);
-        }
+    fn handle_jwks(&self) -> OAuthHttpResponse {
         match self.key_store.public_jwks() {
             Ok(jwks) => self.json_response(200, &jwks, false),
             Err(_) => self.error_response(
@@ -925,7 +970,7 @@ impl CabServerCore {
     }
 
     async fn handle_nonce(&self, req: &OAuthHttpRequest, now: i64) -> OAuthHttpResponse {
-        if let Err(err) = self.check_unauth_rate_limit(req, now).await {
+        if let Err(err) = self.check_unknown_ip_nonce_limit(req, now).await {
             return self.error_response(&err, None);
         }
         let nonce = self.nonce_service.current_nonce(now);
@@ -951,7 +996,10 @@ impl CabServerCore {
     }
 
     /// Validates the `DPoP` header for a CAB endpoint, charging unauthenticated failures to the
-    /// isolated unauth limiter and authenticated proofs unconditionally to per-`jkt` + IP limiters.
+    /// isolated unauth limiter and authenticated proofs unconditionally to IP + per-`jkt` limiters.
+    ///
+    /// Order: verify signature/claims → rate limit (IP, then `jkt`) → record the replay digest.
+    /// Rate-limited requests therefore never consume the fail-closed replay store.
     async fn validate_and_rate_limit_dpop(
         &self,
         req: &OAuthHttpRequest,
@@ -966,17 +1014,16 @@ impl CabServerCore {
             expected_jkt,
             require_nonce: self.config.require_dpop_nonce,
         };
-        let validated = match self
+        let (validated, pending_replay) = match self
             .dpop_validator
-            .validate_headers(&req.headers, ctx, self.replay_checker.as_ref())
-            .await
+            .verify_headers_without_replay(&req.headers, &ctx)
         {
             Ok(v) => v,
             Err(OAuthDpopError::UseDpopNonce { next_nonce }) => {
                 if let Some(ip) = req.remote_address.as_deref()
                     && let Err(err) = self
                         .ip_rate_limiter
-                        .record_if_room(&format!("ip:{ip}"), now)
+                        .record_if_room(&ip_bucket_key(ip), now)
                         .await
                 {
                     return Err(self.error_response(&err, None));
@@ -996,6 +1043,13 @@ impl CabServerCore {
             .await
         {
             return Err(self.error_response(&err, None));
+        }
+        if let Err(err) = pending_replay.record(self.replay_checker.as_ref()).await {
+            let msg = match err {
+                OAuthDpopError::InvalidDpopProof(msg) => msg,
+                other @ OAuthDpopError::UseDpopNonce { .. } => other.to_string(),
+            };
+            return Err(self.error_response(&CabRequestError::invalid_dpop_proof(msg), None));
         }
         Ok(validated)
     }
