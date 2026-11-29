@@ -119,18 +119,56 @@ fn official_record_data_valid_vectors() {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[cfg_attr(not(target_arch = "wasm32"), test)]
-fn bundled_catalog_loads_all_core_schemas_and_strict_rejects_spaces() {
+fn bundled_catalog_loads_all_core_schemas_strictly_including_spaces() {
     let catalog = LexiconCatalog::bundled().expect("bundled catalog should load cleanly");
     assert_eq!(catalog.len(), LexiconCatalog::bundled_count());
     assert!(catalog.len() >= 370);
     assert!(catalog.document("app.bsky.feed.post").is_some());
     assert!(catalog.document("com.atproto.space.applyWrites").is_some());
 
-    // Strict schema check must reject the permissioned-spaces draft lexicon (`space-ref`)
-    let space_doc = catalog.document("com.atproto.space.applyWrites").unwrap();
+    // Strict schema validation must pass across every bundled lexicon, including
+    // all 39 permissioned-spaces lexicons using `space-ref`.
+    for (nsid, doc) in catalog.iter() {
+        doc.validate(LexiconSchemaOptions::strict())
+            .unwrap_or_else(|e| panic!("bundled lexicon {nsid} failed strict validation: {e}"));
+    }
+
+    // Strict schema validation must still reject genuinely unknown string formats
+    // and unrecognized definition types.
+    let unknown_format = LexiconDoc::from_json_bytes(
+        br#"{"lexicon":1,"id":"com.example.unknownFmt","defs":{"main":{"type":"object","properties":{"x":{"type":"string","format":"x-future-format"}}}}}"#,
+    )
+    .unwrap();
     assert!(matches!(
-        space_doc.validate(LexiconSchemaOptions::strict()),
-        Err(LexiconSchemaError::UnknownStringFormat { .. })
+        unknown_format.validate(LexiconSchemaOptions::strict()),
+        Err(LexiconSchemaError::UnknownStringFormat { ref format, .. }) if format == "x-future-format"
+    ));
+
+    let unknown_def = LexiconDoc::from_json_bytes(
+        br#"{"lexicon":1,"id":"com.example.unknownDef","defs":{"main":{"type":"x-future-def"}}}"#,
+    )
+    .unwrap();
+    assert!(matches!(
+        unknown_def.validate(LexiconSchemaOptions::strict()),
+        Err(LexiconSchemaError::UnsupportedDefinitionType { ref kind, .. }) if kind == "x-future-def"
+    ));
+
+    // Top-level `"type": "space"` declarations pass strict schema validation when well-formed.
+    let valid_space = LexiconDoc::from_json_bytes(
+        br#"{"lexicon":1,"id":"com.example.forum","defs":{"main":{"type":"space","key":"tid","title":"Forum","title:lang":{"en":"Forum"},"collections":["com.example.forum.thread"]}}}"#,
+    )
+    .unwrap();
+    valid_space
+        .validate(LexiconSchemaOptions::strict())
+        .expect("valid space definition should pass strict validation");
+
+    let bad_space_coll = LexiconDoc::from_json_bytes(
+        br#"{"lexicon":1,"id":"com.example.badForum","defs":{"main":{"type":"space","key":"tid","collections":["not-an-nsid"]}}}"#,
+    )
+    .unwrap();
+    assert!(matches!(
+        bad_space_coll.validate(LexiconSchemaOptions::strict()),
+        Err(LexiconSchemaError::InvalidConstraint { .. })
     ));
 
     // Validate a real generated post record against the bundled catalog

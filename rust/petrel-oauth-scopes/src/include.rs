@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use crate::{IncludeScope, RepoPermission, RpcPermission, ScopeParseError};
+use crate::{IncludeScope, RepoPermission, RpcPermission, ScopeParseError, SpacePermission};
 
 /// A decoded Lexicon permission entry. Arbitrary fields are kept for
 /// validation when a verified permission set is expanded.
@@ -65,6 +65,7 @@ fn localized<'a>(values: &'a BTreeMap<String, String>, languages: &[&str]) -> Op
 pub enum IncludedPermission {
     Repo(RepoPermission),
     Rpc(RpcPermission),
+    Space(SpacePermission),
 }
 
 impl IncludedPermission {
@@ -72,6 +73,7 @@ impl IncludedPermission {
         match self {
             Self::Repo(permission) => permission.canonical_scope_string(),
             Self::Rpc(permission) => permission.canonical_scope_string(),
+            Self::Space(permission) => permission.canonical_scope_string(),
         }
     }
 
@@ -79,6 +81,7 @@ impl IncludedPermission {
         match self {
             Self::Repo(permission) => permission.wire_scope_string(),
             Self::Rpc(permission) => permission.wire_scope_string(),
+            Self::Space(permission) => permission.wire_scope_string(),
         }
     }
 
@@ -86,6 +89,10 @@ impl IncludedPermission {
         match self {
             Self::Repo(permission) => permission.parameters().multiple("collection"),
             Self::Rpc(permission) => permission.parameters().multiple("lxm"),
+            // Only `spaceType` is checked against the permission set's parent
+            // namespace authority; `authority` and `collection` may be wildcards
+            // or live under foreign namespaces.
+            Self::Space(permission) => permission.parameters().multiple("spaceType"),
         }
     }
 }
@@ -199,6 +206,9 @@ impl IncludeScope {
                 }
                 IncludedPermission::Rpc(self.expand_rpc(entry).ok_or(InvalidPermission)?)
             }
+            "space" => {
+                IncludedPermission::Space(Self::expand_space(entry).ok_or(InvalidPermission)?)
+            }
             _ => return Err(NotAllowedInPermissionSet),
         };
         if permission
@@ -209,6 +219,19 @@ impl IncludeScope {
             return Err(OutsideNamespaceAuthority);
         }
         Ok(permission)
+    }
+
+    fn expand_space(entry: &LexiconPermission) -> Option<SpacePermission> {
+        let mut named = BTreeMap::new();
+        for (key, value) in &entry.fields {
+            let values = match key.as_str() {
+                "spaceType" | "authority" | "skey" => vec![value.as_str()?],
+                "collection" | "action" | "manage" => strings(value)?,
+                _ => return None,
+            };
+            named.insert(key.as_str(), values);
+        }
+        SpacePermission::from_lexicon(named).ok()
     }
 
     fn expand_rpc(&self, entry: &LexiconPermission) -> Option<RpcPermission> {

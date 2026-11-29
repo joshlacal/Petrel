@@ -385,9 +385,16 @@ fn expansion_preserves_swift_grants_and_rejection_reasons() {
             &[Reason::NotAllowedInPermissionSet],
         ),
         (
-            "unknown resource",
+            "space resource with unknown field rejected as invalid",
             "include:com.example.calendar.auth",
             r#"[{"type":"permission","resource":"space","name":"com.example.calendar.shared"}]"#,
+            &[],
+            &[Reason::InvalidPermission],
+        ),
+        (
+            "unknown resource",
+            "include:com.example.calendar.auth",
+            r#"[{"type":"permission","resource":"future","name":"com.example.calendar.shared"}]"#,
             &[],
             &[Reason::NotAllowedInPermissionSet],
         ),

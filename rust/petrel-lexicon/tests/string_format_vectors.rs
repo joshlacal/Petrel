@@ -118,13 +118,14 @@ fn official_string_format_vectors_all_eleven() {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 fn space_uris_and_standard_vs_custom_formats() {
-    assert_eq!(LexStringFormat::STANDARD.len(), 11);
+    assert_eq!(LexStringFormat::STANDARD.len(), 12);
     for fmt in LexStringFormat::STANDARD {
         assert!(fmt.is_standard());
     }
 
     let space_ref = LexStringFormat::parse("space-ref");
-    assert!(!space_ref.is_standard());
+    assert_eq!(space_ref, LexStringFormat::SpaceRef);
+    assert!(space_ref.is_standard());
     assert!(
         space_ref.is_valid("at:space/did:web:ds.catbird.blue/blue.catbird.mlsChat/3l2aaaaaaaaaa")
     );
@@ -132,6 +133,10 @@ fn space_uris_and_standard_vs_custom_formats() {
         !space_ref
             .is_valid("at://did:plc:ewvi7nxzyoun6zhxrhs64oiz/app.bsky.feed.post/3jui7kd54zh2y")
     );
+
+    let custom = LexStringFormat::parse("x-future-format");
+    assert!(!custom.is_standard());
+    assert_eq!(custom.as_str(), "x-future-format");
 
     // PR #90: AtUri accepts at:space/ forms too
     assert!(LexStringFormat::AtUri.is_valid(

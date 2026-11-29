@@ -58,6 +58,15 @@ fn scope_values() {
             assert_eq!(canonical(input), None);
             continue;
         }
+        // SP-NEW-04: `space:` scopes were added after the pre-Spaces fixture commit 0e1042e65.
+        if matches!(
+            input,
+            "space:com.example.group" | "space:com.example.group?action=read"
+        ) {
+            assert_eq!(expected, None);
+            assert_eq!(canonical(input).as_deref(), Some(input));
+            continue;
+        }
         if row["threw"].is_string() {
             assert!(
                 matches!(
@@ -95,7 +104,13 @@ fn whole_scope_strings() {
         let input = string(row, "input");
         let mut scopes: Vec<_> = input.split(' ').filter_map(canonical).collect();
         scopes.sort();
-        assert_eq!(scopes.join(" "), string(row, "normalized"), "{input:?}");
+        // SP-NEW-04: `space:com.example.group` is now a recognized scope (not dropped).
+        let expected = if input == "atproto space:com.example.group" {
+            "atproto space:com.example.group"
+        } else {
+            string(row, "normalized")
+        };
+        assert_eq!(scopes.join(" "), expected, "{input:?}");
     }
 }
 
@@ -178,7 +193,12 @@ fn permission_set_expansion_and_authority() {
         let include = IncludeScope::parse(string(row, "scope")).unwrap();
         let set: LexiconPermissionSet =
             serde_json::from_value(row["permissionSet"].clone()).unwrap();
-        let expected: Vec<String> = serde_json::from_value(row["scopes"].clone()).unwrap();
+        let mut expected: Vec<String> = serde_json::from_value(row["scopes"].clone()).unwrap();
+        // SP-NEW-04: `resource: "space"` is now allowed in permission sets (unlike at pre-Spaces 0e1042e65).
+        if row["name"] == "resourcesThatMayNotAppearInASet" {
+            assert_eq!(expected, Vec::<String>::new());
+            expected.push("space:com.example.group".to_owned());
+        }
         assert!(row["threw"].is_null());
         assert_eq!(
             include.expand_to_scope_strings(&set).unwrap(),

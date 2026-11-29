@@ -98,14 +98,14 @@ impl fmt::Display for LexiconReference {
 /// Options controlling static Lexicon schema validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LexiconSchemaOptions {
-    /// Allow non-standard string `format` values (such as `"space-ref"`).
+    /// Allow unrecognized non-standard string `format` values.
     pub allow_unknown_string_formats: bool,
-    /// Allow experimental / non-v1 definition types (such as `"space"`).
+    /// Allow unrecognized / experimental definition `"type"` values.
     pub allow_experimental_definitions: bool,
 }
 
 impl LexiconSchemaOptions {
-    /// Strict Lexicon v1 schema validation.
+    /// Strict Lexicon schema validation (standard v1 + Spaces `"space"` / `"space-ref"`).
     pub const fn strict() -> Self {
         Self {
             allow_unknown_string_formats: false,
@@ -113,7 +113,7 @@ impl LexiconSchemaOptions {
         }
     }
 
-    /// Lenient validation permitting permissioned-spaces drafts (`"space"`, `"space-ref"`).
+    /// Lenient validation permitting unrecognized string formats and definition types.
     pub const fn lenient() -> Self {
         Self {
             allow_unknown_string_formats: true,
@@ -303,14 +303,18 @@ fn validate_definition(
         LexiconDefinition::Subscription(sub) => validate_subscription(sub, path, options),
         LexiconDefinition::PermissionSet(ps) => validate_permission_set(ps, path),
         LexiconDefinition::Space(space) => {
-            if !options.allow_experimental_definitions {
-                return Err(LexiconSchemaError::UnsupportedDefinitionType {
-                    path: path.to_owned(),
-                    kind: "space".to_owned(),
-                });
-            }
             if let Some(key) = &space.key {
                 validate_record_key(key, path)?;
+            }
+            if let Some(langs) = &space.title_lang {
+                for tag in langs.keys() {
+                    if petrel_core::Language::parse(tag).is_err() {
+                        return Err(LexiconSchemaError::InvalidConstraint {
+                            path: format!("{path}/title:lang/{tag}"),
+                            message: format!("invalid language tag {tag:?}"),
+                        });
+                    }
+                }
             }
             if let Some(collections) = &space.collections {
                 for coll in collections {

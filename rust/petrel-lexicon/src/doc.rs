@@ -133,7 +133,7 @@ pub enum LexiconDefinition {
     Subscription(LexXrpcSubscription),
     /// `"permission-set"` OAuth permission bundle definition.
     PermissionSet(LexPermissionSet),
-    /// Experimental `"space"` definition (outside Lexicon v1).
+    /// `"space"` ATProto Spaces type declaration definition.
     Space(LexSpace),
     /// `"object"` schema.
     Object(LexObject),
@@ -211,9 +211,9 @@ impl LexiconDefinition {
         )
     }
 
-    /// Returns `true` if this is a schema definition defined outside Lexicon v1.
+    /// Returns `true` if this is an unrecognized definition type outside supported schemas.
     pub const fn is_experimental(&self) -> bool {
-        matches!(self, Self::Space(_) | Self::Unsupported { .. })
+        matches!(self, Self::Unsupported { .. })
     }
 }
 
@@ -399,7 +399,7 @@ pub struct LexRecord {
     pub record: LexObject,
 }
 
-/// Experimental `"space"` schema definition.
+/// `"space"` ATProto Spaces type declaration schema definition.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LexSpace {
     /// Human-readable description.
@@ -411,6 +411,13 @@ pub struct LexSpace {
     /// Optional display title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// Localized display titles keyed by BCP-47 language tag.
+    #[serde(
+        rename = "title:lang",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub title_lang: Option<BTreeMap<String, String>>,
     /// Collection NSIDs hosted in this space.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collections: Option<Vec<String>>,
@@ -585,6 +592,18 @@ pub struct LexPermission {
     /// Account attribute (`"email"`, `"repo"`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attr: Option<String>,
+    /// Space type NSID (for `"space"` permissions).
+    #[serde(rename = "spaceType", default, skip_serializing_if = "Option::is_none")]
+    pub space_type: Option<String>,
+    /// Space authority DID, `"self"`, or `"*"` (for `"space"` permissions).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authority: Option<String>,
+    /// Space key or `"*"` (for `"space"` permissions).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skey: Option<String>,
+    /// Space management verbs (`"create"`, `"update"`, `"delete"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manage: Option<Vec<String>>,
 }
 
 /// `"object"` schema.
