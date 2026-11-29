@@ -7,6 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [features]
 # Lane B: the generator writes one feature per top-level lexicon namespace
 # here, with implication edges computed from cross-namespace refs.

@@ -704,7 +704,9 @@ class RustCodeGenerator(BaseCodeGenerator):
                 token_uri = rust_string_literal(f"{self.lexicon_id}#{def_name}")
                 doc = ""
                 if desc:
-                    doc = self.template_manager.env.filters["escape_doc"](desc) + "\n"
+                    rendered_doc = self.template_manager.env.filters["escape_doc"](desc)
+                    if rendered_doc:
+                        doc = rendered_doc + "\n"
                 chunks.append(f"{doc}pub const {const_name}: &str = {token_uri};")
             else:
                 raise ValueError(
