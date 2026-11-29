@@ -559,3 +559,154 @@ async fn mst_mutation_and_bulk_builder_enforce_depth_and_dag_cbor_leaf_links() {
     let err_merge = deep_tree.delete(&key_mid).await.unwrap_err();
     assert!(matches!(err_merge, MstError::DepthExceeded { .. }));
 }
+
+#[allow(clippy::too_many_lines)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn mst_all_entries_rejects_diamond_dag_blowup_and_enforces_bounds() {
+    use petrel_repo::block_store::RepositoryBlock;
+    use petrel_repo::car::PublicRepositoryCAR;
+    use petrel_repo::limits::RepositoryLimits;
+
+    // RS-02: Build a ~6 KB valid SHA-256 CAR containing a 61-level diamond DAG where
+    // N_k.left = N_k.entries[0].tree = N_{k-1}. Without visited-node tracking this
+    // expands to 2^60 traversals and 2^61 - 1 entries.
+    let val_cid = synthetic_val(99);
+    let mut car_blocks = Vec::new();
+    let (mut prev_cid, leaf_bytes) = encode_mst_node(&MstNodeView {
+        left: None,
+        entries: vec![MstNodeEntryView {
+            key: "com.example.item/k000".into(),
+            value: val_cid.clone(),
+            tree: None,
+        }],
+    })
+    .unwrap();
+    car_blocks.push(RepositoryBlock::new(prev_cid.clone(), leaf_bytes));
+
+    for level in 1..=60_usize {
+        let (node_cid, node_bytes) = encode_mst_node(&MstNodeView {
+            left: Some(prev_cid.clone()),
+            entries: vec![MstNodeEntryView {
+                key: format!("com.example.item/k{level:03}"),
+                value: val_cid.clone(),
+                tree: Some(prev_cid.clone()),
+            }],
+        })
+        .unwrap();
+        car_blocks.push(RepositoryBlock::new(node_cid.clone(), node_bytes));
+        prev_cid = node_cid;
+    }
+
+    let car = PublicRepositoryCAR::write(std::slice::from_ref(&prev_cid), &car_blocks).unwrap();
+    assert!(
+        car.len() < 16_384,
+        "diamond DAG CAR should be ~6-10 KB, got {} bytes",
+        car.len()
+    );
+
+    let (parsed, store) = PublicRepositoryCAR::import_bytes(
+        &car,
+        &RepositoryLimits::standard(),
+        &RepositoryReadPolicy::strict(),
+    )
+    .await
+    .unwrap();
+
+    let mut mst = RepositoryMst::open(parsed.root_cid, Arc::new(store));
+    let err = mst.all_entries().await.unwrap_err();
+    assert!(
+        matches!(err, MstError::CycleDetected(_)),
+        "expected CycleDetected on diamond DAG revisit, got {err:?}"
+    );
+
+    // Also enforce `max_node_count`, `max_record_count`, and cross-subtree `last_key` order.
+    let (left_cid, left_bytes) = encode_mst_node(&MstNodeView {
+        left: None,
+        entries: vec![MstNodeEntryView {
+            key: "com.example.item/z999".into(),
+            value: val_cid.clone(),
+            tree: None,
+        }],
+    })
+    .unwrap();
+    let (bad_order_root, bad_order_bytes) = encode_mst_node(&MstNodeView {
+        left: Some(left_cid.clone()),
+        entries: vec![MstNodeEntryView {
+            key: "com.example.item/a001".into(),
+            value: val_cid.clone(),
+            tree: None,
+        }],
+    })
+    .unwrap();
+    let bad_order_store = InMemoryBlockStore::new();
+    bad_order_store
+        .put_block(&left_cid, &left_bytes)
+        .await
+        .unwrap();
+    bad_order_store
+        .put_block(&bad_order_root, &bad_order_bytes)
+        .await
+        .unwrap();
+    let mut bad_order_mst = RepositoryMst::open(bad_order_root, Arc::new(bad_order_store));
+    assert!(matches!(
+        bad_order_mst.all_entries().await,
+        Err(MstError::KeyOrderViolation { .. })
+    ));
+
+    // Enforce max_node_count and record-count cap on a valid 2-node tree.
+    let (ok_left_cid, ok_left_bytes) = encode_mst_node(&MstNodeView {
+        left: None,
+        entries: vec![
+            MstNodeEntryView {
+                key: "com.example.item/a001".into(),
+                value: val_cid.clone(),
+                tree: None,
+            },
+            MstNodeEntryView {
+                key: "com.example.item/a002".into(),
+                value: val_cid.clone(),
+                tree: None,
+            },
+        ],
+    })
+    .unwrap();
+    let (ok_root_cid, ok_root_bytes) = encode_mst_node(&MstNodeView {
+        left: Some(ok_left_cid.clone()),
+        entries: vec![MstNodeEntryView {
+            key: "com.example.item/m001".into(),
+            value: val_cid,
+            tree: None,
+        }],
+    })
+    .unwrap();
+    let bounded_store = Arc::new(InMemoryBlockStore::new());
+    bounded_store
+        .put_block(&ok_left_cid, &ok_left_bytes)
+        .await
+        .unwrap();
+    bounded_store
+        .put_block(&ok_root_cid, &ok_root_bytes)
+        .await
+        .unwrap();
+
+    let mut node_capped = RepositoryMst::open_with_options(
+        ok_root_cid.clone(),
+        Arc::clone(&bounded_store) as _,
+        MstOptions {
+            max_node_count: 1,
+            ..MstOptions::default()
+        },
+    );
+    assert!(matches!(
+        node_capped.all_entries().await,
+        Err(MstError::NodeCountExceeded { count: 2, limit: 1 })
+    ));
+
+    let mut rec_capped = RepositoryMst::open(ok_root_cid, bounded_store);
+    assert!(matches!(
+        rec_capped.all_entries_bounded(2).await,
+        Err(MstError::RecordCountExceeded { count: 3, limit: 2 })
+    ));
+    assert_eq!(rec_capped.all_entries_bounded(3).await.unwrap().len(), 3);
+}
