@@ -161,17 +161,25 @@ pub fn decode_with(bytes: &[u8], limits: Limits) -> Result<Value, DagCborError> 
     Ok(value)
 }
 
+const MAX_CONTAINER_PREALLOC: usize = 64;
+
 /// Decodes the first canonical item and returns the remaining bytes.
 ///
 /// Use this only in a framed format that permits more bytes after an item.
 pub fn decode_prefix_with(bytes: &[u8], limits: Limits) -> Result<(Value, &[u8]), DagCborError> {
+    let remaining_nodes = limits
+        .max_nodes
+        .checked_sub(1)
+        .ok_or(DagCborError::NodeLimitExceeded(limits.max_nodes))?;
     let mut reader = Reader {
         bytes,
         pos: 0,
         limits,
-        remaining_nodes: limits.max_nodes,
+        remaining_nodes,
+        reserved_bytes: 0,
     };
     let value = reader.item(0)?;
+    debug_assert_eq!(reader.reserved_bytes, 0);
     Ok((value, &bytes[reader.pos..]))
 }
 
@@ -179,15 +187,28 @@ struct Reader<'a> {
     bytes: &'a [u8],
     pos: usize,
     limits: Limits,
+    /// Unreserved node budget remaining after accounting for the root and all
+    /// declared elements/entries of open ancestor containers.
     remaining_nodes: usize,
+    /// Minimum input bytes already reserved for not-yet-started elements/entries
+    /// of open ancestor containers. Invariant: `self.pos + self.reserved_bytes <= self.bytes.len()`.
+    reserved_bytes: usize,
 }
 
 impl<'a> Reader<'a> {
+    fn unreserved_remaining_bytes(&self) -> usize {
+        self.bytes
+            .len()
+            .saturating_sub(self.pos)
+            .saturating_sub(self.reserved_bytes)
+    }
+
     fn take(&mut self, len: usize) -> Result<&'a [u8], DagCborError> {
+        let limit = self.bytes.len() - self.reserved_bytes;
         let end = self
             .pos
             .checked_add(len)
-            .filter(|end| *end <= self.bytes.len())
+            .filter(|end| *end <= limit)
             .ok_or(DagCborError::UnexpectedEof)?;
         let slice = &self.bytes[self.pos..end];
         self.pos = end;
@@ -227,27 +248,43 @@ impl<'a> Reader<'a> {
         Ok((major, arg))
     }
 
-    /// A byte or text string length must fit in the remaining input.
+    /// A byte or text string length must fit in the remaining unreserved input.
     fn length(&self, arg: u64) -> Result<usize, DagCborError> {
         usize::try_from(arg)
             .ok()
-            .filter(|len| *len <= self.bytes.len() - self.pos)
+            .filter(|len| *len <= self.unreserved_remaining_bytes())
             .ok_or(DagCborError::LengthExceedsInput)
     }
 
-    fn container_length(&self, arg: u64, bytes_per_element: usize) -> Result<usize, DagCborError> {
+    /// Validates and eagerly reserves declared container elements against both
+    /// `remaining_nodes` and unreserved remaining input bytes so nested
+    /// containers cannot double-spend the same budget.
+    fn reserve_container(
+        &mut self,
+        arg: u64,
+        bytes_per_element: usize,
+        nodes_per_element: usize,
+    ) -> Result<usize, DagCborError> {
         let len = usize::try_from(arg).map_err(|_| DagCborError::LengthExceedsInput)?;
         if len > self.limits.max_container_elements {
             return Err(DagCborError::ContainerLimitExceeded(
                 self.limits.max_container_elements,
             ));
         }
-        if len > (self.bytes.len() - self.pos) / bytes_per_element {
+        let needed_bytes = len
+            .checked_mul(bytes_per_element)
+            .ok_or(DagCborError::LengthExceedsInput)?;
+        if needed_bytes > self.unreserved_remaining_bytes() {
             return Err(DagCborError::LengthExceedsInput);
         }
-        if len > self.remaining_nodes {
+        let needed_nodes = len
+            .checked_mul(nodes_per_element)
+            .ok_or(DagCborError::NodeLimitExceeded(self.limits.max_nodes))?;
+        if needed_nodes > self.remaining_nodes {
             return Err(DagCborError::NodeLimitExceeded(self.limits.max_nodes));
         }
+        self.reserved_bytes += needed_bytes;
+        self.remaining_nodes -= needed_nodes;
         Ok(len)
     }
 
@@ -257,10 +294,6 @@ impl<'a> Reader<'a> {
     }
 
     fn item(&mut self, depth: usize) -> Result<Value, DagCborError> {
-        self.remaining_nodes = self
-            .remaining_nodes
-            .checked_sub(1)
-            .ok_or(DagCborError::NodeLimitExceeded(self.limits.max_nodes))?;
         let (major, arg) = self.head()?;
         match major {
             0 => i64::try_from(arg)
@@ -276,9 +309,10 @@ impl<'a> Reader<'a> {
             3 => Ok(Value::String(self.text(arg)?.to_owned())),
             4 => {
                 let depth = self.descend(depth)?;
-                let len = self.container_length(arg, 1)?;
-                let mut items = Vec::with_capacity(len);
+                let len = self.reserve_container(arg, 1, 1)?;
+                let mut items = Vec::with_capacity(len.min(MAX_CONTAINER_PREALLOC));
                 for _ in 0..len {
+                    self.reserved_bytes -= 1;
                     items.push(self.item(depth)?);
                 }
                 Ok(Value::Array(items))
@@ -306,10 +340,11 @@ impl<'a> Reader<'a> {
 
     fn map(&mut self, arg: u64, depth: usize) -> Result<Value, DagCborError> {
         let depth = self.descend(depth)?;
-        let len = self.container_length(arg, 2)?;
+        let len = self.reserve_container(arg, 2, 2)?;
         let mut map = BTreeMap::new();
         let mut previous: Option<&'a str> = None;
         for _ in 0..len {
+            self.reserved_bytes -= 1;
             let (major, key_arg) = self.head()?;
             if major != 3 {
                 return Err(DagCborError::NonStringKey);
@@ -321,6 +356,7 @@ impl<'a> Reader<'a> {
                 return Err(DagCborError::KeyOrder);
             }
             previous = Some(key);
+            self.reserved_bytes -= 1;
             let value = self.item(depth)?;
             map.insert(key.to_owned(), value);
         }
