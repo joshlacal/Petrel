@@ -1,7 +1,8 @@
 //! WHATWG `text/event-stream` (Server-Sent Events) parser and transport client.
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "native"))]
-use std::{fmt, sync::Arc};
+use std::fmt;
+use std::sync::{Arc, OnceLock};
 
 use bytes::Bytes;
 use futures_util::stream::{self, Stream, StreamExt};
@@ -17,6 +18,35 @@ use super::{
 /// Default per-event/per-line byte ceiling (8 MiB), matching Swift `ServerSentEventParser`.
 pub const DEFAULT_MAXIMUM_EVENT_BYTES: usize = 8 * 1024 * 1024;
 
+/// Default post-UTF-8 byte ceiling for `id:` (`last_event_id`) fields (4 KiB).
+pub const DEFAULT_MAXIMUM_EVENT_ID_BYTES: usize = 4 * 1024;
+
+/// Default post-UTF-8 byte ceiling for `event:` (`event_type`) fields (4 KiB).
+pub const DEFAULT_MAXIMUM_EVENT_TYPE_BYTES: usize = 4 * 1024;
+
+/// Default maximum number of events materialized in a single `consume` / `fetch_events` batch.
+pub const DEFAULT_MAXIMUM_BATCH_EVENTS: usize = 16_384;
+
+const MAX_RETAINED_LINE_CAPACITY: usize = 64 * 1024;
+
+fn empty_event_id() -> Arc<str> {
+    static EMPTY: OnceLock<Arc<str>> = OnceLock::new();
+    Arc::clone(EMPTY.get_or_init(|| Arc::from("")))
+}
+
+/// Computes the exact UTF-8 byte length that `String::from_utf8_lossy(bytes)` will emit
+/// without allocating.
+fn lossy_utf8_byte_len(bytes: &[u8]) -> usize {
+    let mut total = 0usize;
+    for chunk in bytes.utf8_chunks() {
+        total = total.saturating_add(chunk.valid().len());
+        if !chunk.invalid().is_empty() {
+            total = total.saturating_add(char::REPLACEMENT_CHARACTER.len_utf8());
+        }
+    }
+    total
+}
+
 /// One decoded event from a `text/event-stream` body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerSentEvent {
@@ -25,7 +55,7 @@ pub struct ServerSentEvent {
     /// `data:` lines joined with `'\n'`.
     pub data: String,
     /// Last non-NUL `id:` seen on the stream at the time of dispatch.
-    pub last_event_id: String,
+    pub last_event_id: Arc<str>,
 }
 
 /// Errors produced while opening or parsing a `text/event-stream` response.
@@ -47,10 +77,16 @@ pub enum SseError {
         /// Actual header value if present.
         actual: Option<String>,
     },
-    /// A line or accumulated event exceeded `maximum_event_bytes`.
+    /// A line, metadata field, or accumulated event exceeded its byte ceiling.
     #[error("server-sent event exceeds {limit} bytes")]
     EventTooLarge {
         /// Maximum permitted bytes.
+        limit: usize,
+    },
+    /// A single batch (`consume` or `fetch_events`) exceeded its maximum event count.
+    #[error("server-sent event batch exceeds {limit} events")]
+    TooManyEvents {
+        /// Maximum permitted events per batch.
         limit: usize,
     },
 }
@@ -58,10 +94,15 @@ pub enum SseError {
 /// Byte-by-byte streaming parser implementing WHATWG Server-Sent Events framing.
 ///
 /// Handles CR, LF, and CRLF across chunk boundaries, decodes UTF-8 only on complete lines,
-/// strips a single leading UTF-8 BOM, and bounds line and event accumulation.
+/// strips a single leading UTF-8 BOM, enforces post-UTF-8 decoded byte limits on `data:`,
+/// `event:`, and `id:` fields, shares `last_event_id` across dispatched events in `O(1)` via
+/// `Arc<str>`, and supports single-event incremental parsing via [`Self::consume_next`].
 #[derive(Debug, Clone)]
 pub struct ServerSentEventParser {
     maximum_event_bytes: usize,
+    maximum_event_id_bytes: usize,
+    maximum_event_type_bytes: usize,
+    maximum_batch_events: usize,
     line: Vec<u8>,
     after_carriage_return: bool,
     at_stream_start: bool,
@@ -69,7 +110,7 @@ pub struct ServerSentEventParser {
     data_bytes: usize,
     has_data: bool,
     event_type: String,
-    last_event_id: String,
+    last_event_id: Option<Arc<str>>,
 }
 
 impl Default for ServerSentEventParser {
@@ -84,6 +125,9 @@ impl ServerSentEventParser {
     pub const fn new(maximum_event_bytes: usize) -> Self {
         Self {
             maximum_event_bytes,
+            maximum_event_id_bytes: DEFAULT_MAXIMUM_EVENT_ID_BYTES,
+            maximum_event_type_bytes: DEFAULT_MAXIMUM_EVENT_TYPE_BYTES,
+            maximum_batch_events: DEFAULT_MAXIMUM_BATCH_EVENTS,
             line: Vec::new(),
             after_carriage_return: false,
             at_stream_start: true,
@@ -91,14 +135,39 @@ impl ServerSentEventParser {
             data_bytes: 0,
             has_data: false,
             event_type: String::new(),
-            last_event_id: String::new(),
+            last_event_id: None,
         }
     }
 
-    /// Feeds the next body chunk and returns all events completed within it.
-    pub fn consume(&mut self, bytes: &[u8]) -> Result<Vec<ServerSentEvent>, SseError> {
-        let mut events = Vec::new();
-        for &byte in bytes {
+    /// Overrides the maximum post-UTF-8 bytes permitted for `id:` (`last_event_id`) values.
+    #[must_use]
+    pub const fn with_maximum_event_id_bytes(mut self, limit: usize) -> Self {
+        self.maximum_event_id_bytes = limit;
+        self
+    }
+
+    /// Overrides the maximum post-UTF-8 bytes permitted for `event:` (`event_type`) values.
+    #[must_use]
+    pub const fn with_maximum_event_type_bytes(mut self, limit: usize) -> Self {
+        self.maximum_event_type_bytes = limit;
+        self
+    }
+
+    /// Overrides the maximum number of events materialized in a single [`Self::consume`] call.
+    #[must_use]
+    pub const fn with_maximum_batch_events(mut self, limit: usize) -> Self {
+        self.maximum_batch_events = limit;
+        self
+    }
+
+    /// Advances the parser through `bytes` until either one complete [`ServerSentEvent`] is
+    /// dispatched or `bytes` is exhausted. Returns `(event, bytes_consumed)`.
+    pub fn consume_next(
+        &mut self,
+        bytes: &[u8],
+    ) -> Result<(Option<ServerSentEvent>, usize), SseError> {
+        for (index, &byte) in bytes.iter().enumerate() {
+            let consumed = index + 1;
             if self.after_carriage_return {
                 self.after_carriage_return = false;
                 if byte == b'\n' {
@@ -109,17 +178,18 @@ impl ServerSentEventParser {
                 b'\r' => {
                     self.after_carriage_return = true;
                     if let Some(event) = self.end_line()? {
-                        events.push(event);
+                        return Ok((Some(event), consumed));
                     }
                 }
                 b'\n' => {
                     if let Some(event) = self.end_line()? {
-                        events.push(event);
+                        return Ok((Some(event), consumed));
                     }
                 }
                 _ => {
                     self.line.push(byte);
                     if self.line.len() > self.maximum_event_bytes {
+                        self.line = Vec::new();
                         return Err(SseError::EventTooLarge {
                             limit: self.maximum_event_bytes,
                         });
@@ -127,7 +197,34 @@ impl ServerSentEventParser {
                 }
             }
         }
+        Ok((None, bytes.len()))
+    }
+
+    /// Feeds the next body chunk and returns all events completed within it, bounded by the
+    /// configured maximum batch event count (default [`DEFAULT_MAXIMUM_BATCH_EVENTS`]).
+    pub fn consume(&mut self, bytes: &[u8]) -> Result<Vec<ServerSentEvent>, SseError> {
+        let mut events = Vec::new();
+        let mut offset = 0;
+        while offset < bytes.len() {
+            let (event, consumed) = self.consume_next(&bytes[offset..])?;
+            offset += consumed;
+            if let Some(event) = event {
+                if events.len() >= self.maximum_batch_events {
+                    return Err(SseError::TooManyEvents {
+                        limit: self.maximum_batch_events,
+                    });
+                }
+                events.push(event);
+            }
+        }
         Ok(events)
+    }
+
+    fn clear_line(&mut self) {
+        self.line.clear();
+        if self.line.capacity() > MAX_RETAINED_LINE_CAPACITY {
+            self.line.shrink_to(MAX_RETAINED_LINE_CAPACITY);
+        }
     }
 
     fn end_line(&mut self) -> Result<Option<ServerSentEvent>, SseError> {
@@ -139,48 +236,76 @@ impl ServerSentEventParser {
             }
         }
         if bytes.is_empty() {
-            self.line.clear();
+            self.clear_line();
             return Ok(self.dispatch());
         }
         if bytes.first() == Some(&b':') {
-            self.line.clear();
+            self.clear_line();
             return Ok(None);
         }
 
         let (field, value) = if let Some(colon) = bytes.iter().position(|&b| b == b':') {
-            let field = String::from_utf8_lossy(&bytes[..colon]).into_owned();
+            let field = &bytes[..colon];
             let mut value = &bytes[colon + 1..];
             if let Some(rest) = value.strip_prefix(b" ") {
                 value = rest;
             }
             (field, value)
         } else {
-            (String::from_utf8_lossy(bytes).into_owned(), &[][..])
+            (bytes, &[][..])
         };
 
-        match field.as_str() {
-            "event" => {
-                self.event_type = String::from_utf8_lossy(value).into_owned();
-            }
-            "data" => {
-                self.data_bytes = self.data_bytes.saturating_add(value.len() + 1);
-                if self.data_bytes > self.maximum_event_bytes {
-                    self.line.clear();
+        match field {
+            b"event" => {
+                let limit = self.maximum_event_type_bytes.min(self.maximum_event_bytes);
+                let decoded_len = lossy_utf8_byte_len(value);
+                if decoded_len > limit {
+                    self.clear_line();
+                    return Err(SseError::EventTooLarge { limit });
+                }
+                if self.data_bytes.saturating_add(decoded_len) > self.maximum_event_bytes {
+                    self.clear_line();
                     return Err(SseError::EventTooLarge {
                         limit: self.maximum_event_bytes,
                     });
                 }
+                self.event_type = String::from_utf8_lossy(value).into_owned();
+            }
+            b"data" => {
+                let decoded_len = lossy_utf8_byte_len(value);
+                let next_data_bytes = self
+                    .data_bytes
+                    .saturating_add(decoded_len)
+                    .saturating_add(1);
+                if next_data_bytes.saturating_add(self.event_type.len()) > self.maximum_event_bytes
+                {
+                    self.clear_line();
+                    return Err(SseError::EventTooLarge {
+                        limit: self.maximum_event_bytes,
+                    });
+                }
+                self.data_bytes = next_data_bytes;
                 self.data.push_str(&String::from_utf8_lossy(value));
                 self.data.push('\n');
                 self.has_data = true;
             }
-            "id" if !value.contains(&0) => {
-                self.last_event_id = String::from_utf8_lossy(value).into_owned();
+            b"id" if !value.contains(&0) => {
+                let limit = self.maximum_event_id_bytes.min(self.maximum_event_bytes);
+                let decoded_len = lossy_utf8_byte_len(value);
+                if decoded_len > limit {
+                    self.clear_line();
+                    return Err(SseError::EventTooLarge { limit });
+                }
+                self.last_event_id = if decoded_len == 0 {
+                    None
+                } else {
+                    Some(Arc::from(String::from_utf8_lossy(value).as_ref()))
+                };
             }
             _ => {}
         }
 
-        self.line.clear();
+        self.clear_line();
         Ok(None)
     }
 
@@ -204,7 +329,10 @@ impl ServerSentEventParser {
                 event_type
             },
             data,
-            last_event_id: self.last_event_id.clone(),
+            last_event_id: self
+                .last_event_id
+                .as_ref()
+                .map_or_else(empty_event_id, Arc::clone),
         })
     }
 }
@@ -247,21 +375,48 @@ pub async fn fetch_events(
     parser.consume(response.body())
 }
 
-/// Wraps [`fetch_events`] into a stream interface for transport-agnostic callers.
+/// Sends a request via any [`DynHttpTransport`] with redirects disabled, validates SSE headers,
+/// and yields events incrementally without materializing the entire batch in memory at once.
 pub fn events_via_transport<'a>(
     transport: &'a dyn DynHttpTransport,
     request: Request<Bytes>,
     options: &'a SendOptions,
     maximum_event_bytes: usize,
 ) -> impl Stream<Item = Result<ServerSentEvent, SseError>> + 'a {
-    stream::once(fetch_events(
-        transport,
-        request,
-        options,
-        maximum_event_bytes,
-    ))
-    .flat_map(|result| match result {
-        Ok(events) => stream::iter(events.into_iter().map(Ok)).left_stream(),
+    let response_fut = async move {
+        let response =
+            send_with_redirects(transport, request, options, RedirectPolicy::Never).await?;
+        validate_sse_response_headers(response.status(), response.headers())?;
+        Ok::<Bytes, SseError>(response.into_body())
+    };
+    stream::once(response_fut).flat_map(move |result| match result {
+        Ok(body) => {
+            let parser = ServerSentEventParser::new(maximum_event_bytes);
+            stream::unfold(
+                (body, 0usize, parser, false),
+                |(body, mut offset, mut parser, done)| async move {
+                    if done {
+                        return None;
+                    }
+                    while offset < body.len() {
+                        match parser.consume_next(&body[offset..]) {
+                            Ok((Some(event), consumed)) => {
+                                offset += consumed;
+                                return Some((Ok(event), (body, offset, parser, false)));
+                            }
+                            Ok((None, consumed)) => {
+                                offset += consumed;
+                            }
+                            Err(error) => {
+                                return Some((Err(error), (Bytes::new(), 0, parser, true)));
+                            }
+                        }
+                    }
+                    None
+                },
+            )
+            .left_stream()
+        }
         Err(error) => stream::once(async move { Err(error) }).right_stream(),
     })
 }
@@ -337,7 +492,8 @@ impl NativeSseClient {
         Ok(NativeSseStream {
             response,
             parser: ServerSentEventParser::new(maximum_event_bytes),
-            pending: std::collections::VecDeque::new(),
+            chunk: Bytes::new(),
+            chunk_offset: 0,
             eof: false,
         })
     }
@@ -348,7 +504,8 @@ impl NativeSseClient {
 pub struct NativeSseStream {
     response: reqwest::Response,
     parser: ServerSentEventParser,
-    pending: std::collections::VecDeque<ServerSentEvent>,
+    chunk: Bytes,
+    chunk_offset: usize,
     eof: bool,
 }
 
@@ -363,11 +520,34 @@ impl fmt::Debug for NativeSseStream {
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "native"))]
 impl NativeSseStream {
-    /// Reads and parses the next [`ServerSentEvent`], returning `Ok(None)` at clean EOF.
+    /// Reads and parses the next [`ServerSentEvent`] incrementally (one event at a time without
+    /// eager chunk-wide `Vec` materialization), returning `Ok(None)` at clean EOF.
     pub async fn next_event(&mut self) -> Result<Option<ServerSentEvent>, SseError> {
         loop {
-            if let Some(event) = self.pending.pop_front() {
-                return Ok(Some(event));
+            if self.chunk_offset < self.chunk.len() {
+                match self.parser.consume_next(&self.chunk[self.chunk_offset..]) {
+                    Ok((Some(event), consumed)) => {
+                        self.chunk_offset += consumed;
+                        if self.chunk_offset >= self.chunk.len() {
+                            self.chunk = Bytes::new();
+                            self.chunk_offset = 0;
+                        }
+                        return Ok(Some(event));
+                    }
+                    Ok((None, consumed)) => {
+                        self.chunk_offset += consumed;
+                        if self.chunk_offset >= self.chunk.len() {
+                            self.chunk = Bytes::new();
+                            self.chunk_offset = 0;
+                        }
+                    }
+                    Err(error) => {
+                        self.chunk = Bytes::new();
+                        self.chunk_offset = 0;
+                        self.eof = true;
+                        return Err(error);
+                    }
+                }
             }
             if self.eof {
                 return Ok(None);
@@ -378,9 +558,8 @@ impl NativeSseStream {
                 .await
                 .map_err(|error| TransportError::ConnectionLost(error.to_string()))?
             {
-                for event in self.parser.consume(&chunk)? {
-                    self.pending.push_back(event);
-                }
+                self.chunk = chunk;
+                self.chunk_offset = 0;
             } else {
                 self.eof = true;
                 return Ok(None);

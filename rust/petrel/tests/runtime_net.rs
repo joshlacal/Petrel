@@ -1,5 +1,7 @@
 #![cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
 
+use std::sync::Arc;
+
 use bytes::Bytes;
 use http::{Method, Request};
 use petrel::net::{RequestKey, ServerSentEvent, ServerSentEventParser, SseError};
@@ -7,10 +9,7 @@ use petrel::net::{RequestKey, ServerSentEvent, ServerSentEventParser, SseError};
 #[cfg(not(target_arch = "wasm32"))]
 use std::{
     future::ready,
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    },
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -194,12 +193,12 @@ fn sse_parser_whatwg_parity() {
             ServerSentEvent {
                 event_type: "message".to_owned(),
                 data: "{\"a\":1}".to_owned(),
-                last_event_id: String::new(),
+                last_event_id: Arc::from(""),
             },
             ServerSentEvent {
                 event_type: "tick".to_owned(),
                 data: "first\nsecond".to_owned(),
-                last_event_id: "7".to_owned(),
+                last_event_id: Arc::from("7"),
             },
         ]
     );
@@ -233,6 +232,157 @@ fn sse_parser_whatwg_parity() {
         small.consume(b"data: 0123456789\ndata: 0123456789\n\n"),
         Err(SseError::EventTooLarge { limit: 16 })
     ));
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn sse_parser_blocks_utf8_expansion_and_last_event_id_amplification() {
+    use petrel::net::sse::{
+        DEFAULT_MAXIMUM_BATCH_EVENTS, DEFAULT_MAXIMUM_EVENT_ID_BYTES,
+        DEFAULT_MAXIMUM_EVENT_TYPE_BYTES,
+    };
+
+    // 1. Oversized `id:` (> 4 KiB) is rejected even under the 8 MiB event ceiling.
+    let mut oversized_id = Vec::from(&b"id: "[..]);
+    oversized_id.extend(std::iter::repeat_n(
+        b'a',
+        DEFAULT_MAXIMUM_EVENT_ID_BYTES + 1,
+    ));
+    oversized_id.extend_from_slice(b"\ndata:\r\r");
+    let mut parser = ServerSentEventParser::default();
+    assert_eq!(
+        parser.consume(&oversized_id),
+        Err(SseError::EventTooLarge {
+            limit: DEFAULT_MAXIMUM_EVENT_ID_BYTES
+        })
+    );
+
+    // 2. Invalid UTF-8 `id:` whose raw bytes fit under 4 KiB expands 3x under lossy decoding
+    //    (1366 * 3 = 4098 > 4096) and must be rejected against post-UTF-8 length.
+    let mut lossy_id = Vec::from(&b"id: "[..]);
+    lossy_id.extend(std::iter::repeat_n(
+        0xFF_u8,
+        (DEFAULT_MAXIMUM_EVENT_ID_BYTES / 3) + 1,
+    ));
+    lossy_id.extend_from_slice(b"\ndata:\r\r");
+    let mut parser = ServerSentEventParser::default();
+    assert_eq!(
+        parser.consume(&lossy_id),
+        Err(SseError::EventTooLarge {
+            limit: DEFAULT_MAXIMUM_EVENT_ID_BYTES
+        })
+    );
+
+    // 3. Invalid UTF-8 `event:` expanding past 4 KiB is rejected against post-UTF-8 length.
+    let mut lossy_event = Vec::from(&b"event: "[..]);
+    lossy_event.extend(std::iter::repeat_n(
+        0xFF_u8,
+        (DEFAULT_MAXIMUM_EVENT_TYPE_BYTES / 3) + 1,
+    ));
+    lossy_event.extend_from_slice(b"\ndata:\r\r");
+    let mut parser = ServerSentEventParser::default();
+    assert_eq!(
+        parser.consume(&lossy_event),
+        Err(SseError::EventTooLarge {
+            limit: DEFAULT_MAXIMUM_EVENT_TYPE_BYTES
+        })
+    );
+
+    // 4. Invalid UTF-8 `data:` expanding 3x past `maximum_event_bytes` is rejected.
+    //    6 invalid bytes -> 18 UTF-8 replacement bytes (+ '\n' = 19) > 16.
+    let mut parser = ServerSentEventParser::new(16);
+    assert_eq!(
+        parser.consume(b"data: \xFF\xFF\xFF\xFF\xFF\xFF\n\n"),
+        Err(SseError::EventTooLarge { limit: 16 })
+    );
+
+    // 5. Max-size valid `id:` (4 KiB) followed by dense `data:\r\r` events shares one `Arc<str>`
+    //    without deep-cloning, and `consume()` bounds total materialized events per batch.
+    let mut dense = Vec::from(&b"id: "[..]);
+    dense.extend(std::iter::repeat_n(b'x', DEFAULT_MAXIMUM_EVENT_ID_BYTES));
+    dense.push(b'\n');
+    for _ in 0..=DEFAULT_MAXIMUM_BATCH_EVENTS {
+        dense.extend_from_slice(b"data:\r\r");
+    }
+    let mut batch_parser = ServerSentEventParser::default();
+    assert_eq!(
+        batch_parser.consume(&dense),
+        Err(SseError::TooManyEvents {
+            limit: DEFAULT_MAXIMUM_BATCH_EVENTS
+        })
+    );
+
+    // Incremental `consume_next` processes the entire burst one event at a time while sharing
+    // the exact same `Arc<str>` allocation for `last_event_id`.
+    let mut inc_parser = ServerSentEventParser::default();
+    let mut offset = 0;
+    let mut first_id: Option<Arc<str>> = None;
+    let mut count = 0usize;
+    while offset < dense.len() {
+        let (event, consumed) = inc_parser.consume_next(&dense[offset..]).unwrap();
+        assert!(consumed > 0);
+        offset += consumed;
+        if let Some(ev) = event {
+            assert_eq!(ev.last_event_id.len(), DEFAULT_MAXIMUM_EVENT_ID_BYTES);
+            if let Some(ref shared) = first_id {
+                assert!(Arc::ptr_eq(shared, &ev.last_event_id));
+            } else {
+                first_id = Some(Arc::clone(&ev.last_event_id));
+            }
+            count += 1;
+        }
+    }
+    assert_eq!(count, DEFAULT_MAXIMUM_BATCH_EVENTS + 1);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[tokio::test]
+async fn native_sse_stream_parses_dense_burst_incrementally_and_shares_last_event_id() {
+    use petrel::net::sse::{DEFAULT_MAXIMUM_BATCH_EVENTS, DEFAULT_MAXIMUM_EVENT_ID_BYTES};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let mut payload = Vec::from(
+        &b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\nid: "[..],
+    );
+    payload.extend(std::iter::repeat_n(b'k', DEFAULT_MAXIMUM_EVENT_ID_BYTES));
+    payload.push(b'\n');
+    // Exceed `DEFAULT_MAXIMUM_BATCH_EVENTS` in one TCP burst: `NativeSseStream` must parse
+    // strictly one event per `next_event()` without hitting a batch-materialization limit or OOM.
+    let total_events = DEFAULT_MAXIMUM_BATCH_EVENTS + 64;
+    for _ in 0..total_events {
+        payload.extend_from_slice(b"data:\r\r");
+    }
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (mut sock, _) = listener.accept().await.unwrap();
+        let mut req_buf = [0_u8; 1024];
+        let _ = sock.read(&mut req_buf).await;
+        sock.write_all(&payload).await.unwrap();
+    });
+
+    let sse = petrel::net::sse::NativeSseClient::system().unwrap();
+    let req = Request::builder()
+        .uri(format!("http://{addr}/events"))
+        .body(Bytes::new())
+        .unwrap();
+    let mut opts = SendOptions::new();
+    opts.allow_loopback = true;
+    let mut stream = sse
+        .connect(req, &opts, petrel::net::sse::DEFAULT_MAXIMUM_EVENT_BYTES)
+        .await
+        .unwrap();
+
+    let first = stream.next_event().await.unwrap().unwrap();
+    assert_eq!(first.last_event_id.len(), DEFAULT_MAXIMUM_EVENT_ID_BYTES);
+    let mut seen = 1usize;
+    while let Some(ev) = stream.next_event().await.unwrap() {
+        assert!(Arc::ptr_eq(&first.last_event_id, &ev.last_event_id));
+        seen += 1;
+    }
+    assert_eq!(seen, total_events);
+    server.await.unwrap();
 }
 
 #[cfg(not(target_arch = "wasm32"))]
