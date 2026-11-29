@@ -128,11 +128,16 @@ fn granular_and_transition_permissions() {
                         _ => panic!("unexpected resource {resource:?}"),
                     };
                     assert!(row["threw"].is_null(), "{name}/{kind}/{resource}");
-                    assert_eq!(
-                        Some(allowed),
-                        row["allowed"].as_bool(),
-                        "{name}/{kind}/{resource} {arg}"
-                    );
+                    // OA-03: allows_rpc requires a concrete NSID (wildcards belong in covers())
+                    // and allows_blob validates concrete MIME syntax before transition:generic.
+                    let expected = if (resource == "rpc" && !is_nsid(string(arg, "lxm")))
+                        || (resource == "blob" && !is_mime(string(arg, "mime")))
+                    {
+                        Some(false)
+                    } else {
+                        row["allowed"].as_bool()
+                    };
+                    assert_eq!(Some(allowed), expected, "{name}/{kind}/{resource} {arg}");
                 }
             }
             assert_eq!(count, 27, "{name}/{kind}");

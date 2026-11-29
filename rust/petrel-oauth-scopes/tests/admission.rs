@@ -159,7 +159,11 @@ fn scope_set_keeps_opaque_bytes_and_checks_wildcards_as_requirements() {
     let generic = ScopeSet::from_scope_string("atproto transition:generic");
     let both = ScopeSet::from_scope_string("atproto transition:generic transition:chat.bsky");
     let wildcard = ScopeSet::from_scope_string("rpc:*?aud=did:web:example.com%23svc");
-    assert!(generic.allows_rpc("*", "did:web:example.com#svc"));
+    // OA-03: allows_rpc requires a concrete NSID; wildcard coverage is checked via covers().
+    assert!(!generic.allows_rpc("*", "did:web:example.com#svc"));
+    assert!(!both.allows_rpc("*", "did:web:example.com#svc"));
+    assert!(!wildcard.allows_rpc("*", "did:web:example.com#svc"));
+    assert!(generic.allows_rpc("app.bsky.feed.getFeed", "did:web:example.com#svc"));
     assert!(!generic.covers(&wildcard));
     assert!(both.covers(&wildcard));
 
@@ -186,4 +190,71 @@ fn wire_normalization_preserves_literal_percent_and_plus() {
     assert!(normalized.allows_blob("IMAGE/SVG+XML"));
     assert!(normalized.allows_rpc("com.example.method", "did:web:example.com#svc%41"));
     assert!(!normalized.allows_rpc("com.example.method", "did:web:example.com#svcA"));
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn oa03_transition_chat_prefix_is_case_insensitive_and_targets_are_validated() {
+    let generic = ScopeSet::from_scope_string("atproto transition:generic");
+    let chat = ScopeSet::from_scope_string("atproto transition:chat.bsky");
+    let both = ScopeSet::from_scope_string("atproto transition:generic transition:chat.bsky");
+    let aud = "did:web:api.bsky.chat#bsky_chat";
+
+    for chat_lxm in [
+        "chat.bsky.convo.getMessages",
+        "Chat.Bsky.convo.getMessages",
+        "CHAT.BSKY.convo.listConvos",
+        "chat.BSKY.convo.sendMessage",
+    ] {
+        assert!(
+            !generic.allows_rpc(chat_lxm, aud),
+            "transition:generic must deny {chat_lxm}"
+        );
+        assert!(
+            chat.allows_rpc(chat_lxm, aud),
+            "transition:chat.bsky must allow {chat_lxm}"
+        );
+        assert!(
+            both.allows_rpc(chat_lxm, aud),
+            "combined transitions must allow {chat_lxm}"
+        );
+
+        let needed = ScopeSet::parse_strict(&format!("rpc:{chat_lxm}?aud=*")).unwrap();
+        assert!(
+            !generic.covers(&needed),
+            "generic must not cover {chat_lxm}"
+        );
+        assert!(chat.covers(&needed), "chat must cover {chat_lxm}");
+    }
+
+    // Sibling namespaces that share the leading characters without the trailing dot stay generic.
+    for non_chat_lxm in ["chat.bskyfoo.convo.getConvo", "Chat.Bskyfoo.convo.getConvo"] {
+        assert!(generic.allows_rpc(non_chat_lxm, aud));
+        assert!(!chat.allows_rpc(non_chat_lxm, aud));
+    }
+
+    // Invalid or wildcard LXMs are always rejected by allows_rpc.
+    let rpc_wild = ScopeSet::from_scope_string("rpc:*?aud=did:web:api.bsky.chat%23bsky_chat");
+    for bad_lxm in ["*", "", "chat.bsky", "not-an-nsid", "com.example.*"] {
+        assert!(!generic.allows_rpc(bad_lxm, aud), "{bad_lxm:?}");
+        assert!(!chat.allows_rpc(bad_lxm, aud), "{bad_lxm:?}");
+        assert!(!both.allows_rpc(bad_lxm, aud), "{bad_lxm:?}");
+        assert!(!rpc_wild.allows_rpc(bad_lxm, aud), "{bad_lxm:?}");
+    }
+
+    // Invalid or wildcard MIME types are rejected by allows_blob even with transition:generic.
+    assert!(generic.allows_blob("image/png"));
+    assert!(generic.allows_blob("IMAGE/SVG+XML"));
+    for bad_mime in [
+        "",
+        "image",
+        "image/",
+        "/png",
+        "image/*",
+        "*/*",
+        "image/ png",
+        "image/png/extra",
+    ] {
+        assert!(!generic.allows_blob(bad_mime), "{bad_mime:?}");
+    }
 }

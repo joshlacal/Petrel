@@ -8,7 +8,7 @@ use crate::{
     AccountPermission, AtProtoScope, BlobPermission, IdentityPermission, RepoPermission,
     RpcPermission, ScopeParseError, ScopeSet,
     families::{accept_covers, is_repo_action},
-    split_scopes,
+    is_mime, is_nsid, split_scopes,
 };
 
 /// The permission that would satisfy a denied scope check.
@@ -129,13 +129,20 @@ impl ScopeSet {
     }
 
     pub fn allows_rpc(&self, lxm: &str, aud: &str) -> bool {
+        if !is_nsid(lxm) {
+            return false;
+        }
         self.transition_allows_rpc(lxm) || self.scopes().iter().any(|scope| {
             matches!(scope, AtProtoScope::Rpc(permission) if permission.matches(lxm, aud))
         })
     }
 
     fn transition_allows_rpc(&self, lxm: &str) -> bool {
-        if lxm.starts_with("chat.bsky.") {
+        if lxm
+            .as_bytes()
+            .get(..10)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"chat.bsky."))
+        {
             self.raw.contains("transition:chat.bsky")
         } else {
             self.raw.contains("transition:generic")
@@ -143,6 +150,9 @@ impl ScopeSet {
     }
 
     pub fn allows_blob(&self, mime: &str) -> bool {
+        if !is_mime(mime) {
+            return false;
+        }
         self.raw.contains("transition:generic")
             || self.scopes().iter().any(
                 |scope| matches!(scope, AtProtoScope::Blob(permission) if permission.matches(mime)),
