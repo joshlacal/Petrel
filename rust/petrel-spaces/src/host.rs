@@ -35,8 +35,9 @@ use crate::signature_replay::{
     SignatureReplayStore, check_presentation_replay_scoped,
 };
 use crate::tokens::{
-    MAX_CREDENTIAL_LIFETIME_SECS, SigningKeyPair, SigningKeyResolver, generate_jti,
-    mint_credential_token, parse_and_validate_credential_offline, verify_delegation_token,
+    ClientAttestationClaims, ClientJwksResolver, MAX_CREDENTIAL_LIFETIME_SECS, SigningKeyPair,
+    SigningKeyResolver, generate_jti, mint_credential_token, parse_and_validate_credential_offline,
+    space_host_audience, verify_client_attestation_token, verify_delegation_token,
     verify_parsed_credential_with_key,
 };
 
@@ -751,6 +752,44 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
         }
 
         Ok((AuthorizeSpaceSyncOutput::new(token), reg_out))
+    }
+
+    /// Verify a Proposal 0016 client attestation JWT (`atproto-client-attestation+jwt`)
+    /// addressed to `${self.host_did}#atproto_pds` via `jwks_resolver`, enforcing single-use
+    /// JTI replay protection in the host's isolated attestation replay store.
+    pub async fn verify_client_attestation<J: ClientJwksResolver + ?Sized>(
+        &self,
+        attestation_jwt: &str,
+        now_secs: i64,
+        jwks_resolver: &J,
+    ) -> Result<ClientAttestationClaims> {
+        let expected_aud = space_host_audience(&self.host_did);
+        let claims = verify_client_attestation_token(
+            attestation_jwt,
+            &expected_aud,
+            now_secs,
+            jwks_resolver,
+        )
+        .await?;
+
+        let replay_key = format!("Space:attestation@{}\0{}", claims.iss, claims.jti);
+        let expires_at = claims.exp.saturating_add(DEFAULT_REPLAY_CLOCK_SKEW_SECS);
+        let scopes = ReplayTenantScopes {
+            signer: None,
+            issuer: Some(claims.iss.as_str()),
+            space: None,
+        };
+        if !self
+            .attestation_replay_store
+            .check_and_record_scoped(&replay_key, scopes, expires_at, now_secs)
+            .await?
+        {
+            return Err(SpaceError::TokenRejected {
+                space: self.host_did.as_str().to_owned(),
+                detail: Some("replayed client attestation jti".to_owned()),
+            });
+        }
+        Ok(claims)
     }
 
     /// Build a `com.atproto.space.confirmRegistration#Input` payload for a pending registration.

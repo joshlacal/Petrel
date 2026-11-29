@@ -1,5 +1,7 @@
 //! Space delegation, credential, and client-attestation JWT minting & verification.
 
+use std::collections::HashMap;
+
 use petrel_core::{Did, SpaceRef};
 use petrel_crypto::{
     ATProtoCrypto, ATProtoJWTVerificationKey, ATProtoSignatureVerificationOptions, Hex,
@@ -8,6 +10,7 @@ use petrel_crypto::{
     rt::{BoxFuture, MaybeSend, MaybeSync},
 };
 use serde::{Deserialize, Serialize};
+use url::{Host, Url};
 
 use crate::error::{Result, SpaceError, parse_space_ref};
 
@@ -22,10 +25,52 @@ pub const CLIENT_ATTESTATION_JWT_TYP: &str = "atproto-client-attestation+jwt";
 pub const MAX_DELEGATION_LIFETIME_SECS: i64 = 60;
 /// Maximum lifetime of a space credential JWT in seconds (15 minutes).
 pub const MAX_CREDENTIAL_LIFETIME_SECS: i64 = 900;
+/// Default lifetime of a client attestation JWT in seconds (60 seconds per Proposal 0016 / TS / Go).
+pub const DEFAULT_CLIENT_ATTESTATION_LIFETIME_SECS: i64 = 60;
 /// Maximum lifetime of a client attestation JWT in seconds (5 minutes).
 pub const MAX_CLIENT_ATTESTATION_LIFETIME_SECS: i64 = 300;
 /// Default clock skew leeway in seconds.
 pub const CLOCK_SKEW_SECS: i64 = 60;
+
+/// Format the canonical Proposal 0016 space host audience (`"${spaceDid}#atproto_pds"`).
+pub fn space_host_audience(space_did: &Did) -> String {
+    format!("{space_did}#atproto_pds")
+}
+
+/// Validate an ATProto OAuth discoverable `client_id` HTTPS URL used by `atproto-client-attestation+jwt`.
+///
+/// Rejects DIDs, non-HTTPS schemes, IP/localhost hosts, userinfo, and fragments.
+pub fn validate_client_id_url(raw: &str) -> Result<Url> {
+    let url = Url::parse(raw)
+        .map_err(|e| SpaceError::InvalidUri(format!("invalid client_id URL '{raw}': {e}")))?;
+    if url.scheme() != "https" {
+        return Err(SpaceError::InvalidUri(format!(
+            "client_id must be an https:// URL, got '{raw}'"
+        )));
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(SpaceError::InvalidUri(format!(
+            "client_id URL must not contain userinfo: '{raw}'"
+        )));
+    }
+    if url.fragment().is_some() {
+        return Err(SpaceError::InvalidUri(format!(
+            "client_id URL must not contain a fragment: '{raw}'"
+        )));
+    }
+    match url.host() {
+        Some(Host::Domain(domain))
+            if !domain.is_empty()
+                && !domain.eq_ignore_ascii_case("localhost")
+                && !domain.to_ascii_lowercase().ends_with(".localhost") => {}
+        _ => {
+            return Err(SpaceError::InvalidUri(format!(
+                "client_id URL must have a non-localhost domain host: '{raw}'"
+            )));
+        }
+    }
+    Ok(url)
+}
 
 /// Signing algorithm supported for Spaces JWTs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,6 +209,280 @@ pub trait SigningKeyResolver: MaybeSend + MaybeSync {
     ) -> BoxFuture<'a, Result<ATProtoJWTVerificationKey>>;
 }
 
+/// Resolver for OAuth client metadata JWKS verification keys used by `atproto-client-attestation+jwt`.
+///
+/// Implementations resolve `client_id` (an `https://` OAuth client metadata URL) to its
+/// published JWKS (`jwks` inline or `jwks_uri`) and return the public verification key matching
+/// `kid` (or the sole key if `kid` is omitted).
+pub trait ClientJwksResolver: MaybeSend + MaybeSync {
+    /// Resolve the public signing key from the client's published JWKS.
+    ///
+    /// When `force_refresh` is `true`, implementations should bypass cached metadata/JWKS.
+    fn resolve_client_jwks_key<'a>(
+        &'a self,
+        client_id: &'a Url,
+        kid: Option<&'a str>,
+        force_refresh: bool,
+    ) -> BoxFuture<'a, Result<ATProtoJWTVerificationKey>>;
+}
+
+/// A parsed public EC signing key entry from an OAuth client's JWKS.
+#[derive(Debug, Clone)]
+pub struct ClientJwkEntry {
+    pub kid: Option<String>,
+    pub alg: Option<String>,
+    pub key: ATProtoJWTVerificationKey,
+}
+
+/// Public JWKS key set (`{"keys": [...]}`) used to verify `atproto-client-attestation+jwt` tokens.
+#[derive(Debug, Clone, Default)]
+pub struct ClientJwks {
+    keys: Vec<ClientJwkEntry>,
+}
+
+#[derive(Deserialize)]
+struct RawJwksDocument {
+    keys: Vec<serde_json::Value>,
+}
+
+const PRIVATE_JWK_PARAMS: &[&str] = &["d", "p", "q", "dp", "dq", "qi", "oth", "k"];
+
+#[derive(Deserialize)]
+struct RawEcJwk {
+    x: String,
+    y: String,
+    #[serde(default)]
+    kid: Option<String>,
+    #[serde(default)]
+    alg: Option<String>,
+}
+
+impl ClientJwks {
+    /// Create an empty JWKS key set.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Parse a public JWKS JSON document (`{"keys": [...]}`) using `StrictJSON`.
+    ///
+    /// Rejects any JWK carrying private/symmetric key material (`"d"`, `"p"`, `"q"`, `"dp"`,
+    /// `"dq"`, `"qi"`, `"oth"`, `"k"`), skips non-signing (`use != "sig"`) and unsupported
+    /// `kty`/`crv` entries (such as RSA, OKP, or P-384 keys published alongside ATProto signing
+    /// keys), rejects malformed EC `P-256`/`secp256k1` entries, and retains valid EC signing keys.
+    pub fn from_json_bytes(bytes: &[u8]) -> Result<Self> {
+        StrictJSON::validate(bytes)
+            .map_err(|e| SpaceError::InvalidKeyMaterial(format!("invalid JWKS JSON: {e}")))?;
+        let doc: RawJwksDocument = serde_json::from_slice(bytes)
+            .map_err(|e| SpaceError::InvalidKeyMaterial(format!("invalid JWKS document: {e}")))?;
+        let mut keys = Vec::new();
+        for raw in doc.keys {
+            let Some(obj) = raw.as_object() else {
+                return Err(SpaceError::InvalidKeyMaterial(
+                    "client JWKS entry must be a JSON object".into(),
+                ));
+            };
+            for param in PRIVATE_JWK_PARAMS {
+                if obj.contains_key(*param) {
+                    return Err(SpaceError::InvalidKeyMaterial(format!(
+                        "public client JWKS must not contain private key parameter '{param}'"
+                    )));
+                }
+            }
+            if let Some(use_val) = obj.get("use") {
+                let key_use = use_val.as_str().ok_or_else(|| {
+                    SpaceError::InvalidKeyMaterial("client JWK 'use' must be a string".into())
+                })?;
+                if key_use != "sig" {
+                    continue;
+                }
+            }
+            let kty = obj
+                .get("kty")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| {
+                    SpaceError::InvalidKeyMaterial("client JWK missing string 'kty'".into())
+                })?;
+            if kty != "EC" {
+                continue;
+            }
+            let crv = obj
+                .get("crv")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| {
+                    SpaceError::InvalidKeyMaterial("EC client JWK missing string 'crv'".into())
+                })?;
+            let (curve, crv_name, expected_alg) = match crv {
+                "P-256" => (ATProtoKeyCurve::P256, "P-256", "ES256"),
+                "secp256k1" => (ATProtoKeyCurve::Secp256k1, "secp256k1", "ES256K"),
+                _ => continue,
+            };
+            let parsed: RawEcJwk = serde_json::from_value(raw).map_err(|e| {
+                SpaceError::InvalidKeyMaterial(format!("invalid EC JWK in client JWKS: {e}"))
+            })?;
+            if let Some(ref alg) = parsed.alg
+                && alg != expected_alg
+            {
+                return Err(SpaceError::InvalidKeyMaterial(format!(
+                    "client JWK alg '{alg}' does not match curve '{crv_name}'"
+                )));
+            }
+            let x = JWTBase64URL::decode(&parsed.x, 64)
+                .map_err(|e| SpaceError::InvalidKeyMaterial(format!("invalid JWK x: {e}")))?;
+            let y = JWTBase64URL::decode(&parsed.y, 64)
+                .map_err(|e| SpaceError::InvalidKeyMaterial(format!("invalid JWK y: {e}")))?;
+            if x.len() != 32 || y.len() != 32 {
+                return Err(SpaceError::InvalidKeyMaterial(
+                    "EC JWK x and y coordinates must be 32 bytes each".into(),
+                ));
+            }
+            let mut uncompressed = [0_u8; 65];
+            uncompressed[0] = 0x04;
+            uncompressed[1..33].copy_from_slice(&x);
+            uncompressed[33..65].copy_from_slice(&y);
+            let pk = PublicKey::from_sec1(curve, &uncompressed).map_err(|e| {
+                SpaceError::InvalidKeyMaterial(format!("invalid EC JWK point: {e}"))
+            })?;
+            keys.push(ClientJwkEntry {
+                kid: parsed.kid,
+                alg: parsed.alg,
+                key: ATProtoJWTVerificationKey::from_public_key(&pk),
+            });
+        }
+        Ok(Self { keys })
+    }
+
+    /// Build a single-key JWKS from a local `SigningKeyPair` and `kid`.
+    pub fn from_keypair(kid: impl Into<String>, keypair: &SigningKeyPair) -> Self {
+        let mut set = Self::new();
+        set.insert_keypair(kid, keypair);
+        set
+    }
+
+    /// Add a public key entry to this JWKS.
+    pub fn insert_key(
+        &mut self,
+        kid: Option<String>,
+        alg: Option<String>,
+        key: ATProtoJWTVerificationKey,
+    ) {
+        self.keys.push(ClientJwkEntry { kid, alg, key });
+    }
+
+    /// Add the public half of `keypair` under `kid`.
+    pub fn insert_keypair(&mut self, kid: impl Into<String>, keypair: &SigningKeyPair) {
+        self.keys.push(ClientJwkEntry {
+            kid: Some(kid.into()),
+            alg: Some(keypair.algorithm().as_str().to_owned()),
+            key: ATProtoJWTVerificationKey::from_public_key(&keypair.public_key()),
+        });
+    }
+
+    /// Export a public EC JWK JSON object for `keypair` with the given `kid`.
+    pub fn public_jwk_json(kid: &str, keypair: &SigningKeyPair) -> serde_json::Value {
+        let pk = keypair.public_key();
+        let uncomp = pk.uncompressed_representation();
+        let crv = match pk.curve() {
+            ATProtoKeyCurve::P256 => "P-256",
+            ATProtoKeyCurve::Secp256k1 => "secp256k1",
+        };
+        serde_json::json!({
+            "kty": "EC",
+            "crv": crv,
+            "x": JWTBase64URL::encode(&uncomp[1..33]),
+            "y": JWTBase64URL::encode(&uncomp[33..65]),
+            "kid": kid,
+            "use": "sig",
+            "alg": keypair.algorithm().as_str(),
+        })
+    }
+
+    /// Look up the verification key matching `kid` (or the sole key if `kid` is `None`).
+    pub fn resolve_key(&self, kid: Option<&str>) -> Result<ATProtoJWTVerificationKey> {
+        if let Some(target_kid) = kid {
+            let mut matches = self
+                .keys
+                .iter()
+                .filter(|entry| entry.kid.as_deref() == Some(target_kid));
+            let first = matches.next().ok_or_else(|| {
+                SpaceError::SigningKeyNotFound(format!(
+                    "client JWKS missing key for kid '{target_kid}'"
+                ))
+            })?;
+            if matches.next().is_some() {
+                return Err(SpaceError::InvalidKeyMaterial(format!(
+                    "client JWKS contains duplicate keys for kid '{target_kid}'"
+                )));
+            }
+            return Ok(first.key.clone());
+        }
+        if self.keys.len() == 1 {
+            return Ok(self.keys[0].key.clone());
+        }
+        Err(SpaceError::SigningKeyNotFound(
+            "client attestation omitted kid and JWKS does not contain a unique key".into(),
+        ))
+    }
+}
+
+/// Static in-memory [`ClientJwksResolver`] keyed by canonical OAuth `client_id` HTTPS URL.
+#[derive(Debug, Default, Clone)]
+pub struct StaticClientJwksResolver {
+    clients: HashMap<String, ClientJwks>,
+}
+
+impl StaticClientJwksResolver {
+    /// Create an empty static client JWKS resolver.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Register a parsed [`ClientJwks`] for `client_id` (validated HTTPS URL).
+    pub fn insert_jwks(&mut self, client_id: &str, jwks: ClientJwks) -> Result<()> {
+        let url = validate_client_id_url(client_id)?;
+        self.clients.insert(url.as_str().to_owned(), jwks);
+        Ok(())
+    }
+
+    /// Parse and register a raw JWKS JSON document (`{"keys": [...]}`) for `client_id`.
+    pub fn insert_jwks_json(&mut self, client_id: &str, jwks_json: &[u8]) -> Result<()> {
+        let jwks = ClientJwks::from_json_bytes(jwks_json)?;
+        self.insert_jwks(client_id, jwks)
+    }
+
+    /// Register a local `SigningKeyPair`'s public half under `(client_id, kid)`.
+    pub fn insert_keypair(
+        &mut self,
+        client_id: &str,
+        kid: &str,
+        keypair: &SigningKeyPair,
+    ) -> Result<()> {
+        let url = validate_client_id_url(client_id)?;
+        self.clients
+            .entry(url.as_str().to_owned())
+            .or_default()
+            .insert_keypair(kid, keypair);
+        Ok(())
+    }
+}
+
+impl ClientJwksResolver for StaticClientJwksResolver {
+    fn resolve_client_jwks_key<'a>(
+        &'a self,
+        client_id: &'a Url,
+        kid: Option<&'a str>,
+        _force_refresh: bool,
+    ) -> BoxFuture<'a, Result<ATProtoJWTVerificationKey>> {
+        Box::pin(async move {
+            let jwks = self.clients.get(client_id.as_str()).ok_or_else(|| {
+                SpaceError::SigningKeyNotFound(format!(
+                    "no client JWKS registered for '{client_id}'"
+                ))
+            })?;
+            jwks.resolve_key(kid)
+        })
+    }
+}
+
 /// Decoded JWT header for ATProto Space tokens.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JwtHeader {
@@ -233,17 +552,36 @@ impl CredentialClaims {
 }
 
 /// Claims for a client attestation JWT (`atproto-client-attestation+jwt`).
+///
+/// Matches Proposal 0016 / Bluesky TS & Go OAuth confidential-client assertion shape:
+/// `iss == sub == <client_id HTTPS URL>`, `aud == "${spaceDid}#atproto_pds"`, no `cnf`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientAttestationClaims {
     pub iss: String,
+    pub sub: String,
     pub aud: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sub: Option<String>,
     pub iat: i64,
     pub exp: i64,
     pub jti: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cnf: Option<CnfClaim>,
+}
+
+impl ClientAttestationClaims {
+    /// Validate and return the client's `client_id` HTTPS URL (`iss == sub`).
+    pub fn client_id_url(&self) -> Result<Url> {
+        let iss_url = validate_client_id_url(&self.iss)?;
+        if self.iss != self.sub {
+            return Err(SpaceError::InvalidSubject(format!(
+                "client attestation iss '{}' and sub '{}' must match",
+                self.iss, self.sub
+            )));
+        }
+        Ok(iss_url)
+    }
+
+    /// Parse the space authority DID from `aud` (`"${spaceDid}#atproto_pds"`).
+    pub fn audience_did(&self) -> Result<Did> {
+        parse_space_host_audience(&self.aud)
+    }
 }
 
 /// Generate a random 128-bit hex `jti` token identifier.
@@ -345,43 +683,43 @@ pub fn mint_credential_token(
     encode_jwt(&header, &claims, signing_key)
 }
 
-/// Mint and sign a client attestation JWT (`typ = "atproto-client-attestation+jwt"`).
+/// Mint and sign a client attestation JWT (`typ = "atproto-client-attestation+jwt"`),
+/// matching Proposal 0016 / TS / Go (`iss == sub == client_id` HTTPS URL,
+/// `aud == "${space_did}#atproto_pds"`, JWKS `kid`, default 60s lifetime, no `cnf`).
 #[allow(clippy::too_many_arguments)]
 pub fn mint_client_attestation_token(
     signing_key: &SigningKeyPair,
-    iss: &Did,
-    aud: &Did,
-    sub: Option<&str>,
-    cnf_kid: Option<&str>,
+    client_id: &str,
+    space_did: &Did,
+    kid: &str,
     iat: i64,
-    exp: i64,
+    exp: Option<i64>,
     jti: Option<&str>,
-    kid: Option<&str>,
 ) -> Result<String> {
-    validate_lifetime(iat, exp, MAX_CLIENT_ATTESTATION_LIFETIME_SECS)?;
-    if let Some(sub_str) = sub {
-        let _ = parse_space_ref(sub_str)?;
-    }
-    if let Some(cnf) = cnf_kid {
-        validate_did_key(cnf)?;
-    }
+    let _ = validate_client_id_url(client_id)?;
+    validate_client_attestation_kid(kid)?;
+    let exp_secs =
+        exp.unwrap_or_else(|| iat.saturating_add(DEFAULT_CLIENT_ATTESTATION_LIFETIME_SECS));
+    validate_lifetime(iat, exp_secs, MAX_CLIENT_ATTESTATION_LIFETIME_SECS)?;
     let jti_owned = match jti {
         Some(s) => s.to_owned(),
         None => generate_jti()?,
     };
+    if jti_owned.is_empty() {
+        return Err(SpaceError::MalformedPayload("empty jti claim".into()));
+    }
     let header = JwtHeader {
         alg: signing_key.algorithm().as_str().to_owned(),
         typ: CLIENT_ATTESTATION_JWT_TYP.to_owned(),
-        kid: Some(kid.unwrap_or("#atproto").to_owned()),
+        kid: Some(kid.to_owned()),
     };
     let claims = ClientAttestationClaims {
-        iss: iss.as_str().to_owned(),
-        aud: aud.as_str().to_owned(),
-        sub: sub.map(str::to_owned),
+        iss: client_id.to_owned(),
+        sub: client_id.to_owned(),
+        aud: space_host_audience(space_did),
         iat,
-        exp,
+        exp: exp_secs,
         jti: jti_owned,
-        cnf: cnf_kid.map(|k| CnfClaim { kid: k.to_owned() }),
     };
     encode_jwt(&header, &claims, signing_key)
 }
@@ -587,62 +925,171 @@ pub async fn verify_credential_token<R: SigningKeyResolver + ?Sized>(
     Ok(parsed.claims)
 }
 
-/// Verify a client attestation JWT (`atproto-client-attestation+jwt`).
-pub async fn verify_client_attestation_token<R: SigningKeyResolver + ?Sized>(
+/// Inspect the unverified header and claims of a client attestation JWT (`atproto-client-attestation+jwt`),
+/// enforcing Proposal 0016 structure (`iss == sub == <client_id HTTPS URL>`, `aud == "${spaceDid}#atproto_pds"`,
+/// no `cnf`, and valid JWKS `kid`).
+pub fn inspect_client_attestation_unverified(
+    token: &str,
+) -> Result<(JwtHeader, ClientAttestationClaims)> {
+    let (header, claims, _, _) = parse_and_validate_client_attestation_offline(token, None, None)?;
+    Ok((header, claims))
+}
+
+/// Verify a client attestation JWT (`atproto-client-attestation+jwt`) against a client metadata
+/// JWKS resolver, enforcing Proposal 0016 / TS / Go claims (`iss == sub == <client_id HTTPS URL>`,
+/// `aud == "${spaceDid}#atproto_pds"`, no `cnf`), time bounds, and ECDSA signature with a single
+/// JWKS cache refresh retry on key rotation.
+pub async fn verify_client_attestation_token<R: ClientJwksResolver + ?Sized>(
     token: &str,
     expected_audience: &str,
     now_secs: i64,
     resolver: &R,
 ) -> Result<ClientAttestationClaims> {
-    let (header, claims, signing_input, sig) = parse_jwt_parts::<ClientAttestationClaims>(token)?;
-    if header.typ != CLIENT_ATTESTATION_JWT_TYP {
-        return Err(SpaceError::UnsupportedTokenType(header.typ));
-    }
-    let _ = JwtAlgorithm::parse(&header.alg)?;
-    let iss = Did::parse(&claims.iss).map_err(|e| SpaceError::InvalidDid(e.to_string()))?;
-    let aud_did = parse_did_or_did_url(&claims.aud)?;
-    if !audience_matches(&claims.aud, &aud_did, expected_audience) {
-        return Err(SpaceError::InvalidAudience {
-            expected: expected_audience.to_owned(),
-            actual: claims.aud,
-        });
-    }
-    if let Some(sub_str) = claims.sub.as_deref() {
-        let _ = parse_space_ref(sub_str).map_err(|e| match e {
-            SpaceError::LegacySpaceUriRejected(_) => e,
-            other => SpaceError::InvalidSubject(other.to_string()),
-        })?;
-    }
-    if let Some(cnf) = &claims.cnf {
-        validate_did_key(&cnf.kid)?;
-    }
-    if claims.jti.is_empty() {
-        return Err(SpaceError::MalformedPayload("empty jti claim".into()));
-    }
-    validate_time_bounds(
-        claims.iat,
-        claims.exp,
-        now_secs,
-        MAX_CLIENT_ATTESTATION_LIFETIME_SECS,
+    let (header, claims, signing_input, sig) = parse_and_validate_client_attestation_offline(
+        token,
+        Some(expected_audience),
+        Some(now_secs),
     )?;
+    let client_id = claims.client_id_url()?;
+    let kid = header.kid.as_deref();
+    match resolver
+        .resolve_client_jwks_key(&client_id, kid, false)
+        .await
+    {
+        Ok(key)
+            if matches!(
+                verify_jwt_signature(&key, &sig, &signing_input, &header.alg),
+                Ok(true)
+            ) =>
+        {
+            return Ok(claims);
+        }
+        Ok(_) | Err(SpaceError::SigningKeyNotFound(_)) => {}
+        Err(err) => return Err(err),
+    }
+    let refreshed = resolver
+        .resolve_client_jwks_key(&client_id, kid, true)
+        .await?;
+    if verify_jwt_signature(&refreshed, &sig, &signing_input, &header.alg)? {
+        Ok(claims)
+    } else {
+        Err(SpaceError::InvalidSignature)
+    }
+}
 
-    let Some(kid) = header.kid.as_deref() else {
-        return Err(SpaceError::MalformedHeader(
-            "client attestation header missing required kid".into(),
-        ));
-    };
+/// Verify a client attestation JWT directly against an already-fetched [`ClientJwks`].
+pub fn verify_client_attestation_with_jwks(
+    token: &str,
+    expected_audience: &str,
+    now_secs: i64,
+    jwks: &ClientJwks,
+) -> Result<ClientAttestationClaims> {
+    let (header, claims, signing_input, sig) = parse_and_validate_client_attestation_offline(
+        token,
+        Some(expected_audience),
+        Some(now_secs),
+    )?;
+    let key = jwks.resolve_key(header.kid.as_deref())?;
+    if verify_jwt_signature(&key, &sig, &signing_input, &header.alg)? {
+        Ok(claims)
+    } else {
+        Err(SpaceError::InvalidSignature)
+    }
+}
+
+fn validate_client_attestation_kid(kid: &str) -> Result<()> {
     if kid.is_empty() || kid.len() > 1024 || kid.bytes().any(|b| b < 0x20 || b == 0x7f) {
         return Err(SpaceError::MalformedHeader(
             "invalid client attestation JOSE kid".into(),
         ));
     }
-    if kid == "#atproto_kem" || kid.ends_with("#atproto_kem") {
-        return Err(SpaceError::Unauthorized(
-            "client attestation cannot verify with #atproto_kem key-agreement method".into(),
+    if kid == "#atproto"
+        || kid.ends_with("#atproto")
+        || kid == "#atproto_kem"
+        || kid.ends_with("#atproto_kem")
+    {
+        return Err(SpaceError::Unauthorized(format!(
+            "client attestation kid '{kid}' must reference client metadata JWKS, not a DID document fragment"
+        )));
+    }
+    Ok(())
+}
+
+fn parse_space_host_audience(raw: &str) -> Result<Did> {
+    let (did_part, frag) = raw
+        .split_once('#')
+        .ok_or_else(|| SpaceError::InvalidAudience {
+            expected: "<spaceDid>#atproto_pds".to_owned(),
+            actual: raw.to_owned(),
+        })?;
+    if frag != "atproto_pds" {
+        return Err(SpaceError::InvalidAudience {
+            expected: format!("{did_part}#atproto_pds"),
+            actual: raw.to_owned(),
+        });
+    }
+    Did::parse(did_part).map_err(|e| SpaceError::InvalidDid(e.to_string()))
+}
+
+fn client_attestation_audience_matches(claims_aud: &str, expected: &str) -> bool {
+    if expected.contains('#') {
+        claims_aud == expected
+    } else {
+        claims_aud == format!("{expected}#atproto_pds")
+    }
+}
+
+fn parse_and_validate_client_attestation_offline(
+    token: &str,
+    expected_audience: Option<&str>,
+    now_secs: Option<i64>,
+) -> Result<(JwtHeader, ClientAttestationClaims, Vec<u8>, Vec<u8>)> {
+    let (header, raw_claims, signing_input, sig) =
+        parse_jwt_parts::<std::collections::BTreeMap<String, serde_json::Value>>(token)?;
+    if header.typ != CLIENT_ATTESTATION_JWT_TYP {
+        return Err(SpaceError::UnsupportedTokenType(header.typ));
+    }
+    let _ = JwtAlgorithm::parse(&header.alg)?;
+    if raw_claims.contains_key("cnf") {
+        return Err(SpaceError::MalformedPayload(
+            "client attestation must not contain a 'cnf' claim".into(),
         ));
     }
-    verify_with_single_refresh(resolver, &iss, kid, &header.alg, &signing_input, &sig).await?;
-    Ok(claims)
+    let claims: ClientAttestationClaims =
+        serde_json::from_value(serde_json::Value::Object(raw_claims.into_iter().collect()))
+            .map_err(|e| SpaceError::MalformedPayload(e.to_string()))?;
+
+    let _ = claims.client_id_url()?;
+    let _ = parse_space_host_audience(&claims.aud)?;
+    if let Some(expected) = expected_audience
+        && !client_attestation_audience_matches(&claims.aud, expected)
+    {
+        return Err(SpaceError::InvalidAudience {
+            expected: if expected.contains('#') {
+                expected.to_owned()
+            } else {
+                format!("{expected}#atproto_pds")
+            },
+            actual: claims.aud,
+        });
+    }
+    if claims.jti.is_empty() {
+        return Err(SpaceError::MalformedPayload("empty jti claim".into()));
+    }
+    if let Some(now) = now_secs {
+        validate_time_bounds(
+            claims.iat,
+            claims.exp,
+            now,
+            MAX_CLIENT_ATTESTATION_LIFETIME_SECS,
+        )?;
+    } else {
+        validate_lifetime(claims.iat, claims.exp, MAX_CLIENT_ATTESTATION_LIFETIME_SECS)?;
+    }
+    if let Some(kid) = header.kid.as_deref() {
+        validate_client_attestation_kid(kid)?;
+    }
+    Ok((header, claims, signing_input, sig))
 }
 
 async fn verify_with_single_refresh<R: SigningKeyResolver + ?Sized>(

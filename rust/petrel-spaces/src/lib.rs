@@ -77,14 +77,16 @@ pub use sync_engine::{
     ActiveWriterSet, SpaceSyncEngine, SyncedWriterOps, VerifiedLatestCommit, VerifiedSpaceRecord,
 };
 pub use tokens::{
-    CLIENT_ATTESTATION_JWT_TYP, CLOCK_SKEW_SECS, CREDENTIAL_JWT_TYP, CnfClaim, CredentialClaims,
-    DELEGATION_JWT_TYP, DelegationClaims, JwtAlgorithm, JwtHeader,
-    MAX_CLIENT_ATTESTATION_LIFETIME_SECS, MAX_CREDENTIAL_LIFETIME_SECS,
-    MAX_DELEGATION_LIFETIME_SECS, SigningKeyPair, SigningKeyResolver, generate_jti,
-    inspect_credential_token_unverified, inspect_delegation_token_unverified,
-    mint_client_attestation_token, mint_credential_token, mint_delegation_token,
-    mint_delegation_token_with_cnf, verify_client_attestation_token, verify_credential_token,
-    verify_delegation_token,
+    CLIENT_ATTESTATION_JWT_TYP, CLOCK_SKEW_SECS, CREDENTIAL_JWT_TYP, ClientAttestationClaims,
+    ClientJwkEntry, ClientJwks, ClientJwksResolver, CnfClaim, CredentialClaims,
+    DEFAULT_CLIENT_ATTESTATION_LIFETIME_SECS, DELEGATION_JWT_TYP, DelegationClaims, JwtAlgorithm,
+    JwtHeader, MAX_CLIENT_ATTESTATION_LIFETIME_SECS, MAX_CREDENTIAL_LIFETIME_SECS,
+    MAX_DELEGATION_LIFETIME_SECS, SigningKeyPair, SigningKeyResolver, StaticClientJwksResolver,
+    generate_jti, inspect_client_attestation_unverified, inspect_credential_token_unverified,
+    inspect_delegation_token_unverified, mint_client_attestation_token, mint_credential_token,
+    mint_delegation_token, mint_delegation_token_with_cnf, space_host_audience,
+    validate_client_id_url, verify_client_attestation_token, verify_client_attestation_with_jwks,
+    verify_credential_token, verify_delegation_token,
 };
 
 pub use petrel_core::{AtUri, Cid, Did, Nsid, RecordKey, SpaceRef, Tid, Value};
