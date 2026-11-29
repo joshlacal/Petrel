@@ -780,3 +780,268 @@ fn car_repository_parses_mst_node_exceeding_10k_cbor_values() {
     assert_eq!(parsed.collections["app.bsky.feed.post"].len(), 2_050);
     assert_eq!(parsed.records.len(), 2_050);
 }
+
+#[allow(clippy::too_many_lines)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn car_repository_rejects_oversized_prefix_compressed_mst_keys_and_unblessed_cids() {
+    let did = common::test_did();
+    let signer = common::deterministic_p256_signer();
+    let mut rec_map = BTreeMap::new();
+    rec_map.insert(
+        "$type".to_owned(),
+        Value::String("app.bsky.feed.post".into()),
+    );
+    rec_map.insert("text".to_owned(), Value::String("x".into()));
+    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(rec_map));
+
+    let make_commit = |data_cid: Cid, rev: &str| {
+        let mut commit = BTreeMap::new();
+        commit.insert("did".to_owned(), Value::String(did.as_str().to_owned()));
+        commit.insert("rev".to_owned(), Value::String(rev.into()));
+        commit.insert("data".to_owned(), Value::Link(data_cid));
+        commit.insert("prev".to_owned(), Value::Null);
+        commit.insert("version".to_owned(), Value::Integer(3));
+        let unsigned = dagcbor::encode(&Value::Object(commit.clone()));
+        commit.insert(
+            "sig".to_owned(),
+            Value::Bytes(signer.sign_sync(&unsigned).unwrap()),
+        );
+        cbor_block(&Value::Object(commit))
+    };
+
+    // (a) RS-03: Quadratic prefix-compressed MST key bomb (>1024 B base key + 500 suffixes).
+    // Previously reconstructed 500 * 500 KiB = >250 MiB from a ~540 KiB CAR.
+    let base_prefix = format!("app.bsky.feed.post/{}", "a".repeat(500_000));
+    let mut raw_entries = Vec::with_capacity(501);
+    let mut first_entry = BTreeMap::new();
+    first_entry.insert("k".to_owned(), Value::Bytes(base_prefix.into_bytes()));
+    first_entry.insert("p".to_owned(), Value::Integer(0));
+    first_entry.insert("t".to_owned(), Value::Null);
+    first_entry.insert("v".to_owned(), Value::Link(rec_cid.clone()));
+    raw_entries.push(Value::Object(first_entry));
+    for i in 0..500_usize {
+        let mut entry = BTreeMap::new();
+        entry.insert(
+            "k".to_owned(),
+            Value::Bytes(format!("b{i:04}").into_bytes()),
+        );
+        entry.insert("p".to_owned(), Value::Integer(500_019));
+        entry.insert("t".to_owned(), Value::Null);
+        entry.insert("v".to_owned(), Value::Link(rec_cid.clone()));
+        raw_entries.push(Value::Object(entry));
+    }
+    let mut mst_map = BTreeMap::new();
+    mst_map.insert("e".to_owned(), Value::Array(raw_entries));
+    mst_map.insert("l".to_owned(), Value::Null);
+    let (bomb_mst_cid, bomb_mst_bytes) = cbor_block(&Value::Object(mst_map));
+    let (bomb_commit_cid, bomb_commit_bytes) = make_commit(bomb_mst_cid.clone(), "3jzfcijpj2z2h");
+    let bomb_car = common::encode_raw_car(
+        std::slice::from_ref(&bomb_commit_cid),
+        &[
+            (bomb_commit_cid.as_bytes().to_vec(), bomb_commit_bytes),
+            (bomb_mst_cid.as_bytes().to_vec(), bomb_mst_bytes),
+            (rec_cid.as_bytes().to_vec(), rec_bytes.clone()),
+        ],
+    );
+    assert!(matches!(
+        CARRepository::parse_with_limits(&bomb_car, &RepositoryLimits::standard()),
+        Err(CARReaderError::InvalidMstNode(_))
+    ));
+
+    // (b) 1025-byte key (1 byte past MAXIMUM_MST_KEY_BYTES = 1024) is also rejected.
+    let key_1025 = format!("app.bsky.feed.post/{}", "x".repeat(1025 - 19));
+    assert_eq!(key_1025.len(), 1025);
+    let (over_mst_cid, over_mst_bytes) = encode_mst_node(&MstNodeView {
+        left: None,
+        entries: vec![MstNodeEntryView {
+            key: key_1025,
+            value: rec_cid.clone(),
+            tree: None,
+        }],
+    })
+    .unwrap();
+    let (over_commit_cid, over_commit_bytes) = make_commit(over_mst_cid.clone(), "3jzfcijpj2z2i");
+    let over_car = common::encode_raw_car(
+        std::slice::from_ref(&over_commit_cid),
+        &[
+            (over_commit_cid.as_bytes().to_vec(), over_commit_bytes),
+            (over_mst_cid.as_bytes().to_vec(), over_mst_bytes),
+            (rec_cid.as_bytes().to_vec(), rec_bytes.clone()),
+        ],
+    );
+    assert!(matches!(
+        CARRepository::parse_with_limits(&over_car, &RepositoryLimits::standard()),
+        Err(CARReaderError::InvalidMstNode(_))
+    ));
+
+    // (c) Unblessed raw (0x55) CIDs are rejected for commit root, commit data, and MST record link.
+    let raw_bytes = b"not-dag-cbor".to_vec();
+    let raw_cid = Cid::for_raw(&raw_bytes);
+
+    // Unblessed commit root CID
+    let raw_root_car = common::encode_raw_car(
+        std::slice::from_ref(&raw_cid),
+        &[(raw_cid.as_bytes().to_vec(), raw_bytes.clone())],
+    );
+    assert!(matches!(
+        CARRepository::parse_with_limits(&raw_root_car, &RepositoryLimits::standard()),
+        Err(CARReaderError::InvalidCid(_))
+    ));
+
+    // Unblessed commit data CID
+    let (raw_data_commit_cid, raw_data_commit_bytes) =
+        make_commit(raw_cid.clone(), "3jzfcijpj2z2j");
+    let raw_data_car = common::encode_raw_car(
+        std::slice::from_ref(&raw_data_commit_cid),
+        &[
+            (
+                raw_data_commit_cid.as_bytes().to_vec(),
+                raw_data_commit_bytes,
+            ),
+            (raw_cid.as_bytes().to_vec(), raw_bytes.clone()),
+        ],
+    );
+    assert!(matches!(
+        CARRepository::parse_with_limits(&raw_data_car, &RepositoryLimits::standard()),
+        Err(CARReaderError::InvalidCid(_))
+    ));
+
+    // Unblessed record value CID inside MST
+    let (raw_val_mst_cid, raw_val_mst_bytes) = encode_mst_node(&MstNodeView {
+        left: None,
+        entries: vec![MstNodeEntryView {
+            key: "app.bsky.feed.post/r1".into(),
+            value: raw_cid.clone(),
+            tree: None,
+        }],
+    })
+    .unwrap();
+    let (raw_val_commit_cid, raw_val_commit_bytes) =
+        make_commit(raw_val_mst_cid.clone(), "3jzfcijpj2z2k");
+    let raw_val_car = common::encode_raw_car(
+        std::slice::from_ref(&raw_val_commit_cid),
+        &[
+            (raw_val_commit_cid.as_bytes().to_vec(), raw_val_commit_bytes),
+            (raw_val_mst_cid.as_bytes().to_vec(), raw_val_mst_bytes),
+            (raw_cid.as_bytes().to_vec(), raw_bytes),
+        ],
+    );
+    assert!(matches!(
+        CARRepository::parse_with_limits(&raw_val_car, &RepositoryLimits::standard()),
+        Err(CARReaderError::InvalidCid(_))
+    ));
+}
+
+#[allow(clippy::too_many_lines)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn shared_cid_record_cloning_bomb_is_deduplicated_and_bounded() {
+    use std::sync::Arc;
+
+    use petrel_repo::error::{LimitError, LimitKind, RepositoryError};
+    use petrel_repo::reference::ReferenceSurface;
+    use petrel_repo::repository::{OpenVerification, Repository};
+
+    // RS-03 / VD-02: Build a small (~75 KiB) valid signed CAR with one ~64 KiB record block
+    // referenced by 64 MST keys (~4 MiB logical materialized record bytes).
+    let did = common::test_did();
+    let signer = common::deterministic_p256_signer();
+    let mut big_rec = BTreeMap::new();
+    big_rec.insert(
+        "$type".to_owned(),
+        Value::String("app.bsky.feed.post".into()),
+    );
+    big_rec.insert("text".to_owned(), Value::String("A".repeat(64 * 1024)));
+    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(big_rec));
+
+    let pairs: Vec<(String, Cid)> = (0..64_usize)
+        .map(|i| (format!("app.bsky.feed.post/r{i:04}"), rec_cid.clone()))
+        .collect();
+    let (mst, mst_blocks) = petrel_repo::mst::tree::build_mst_from_entries(
+        pairs,
+        petrel_repo::mst::MstOptions::default(),
+    )
+    .unwrap();
+
+    let mut commit = BTreeMap::new();
+    commit.insert("did".to_owned(), Value::String(did.as_str().to_owned()));
+    commit.insert("rev".to_owned(), Value::String("3jzfcijpj2z2m".into()));
+    commit.insert("data".to_owned(), Value::Link(mst.root_cid().clone()));
+    commit.insert("prev".to_owned(), Value::Null);
+    commit.insert("version".to_owned(), Value::Integer(3));
+    let unsigned = dagcbor::encode(&Value::Object(commit.clone()));
+    commit.insert(
+        "sig".to_owned(),
+        Value::Bytes(signer.sign_sync(&unsigned).unwrap()),
+    );
+    let (commit_cid, commit_bytes) = cbor_block(&Value::Object(commit));
+
+    let mut car_blocks = vec![
+        RepositoryBlock::new(commit_cid.clone(), commit_bytes),
+        RepositoryBlock::new(rec_cid.clone(), rec_bytes),
+    ];
+    car_blocks.extend(mst_blocks);
+    let car = PublicRepositoryCAR::write(std::slice::from_ref(&commit_cid), &car_blocks).unwrap();
+    assert!(car.len() < 128 * 1024, "input CAR must stay small");
+
+    // 1. Tight byte ceiling (512 KiB > ~75 KiB CAR, < ~4 MiB duplicated logical bytes) rejects
+    //    shared-CID amplification across CARRepository, Repository::records, and ReferenceSurface.
+    let tight = RepositoryLimits {
+        max_import_car_bytes: 512 * 1024,
+        ..RepositoryLimits::standard()
+    };
+    assert!(matches!(
+        CARRepository::parse_with_limits(&car, &tight),
+        Err(CARReaderError::Limit(LimitError::Exceeded {
+            kind: LimitKind::ImportCarBytes,
+            limit: 524_288,
+            ..
+        }))
+    ));
+
+    let repo = Repository::open_car_with_options(
+        &car,
+        OpenVerification::SigningKey(signer.public_key().clone()),
+        Some(&did),
+        tight,
+        RepositoryReadPolicy::strict(),
+        true,
+    )
+    .await
+    .unwrap();
+    assert!(matches!(
+        repo.records(None).await,
+        Err(RepositoryError::Limit(LimitError::Exceeded {
+            kind: LimitKind::ImportCarBytes,
+            limit: 524_288,
+            ..
+        }))
+    ));
+
+    let ref_err = ReferenceSurface::import_car(
+        &car,
+        signer.public_key(),
+        Some(&did),
+        &tight,
+        &RepositoryReadPolicy::strict(),
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(
+        ref_err,
+        RepositoryError::Limit(LimitError::Exceeded {
+            kind: LimitKind::ImportCarBytes,
+            limit: 524_288,
+            ..
+        })
+    ));
+
+    // 2. Under standard limits (64 MiB > 4 MiB), CARRepository shares the single Arc<[u8]>
+    //    allocation across all 64 keys with zero payload cloning.
+    let parsed = CARRepository::parse_with_limits(&car, &RepositoryLimits::standard()).unwrap();
+    assert_eq!(parsed.records.len(), 64);
+    let first = &parsed.records["app.bsky.feed.post/r0000"];
+    let last = &parsed.records["app.bsky.feed.post/r0063"];
+    assert!(Arc::ptr_eq(first, last));
+}

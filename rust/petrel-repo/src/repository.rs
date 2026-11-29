@@ -667,6 +667,7 @@ impl<B: BlockStore + 'static> Repository<B> {
     ) -> Result<Vec<RecordEntry>, RepositoryError> {
         let refs = self.record_references(collection).await?;
         let mut out = Vec::with_capacity(refs.len());
+        let mut total_materialized_bytes: usize = 0;
         for item in refs {
             if item.cid.blessed_kind() != Some(petrel_core::cid::BlessedKind::DagCbor) {
                 return Err(RepositoryError::UnsupportedRecordCid {
@@ -679,6 +680,14 @@ impl<B: BlockStore + 'static> Repository<B> {
                 .get_block(&item.cid)
                 .await?
                 .ok_or_else(|| RepositoryError::MissingBlock(item.cid.clone()))?;
+            total_materialized_bytes = total_materialized_bytes.saturating_add(bytes.len());
+            if total_materialized_bytes > self.limits.max_import_car_bytes {
+                return Err(RepositoryError::Limit(crate::error::LimitError::Exceeded {
+                    kind: crate::error::LimitKind::ImportCarBytes,
+                    observed: total_materialized_bytes,
+                    limit: self.limits.max_import_car_bytes,
+                }));
+            }
             let _ = RecordCodec::validate_record_bytes(
                 &bytes,
                 Some(item.path.collection()),
