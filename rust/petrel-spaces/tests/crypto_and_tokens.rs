@@ -2155,3 +2155,217 @@ fn sp_new_02_client_attestation_ts_go_shape_jwks_verification_and_rejections() {
     assert!(matches!(err_quota, SpaceError::TooManyRequests { .. }));
     assert_eq!(err_quota.http_status(), 429);
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[allow(clippy::too_many_lines)]
+#[test]
+fn sp_new_03_delegation_aud_fragment_and_3600s_credential_max_ttl() {
+    use petrel_api::generated::com::atproto::{
+        memberspace::policy::Policy as MemberspacePolicy,
+        space::{authorize_space_sync::Input as AuthorizeSpaceSyncInput, get_space::OutputPolicy},
+    };
+    use petrel_spaces::{
+        InMemorySpaceHostBackend, MAX_CREDENTIAL_LIFETIME_SECS, SpaceCredential, SpaceHost,
+        inspect_credential_token_unverified, inspect_delegation_token_unverified,
+        space_host_audience,
+    };
+    use std::collections::HashSet;
+
+    assert_eq!(MAX_CREDENTIAL_LIFETIME_SECS, 3600);
+
+    let space = sample_space();
+    let user = Did::parse("did:plc:ewvi7nxzyoun6zhxrhs64oiz").unwrap();
+    let host_did = Did::parse("did:web:ds.catbird.blue").unwrap();
+    let expected_aud = space_host_audience(&host_did);
+    assert_eq!(expected_aud, "did:web:ds.catbird.blue#atproto_pds");
+
+    let user_kp = SigningKeyPair::generate_k256().unwrap();
+    let host_kp = SigningKeyPair::generate_p256().unwrap();
+    let proof_kp = SigningKeyPair::generate_p256().unwrap();
+    let proof_kid = proof_kp.did_key().unwrap();
+
+    let mut resolver = StaticDidResolver::new();
+    resolver.insert_keypair(&user, &user_kp, None);
+    resolver.insert_keypair(&host_did, &host_kp, None);
+
+    let now = 1_800_000_000_i64;
+
+    // 1. 16-minute (960s), 30-minute (1800s), and 60-minute (3600s) credentials all succeed.
+    for ttl in [960_i64, 1800, 3600] {
+        let cred = mint_credential_token(
+            &host_kp,
+            &host_did,
+            &space,
+            &proof_kid,
+            now,
+            now + ttl,
+            Some(&format!("jti-ttl-{ttl}")),
+            None,
+        )
+        .unwrap();
+        let verified = block_on(verify_credential_token(&cred, now + 10, &resolver)).unwrap();
+        assert_eq!(verified.exp - verified.iat, ttl);
+        let parsed =
+            SpaceCredential::from_issued_jwt(cred, proof_kp.clone(), &space, None).unwrap();
+        assert_eq!(parsed.expires_at - parsed.issued_at, ttl);
+    }
+
+    // > 3600s credential rejected at mint, verify, and SpaceCredential::from_issued_jwt.
+    assert!(matches!(
+        mint_credential_token(
+            &host_kp,
+            &host_did,
+            &space,
+            &proof_kid,
+            now,
+            now + 3601,
+            Some("jti-overlong"),
+            None,
+        ),
+        Err(SpaceError::TokenLifetimeTooLong {
+            lifetime: 3601,
+            max: 3600,
+        })
+    ));
+    let overlong_hdr = petrel_crypto::JWTBase64URL::encode(
+        br##"{"alg":"ES256","typ":"atproto-space-credential+jwt","kid":"#atproto"}"##,
+    );
+    let overlong_payload = petrel_crypto::JWTBase64URL::encode(
+        &serde_json::to_vec(&serde_json::json!({
+            "iss": host_did.as_str(),
+            "sub": space.as_str(),
+            "iat": now,
+            "exp": now + 3601,
+            "jti": "jti-raw-overlong",
+            "cnf": { "kid": proof_kid }
+        }))
+        .unwrap(),
+    );
+    let overlong_in = format!("{overlong_hdr}.{overlong_payload}");
+    let overlong_sig = host_kp.sign(overlong_in.as_bytes()).unwrap();
+    let overlong_jwt = format!(
+        "{overlong_in}.{}",
+        petrel_crypto::JWTBase64URL::encode(&overlong_sig)
+    );
+    assert!(matches!(
+        block_on(verify_credential_token(&overlong_jwt, now + 5, &resolver)),
+        Err(SpaceError::TokenLifetimeTooLong {
+            lifetime: 3601,
+            max: 3600,
+        })
+    ));
+    assert!(matches!(
+        SpaceCredential::from_issued_jwt(overlong_jwt, proof_kp, &space, None),
+        Err(SpaceError::TokenLifetimeTooLong {
+            lifetime: 3601,
+            max: 3600,
+        })
+    ));
+
+    // 2. Delegation mints `${spaceDid}#atproto_pds` aud and inspect_delegation_token_unverified accepts it.
+    let del = mint_delegation_token(
+        &user_kp,
+        &user,
+        &host_did,
+        &space,
+        now,
+        now + 60,
+        Some("del-sp-new-03"),
+        None,
+    )
+    .unwrap();
+    let (_, inspected_del) = inspect_delegation_token_unverified(&del).unwrap();
+    assert_eq!(inspected_del.aud, expected_aud);
+    assert_eq!(inspected_del.audience_did().unwrap(), host_did);
+
+    let verified_del = block_on(verify_delegation_token(
+        &del,
+        &expected_aud,
+        now + 5,
+        &resolver,
+    ))
+    .unwrap();
+    assert_eq!(verified_del.aud, expected_aud);
+
+    // Bare DID `aud` (missing `#atproto_pds`) and legacy `#atproto_space` MUST be rejected.
+    let mint_raw_del = |raw_aud: &str| -> String {
+        let h_b64 = petrel_crypto::JWTBase64URL::encode(
+            br##"{"alg":"ES256K","typ":"atproto-space-delegation+jwt","kid":"#atproto"}"##,
+        );
+        let p_b64 = petrel_crypto::JWTBase64URL::encode(
+            &serde_json::to_vec(&serde_json::json!({
+                "iss": user.as_str(),
+                "aud": raw_aud,
+                "sub": space.as_str(),
+                "iat": now,
+                "exp": now + 60,
+                "jti": "del-raw-aud"
+            }))
+            .unwrap(),
+        );
+        let input = format!("{h_b64}.{p_b64}");
+        let sig = user_kp.sign(input.as_bytes()).unwrap();
+        format!("{input}.{}", petrel_crypto::JWTBase64URL::encode(&sig))
+    };
+    for bad_aud in [
+        host_did.as_str().to_owned(),
+        format!("{host_did}#atproto_space"),
+        format!("{host_did}#arbitrary"),
+    ] {
+        let bad_del = mint_raw_del(&bad_aud);
+        assert!(matches!(
+            block_on(verify_delegation_token(
+                &bad_del,
+                &expected_aud,
+                now + 5,
+                &resolver
+            )),
+            Err(SpaceError::InvalidAudience { .. })
+        ));
+        assert!(matches!(
+            block_on(verify_delegation_token(
+                &bad_del,
+                host_did.as_str(),
+                now + 5,
+                &resolver
+            )),
+            Err(SpaceError::InvalidAudience { .. })
+        ));
+    }
+
+    // 3. SpaceHost accepts `#atproto_pds` delegation, rejects bare-DID delegation, and supports 3600s TTL.
+    let backend = Arc::new(InMemorySpaceHostBackend::new());
+    let mut readers = HashSet::new();
+    readers.insert(user.clone());
+    backend
+        .put_space(petrel_spaces::HostedSpace {
+            space: space.clone(),
+            policy: OutputPolicy::MemberspacePolicy(Box::new(MemberspacePolicy::new())),
+            allowed_readers: readers,
+            allowed_writers: HashSet::new(),
+            deleted: false,
+        })
+        .unwrap();
+    let host =
+        SpaceHost::with_in_memory_replay(host_did.clone(), host_kp, backend, Arc::new(resolver))
+            .with_credential_ttl_secs(3600);
+
+    let bare_del = mint_raw_del(host_did.as_str());
+    assert!(matches!(
+        block_on(host.handle_authorize_space_sync(
+            &AuthorizeSpaceSyncInput::new(space.clone(), proof_kid.clone()),
+            Some(&bare_del),
+            now,
+        )),
+        Err(SpaceError::InvalidAudience { .. })
+    ));
+
+    let (auth_out, _) = block_on(host.handle_authorize_space_sync(
+        &AuthorizeSpaceSyncInput::new(space, proof_kid),
+        Some(&del),
+        now,
+    ))
+    .unwrap();
+    let (_, issued_claims) = inspect_credential_token_unverified(&auth_out.credential).unwrap();
+    assert_eq!(issued_claims.exp - issued_claims.iat, 3600);
+}

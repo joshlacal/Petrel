@@ -342,6 +342,9 @@ fn v1_jwts_and_rfc9421_low_and_high_s_vectors_match() {
         "#atproto",
         &ATProtoJWTVerificationKey::from_public_key(&del_pk),
     );
+    let (_, inspected_del) =
+        petrel_spaces::inspect_delegation_token_unverified(&v.delegation_jwt_did_plc.jwt).unwrap();
+    assert_eq!(inspected_del.aud, v.delegation_jwt_did_plc.aud);
     let del_claims = block_on(verify_delegation_token(
         &v.delegation_jwt_did_plc.jwt,
         &v.delegation_jwt_did_plc.aud,

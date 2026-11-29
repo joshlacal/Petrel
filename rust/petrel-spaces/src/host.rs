@@ -41,8 +41,8 @@ use crate::tokens::{
     verify_parsed_credential_with_key,
 };
 
-/// Default credential TTL minted by a `SpaceHost` (15 minutes, matching spec cap).
-pub const DEFAULT_CREDENTIAL_TTL_SECS: i64 = MAX_CREDENTIAL_LIFETIME_SECS;
+/// Default credential TTL minted by a `SpaceHost` (10 minutes, per Proposal 0016; configurable up to 3600s).
+pub const DEFAULT_CREDENTIAL_TTL_SECS: i64 = 600;
 
 /// Maximum credential JTIs allowed per `com.atproto.space.notifyCredentialsRevoked` payload.
 pub const MAX_CREDENTIALS_PER_REVOCATION_NOTICE: usize = 100;
@@ -656,7 +656,7 @@ impl<B: SpaceHostBackend, R: SigningKeyResolver, S: SignatureReplayStore> SpaceH
 
         let claims = verify_delegation_token(
             raw_delegation,
-            self.host_did.as_str(),
+            &space_host_audience(&self.host_did),
             now_secs,
             self.did_resolver.as_ref(),
         )

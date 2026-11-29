@@ -24,7 +24,9 @@ use crate::error::{Result, SpaceError};
 use crate::http_signature::{SpaceRequestHeaders, derive_audience, sign_credential_request};
 use crate::resolver::SpaceHostResolver;
 use crate::star::DEFAULT_MAX_ARCHIVE_BYTES;
-use crate::tokens::{SigningKeyPair, generate_jti, inspect_credential_token_unverified};
+use crate::tokens::{
+    MAX_CREDENTIAL_LIFETIME_SECS, SigningKeyPair, generate_jti, inspect_credential_token_unverified,
+};
 
 /// Default maximum space blob byte limit (50 MiB, matching `SpaceCredentialManager.swift`).
 pub const DEFAULT_MAX_BLOB_BYTES: usize = 50 * 1024 * 1024;
@@ -71,6 +73,18 @@ impl SpaceCredential {
         pds_did: Option<Did>,
     ) -> Result<Self> {
         let (_, claims) = inspect_credential_token_unverified(&jwt)?;
+        if claims.exp <= claims.iat {
+            return Err(SpaceError::MalformedPayload(
+                "credential exp must be greater than iat".into(),
+            ));
+        }
+        let lifetime = claims.exp.saturating_sub(claims.iat);
+        if lifetime > MAX_CREDENTIAL_LIFETIME_SECS {
+            return Err(SpaceError::TokenLifetimeTooLong {
+                lifetime,
+                max: MAX_CREDENTIAL_LIFETIME_SECS,
+            });
+        }
         let claimed_space = claims.space_ref()?;
         if &claimed_space != expected_space {
             return Err(SpaceError::InvalidSubject(format!(

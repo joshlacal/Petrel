@@ -23,8 +23,8 @@ pub const CLIENT_ATTESTATION_JWT_TYP: &str = "atproto-client-attestation+jwt";
 
 /// Maximum lifetime of a delegation JWT in seconds (per ATProto Spaces spec).
 pub const MAX_DELEGATION_LIFETIME_SECS: i64 = 60;
-/// Maximum lifetime of a space credential JWT in seconds (15 minutes).
-pub const MAX_CREDENTIAL_LIFETIME_SECS: i64 = 900;
+/// Maximum lifetime of a space credential JWT in seconds (60 minutes per Proposal 0016 / TS).
+pub const MAX_CREDENTIAL_LIFETIME_SECS: i64 = 3600;
 /// Default lifetime of a client attestation JWT in seconds (60 seconds per Proposal 0016 / TS / Go).
 pub const DEFAULT_CLIENT_ATTESTATION_LIFETIME_SECS: i64 = 60;
 /// Maximum lifetime of a client attestation JWT in seconds (5 minutes).
@@ -634,7 +634,7 @@ pub fn mint_delegation_token_with_cnf(
     };
     let claims = DelegationClaims {
         iss: iss.as_str().to_owned(),
-        aud: aud.as_str().to_owned(),
+        aud: space_host_audience(aud),
         sub: sub.as_str().to_owned(),
         iat,
         exp,
@@ -775,7 +775,7 @@ pub fn inspect_delegation_token_unverified(token: &str) -> Result<(JwtHeader, De
     let _ = JwtAlgorithm::parse(&header.alg)?;
     let _ = parse_space_ref(&claims.sub)?;
     let iss = Did::parse(&claims.iss).map_err(|e| SpaceError::InvalidDid(e.to_string()))?;
-    let _ = Did::parse(&claims.aud).map_err(|e| SpaceError::InvalidDid(e.to_string()))?;
+    let _ = parse_did_or_did_url(&claims.aud)?;
     let _ = validate_atproto_signing_kid(header.kid.as_deref(), &iss, "delegation")?;
     if let Some(cnf) = &claims.cnf {
         validate_did_key(&cnf.kid)?;
@@ -802,9 +802,13 @@ pub async fn verify_delegation_token<R: SigningKeyResolver + ?Sized>(
     let _ = JwtAlgorithm::parse(&header.alg)?;
     let iss = claims.issuer_did()?;
     let aud_did = claims.audience_did()?;
-    if !audience_matches(&claims.aud, &aud_did, expected_audience) {
+    if !delegation_audience_matches(&claims.aud, &aud_did, expected_audience) {
         return Err(SpaceError::InvalidAudience {
-            expected: expected_audience.to_owned(),
+            expected: if expected_audience.contains('#') {
+                expected_audience.to_owned()
+            } else {
+                format!("{expected_audience}#atproto_pds")
+            },
             actual: claims.aud,
         });
     }
@@ -914,7 +918,7 @@ pub(crate) async fn verify_parsed_credential_with_resolver<R: SigningKeyResolver
 }
 
 /// Verify a space credential JWT (`atproto-space-credential+jwt`), enforcing Nov 24 `at:space/`
-/// subject, `cnf.kid`, time bounds, lifetime limit (`<= 900s`), and issuer ECDSA signature.
+/// subject, `cnf.kid`, time bounds, lifetime limit (`<= 3600s`), and issuer ECDSA signature.
 pub async fn verify_credential_token<R: SigningKeyResolver + ?Sized>(
     token: &str,
     now_secs: i64,
@@ -1251,17 +1255,12 @@ fn parse_did_or_did_url(raw: &str) -> Result<Did> {
     }
 }
 
-fn audience_matches(claims_aud: &str, claims_did: &Did, expected: &str) -> bool {
-    if claims_aud == expected {
-        return true;
-    }
+fn delegation_audience_matches(claims_aud: &str, claims_did: &Did, expected: &str) -> bool {
     if expected.contains('#') {
-        return false;
+        return claims_aud == expected;
     }
     let Some((did_part, frag)) = claims_aud.split_once('#') else {
         return false;
     };
-    did_part == expected
-        && claims_did.as_str() == expected
-        && matches!(frag, "atproto_pds" | "atproto_space")
+    did_part == expected && claims_did.as_str() == expected && frag == "atproto_pds"
 }
