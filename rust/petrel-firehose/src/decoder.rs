@@ -1,11 +1,8 @@
-//! Relay frame decoder built on `petrel_core::subscription::SubscriptionFrame`.
+//! Relay frame decoder built on `petrel_core::dagcbor`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use petrel_core::{
-    Cid, DagCborError, Did, FrameError, Nsid, RecordKey, SubscriptionFrame, Tid, Value,
-    decode_frame_with,
-};
+use petrel_core::{Cid, DagCborError, Did, Nsid, RecordKey, Tid, Value};
 
 use crate::limits::FirehoseFrameLimits;
 use crate::types::{
@@ -13,8 +10,6 @@ use crate::types::{
     RelayInfoEvent, RelayRepoAction, RelayRepoOp, RelaySyncEvent, RelayVerifierError,
     validate_relay_sequence,
 };
-
-const SUBSCRIBE_REPOS_NSID: &str = "com.atproto.sync.subscribeRepos";
 
 /// How strictly [`RelayFrameDecoder`] validates a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -115,7 +110,7 @@ impl RelayFrameDecoder {
         Self::decode_parsed(&parsed, mode)
     }
 
-    /// Performs hard framing and canonical CBOR checks on a raw frame using `petrel_core::subscription`.
+    /// Performs hard framing and canonical CBOR checks on a raw frame in a single pass.
     pub fn parse(frame: &[u8]) -> Result<ParsedRelayFrame, RelayVerifierError> {
         if frame.is_empty() {
             return Err(RelayVerifierError::TruncatedFrame);
@@ -124,17 +119,94 @@ impl RelayFrameDecoder {
             return Err(RelayVerifierError::FrameTooLarge);
         }
 
-        // First validate header keys/types directly via `decode_frame_with` on `SubscriptionFrame`.
-        // If `decode_frame_with` fails solely because an unknown field holds a DRISL 64-bit finite
-        // float (which `petrel_core::dagcbor` rejects globally), validate strictly with our DRISL
-        // reader that permits finite 64-bit floats in skipped fields.
-        match decode_frame_with(frame, Some(SUBSCRIBE_REPOS_NSID)) {
-            Ok(sub_frame) => parsed_from_subscription_frame(frame, sub_frame),
-            Err(FrameError::DagCbor(DagCborError::FloatNotAllowed)) => {
-                parse_drisl_with_float64(frame)
+        // Decode header and body once via `petrel_core::dagcbor`. If either fails solely
+        // because an unknown field holds a DRISL 64-bit finite float (which strict DAG-CBOR
+        // rejects globally), fall back to the canonical DRISL reader that permits finite
+        // 64-bit floats in skipped fields.
+        let (header_val, remainder) = match petrel_core::dagcbor::decode_prefix_with(
+            frame,
+            petrel_core::dagcbor::Limits::STANDARD,
+        ) {
+            Ok(pair) => pair,
+            Err(DagCborError::FloatNotAllowed) => return parse_drisl_with_float64(frame),
+            Err(err) => return Err(map_dag_cbor_error(&err)),
+        };
+
+        let Value::Object(mut header_map) = header_val else {
+            return Err(RelayVerifierError::InvalidFrameHeader);
+        };
+        check_map_invariants(&header_map)?;
+        let header_keys: BTreeSet<String> = header_map.keys().cloned().collect();
+        let Some(&Value::Integer(operation)) = header_map.get("op") else {
+            return Err(RelayVerifierError::InvalidFrameHeader);
+        };
+
+        let raw_type = match operation {
+            1 => {
+                let Some(Value::String(t)) = header_map.remove("t") else {
+                    return Err(RelayVerifierError::InvalidFrameHeader);
+                };
+                if t.is_empty() {
+                    return Err(RelayVerifierError::InvalidFrameHeader);
+                }
+                Some(t)
             }
-            Err(err) => Err(map_frame_error(err, frame)),
+            -1 => None,
+            _ => match header_map.remove("t") {
+                Some(Value::String(t)) => Some(t),
+                _ => None,
+            },
+        };
+
+        if remainder.is_empty() {
+            return Err(RelayVerifierError::TruncatedFrame);
         }
+        let body_val = match petrel_core::dagcbor::decode_with(
+            remainder,
+            petrel_core::dagcbor::Limits::STANDARD,
+        ) {
+            Ok(val) => val,
+            Err(DagCborError::FloatNotAllowed) => return parse_drisl_with_float64(frame),
+            Err(err) => return Err(map_dag_cbor_error(&err)),
+        };
+
+        let body = match (operation, body_val) {
+            (-1, Value::Object(map)) => {
+                if !matches!(map.get("error"), Some(Value::String(_))) {
+                    return Err(RelayVerifierError::InvalidEventBody);
+                }
+                check_map_invariants(&map)?;
+                map
+            }
+            (1, Value::Object(map)) => {
+                check_map_invariants(&map)?;
+                map
+            }
+            (-1 | 1, _) => return Err(RelayVerifierError::InvalidEventBody),
+            (_, Value::Object(map)) => {
+                check_map_invariants(&map)?;
+                map
+            }
+            (_, _) => BTreeMap::new(),
+        };
+
+        let sequence = if operation == -1 {
+            None
+        } else {
+            body.get("seq").and_then(|v| match v {
+                Value::Integer(s) => validate_relay_sequence(*s).ok(),
+                _ => None,
+            })
+        };
+
+        Ok(ParsedRelayFrame {
+            operation,
+            r#type: raw_type,
+            header_keys,
+            sequence,
+            body,
+            float64_keys: BTreeSet::new(),
+        })
     }
 
     /// Decodes a pre-parsed frame under the given mode.
@@ -422,112 +494,6 @@ impl LenientCbor<'_> {
     }
 }
 
-fn parsed_from_subscription_frame(
-    raw_bytes: &[u8],
-    frame: SubscriptionFrame,
-) -> Result<ParsedRelayFrame, RelayVerifierError> {
-    // Also inspect the raw header object to capture `header_keys` (since `SubscriptionFrame`
-    // extracts `op` and `t` and drops extra header keys, which strict mode rejects).
-    let (header_val, remainder) =
-        petrel_core::dagcbor::decode_prefix_with(raw_bytes, petrel_core::dagcbor::Limits::STANDARD)
-            .map_err(|e| map_dag_cbor_error(&e))?;
-    let header_keys = match &header_val {
-        Value::Object(map) => {
-            if map.len() > 128 {
-                return Err(RelayVerifierError::InvalidCbor);
-            }
-            check_unicode_key_collisions(map)?;
-            map.keys().cloned().collect::<BTreeSet<_>>()
-        }
-        _ => return Err(RelayVerifierError::InvalidFrameHeader),
-    };
-
-    // Enforce the 128-entry map cap and NFC/NFD key collision guard on body maps recursively.
-    match frame {
-        SubscriptionFrame::Message {
-            header,
-            payload,
-            sequence,
-            ..
-        } => {
-            let Value::Object(mut map) = payload else {
-                return Err(RelayVerifierError::InvalidEventBody);
-            };
-            // `decode_frame_with` injects `$type`; remove it if not originally present.
-            if !remainder_has_type_key(remainder)? {
-                map.remove("$type");
-            }
-            check_map_invariants(&map)?;
-            Ok(ParsedRelayFrame {
-                operation: header.op,
-                r#type: header.message_type,
-                header_keys,
-                sequence: sequence.and_then(|s| validate_relay_sequence(s).ok()),
-                body: map,
-                float64_keys: BTreeSet::new(),
-            })
-        }
-        SubscriptionFrame::Error { .. } => {
-            let body_val = petrel_core::dagcbor::decode_with(
-                remainder,
-                petrel_core::dagcbor::Limits::STANDARD,
-            )
-            .map_err(|e| map_dag_cbor_error(&e))?;
-            let Value::Object(map) = body_val else {
-                return Err(RelayVerifierError::InvalidEventBody);
-            };
-            check_map_invariants(&map)?;
-            Ok(ParsedRelayFrame {
-                operation: -1,
-                r#type: None,
-                header_keys,
-                sequence: None,
-                body: map,
-                float64_keys: BTreeSet::new(),
-            })
-        }
-        SubscriptionFrame::UnknownOperation { op } => {
-            let body_val = petrel_core::dagcbor::decode_with(
-                remainder,
-                petrel_core::dagcbor::Limits::STANDARD,
-            )
-            .map_err(|e| map_dag_cbor_error(&e))?;
-            let map = match body_val {
-                Value::Object(map) => {
-                    check_map_invariants(&map)?;
-                    map
-                }
-                _ => BTreeMap::new(),
-            };
-            let seq = map.get("seq").and_then(|v| match v {
-                Value::Integer(s) => validate_relay_sequence(*s).ok(),
-                _ => None,
-            });
-            let raw_type = match header_val {
-                Value::Object(mut h) => match h.remove("t") {
-                    Some(Value::String(t)) => Some(t),
-                    _ => None,
-                },
-                _ => None,
-            };
-            Ok(ParsedRelayFrame {
-                operation: op,
-                r#type: raw_type,
-                header_keys,
-                sequence: seq,
-                body: map,
-                float64_keys: BTreeSet::new(),
-            })
-        }
-    }
-}
-
-fn remainder_has_type_key(remainder: &[u8]) -> Result<bool, RelayVerifierError> {
-    let val = petrel_core::dagcbor::decode_with(remainder, petrel_core::dagcbor::Limits::STANDARD)
-        .map_err(|e| map_dag_cbor_error(&e))?;
-    Ok(matches!(val, Value::Object(map) if map.contains_key("$type")))
-}
-
 fn check_map_invariants(map: &BTreeMap<String, Value>) -> Result<(), RelayVerifierError> {
     if map.len() > 128 {
         return Err(RelayVerifierError::InvalidCbor);
@@ -555,12 +521,12 @@ fn check_value_invariants(value: &Value) -> Result<(), RelayVerifierError> {
 /// Rejects canonically equivalent UTF-8 spellings (e.g. NFC `\u{E9}` vs NFD `e\u{301}`)
 /// matching Swift's `RelayCBORMap` guard.
 fn check_unicode_key_collisions(map: &BTreeMap<String, Value>) -> Result<(), RelayVerifierError> {
-    if map.len() < 2 {
+    if map.len() < 2 || map.keys().all(|k| k.is_ascii()) {
         return Ok(());
     }
     let mut normalized = BTreeSet::new();
     for key in map.keys() {
-        let canon = strip_combining_acute_demo(key);
+        let canon = canonicalize_map_key_nfd(key);
         if !normalized.insert(canon) {
             return Err(RelayVerifierError::InvalidCbor);
         }
@@ -568,35 +534,158 @@ fn check_unicode_key_collisions(map: &BTreeMap<String, Value>) -> Result<(), Rel
     Ok(())
 }
 
-fn strip_combining_acute_demo(s: &str) -> String {
-    // Handle common NFC/NFD acute/grave/umlaut/tilde/circumflex equivalence so
-    // Swift's `"\u{E9}"` vs `"e\u{301}"` collision vector fails cleanly without pulling
-    // in a full `unicode-normalization` crate.
-    let mut out = String::with_capacity(s.len());
-    let mut chars = s.chars().peekable();
-    while let Some(c) = chars.next() {
-        if let Some(&next) = chars.peek() {
-            let combined = match (c, next) {
-                ('e', '\u{0301}') => Some('\u{00E9}'),
-                ('E', '\u{0301}') => Some('\u{00C9}'),
-                ('a', '\u{0301}') => Some('\u{00E1}'),
-                ('o', '\u{0301}') => Some('\u{00F3}'),
-                ('u', '\u{0301}') => Some('\u{00FA}'),
-                ('i', '\u{0301}') => Some('\u{00ED}'),
-                ('e', '\u{0300}') => Some('\u{00E8}'),
-                ('a', '\u{0300}') => Some('\u{00E0}'),
-                ('n', '\u{0303}') => Some('\u{00F1}'),
-                _ => None,
-            };
-            if let Some(composed) = combined {
-                chars.next();
-                out.push(composed);
-                continue;
-            }
-        }
-        out.push(c);
+/// Canonical NFD normalizer for map-key collision detection without external Unicode crates.
+///
+/// Covers all Latin-1 Supplement precomposed characters (`U+00C0..=U+00FF`), all 11,172
+/// Hangul syllables (`U+AC00..=U+D7A3`, UAX #15 §12), common canonical singletons
+/// (`Å`, `Ω`, `K`), and canonical combining class (CCC) reordering for `U+0300..=U+036F`.
+fn canonicalize_map_key_nfd(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_owned();
     }
-    out
+    let mut chars = Vec::with_capacity(s.len());
+    for c in s.chars() {
+        decompose_canonical(c, &mut chars);
+    }
+    // Canonical Ordering Algorithm (UAX #15): stable-sort consecutive combining marks by CCC.
+    let mut i = 0;
+    while i < chars.len() {
+        if combining_class(chars[i]) == 0 {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < chars.len() && combining_class(chars[i]) != 0 {
+            i += 1;
+        }
+        chars[start..i].sort_by_key(|&ch| combining_class(ch));
+    }
+    chars.into_iter().collect()
+}
+
+fn decompose_canonical(c: char, out: &mut Vec<char>) {
+    // Hangul algorithmic NFD decomposition (UAX #15 §12): U+AC00..=U+D7A3.
+    const S_BASE: u32 = 0xAC00;
+    const L_BASE: u32 = 0x1100;
+    const V_BASE: u32 = 0x1161;
+    const T_BASE: u32 = 0x11A7;
+    const V_COUNT: u32 = 21;
+    const T_COUNT: u32 = 28;
+    const N_COUNT: u32 = V_COUNT * T_COUNT; // 588
+    const S_COUNT: u32 = 19 * N_COUNT; // 11172
+
+    let cp = c as u32;
+
+    if (S_BASE..S_BASE + S_COUNT).contains(&cp) {
+        let s_index = cp - S_BASE;
+        let l = L_BASE + s_index / N_COUNT;
+        let v = V_BASE + (s_index % N_COUNT) / T_COUNT;
+        let t = s_index % T_COUNT;
+        if let Some(ch) = char::from_u32(l) {
+            out.push(ch);
+        }
+        if let Some(ch) = char::from_u32(v) {
+            out.push(ch);
+        }
+        if t != 0
+            && let Some(ch) = char::from_u32(T_BASE + t)
+        {
+            out.push(ch);
+        }
+        return;
+    }
+
+    match c {
+        '\u{00C0}' => out.extend(['A', '\u{0300}']),
+        '\u{00C1}' => out.extend(['A', '\u{0301}']),
+        '\u{00C2}' => out.extend(['A', '\u{0302}']),
+        '\u{00C3}' => out.extend(['A', '\u{0303}']),
+        '\u{00C4}' => out.extend(['A', '\u{0308}']),
+        '\u{00C5}' | '\u{212B}' => out.extend(['A', '\u{030A}']),
+        '\u{00C7}' => out.extend(['C', '\u{0327}']),
+        '\u{00C8}' => out.extend(['E', '\u{0300}']),
+        '\u{00C9}' => out.extend(['E', '\u{0301}']),
+        '\u{00CA}' => out.extend(['E', '\u{0302}']),
+        '\u{00CB}' => out.extend(['E', '\u{0308}']),
+        '\u{00CC}' => out.extend(['I', '\u{0300}']),
+        '\u{00CD}' => out.extend(['I', '\u{0301}']),
+        '\u{00CE}' => out.extend(['I', '\u{0302}']),
+        '\u{00CF}' => out.extend(['I', '\u{0308}']),
+        '\u{00D1}' => out.extend(['N', '\u{0303}']),
+        '\u{00D2}' => out.extend(['O', '\u{0300}']),
+        '\u{00D3}' => out.extend(['O', '\u{0301}']),
+        '\u{00D4}' => out.extend(['O', '\u{0302}']),
+        '\u{00D5}' => out.extend(['O', '\u{0303}']),
+        '\u{00D6}' => out.extend(['O', '\u{0308}']),
+        '\u{00D9}' => out.extend(['U', '\u{0300}']),
+        '\u{00DA}' => out.extend(['U', '\u{0301}']),
+        '\u{00DB}' => out.extend(['U', '\u{0302}']),
+        '\u{00DC}' => out.extend(['U', '\u{0308}']),
+        '\u{00DD}' => out.extend(['Y', '\u{0301}']),
+        '\u{00E0}' => out.extend(['a', '\u{0300}']),
+        '\u{00E1}' => out.extend(['a', '\u{0301}']),
+        '\u{00E2}' => out.extend(['a', '\u{0302}']),
+        '\u{00E3}' => out.extend(['a', '\u{0303}']),
+        '\u{00E4}' => out.extend(['a', '\u{0308}']),
+        '\u{00E5}' => out.extend(['a', '\u{030A}']),
+        '\u{00E7}' => out.extend(['c', '\u{0327}']),
+        '\u{00E8}' => out.extend(['e', '\u{0300}']),
+        '\u{00E9}' => out.extend(['e', '\u{0301}']),
+        '\u{00EA}' => out.extend(['e', '\u{0302}']),
+        '\u{00EB}' => out.extend(['e', '\u{0308}']),
+        '\u{00EC}' => out.extend(['i', '\u{0300}']),
+        '\u{00ED}' => out.extend(['i', '\u{0301}']),
+        '\u{00EE}' => out.extend(['i', '\u{0302}']),
+        '\u{00EF}' => out.extend(['i', '\u{0308}']),
+        '\u{00F1}' => out.extend(['n', '\u{0303}']),
+        '\u{00F2}' => out.extend(['o', '\u{0300}']),
+        '\u{00F3}' => out.extend(['o', '\u{0301}']),
+        '\u{00F4}' => out.extend(['o', '\u{0302}']),
+        '\u{00F5}' => out.extend(['o', '\u{0303}']),
+        '\u{00F6}' => out.extend(['o', '\u{0308}']),
+        '\u{00F9}' => out.extend(['u', '\u{0300}']),
+        '\u{00FA}' => out.extend(['u', '\u{0301}']),
+        '\u{00FB}' => out.extend(['u', '\u{0302}']),
+        '\u{00FC}' => out.extend(['u', '\u{0308}']),
+        '\u{00FD}' => out.extend(['y', '\u{0301}']),
+        '\u{00FF}' => out.extend(['y', '\u{0308}']),
+        '\u{2126}' => out.push('\u{03A9}'),
+        '\u{212A}' => out.push('K'),
+        other => out.push(other),
+    }
+}
+
+/// Canonical Combining Class (CCC) for the Combining Diacritical Marks block (`U+0300..=U+036F`).
+fn combining_class(c: char) -> u8 {
+    match c as u32 {
+        0x0334..=0x0338 => 1,
+        0x0321 | 0x0322 | 0x0327 | 0x0328 => 202,
+        0x031B => 216,
+        0x0316..=0x0319
+        | 0x031C..=0x0320
+        | 0x0323..=0x0326
+        | 0x0329..=0x0333
+        | 0x0339..=0x033C
+        | 0x0347..=0x0349
+        | 0x034D
+        | 0x034E
+        | 0x0353..=0x0356
+        | 0x0359
+        | 0x035A => 220,
+        0x0300..=0x0314
+        | 0x033D..=0x0344
+        | 0x0346
+        | 0x034A..=0x034C
+        | 0x0350..=0x0352
+        | 0x0357
+        | 0x035B
+        | 0x0363..=0x036F => 230,
+        0x0315 | 0x031A | 0x0358 => 232,
+        0x035C | 0x035F | 0x0362 => 233,
+        0x035D | 0x035E | 0x0360 | 0x0361 => 234,
+        0x0345 => 240,
+        _ => 0,
+    }
 }
 
 /// Fallback canonical CBOR reader allowing finite 64-bit IEEE-754 floats inside unknown/skipped
@@ -705,15 +794,9 @@ impl<'a> DrislReader<'a> {
             0 => i64::try_from(argument)
                 .map(Value::Integer)
                 .map_err(|_| RelayVerifierError::InvalidCbor),
-            1 => {
-                if argument == (i64::MAX as u64) + 1 {
-                    Ok(Value::Integer(i64::MIN))
-                } else {
-                    i64::try_from(argument)
-                        .map(|n| Value::Integer(-1 - n))
-                        .map_err(|_| RelayVerifierError::InvalidCbor)
-                }
-            }
+            1 => i64::try_from(argument)
+                .map(|n| Value::Integer(-1 - n))
+                .map_err(|_| RelayVerifierError::InvalidCbor),
             2 => self.payload(argument).map(|b| Value::Bytes(b.to_vec())),
             3 => {
                 let bytes = self.payload(argument)?;
@@ -880,16 +963,6 @@ impl<'a> DrislReader<'a> {
         let slice = &self.bytes[self.offset..self.offset + len];
         self.offset += len;
         Ok(slice)
-    }
-}
-
-fn map_frame_error(err: FrameError, _raw: &[u8]) -> RelayVerifierError {
-    match err {
-        FrameError::Empty | FrameError::MissingPayload => RelayVerifierError::TruncatedFrame,
-        FrameError::FrameTooLarge { .. } => RelayVerifierError::FrameTooLarge,
-        FrameError::InvalidHeader(_) => RelayVerifierError::InvalidFrameHeader,
-        FrameError::DagCbor(cbor) => map_dag_cbor_error(&cbor),
-        _ => RelayVerifierError::InvalidEventBody,
     }
 }
 

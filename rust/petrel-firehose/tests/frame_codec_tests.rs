@@ -457,3 +457,119 @@ fn drisl_float64_fails_on_known_optional_fields_while_allowed_in_unknown_fields(
         Err(RelayVerifierError::InvalidEventBody)
     );
 }
+
+#[test]
+fn drisl_float64_fallback_rejects_out_of_range_negative_integer_and_accepts_i64_min() {
+    let header_bytes = dagcbor::encode(&Value::Object(BTreeMap::from([
+        ("op".to_owned(), Value::Integer(1)),
+        ("t".to_owned(), Value::String("#info".to_owned())),
+    ])));
+
+    // Helper building canonical 3-key map: "f" (float64 1.5), "n" (raw CBOR neg int), "name" ("ok").
+    // Canonical DAG-CBOR key order: len 1 ("f" < "n"), then len 4 ("name").
+    let build_frame = |neg_arg: u64| {
+        let mut frame = header_bytes.clone();
+        frame.push(0xa3);
+        frame.extend_from_slice(&dagcbor::encode(&Value::String("f".to_owned())));
+        frame.push(0xfb);
+        frame.extend_from_slice(&1.5_f64.to_be_bytes());
+        frame.extend_from_slice(&dagcbor::encode(&Value::String("n".to_owned())));
+        frame.push(0x3b); // major 1 (negative int), 8-byte argument
+        frame.extend_from_slice(&neg_arg.to_be_bytes());
+        frame.extend_from_slice(&dagcbor::encode(&Value::String("name".to_owned())));
+        frame.extend_from_slice(&dagcbor::encode(&Value::String("ok".to_owned())));
+        frame
+    };
+
+    // argument = i64::MAX => -1 - (2^63 - 1) = i64::MIN (valid!)
+    let valid_min = build_frame(i64::MAX as u64);
+    let parsed = RelayFrameDecoder::parse(&valid_min).expect("i64::MIN must parse in DRISL");
+    assert_eq!(parsed.body.get("n"), Some(&Value::Integer(i64::MIN)));
+
+    // argument = i64::MAX + 1 => -1 - 2^63 = -2^63 - 1 (out of i64 range, must reject!)
+    let overflow_neg = build_frame((i64::MAX as u64) + 1);
+    assert_eq!(
+        RelayFrameDecoder::parse(&overflow_neg).unwrap_err(),
+        RelayVerifierError::InvalidCbor
+    );
+}
+
+#[test]
+fn unicode_key_collision_guard_covers_latin_hangul_and_combining_mark_order() {
+    let header = Value::Object(BTreeMap::from([
+        ("op".to_owned(), Value::Integer(1)),
+        ("t".to_owned(), Value::String("#info".to_owned())),
+    ]));
+
+    for (k1, k2) in [
+        ("\u{00C9}", "E\u{0301}"),                  // Latin-1 uppercase É
+        ("\u{00FC}", "u\u{0308}"),                  // Latin-1 lowercase ü
+        ("\u{00C7}", "C\u{0327}"),                  // Latin-1 Ç cedilla
+        ("\u{212B}", "A\u{030A}"),                  // Angstrom sign vs A+ring
+        ("\u{AC01}", "\u{1100}\u{1161}\u{11A8}"),   // Hangul LVT syllable 각
+        ("a\u{0301}\u{0323}", "a\u{0323}\u{0301}"), // Combining mark CCC reorder
+    ] {
+        let mut body = BTreeMap::new();
+        body.insert("name".to_owned(), Value::String("ok".to_owned()));
+        body.insert(k1.to_owned(), Value::Integer(1));
+        body.insert(k2.to_owned(), Value::Integer(2));
+        let raw = encode_raw_frame(&header, &Value::Object(body));
+        assert_eq!(
+            RelayFrameDecoder::parse(&raw).unwrap_err(),
+            RelayVerifierError::InvalidCbor,
+            "expected collision rejection for {k1:?} vs {k2:?}"
+        );
+    }
+}
+
+#[test]
+fn single_pass_decoder_preserves_wire_type_key_and_validates_error_frames() {
+    // Wire op:1 body without `$type` must NOT synthesize `$type` into `ParsedRelayFrame.body`.
+    let header = Value::Object(BTreeMap::from([
+        ("op".to_owned(), Value::Integer(1)),
+        ("t".to_owned(), Value::String("#info".to_owned())),
+    ]));
+    let body_no_type = Value::Object(BTreeMap::from([(
+        "name".to_owned(),
+        Value::String("OutdatedCursor".to_owned()),
+    )]));
+    let parsed_no_type =
+        RelayFrameDecoder::parse(&encode_raw_frame(&header, &body_no_type)).unwrap();
+    assert!(!parsed_no_type.body.contains_key("$type"));
+
+    // Wire op:1 body WITH `$type` must preserve `$type` (so strict mode can reject extra keys).
+    let body_with_type = Value::Object(BTreeMap::from([
+        (
+            "$type".to_owned(),
+            Value::String("com.atproto.sync.subscribeRepos#info".to_owned()),
+        ),
+        (
+            "name".to_owned(),
+            Value::String("OutdatedCursor".to_owned()),
+        ),
+    ]));
+    let frame_with_type = encode_raw_frame(&header, &body_with_type);
+    let parsed_with_type = RelayFrameDecoder::parse(&frame_with_type).unwrap();
+    assert!(parsed_with_type.body.contains_key("$type"));
+    assert_eq!(
+        RelayFrameDecoder::decode_with_mode(&frame_with_type, RelayFrameDecodingMode::Strict),
+        Err(RelayVerifierError::InvalidEventBody)
+    );
+
+    // op:-1 error frame missing `error` string fails during parse with InvalidEventBody.
+    let err_header = Value::Object(BTreeMap::from([("op".to_owned(), Value::Integer(-1))]));
+    let bad_err_body = Value::Object(BTreeMap::from([(
+        "message".to_owned(),
+        Value::String("missing error field".to_owned()),
+    )]));
+    assert_eq!(
+        RelayFrameDecoder::parse(&encode_raw_frame(&err_header, &bad_err_body)).unwrap_err(),
+        RelayVerifierError::InvalidEventBody
+    );
+
+    // op:1 frame missing payload returns TruncatedFrame.
+    assert_eq!(
+        RelayFrameDecoder::parse(&dagcbor::encode(&header)).unwrap_err(),
+        RelayVerifierError::TruncatedFrame
+    );
+}

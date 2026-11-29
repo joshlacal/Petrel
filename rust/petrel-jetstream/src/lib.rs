@@ -27,7 +27,10 @@ pub use http::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use segment_block::SegmentFileReader;
-pub use segment_block::{SegmentBlockDecoder, SegmentBlockError, SegmentBytesReader, SegmentEvent};
+pub use segment_block::{
+    MAX_COMPRESSED_BLOCK_BYTES, SegmentBlockDecoder, SegmentBlockError, SegmentBytesReader,
+    SegmentEvent, compute_jss_checksum,
+};
 pub use subscription::{
     CursorStorageOperation, JetstreamApiVersion, JetstreamIgnoredFrame, JetstreamIgnoredReason,
     JetstreamOptionsUpdate, JetstreamSubscription, JetstreamSubscriptionConfiguration,

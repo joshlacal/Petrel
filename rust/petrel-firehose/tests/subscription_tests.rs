@@ -549,6 +549,7 @@ async fn keep_alive_tolerates_slow_consumer_but_detects_dead_peer() {
 
     let mut opts = FirehoseWebSocketOptions::new();
     opts.ping_interval = Some(Duration::from_millis(50));
+    opts.allow_loopback = true;
     let factory = TungsteniteWebSocketFactory::with_options(opts);
 
     // 1. Healthy peer that answers pings, consumer idle for 8 ping intervals.
@@ -624,8 +625,12 @@ async fn native_loopback_websocket_server_streams_and_enforces_http_and_text_err
         addr.port()
     ))
     .unwrap();
+    let mut loopback_opts = FirehoseWebSocketOptions::new();
+    loopback_opts.allow_loopback = true;
     let mut cfg = FirehoseSubscriptionConfiguration::new(ws_url.clone());
-    cfg.session_factory = Arc::new(TungsteniteWebSocketFactory::new());
+    cfg.session_factory = Arc::new(TungsteniteWebSocketFactory::with_options(
+        loopback_opts.clone(),
+    ));
     let sub = FirehoseSubscription::new(cfg);
     let mut stream = sub.events();
 
@@ -654,7 +659,7 @@ async fn native_loopback_websocket_server_streams_and_enforces_http_and_text_err
         .unwrap();
     });
 
-    let factory = TungsteniteWebSocketFactory::new();
+    let factory = TungsteniteWebSocketFactory::with_options(loopback_opts);
     let err = factory
         .make_session(Url::parse(&format!("ws://127.0.0.1:{}/xrpc", http_addr.port())).unwrap())
         .await
@@ -696,10 +701,54 @@ async fn native_loopback_websocket_server_streams_and_enforces_http_and_text_err
     });
     let mut timeout_opts = FirehoseWebSocketOptions::new();
     timeout_opts.connect_timeout = Some(Duration::from_millis(50));
+    timeout_opts.allow_loopback = true;
     let timeout_factory = TungsteniteWebSocketFactory::with_options(timeout_opts);
     let err = timeout_factory
         .make_session(Url::parse(&format!("ws://127.0.0.1:{}/xrpc", stalled_addr.port())).unwrap())
         .await
         .unwrap_err();
     assert!(matches!(err, FirehoseSubscriptionError::Network(_)));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[tokio::test]
+async fn default_websocket_options_reject_loopback_targets() {
+    use petrel_firehose::{FirehoseWebSocketSessionFactory, TungsteniteWebSocketFactory};
+
+    let factory = TungsteniteWebSocketFactory::new();
+    assert!(!factory.options.allow_loopback);
+    for raw in [
+        "ws://127.0.0.1:8080/xrpc/com.atproto.sync.subscribeRepos",
+        "wss://127.0.0.1:8080/xrpc/com.atproto.sync.subscribeRepos",
+        "ws://localhost:8080/xrpc/com.atproto.sync.subscribeRepos",
+        "wss://localhost:8080/xrpc/com.atproto.sync.subscribeRepos",
+        "ws://[::1]:8080/xrpc/com.atproto.sync.subscribeRepos",
+    ] {
+        let err = factory
+            .make_session(Url::parse(raw).unwrap())
+            .await
+            .expect_err(&format!("default factory must reject loopback URL {raw}"));
+        assert!(
+            matches!(err, FirehoseSubscriptionError::SecurityViolation(_)),
+            "expected SecurityViolation for {raw}, got {err:?}"
+        );
+    }
+
+    // Enabling allow_loopback must still block non-loopback cleartext and private RFC1918 IPs.
+    let mut opts = FirehoseWebSocketOptions::new();
+    opts.allow_loopback = true;
+    let dev_factory = TungsteniteWebSocketFactory::with_options(opts);
+    for raw in [
+        "ws://relay.example.com/xrpc/com.atproto.sync.subscribeRepos",
+        "wss://10.0.0.1/xrpc/com.atproto.sync.subscribeRepos",
+    ] {
+        let err = dev_factory
+            .make_session(Url::parse(raw).unwrap())
+            .await
+            .expect_err(&format!("dev factory must still reject {raw}"));
+        assert!(matches!(
+            err,
+            FirehoseSubscriptionError::SecurityViolation(_)
+        ));
+    }
 }

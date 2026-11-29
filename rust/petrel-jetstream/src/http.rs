@@ -39,19 +39,33 @@ pub trait JetstreamHttpTransport: MaybeSend + MaybeSync + std::fmt::Debug {
 #[derive(Clone)]
 pub struct PetrelJetstreamHttpTransport {
     transport: SharedTransport,
+    /// Permits loopback (`localhost`, `127.0.0.1`, `[::1]`) and cleartext `http://` loopback
+    /// requests. Defaults to `false`; enable explicitly for local development or tests.
+    pub allow_loopback: bool,
 }
 
 impl std::fmt::Debug for PetrelJetstreamHttpTransport {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PetrelJetstreamHttpTransport")
+            .field("allow_loopback", &self.allow_loopback)
             .finish_non_exhaustive()
     }
 }
 
 impl PetrelJetstreamHttpTransport {
-    /// Wraps an existing `petrel` `SharedTransport`.
+    /// Wraps an existing `petrel` `SharedTransport` with loopback disabled by default.
     pub fn new(transport: SharedTransport) -> Self {
-        Self { transport }
+        Self {
+            transport,
+            allow_loopback: false,
+        }
+    }
+
+    /// Configures whether loopback targets are allowed for this transport.
+    #[must_use]
+    pub fn with_allow_loopback(mut self, allow_loopback: bool) -> Self {
+        self.allow_loopback = allow_loopback;
+        self
     }
 
     fn send_with_options(
@@ -61,14 +75,7 @@ impl PetrelJetstreamHttpTransport {
     ) -> BoxFuture<'_, Result<http::Response<Bytes>, TransportError>> {
         Box::pin(async move {
             let mut options = SendOptions::new();
-            let host = request
-                .uri()
-                .host()
-                .map(str::to_ascii_lowercase)
-                .unwrap_or_default();
-            if matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]" | "::1") {
-                options.allow_loopback = true;
-            }
+            options.allow_loopback = self.allow_loopback;
             let is_segment = request
                 .uri()
                 .path()
@@ -222,7 +229,7 @@ struct XrpcErrorEnvelope {
 }
 
 /// Client for Jetstream v2 archive/dictionary HTTP XRPC endpoints.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct JetstreamXrpcClient {
     pub host: Url,
     pub transport: Arc<dyn JetstreamHttpTransport>,
@@ -230,6 +237,17 @@ pub struct JetstreamXrpcClient {
     pub api_key: Option<String>,
     /// Maximum decoded byte limit for whole-segment downloads (`getSegment`).
     pub max_segment_bytes: u64,
+}
+
+impl std::fmt::Debug for JetstreamXrpcClient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JetstreamXrpcClient")
+            .field("host", &self.host)
+            .field("transport", &self.transport)
+            .field("api_key", &self.api_key.as_ref().map(|_| "<REDACTED>"))
+            .field("max_segment_bytes", &self.max_segment_bytes)
+            .finish()
+    }
 }
 
 impl JetstreamXrpcClient {
@@ -261,7 +279,10 @@ impl JetstreamXrpcClient {
             .header(http::header::CONTENT_TYPE, "application/json")
             .header(http::header::ACCEPT, "application/json");
         if let Some(key) = &self.api_key {
-            builder = builder.header(http::header::AUTHORIZATION, format!("Bearer {key}"));
+            let mut auth = http::HeaderValue::from_str(&format!("Bearer {key}"))
+                .map_err(|e| JetstreamHttpError::InvalidUrl(e.to_string()))?;
+            auth.set_sensitive(true);
+            builder = builder.header(http::header::AUTHORIZATION, auth);
         }
         let req = builder
             .body(Bytes::from(body))
@@ -325,7 +346,10 @@ impl JetstreamXrpcClient {
             .method(http::Method::GET)
             .uri(url.as_str());
         if let Some(key) = &self.api_key {
-            builder = builder.header(http::header::AUTHORIZATION, format!("Bearer {key}"));
+            let mut auth = http::HeaderValue::from_str(&format!("Bearer {key}"))
+                .map_err(|e| JetstreamHttpError::InvalidUrl(e.to_string()))?;
+            auth.set_sensitive(true);
+            builder = builder.header(http::header::AUTHORIZATION, auth);
         }
         builder
             .body(Bytes::new())

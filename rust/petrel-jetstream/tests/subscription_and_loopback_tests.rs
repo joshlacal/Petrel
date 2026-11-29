@@ -469,9 +469,9 @@ async fn native_loopback_websocket_streams_compressed_json_and_options_update() 
     cfg.compression = true;
     cfg.require_hello = true;
     cfg.legacy_zstd_dictionary = Some(raw_dict);
-    cfg.session_factory = Arc::new(TungsteniteWebSocketFactory::with_options(
-        FirehoseWebSocketOptions::jetstream(),
-    ));
+    let mut ws_opts = FirehoseWebSocketOptions::jetstream();
+    ws_opts.allow_loopback = true;
+    cfg.session_factory = Arc::new(TungsteniteWebSocketFactory::with_options(ws_opts));
     cfg.backoff = fast_backoff();
 
     let sub = JetstreamSubscription::new(cfg);
@@ -562,4 +562,75 @@ async fn subscription_rejects_zstd_frames_when_compression_disabled_and_bounds_l
         events.last(),
         Some(JetstreamEvent::Commit(c)) if c.rkey == "sentinel"
     ));
+}
+
+#[async_test]
+#[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
+async fn info_frame_before_disconnect_does_not_reset_reconnect_backoff_rs13() {
+    use web_time::Instant;
+
+    let info_frame = serde_json::to_vec(&json!({
+        "$type": "message",
+        "payload": {
+            "$type": "network.bsky.jetstream.subscribeEvents#info",
+            "name": "OutdatedCursor",
+            "message": "advisory"
+        }
+    }))
+    .unwrap();
+    let err_frame = serde_json::to_vec(&json!({
+        "$type": "error",
+        "error": "FutureCursor",
+        "message": "stop"
+    }))
+    .unwrap();
+
+    // Three short connections that each emit only `#info` and immediately close, followed by a
+    // fourth connection that terminates the stream. With initial=20ms, multiplier=2.0, max=200ms,
+    // jitter=0.0:
+    // - If `#info` wrongly reset backoff: total delay = 20 + 20 + 20 = 60ms.
+    // - With stability gate (backoff_reset_after=30s, frames=100): delays grow 20 + 40 + 80 = 140ms!
+    let s1 = Arc::new(ScriptedWs::new(vec![
+        Ok(info_frame.clone()),
+        Err(FirehoseSubscriptionError::ConnectionClosed),
+    ]));
+    let s2 = Arc::new(ScriptedWs::new(vec![
+        Ok(info_frame.clone()),
+        Err(FirehoseSubscriptionError::ConnectionClosed),
+    ]));
+    let s3 = Arc::new(ScriptedWs::new(vec![
+        Ok(info_frame),
+        Err(FirehoseSubscriptionError::ConnectionClosed),
+    ]));
+    let s4 = Arc::new(ScriptedWs::new(vec![Ok(err_frame)]));
+
+    let factory = Arc::new(ScriptedWsFactory::new(vec![Ok(s1), Ok(s2), Ok(s3), Ok(s4)]));
+    let mut cfg =
+        JetstreamSubscriptionConfiguration::new(Url::parse("https://jet.example").unwrap());
+    cfg.session_factory = factory;
+    cfg.backoff = FirehoseBackoffConfiguration {
+        initial_delay: Duration::from_millis(20),
+        max_delay: Duration::from_millis(200),
+        multiplier: 2.0,
+        jitter: 0.0,
+    };
+    assert_eq!(cfg.backoff_reset_after, Duration::from_secs(30));
+    assert_eq!(cfg.backoff_reset_after_frames, 100);
+
+    let started = Instant::now();
+    let mut stream = JetstreamSubscription::new(cfg).events();
+    let mut infos = 0usize;
+    while let Some(item) = stream.next().await {
+        match item {
+            Ok(JetstreamSubscriptionEvent::Event(JetstreamEvent::Info(_))) => infos += 1,
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    let elapsed = started.elapsed();
+    assert_eq!(infos, 3);
+    assert!(
+        elapsed >= Duration::from_millis(120),
+        "expected growing backoff (>= 120ms for 20+40+80ms), got {elapsed:?}"
+    );
 }

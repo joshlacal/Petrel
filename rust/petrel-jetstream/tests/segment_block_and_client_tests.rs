@@ -80,7 +80,7 @@ fn encode_columnar_block(events: &[SegmentEvent]) -> Vec<u8> {
     out
 }
 
-fn encode_jss_segment(blocks: &[Vec<u8>]) -> Vec<u8> {
+fn encode_jss_segment_with_footer(blocks: &[Vec<u8>], footer: &[u8]) -> (Vec<u8>, String) {
     let mut body = Vec::new();
     for blk in blocks {
         let compressed = JetstreamZstd::compress(blk).unwrap();
@@ -90,15 +90,22 @@ fn encode_jss_segment(blocks: &[Vec<u8>]) -> Vec<u8> {
     let footer_offset = 256_u64 + body.len() as u64;
     let mut header = [0_u8; 256];
     header[0..4].copy_from_slice(b"jss0");
-    header[4..12].copy_from_slice(&1_u64.to_le_bytes()); // sealed checksum != 0
     header[12..14].copy_from_slice(&1_u16.to_le_bytes()); // version = 1
     header[14..18].copy_from_slice(&(u32::try_from(blocks.len()).unwrap()).to_le_bytes());
     header[58..66].copy_from_slice(&footer_offset.to_le_bytes());
+    let header_tail: &[u8; 244] = header[12..256].try_into().unwrap();
+    let checksum = petrel_jetstream::compute_jss_checksum(header_tail, footer);
+    header[4..12].copy_from_slice(&checksum.to_le_bytes());
 
-    let mut full = Vec::with_capacity(256 + body.len());
+    let mut full = Vec::with_capacity(256 + body.len() + footer.len());
     full.extend_from_slice(&header);
     full.extend_from_slice(&body);
-    full
+    full.extend_from_slice(footer);
+    (full, format!("{checksum:016x}"))
+}
+
+fn encode_jss_segment(blocks: &[Vec<u8>]) -> Vec<u8> {
+    encode_jss_segment_with_footer(blocks, &[]).0
 }
 
 fn make_post_cbor(text: &str) -> Vec<u8> {
@@ -333,30 +340,33 @@ impl FirehoseWebSocketSession for WsWrap {
 #[allow(clippy::too_many_lines)]
 #[async_test]
 async fn client_snapshot_then_live_backfills_dedups_cutover_and_persists_cursor() {
-    let seg_bytes = encode_jss_segment(&[encode_columnar_block(&[
-        SegmentEvent {
-            seq: 1,
-            witnessed_at_us: 100,
-            indexed_at_us: 100,
-            kind: 1,
-            collection: "app.bsky.feed.post".to_owned(),
-            did: "did:plc:alice".to_owned(),
-            rkey: "r1".to_owned(),
-            rev: "3k7v2abc23456".to_owned(),
-            payload: make_post_cbor("one"),
-        },
-        SegmentEvent {
-            seq: 2,
-            witnessed_at_us: 200,
-            indexed_at_us: 200,
-            kind: 1,
-            collection: "app.bsky.feed.like".to_owned(), // filtered out!
-            did: "did:plc:alice".to_owned(),
-            rkey: "r2".to_owned(),
-            rev: "3k7v2abc23457".to_owned(),
-            payload: Vec::new(),
-        },
-    ])]);
+    let (seg_bytes, seg_checksum) = encode_jss_segment_with_footer(
+        &[encode_columnar_block(&[
+            SegmentEvent {
+                seq: 1,
+                witnessed_at_us: 100,
+                indexed_at_us: 100,
+                kind: 1,
+                collection: "app.bsky.feed.post".to_owned(),
+                did: "did:plc:alice".to_owned(),
+                rkey: "r1".to_owned(),
+                rev: "3k7v2abc23456".to_owned(),
+                payload: make_post_cbor("one"),
+            },
+            SegmentEvent {
+                seq: 2,
+                witnessed_at_us: 200,
+                indexed_at_us: 200,
+                kind: 1,
+                collection: "app.bsky.feed.like".to_owned(), // filtered out!
+                did: "did:plc:alice".to_owned(),
+                rkey: "r2".to_owned(),
+                rev: "3k7v2abc23457".to_owned(),
+                payload: Vec::new(),
+            },
+        ])],
+        b"footer-meta-v1",
+    );
     let block_frame = JetstreamZstd::compress(&encode_columnar_block(&[SegmentEvent {
         seq: 3,
         witnessed_at_us: 300,
@@ -371,6 +381,7 @@ async fn client_snapshot_then_live_backfills_dedups_cutover_and_persists_cursor(
     .unwrap();
 
     let seg_bytes_c = seg_bytes.clone();
+    let seg_checksum_c = seg_checksum.clone();
     let block_frame_c = block_frame.clone();
     let http = Arc::new(MockHttpTransport {
         handler: Arc::new(move |req| {
@@ -383,7 +394,7 @@ async fn client_snapshot_then_live_backfills_dedups_cutover_and_persists_cursor(
                         SnapshotPlanSegment {
                             name: "seg-0".to_owned(),
                             index: 0,
-                            checksum: "sha".to_owned(),
+                            checksum: seg_checksum_c.clone(),
                             min_seq: 1,
                             max_seq: 2,
                             mode: "segment".to_owned(),
@@ -561,15 +572,6 @@ async fn snapshot_backfill_bounds_completed_buffer_when_earliest_unit_is_slow() 
     for i in 0..8usize {
         let name = format!("seg{i}");
         let seq = i64::try_from(i).unwrap() + 1;
-        plan_segments.push(SnapshotPlanSegment {
-            name: name.clone(),
-            index: i,
-            checksum: "sha".to_owned(),
-            min_seq: seq,
-            max_seq: seq,
-            mode: "segment".to_owned(),
-            blocks: None,
-        });
         let raw = encode_columnar_block(&[SegmentEvent {
             seq,
             witnessed_at_us: 1_000_000,
@@ -581,7 +583,17 @@ async fn snapshot_backfill_bounds_completed_buffer_when_earliest_unit_is_slow() 
             rev: format!("rev{i}"),
             payload: Vec::new(),
         }]);
-        seg_bytes.insert(name, encode_jss_segment(&[raw]));
+        let (encoded_seg, checksum) = encode_jss_segment_with_footer(&[raw], &[]);
+        plan_segments.push(SnapshotPlanSegment {
+            name: name.clone(),
+            index: i,
+            checksum,
+            min_seq: seq,
+            max_seq: seq,
+            mode: "segment".to_owned(),
+            blocks: None,
+        });
+        seg_bytes.insert(name, encoded_seg);
     }
     let plan = SnapshotPlan {
         sealed_tip_seq: 8,
@@ -848,12 +860,30 @@ async fn petrel_jetstream_http_transport_propagates_archive_limit_for_large_segm
         observed_options: Arc::clone(&observed),
         payload: large_body.clone(),
     });
-    let transport = Arc::new(petrel_jetstream::PetrelJetstreamHttpTransport::new(
-        dyn_transport,
+    // Default PetrelJetstreamHttpTransport keeps allow_loopback == false even for 127.0.0.1 (RS-05).
+    let default_transport = Arc::new(petrel_jetstream::PetrelJetstreamHttpTransport::new(
+        Arc::clone(&dyn_transport) as petrel::net::SharedTransport,
     ));
+    assert!(!default_transport.allow_loopback);
+    let default_client = petrel_jetstream::JetstreamXrpcClient::new(
+        Url::parse("http://127.0.0.1:9999").unwrap(),
+        default_transport,
+        None,
+    );
+    let got_default = default_client
+        .get_segment("seg-large-default")
+        .await
+        .expect(">10 MiB segment download must use archive limit");
+    assert_eq!(got_default.len(), large_body.len());
+
+    // Explicit opt-in enables allow_loopback on forwarded SendOptions.
+    let loopback_transport = Arc::new(
+        petrel_jetstream::PetrelJetstreamHttpTransport::new(dyn_transport)
+            .with_allow_loopback(true),
+    );
     let client = petrel_jetstream::JetstreamXrpcClient::new(
         Url::parse("http://127.0.0.1:9999").unwrap(),
-        transport,
+        loopback_transport,
         None,
     );
 
@@ -864,13 +894,14 @@ async fn petrel_jetstream_http_transport_propagates_archive_limit_for_large_segm
     assert_eq!(got.len(), large_body.len());
 
     let opts = observed.lock().await;
-    assert_eq!(opts.len(), 1);
-    assert!(opts[0].allow_loopback);
+    assert_eq!(opts.len(), 2);
+    assert!(!opts[0].allow_loopback);
+    assert!(opts[1].allow_loopback);
     assert_eq!(
-        opts[0].max_response_bytes,
+        opts[1].max_response_bytes,
         Some(petrel_jetstream::DEFAULT_MAX_SEGMENT_BYTES)
     );
-    assert!(opts[0].timeout.is_some());
+    assert!(opts[1].timeout.is_some());
 }
 
 #[cfg_attr(target_arch = "wasm32", async_test)]
@@ -1040,4 +1071,176 @@ async fn snapshot_plan_rejects_inverted_block_range_and_chunks_large_range() {
         total += batch.events.len();
     }
     assert_eq!(total, 35);
+}
+
+#[cfg_attr(target_arch = "wasm32", async_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn debug_formatting_redacts_api_key_rs09() {
+    let secret = "js_live_super_secret_token_987654321";
+    let mut cfg = JetstreamClientConfiguration::new(Url::parse("https://jet.example").unwrap());
+    cfg.api_key = Some(secret.to_owned());
+    let cfg_dbg = format!("{cfg:?}");
+    assert!(
+        !cfg_dbg.contains(secret),
+        "JetstreamClientConfiguration Debug leaked api_key: {cfg_dbg}"
+    );
+    assert!(cfg_dbg.contains("<REDACTED>"));
+
+    let xrpc = petrel_jetstream::JetstreamXrpcClient::new(
+        Url::parse("https://jet.example").unwrap(),
+        Arc::clone(&cfg.transport),
+        Some(secret.to_owned()),
+    );
+    let xrpc_dbg = format!("{xrpc:?}");
+    assert!(
+        !xrpc_dbg.contains(secret),
+        "JetstreamXrpcClient Debug leaked api_key: {xrpc_dbg}"
+    );
+    assert!(xrpc_dbg.contains("<REDACTED>"));
+}
+
+#[async_test]
+#[allow(clippy::too_many_lines)]
+#[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
+async fn segment_readers_and_client_verify_checksums_and_cap_compressed_blocks_rs11() {
+    let raw_blk = encode_columnar_block(&[SegmentEvent {
+        seq: 1,
+        witnessed_at_us: 100,
+        indexed_at_us: 100,
+        kind: 1,
+        collection: "app.bsky.feed.post".to_owned(),
+        did: "did:plc:alice".to_owned(),
+        rkey: "r1".to_owned(),
+        rev: "3k7v2abc23456".to_owned(),
+        payload: make_post_cbor("verified"),
+    }]);
+    let (valid_seg, valid_hex) = encode_jss_segment_with_footer(&[raw_blk], b"jss-footer-payload");
+
+    // 1. Valid segment passes header checksum & hex verification.
+    let reader = SegmentBytesReader::new(&valid_seg).unwrap();
+    assert_eq!(reader.checksum_hex(), valid_hex);
+    assert!(
+        reader
+            .verify_checksum_hex(&valid_hex.to_ascii_uppercase())
+            .is_ok()
+    );
+    assert!(matches!(
+        reader.verify_checksum_hex("0000000000000000"),
+        Err(SegmentBlockError::ChecksumMismatch { .. })
+    ));
+
+    // 2. Tampered header checksum and tampered footer both fail with ChecksumMismatch.
+    let mut bad_hdr = valid_seg.clone();
+    bad_hdr[4] ^= 0xff;
+    assert!(matches!(
+        SegmentBytesReader::new(&bad_hdr),
+        Err(SegmentBlockError::ChecksumMismatch { .. })
+    ));
+
+    let mut bad_footer = valid_seg.clone();
+    let last = bad_footer.len() - 1;
+    bad_footer[last] ^= 0x01;
+    assert!(matches!(
+        SegmentBytesReader::new(&bad_footer),
+        Err(SegmentBlockError::ChecksumMismatch { .. })
+    ));
+
+    // 3. Oversized compressed_len is rejected before reading/allocating in SegmentBytesReader.
+    let huge_len = (petrel_jetstream::MAX_COMPRESSED_BLOCK_BYTES as u64) + 1;
+    let mut crafted = vec![0_u8; 256 + 16];
+    crafted[0..4].copy_from_slice(b"jss0");
+    crafted[12..14].copy_from_slice(&1_u16.to_le_bytes());
+    crafted[14..18].copy_from_slice(&1_u32.to_le_bytes());
+    let crafted_len = crafted.len() as u64;
+    crafted[58..66].copy_from_slice(&crafted_len.to_le_bytes());
+    let tail: &[u8; 244] = crafted[12..256].try_into().unwrap();
+    let cksum = petrel_jetstream::compute_jss_checksum(tail, &[]);
+    crafted[4..12].copy_from_slice(&cksum.to_le_bytes());
+    crafted[256..264].copy_from_slice(&huge_len.to_le_bytes());
+
+    let mut oversized_reader = SegmentBytesReader::new(&crafted).unwrap();
+    assert_eq!(
+        oversized_reader.next_block().unwrap_err(),
+        SegmentBlockError::BlockTooLarge {
+            len: huge_len,
+            limit: petrel_jetstream::MAX_COMPRESSED_BLOCK_BYTES,
+        }
+    );
+
+    // 4. Native SegmentFileReader also verifies checksums and rejects BlockTooLarge before reading.
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let dir = tempfile::tempdir().unwrap();
+        let bad_path = dir.path().join("bad-footer.jss");
+        std::fs::write(&bad_path, &bad_footer).unwrap();
+        assert!(matches!(
+            petrel_jetstream::SegmentFileReader::open(&bad_path),
+            Err(SegmentBlockError::ChecksumMismatch { .. })
+        ));
+
+        let big_path = dir.path().join("oversized-block.jss");
+        std::fs::write(&big_path, &crafted).unwrap();
+        let mut file_reader = petrel_jetstream::SegmentFileReader::open(&big_path).unwrap();
+        assert_eq!(
+            file_reader.next_block().unwrap_err(),
+            SegmentBlockError::BlockTooLarge {
+                len: huge_len,
+                limit: petrel_jetstream::MAX_COMPRESSED_BLOCK_BYTES,
+            }
+        );
+    }
+
+    // 5. JetstreamClient rejects a downloaded segment whose verified checksum does not match
+    //    SnapshotPlanSegment.checksum.
+    let seg_for_http = valid_seg.clone();
+    let bad_plan_http = Arc::new(MockHttpTransport {
+        handler: Arc::new(move |req| {
+            if req.uri().path().ends_with("planSnapshot") {
+                let plan = SnapshotPlan {
+                    planned_through_seq: 1,
+                    sealed_tip_seq: 1,
+                    segments: vec![SnapshotPlanSegment {
+                        name: "seg-0".to_owned(),
+                        index: 0,
+                        checksum: "deadbeefcafebabe".to_owned(),
+                        min_seq: 1,
+                        max_seq: 1,
+                        mode: "segment".to_owned(),
+                        blocks: None,
+                    }],
+                    stats: SnapshotPlanStats {
+                        segments_examined: 1,
+                        segments_matched: 1,
+                        blocks_matched: 1,
+                        entries: 1,
+                    },
+                };
+                Ok(http::Response::builder()
+                    .status(200)
+                    .body(Bytes::from(serde_json::to_vec(&plan).unwrap()))
+                    .unwrap())
+            } else {
+                Ok(http::Response::builder()
+                    .status(200)
+                    .body(Bytes::from(seg_for_http.clone()))
+                    .unwrap())
+            }
+        }),
+    });
+    let mut cfg = JetstreamClientConfiguration::new(Url::parse("https://jet.example").unwrap());
+    cfg.mode = JetstreamMode::SnapshotOnly {
+        after_seq: 0,
+        before_seq: Some(1),
+    };
+    cfg.transport = bad_plan_http;
+    let err = JetstreamClient::new(cfg)
+        .events()
+        .next()
+        .await
+        .expect("expected checksum error")
+        .expect_err("mismatched plan checksum must fail");
+    assert!(matches!(
+        err,
+        JetstreamClientError::Segment(SegmentBlockError::ChecksumMismatch { .. })
+    ));
 }
