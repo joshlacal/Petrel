@@ -55,12 +55,13 @@ pub struct ServiceJWTInspection {
 impl ServiceJWTInspection {
     /// Issuer DID with any legacy `#fragment` removed.
     pub fn issuer_did(&self) -> &str {
-        syntax::split_did_reference(&self.issuer).map_or(self.issuer.as_str(), |(did, _)| did)
+        syntax::split_did_reference_with_options(&self.issuer, true)
+            .map_or(self.issuer.as_str(), |(did, _)| did)
     }
 
     /// Fragment a legacy token appended to `iss`, without `#`.
     pub fn issuer_fragment(&self) -> Option<&str> {
-        syntax::split_did_reference(&self.issuer).and_then(|(_, frag)| frag)
+        syntax::split_did_reference_with_options(&self.issuer, true).and_then(|(_, frag)| frag)
     }
 
     /// Key ID the token claims to be signed with (`key_id`, or `"#atproto"` if absent).
@@ -216,6 +217,14 @@ impl Default for ServiceJWTVerifyOptions<'_> {
     }
 }
 
+fn deserialize_present<'de, D>(deserializer: D) -> Result<Option<()>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let _ = serde::de::IgnoredAny::deserialize(deserializer)?;
+    Ok(Some(()))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct ServiceJWTHeader {
     pub(crate) alg: String,
@@ -223,10 +232,12 @@ pub(crate) struct ServiceJWTHeader {
     pub(crate) kid: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) typ: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) crit: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) b64: Option<bool>,
+    /// Records raw key presence of `"crit"` (even when `null`) so it is always rejected.
+    #[serde(default, deserialize_with = "deserialize_present", skip_serializing)]
+    pub(crate) crit: Option<()>,
+    /// Records raw key presence of `"b64"` (even when `null`) so it is always rejected.
+    #[serde(default, deserialize_with = "deserialize_present", skip_serializing)]
+    pub(crate) b64: Option<()>,
 }
 
 pub(crate) struct ParsedServiceJWT {
@@ -340,9 +351,22 @@ impl ServiceJWT {
         syntax::is_nsid(value)
     }
 
-    /// Returns `true` iff `value` is a syntactically valid AT Protocol DID.
+    /// Returns `true` iff `value` is a syntactically valid AT Protocol service-auth DID
+    /// (`did:plc`, `did:web` with non-reserved public TLD, or `did:key`).
     pub fn is_did(value: &str) -> bool {
         syntax::is_did(value)
+    }
+
+    /// Returns `true` iff `value` is a valid service-auth DID, optionally allowing
+    /// development `did:web` hosts (`localhost`, `localhost%3A<port>`, and `.test` TLDs).
+    pub fn is_did_with_development_hosts(value: &str, allow_development_hosts: bool) -> bool {
+        syntax::is_did_with_options(value, allow_development_hosts)
+    }
+
+    /// Returns `true` iff `value` matches the generic W3C/ATProto DID grammar
+    /// (`did:<method>:<id>`), without restricting DID methods or `did:web` host policy.
+    pub fn is_generic_did(value: &str) -> bool {
+        syntax::is_generic_did(value)
     }
 
     /// Decodes a compact service JWT without verifying its signature.
@@ -367,6 +391,10 @@ impl ServiceJWT {
     /// requests MUST verify both `aud` and `lxm` via [`Self::verify_for_service`],
     /// [`Self::verify_with_public_key`] with [`ServiceJWTVerifyOptions::for_service`], or
     /// [`crate::ServiceAuthVerifier`].
+    #[deprecated(
+        since = "0.0.0",
+        note = "skips `aud` and `lxm` checks; use `ServiceJWT::verify_for_service`, `ServiceJWT::verify_with_public_key` with `ServiceJWTVerifyOptions::for_service`, or `ServiceAuthVerifier`"
+    )]
     pub fn verify(
         compact: &str,
         public_key: &PublicKey,
@@ -674,9 +702,24 @@ impl ServiceJWT {
         header: &ServiceJWTHeader,
         claims: &ServiceJWTClaims,
     ) -> Option<ServiceAuthError> {
+        Self::shape_failure_with_options(header, claims, false)
+    }
+
+    pub(crate) fn shape_failure_with_options(
+        header: &ServiceJWTHeader,
+        claims: &ServiceJWTClaims,
+        allow_development_dids: bool,
+    ) -> Option<ServiceAuthError> {
         if header.crit.is_some() || header.b64.is_some() {
             return Some(ServiceAuthError::MalformedToken(
                 "unsupported critical header parameters".into(),
+            ));
+        }
+        if let Some(kid) = header.kid.as_deref()
+            && !syntax::is_key_id(kid)
+        {
+            return Some(ServiceAuthError::MalformedToken(
+                "kid is not a DID document fragment starting with #".into(),
             ));
         }
         if let Some(typ) = header.typ.as_deref()
@@ -684,7 +727,7 @@ impl ServiceJWT {
         {
             return Some(ServiceAuthError::DisallowedTokenType(typ.to_owned()));
         }
-        if syntax::split_did_reference(&claims.iss).is_none() {
+        if syntax::split_did_reference_with_options(&claims.iss, allow_development_dids).is_none() {
             return Some(ServiceAuthError::InvalidIssuer(claims.iss.clone()));
         }
         if !syntax::is_printable_ascii(&claims.aud, 4096) {
@@ -800,11 +843,20 @@ impl ProxyServiceJWT {
     /// Maximum/default lifetime (60 seconds).
     pub const MAXIMUM_LIFETIME: Duration = Duration::from_secs(60);
 
-    /// Mints a P-256 (`ES256`) proxy service JWT.
+    /// Mints a P-256 (`ES256`) proxy service JWT with lifetime capped at [`Self::MAXIMUM_LIFETIME`] (60s).
     pub fn create(
         options: &ServiceJWTMintOptions<'_>,
         key: &P256Keypair,
     ) -> Result<String, PetrelCryptoError> {
+        if options.lifetime.subsec_nanos() != 0
+            || options.lifetime < Duration::from_secs(1)
+            || options.lifetime > Self::MAXIMUM_LIFETIME
+        {
+            return Err(PetrelCryptoError::Malformed(format!(
+                "proxy service authentication lifetime must be a whole number of seconds from 1 to {}",
+                Self::MAXIMUM_LIFETIME.as_secs()
+            )));
+        }
         ServiceJWT::mint_sync(options, ServiceJWTSigningKey::P256(key))
     }
 

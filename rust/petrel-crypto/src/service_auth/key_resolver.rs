@@ -194,8 +194,152 @@ enum LookupPlan {
     },
 }
 
+struct LruNode {
+    key: CacheKey,
+    entry: CacheEntry,
+    prev: Option<usize>,
+    next: Option<usize>,
+}
+
+struct LruCache {
+    index: HashMap<CacheKey, usize>,
+    nodes: Vec<Option<LruNode>>,
+    free_list: Vec<usize>,
+    head: Option<usize>,
+    tail: Option<usize>,
+}
+
+impl LruCache {
+    fn new() -> Self {
+        Self {
+            index: HashMap::new(),
+            nodes: Vec::new(),
+            free_list: Vec::new(),
+            head: None,
+            tail: None,
+        }
+    }
+
+    fn clear(&mut self) {
+        self.index.clear();
+        self.nodes.clear();
+        self.free_list.clear();
+        self.head = None;
+        self.tail = None;
+    }
+
+    fn contains_key(&self, key: &CacheKey) -> bool {
+        self.index.contains_key(key)
+    }
+
+    fn get(&self, key: &CacheKey) -> Option<&CacheEntry> {
+        let &idx = self.index.get(key)?;
+        self.nodes.get(idx)?.as_ref().map(|node| &node.entry)
+    }
+
+    fn touch(&mut self, key: &CacheKey) {
+        if let Some(&idx) = self.index.get(key) {
+            self.move_to_front(idx);
+        }
+    }
+
+    fn insert(&mut self, key: CacheKey, entry: CacheEntry, capacity: usize) {
+        if let Some(&idx) = self.index.get(&key) {
+            if let Some(node) = self.nodes.get_mut(idx).and_then(Option::as_mut) {
+                node.entry = entry;
+            }
+            self.move_to_front(idx);
+            return;
+        }
+        while self.index.len() >= capacity {
+            if !self.pop_lru() {
+                break;
+            }
+        }
+        let node = LruNode {
+            key: key.clone(),
+            entry,
+            prev: None,
+            next: None,
+        };
+        let idx = if let Some(slot) = self.free_list.pop() {
+            self.nodes[slot] = Some(node);
+            slot
+        } else {
+            let slot = self.nodes.len();
+            self.nodes.push(Some(node));
+            slot
+        };
+        self.push_front(idx);
+        self.index.insert(key, idx);
+    }
+
+    fn unlink(&mut self, idx: usize) {
+        let Some(node) = self.nodes.get_mut(idx).and_then(Option::as_mut) else {
+            return;
+        };
+        let prev = node.prev.take();
+        let next = node.next.take();
+        match prev {
+            Some(p) => {
+                if let Some(prev_node) = self.nodes.get_mut(p).and_then(Option::as_mut) {
+                    prev_node.next = next;
+                }
+            }
+            None => self.head = next,
+        }
+        match next {
+            Some(n) => {
+                if let Some(next_node) = self.nodes.get_mut(n).and_then(Option::as_mut) {
+                    next_node.prev = prev;
+                }
+            }
+            None => self.tail = prev,
+        }
+    }
+
+    fn push_front(&mut self, idx: usize) {
+        let old_head = self.head;
+        if let Some(node) = self.nodes.get_mut(idx).and_then(Option::as_mut) {
+            node.prev = None;
+            node.next = old_head;
+        }
+        match old_head {
+            Some(h) => {
+                if let Some(head_node) = self.nodes.get_mut(h).and_then(Option::as_mut) {
+                    head_node.prev = Some(idx);
+                }
+            }
+            None => self.tail = Some(idx),
+        }
+        self.head = Some(idx);
+    }
+
+    fn move_to_front(&mut self, idx: usize) {
+        if self.head == Some(idx) {
+            return;
+        }
+        self.unlink(idx);
+        self.push_front(idx);
+    }
+
+    fn pop_lru(&mut self) -> bool {
+        let Some(tail_idx) = self.tail else {
+            return false;
+        };
+        self.unlink(tail_idx);
+        if let Some(node) = self.nodes[tail_idx].take() {
+            self.index.remove(&node.key);
+            self.free_list.push(tail_idx);
+            true
+        } else {
+            false
+        }
+    }
+}
+
 struct CacheState {
-    entries: HashMap<CacheKey, CacheEntry>,
+    entries: LruCache,
     in_flight: HashMap<FetchKey, Arc<InFlightFetch>>,
 }
 
@@ -254,7 +398,7 @@ impl<R: ServiceAuthKeyResolver> CachingServiceAuthKeyResolver<R> {
             capacity: capacity.max(1),
             clock,
             state: Arc::new(Mutex::new(CacheState {
-                entries: HashMap::new(),
+                entries: LruCache::new(),
                 in_flight: HashMap::new(),
             })),
         }
@@ -284,9 +428,6 @@ impl<R: ServiceAuthKeyResolver> CachingServiceAuthKeyResolver<R> {
         {
             return newer.key.clone();
         }
-        if !state.entries.contains_key(cache_key) && state.entries.len() >= self.capacity {
-            Self::evict_oldest(&mut state.entries, self.capacity);
-        }
         let now = (self.clock)();
         state.entries.insert(
             cache_key.clone(),
@@ -295,20 +436,9 @@ impl<R: ServiceAuthKeyResolver> CachingServiceAuthKeyResolver<R> {
                 fetched_at: now,
                 was_refreshed: refreshed,
             },
+            self.capacity,
         );
         key
-    }
-
-    fn evict_oldest(entries: &mut HashMap<CacheKey, CacheEntry>, capacity: usize) {
-        let batch = (capacity / 10).max(1);
-        let mut items: Vec<(CacheKey, SystemTime)> = entries
-            .iter()
-            .map(|(k, v)| (k.clone(), v.fetched_at))
-            .collect();
-        items.sort_by_key(|(_, fetched_at)| *fetched_at);
-        for (key, _) in items.into_iter().take(batch) {
-            entries.remove(&key);
-        }
     }
 }
 
@@ -350,11 +480,12 @@ impl<R: ServiceAuthKeyResolver + 'static> CachingServiceAuthKeyResolver<R> {
         {
             let fresh = age < self.time_to_live;
             let recently_fetched = age < self.minimum_refresh_interval;
-            if fresh && !force_refresh {
-                return Ok(LookupPlan::Cached(entry.key.clone()));
-            }
-            if recently_fetched && (!force_refresh || entry.was_refreshed) {
-                return Ok(LookupPlan::Cached(entry.key.clone()));
+            if (fresh && !force_refresh)
+                || (recently_fetched && (!force_refresh || entry.was_refreshed))
+            {
+                let key = entry.key.clone();
+                guard.entries.touch(cache_key);
+                return Ok(LookupPlan::Cached(key));
             }
         }
 

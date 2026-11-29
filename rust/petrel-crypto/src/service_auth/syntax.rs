@@ -33,8 +33,29 @@ pub(crate) fn is_generic_did(value: &str) -> bool {
     last != b':' && last != b'%'
 }
 
+/// Reserved top-level domains disallowed in `did:web` hostnames.
+const RESERVED_TLDS: &[&str] = &[
+    "alt",
+    "arpa",
+    "example",
+    "internal",
+    "invalid",
+    "local",
+    "localhost",
+    "onion",
+];
+
 /// Service-auth DID syntax, enforcing method rules for `did:plc`, `did:web`, and `did:key`.
+///
+/// Rejects `did:web:localhost`, reserved/development TLDs (including `.test`), and unknown
+/// DID methods by default.
 pub(crate) fn is_did(value: &str) -> bool {
+    is_did_with_options(value, false)
+}
+
+/// Service-auth DID syntax with explicit opt-in for development `did:web` hosts
+/// (`localhost`, `localhost%3A<port>`, and `.test` TLDs).
+pub(crate) fn is_did_with_options(value: &str, allow_development_hosts: bool) -> bool {
     if !is_generic_did(value) {
         return false;
     }
@@ -51,24 +72,25 @@ pub(crate) fn is_did(value: &str) -> bool {
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || (b'2'..=b'7').contains(&b))
         }
-        "web" => is_web_did_identifier(identifier),
+        "web" => is_web_did_identifier(identifier, allow_development_hosts),
         "key" => PLCDIDKeyCodec::decode(value).is_ok(),
-        _ => true,
+        _ => false,
     }
 }
 
-fn is_web_did_identifier(identifier: &str) -> bool {
+fn is_web_did_identifier(identifier: &str, allow_development_hosts: bool) -> bool {
     if identifier.contains(':') {
         return false;
     }
-    let pieces: Vec<&str> = identifier.split("%3A").collect();
-    if !(1..=2).contains(&pieces.len()) || pieces[0].contains('%') {
-        return false;
-    }
-    let host = pieces[0];
-    if pieces.len() == 2 {
-        let port = pieces[1];
-        if host != "localhost"
+    let port_sep = identifier
+        .as_bytes()
+        .windows(3)
+        .position(|w| w.eq_ignore_ascii_case(b"%3a"));
+    if let Some(idx) = port_sep {
+        let host = &identifier[..idx];
+        let port = &identifier[idx + 3..];
+        if !allow_development_hosts
+            || host != "localhost"
             || port.is_empty()
             || !port.bytes().all(|b| b.is_ascii_digit())
             || (port.len() > 1 && port.starts_with('0'))
@@ -77,10 +99,16 @@ fn is_web_did_identifier(identifier: &str) -> bool {
         }
         return port.parse::<u16>().is_ok_and(|n| n > 0);
     }
-    host == "localhost" || is_hostname(host)
+    if identifier.contains('%') {
+        return false;
+    }
+    if identifier == "localhost" {
+        return allow_development_hosts;
+    }
+    is_hostname(identifier, allow_development_hosts)
 }
 
-fn is_hostname(name: &str) -> bool {
+fn is_hostname(name: &str, allow_development_hosts: bool) -> bool {
     if name.len() > 253 {
         return false;
     }
@@ -101,21 +129,36 @@ fn is_hostname(name: &str) -> bool {
             return false;
         }
     }
-    !labels[labels.len() - 1]
-        .as_bytes()
-        .first()
-        .is_some_and(u8::is_ascii_digit)
+    let tld = labels[labels.len() - 1];
+    if tld.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+        return false;
+    }
+    if RESERVED_TLDS.contains(&tld) {
+        return false;
+    }
+    if tld == "test" && !allow_development_hosts {
+        return false;
+    }
+    true
 }
 
-/// Splits `did` or `did#fragment`, validating both parts.
+/// Splits `did` or `did#fragment`, validating both parts under strict production DID rules.
 pub(crate) fn split_did_reference(value: &str) -> Option<(&str, Option<&str>)> {
+    split_did_reference_with_options(value, false)
+}
+
+/// Splits `did` or `did#fragment`, with optional opt-in for development `did:web` hosts.
+pub(crate) fn split_did_reference_with_options(
+    value: &str,
+    allow_development_hosts: bool,
+) -> Option<(&str, Option<&str>)> {
     if let Some((did, fragment)) = value.split_once('#') {
-        if is_did(did) && is_fragment(fragment) {
+        if is_did_with_options(did, allow_development_hosts) && is_fragment(fragment) {
             Some((did, Some(fragment)))
         } else {
             None
         }
-    } else if is_did(value) {
+    } else if is_did_with_options(value, allow_development_hosts) {
         Some((value, None))
     } else {
         None

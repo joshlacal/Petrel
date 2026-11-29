@@ -372,7 +372,11 @@ pub trait ATProtoExportableKeypair: ATProtoKeypair {
         let mut buf = Zeroizing::new([0_u8; 34]);
         buf[..2].copy_from_slice(&self.curve().private_key_multicodec_prefix());
         buf[2..].copy_from_slice(&*raw);
-        Ok(Zeroizing::new(format!("z{}", Base58BTC::encode(&*buf))))
+        let encoded = Zeroizing::new(Base58BTC::encode(&*buf));
+        let mut out = Zeroizing::new(String::with_capacity(1 + encoded.len()));
+        out.push('z');
+        out.push_str(&encoded);
+        Ok(out)
     }
 }
 
@@ -416,7 +420,8 @@ impl PrivateKey {
     /// Generates a new random keypair on `curve` using OS/Web entropy.
     pub fn generate(curve: ATProtoKeyCurve) -> Result<Self, PetrelCryptoError> {
         loop {
-            let candidate = Zeroizing::new(random_array::<32>()?);
+            let mut candidate = Zeroizing::new([0_u8; 32]);
+            getrandom::getrandom(&mut *candidate).map_err(|_| PetrelCryptoError::Entropy)?;
             if let Ok(key) = Self::from_raw(curve, &*candidate) {
                 return Ok(key);
             }
@@ -430,16 +435,18 @@ impl PrivateKey {
 
     /// Imports a private key from its 32-byte big-endian scalar (`0 < d < n`).
     pub fn from_raw(curve: ATProtoKeyCurve, raw: &[u8]) -> Result<Self, PetrelCryptoError> {
-        let bytes: [u8; 32] = raw.try_into().map_err(|_| {
-            PetrelCryptoError::Malformed(format!(
+        if raw.len() != SCALAR_BYTE_COUNT {
+            return Err(PetrelCryptoError::Malformed(format!(
                 "{} private key must be a 32-byte scalar in 1 ..< n",
                 curve_label(curve)
-            ))
-        })?;
+            )));
+        }
+        let mut bytes = Zeroizing::new([0_u8; 32]);
+        bytes.copy_from_slice(raw);
         let public_key = match curve {
             ATProtoKeyCurve::P256 => {
                 let signing =
-                    p256::ecdsa::SigningKey::from_bytes((&bytes).into()).map_err(|_| {
+                    p256::ecdsa::SigningKey::from_bytes((&*bytes).into()).map_err(|_| {
                         PetrelCryptoError::Malformed(
                             "P-256 private key must be a 32-byte scalar in 1 ..< n".into(),
                         )
@@ -449,7 +456,7 @@ impl PrivateKey {
             }
             ATProtoKeyCurve::Secp256k1 => {
                 let signing =
-                    k256::ecdsa::SigningKey::from_bytes((&bytes).into()).map_err(|_| {
+                    k256::ecdsa::SigningKey::from_bytes((&*bytes).into()).map_err(|_| {
                         PetrelCryptoError::Malformed(
                             "K-256 private key is not a valid scalar".into(),
                         )
@@ -460,7 +467,7 @@ impl PrivateKey {
         };
         Ok(Self {
             public_key,
-            raw: Zeroizing::new(bytes),
+            raw: bytes,
         })
     }
 
@@ -965,7 +972,8 @@ fn decode_private_multibase(
     let decoded = Zeroizing::new(Base58BTC::decode(encoded).map_err(|_| {
         PetrelCryptoError::Malformed("private key multibase is not canonical base58btc".into())
     })?);
-    if Base58BTC::encode(&decoded) != encoded {
+    let reencoded = Zeroizing::new(Base58BTC::encode(&decoded));
+    if reencoded.as_str() != encoded {
         return Err(PetrelCryptoError::Malformed(
             "private key multibase is not canonical base58btc".into(),
         ));

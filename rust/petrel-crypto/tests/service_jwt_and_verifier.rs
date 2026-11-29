@@ -908,9 +908,9 @@ async fn replay_store_scopes_by_issuer_evicts_expired_before_capacity_and_bounds
             .unwrap()
     );
 
-    // Already-expired claims do not consume a capacity slot.
+    // Already-expired claims fail closed (CR-11) and do not consume a capacity slot.
     assert!(
-        store
+        !store
             .claim("already-expired", "did:plc:issuer4", ts(1_700_000_005))
             .await
             .unwrap()
@@ -1090,4 +1090,348 @@ async fn service_auth_specification_claims_require_typ_and_reject_spaces_typ() {
             "atproto-space-delegation+jwt".into()
         ))
     );
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn cr11_replay_store_clock_skew_fails_closed_without_accepting_replays() {
+    let key = P256Keypair::generate().unwrap();
+    let resolver = Arc::new(StaticServiceAuthKeyResolver::new(HashMap::from([(
+        ISSUER.to_owned(),
+        key.public_key().clone(),
+    )])));
+    // Replay store clock is ahead of the caller's `verify_token_at` clock past `exp + skew + 1`.
+    let store_clock = Arc::new(Mutex::new(1_700_000_200_u64));
+    let sc = Arc::clone(&store_clock);
+    let store = Arc::new(InMemoryServiceAuthReplayStore::with_config(
+        10,
+        Arc::new(move || ts(*sc.lock().unwrap())),
+    ));
+    let verifier = ServiceAuthVerifier::with_replay_store(
+        ServiceAuthAudience::exactly(AUDIENCE),
+        resolver,
+        store.clone(),
+    );
+
+    let mut opts = ServiceJWTMintOptions::new(ISSUER, AUDIENCE, Some(METHOD));
+    opts.now = now_pinned(); // 1_700_000_000, exp = 1_700_000_060
+    opts.nonce = Some("cr11-skew-jti");
+    let token = ServiceJWT::mint(&opts, &key).await.unwrap();
+
+    // Even when `verify_token_at` passes a lagging `now` (`1_700_000_000`), the store sees
+    // `expires_at <= store_now` and must fail closed rather than returning `Ok(true)` unrecorded.
+    assert_eq!(
+        verifier
+            .verify_token_at(
+                &token,
+                &ServiceAuthMethodPolicy::Exactly(METHOD.into()),
+                now_pinned(),
+            )
+            .await,
+        Err(ServiceAuthError::Replayed)
+    );
+    assert_eq!(store.len(), 0);
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn cr13_caching_key_resolver_uses_o1_lru_eviction() {
+    let did_a = "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa";
+    let did_b = "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb";
+    let did_c = "did:plc:cccccccccccccccccccccccc";
+    let key_a = K256Keypair::generate().unwrap().public_key().clone();
+    let key_b = K256Keypair::generate().unwrap().public_key().clone();
+    let key_c = K256Keypair::generate().unwrap().public_key().clone();
+
+    let clock_secs = Arc::new(Mutex::new(1_700_000_000_u64));
+    let c = Arc::clone(&clock_secs);
+    let lookup_count = Arc::new(Mutex::new(Vec::<String>::new()));
+    let lc = Arc::clone(&lookup_count);
+    let backing = ClosureServiceAuthKeyResolver::new(move |did, kid, _fr| {
+        let did_owned = did.to_owned();
+        let kid_owned = kid.to_owned();
+        lc.lock().unwrap().push(did_owned.clone());
+        let key = match did_owned.as_str() {
+            "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa" => Ok(key_a.clone()),
+            "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb" => Ok(key_b.clone()),
+            "did:plc:cccccccccccccccccccccccc" => Ok(key_c.clone()),
+            _ => Err(ServiceAuthError::KeyResolutionFailed {
+                did: did_owned,
+                key_id: kid_owned,
+                reason: "missing".into(),
+            }),
+        };
+        Box::pin(async move { key })
+    });
+
+    let cache = CachingServiceAuthKeyResolver::with_config(
+        backing,
+        Duration::from_secs(600),
+        Duration::from_secs(30),
+        2,
+        Arc::new(move || ts(*c.lock().unwrap())),
+    );
+
+    // Fill cache with A then B (LRU order: B most recent, A least recent).
+    cache.signing_key(did_a, false).await.unwrap();
+    cache.signing_key(did_b, false).await.unwrap();
+    // Touch A so B becomes least recently used.
+    cache.signing_key(did_a, false).await.unwrap();
+    assert_eq!(lookup_count.lock().unwrap().len(), 2);
+
+    // Inserting C must evict B (LRU), keeping A hot.
+    cache.signing_key(did_c, false).await.unwrap();
+    assert_eq!(lookup_count.lock().unwrap().len(), 3);
+
+    // A must still be cached (no upstream call).
+    cache.signing_key(did_a, false).await.unwrap();
+    assert_eq!(lookup_count.lock().unwrap().len(), 3);
+
+    // B was evicted so looking it up hits upstream (and evicts C).
+    cache.signing_key(did_b, false).await.unwrap();
+    assert_eq!(lookup_count.lock().unwrap().len(), 4);
+
+    // Clear resets LRU state cleanly.
+    cache.remove_all();
+    cache.signing_key(did_a, false).await.unwrap();
+    assert_eq!(lookup_count.lock().unwrap().len(), 5);
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+#[allow(clippy::too_many_lines)]
+async fn cr13_did_syntax_rejects_localhost_reserved_tlds_and_unknown_methods_by_default() {
+    for rejected in [
+        "did:web:localhost",
+        "did:web:localhost%3A2583",
+        "did:web:localhost%3a2583",
+        "did:web:service.local",
+        "did:web:service.internal",
+        "did:web:service.localhost",
+        "did:web:service.example",
+        "did:web:service.invalid",
+        "did:web:service.arpa",
+        "did:web:service.onion",
+        "did:web:service.alt",
+        "did:web:service.test",
+        "did:example:123456",
+        "did:method:val",
+        "did:ethr:0xb9c5714089478a327f09197987f16f9e5d936e8a",
+    ] {
+        assert!(
+            !ServiceJWT::is_did(rejected),
+            "expected strict is_did to reject {rejected}"
+        );
+    }
+
+    // Explicit opt-in permits localhost and .test, while still rejecting other reserved TLDs and unknown methods.
+    for dev_allowed in [
+        "did:web:localhost",
+        "did:web:localhost%3A2583",
+        "did:web:localhost%3a2583",
+        "did:web:service.test",
+    ] {
+        assert!(
+            ServiceJWT::is_did_with_development_hosts(dev_allowed, true),
+            "expected dev opt-in to accept {dev_allowed}"
+        );
+    }
+    for always_rejected in [
+        "did:web:service.local",
+        "did:web:service.internal",
+        "did:web:service.onion",
+        "did:web:service.localhost",
+        "did:web:localhost%3A0",
+        "did:web:localhost%3A65536",
+        "did:example:123456",
+    ] {
+        assert!(
+            !ServiceJWT::is_did_with_development_hosts(always_rejected, true),
+            "expected dev opt-in to still reject {always_rejected}"
+        );
+    }
+
+    // ServiceAuthVerifier enforces the same policy with explicit opt-in via allow_development_dids.
+    let key = P256Keypair::generate().unwrap();
+    let header = serde_json::json!({ "alg": "ES256", "typ": "JWT" });
+    let make_tok = |iss: &str| {
+        let claims = serde_json::json!({
+            "iss": iss,
+            "aud": AUDIENCE,
+            "iat": 1_700_000_000_i64,
+            "exp": 1_700_000_060_i64,
+            "lxm": METHOD,
+            "jti": "cr13-jti",
+        });
+        let h = JWTBase64URL::encode(&serde_json::to_vec(&header).unwrap());
+        let p = JWTBase64URL::encode(&serde_json::to_vec(&claims).unwrap());
+        let input = format!("{h}.{p}");
+        let sig = key.sign_sync(input.as_bytes()).unwrap();
+        format!("{input}.{}", JWTBase64URL::encode(&sig))
+    };
+
+    let localhost_tok = make_tok("did:web:localhost%3A2583");
+    let unknown_tok = make_tok("did:example:12345");
+    let resolver = Arc::new(StaticServiceAuthKeyResolver::new(HashMap::from([
+        (
+            "did:web:localhost%3A2583".to_owned(),
+            key.public_key().clone(),
+        ),
+        ("did:example:12345".to_owned(), key.public_key().clone()),
+    ])));
+
+    let strict = ServiceAuthVerifier::new(ServiceAuthAudience::exactly(AUDIENCE), resolver.clone());
+    assert_eq!(
+        strict
+            .verify_token_at(
+                &localhost_tok,
+                &ServiceAuthMethodPolicy::Exactly(METHOD.into()),
+                now_pinned()
+            )
+            .await,
+        Err(ServiceAuthError::InvalidIssuer(
+            "did:web:localhost%3A2583".into()
+        ))
+    );
+    assert_eq!(
+        strict
+            .verify_token_at(
+                &unknown_tok,
+                &ServiceAuthMethodPolicy::Exactly(METHOD.into()),
+                now_pinned()
+            )
+            .await,
+        Err(ServiceAuthError::InvalidIssuer("did:example:12345".into()))
+    );
+
+    let mut dev_cfg = ServiceAuthVerifierConfig::new(ServiceAuthAudience::exactly(AUDIENCE));
+    dev_cfg.allow_development_dids = true;
+    let dev = ServiceAuthVerifier::from_config(dev_cfg, resolver, None);
+    assert!(
+        dev.verify_token_at(
+            &localhost_tok,
+            &ServiceAuthMethodPolicy::Exactly(METHOD.into()),
+            now_pinned()
+        )
+        .await
+        .is_ok()
+    );
+    assert_eq!(
+        dev.verify_token_at(
+            &unknown_tok,
+            &ServiceAuthMethodPolicy::Exactly(METHOD.into()),
+            now_pinned()
+        )
+        .await,
+        Err(ServiceAuthError::InvalidIssuer("did:example:12345".into()))
+    );
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+#[allow(clippy::too_many_lines)]
+async fn cr15_null_crit_b64_invalid_kid_and_proxy_lifetime_enforced() {
+    let key = P256Keypair::generate().unwrap();
+    let resolver = Arc::new(StaticServiceAuthKeyResolver::new(HashMap::from([(
+        ISSUER.to_owned(),
+        key.public_key().clone(),
+    )])));
+    let verifier = ServiceAuthVerifier::new(ServiceAuthAudience::exactly(AUDIENCE), resolver);
+    let vopts = ServiceJWTVerifyOptions {
+        expected_audience: Some(AUDIENCE),
+        expected_method: Some(METHOD),
+        now: now_pinned(),
+        ..Default::default()
+    };
+
+    let sign_with_header = |header: serde_json::Value| {
+        let claims = serde_json::json!({
+            "iss": ISSUER,
+            "aud": AUDIENCE,
+            "iat": 1_700_000_000_i64,
+            "exp": 1_700_000_060_i64,
+            "lxm": METHOD,
+            "jti": "cr15-jti",
+        });
+        let h = JWTBase64URL::encode(&serde_json::to_vec(&header).unwrap());
+        let p = JWTBase64URL::encode(&serde_json::to_vec(&claims).unwrap());
+        let input = format!("{h}.{p}");
+        let sig = key.sign_sync(input.as_bytes()).unwrap();
+        format!("{input}.{}", JWTBase64URL::encode(&sig))
+    };
+
+    // Raw key presence for "crit" or "b64" must be rejected even when JSON value is null.
+    for bad_header in [
+        serde_json::json!({ "alg": "ES256", "typ": "JWT", "crit": null }),
+        serde_json::json!({ "alg": "ES256", "typ": "JWT", "b64": null }),
+        serde_json::json!({ "alg": "ES256", "typ": "JWT", "crit": ["exp"] }),
+        serde_json::json!({ "alg": "ES256", "typ": "JWT", "b64": false }),
+        serde_json::json!({ "alg": "ES256", "typ": "JWT", "b64": true }),
+    ] {
+        let tok = sign_with_header(bad_header.clone());
+        assert!(
+            ServiceJWT::inspect(&tok).is_err(),
+            "inspect must reject {bad_header}"
+        );
+        assert!(
+            ServiceJWT::verify_with_public_key(&tok, key.public_key(), &vopts).is_err(),
+            "verify_with_public_key must reject {bad_header}"
+        );
+        let err = verifier
+            .verify_token_at(
+                &tok,
+                &ServiceAuthMethodPolicy::Exactly(METHOD.into()),
+                now_pinned(),
+            )
+            .await
+            .expect_err("verifier must reject crit/b64");
+        assert!(
+            matches!(err, ServiceAuthError::MalformedToken(_)),
+            "expected MalformedToken for {bad_header}, got {err:?}"
+        );
+    }
+
+    // Invalid kid syntax must be rejected in inspect as well as verification.
+    for bad_kid in ["", "atproto", "#", "#has space", "did:plc:other#atproto"] {
+        let tok = sign_with_header(serde_json::json!({
+            "alg": "ES256",
+            "typ": "JWT",
+            "kid": bad_kid,
+        }));
+        assert!(
+            ServiceJWT::inspect(&tok).is_err(),
+            "inspect must reject bad kid={bad_kid:?}"
+        );
+        assert!(
+            ServiceJWT::verify_with_public_key(&tok, key.public_key(), &vopts).is_err(),
+            "verify_with_public_key must reject bad kid={bad_kid:?}"
+        );
+    }
+    // Valid kid passes inspect.
+    let valid_kid_tok = sign_with_header(serde_json::json!({
+        "alg": "ES256",
+        "typ": "JWT",
+        "kid": "#atproto",
+    }));
+    assert_eq!(
+        ServiceJWT::inspect(&valid_kid_tok)
+            .unwrap()
+            .key_id
+            .as_deref(),
+        Some("#atproto")
+    );
+
+    // ProxyServiceJWT::create must enforce MAXIMUM_LIFETIME (60s).
+    let mut ok_opts = ServiceJWTMintOptions::new(ISSUER, AUDIENCE, Some(METHOD));
+    ok_opts.now = now_pinned();
+    ok_opts.lifetime = ProxyServiceJWT::MAXIMUM_LIFETIME;
+    assert!(ProxyServiceJWT::create(&ok_opts, &key).is_ok());
+
+    let mut too_long = ok_opts.clone();
+    too_long.lifetime = Duration::from_secs(61);
+    assert!(ProxyServiceJWT::create(&too_long, &key).is_err());
+
+    let mut subsec = ok_opts;
+    subsec.lifetime = Duration::from_millis(1500);
+    assert!(ProxyServiceJWT::create(&subsec, &key).is_err());
 }

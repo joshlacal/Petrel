@@ -37,6 +37,9 @@ pub struct ServiceAuthVerifierConfig {
     pub required_claims: ServiceAuthRequiredClaims,
     /// Which signature encodings are accepted (defaults to [`ATProtoSignatureVerificationOptions::JWT`]).
     pub signature_options: ATProtoSignatureVerificationOptions,
+    /// Whether to accept development `did:web` issuer DIDs (`localhost`, `localhost%3A<port>`,
+    /// and `.test` TLDs). Defaults to `false`.
+    pub allow_development_dids: bool,
 }
 
 impl ServiceAuthVerifierConfig {
@@ -52,6 +55,7 @@ impl ServiceAuthVerifierConfig {
             maximum_lifetime: ServiceJWT::DEFAULT_MAXIMUM_ACCEPTED_LIFETIME,
             required_claims: ServiceAuthRequiredClaims::REFERENCE,
             signature_options: ATProtoSignatureVerificationOptions::JWT,
+            allow_development_dids: false,
         }
     }
 }
@@ -218,11 +222,18 @@ impl ServiceAuthVerifier {
 
         method.check(claims.lxm.as_deref())?;
 
-        let Some((issuer_did, issuer_fragment)) = syntax::split_did_reference(&claims.iss) else {
+        let Some((issuer_did, issuer_fragment)) = syntax::split_did_reference_with_options(
+            &claims.iss,
+            self.config.allow_development_dids,
+        ) else {
             return Err(ServiceAuthError::InvalidIssuer(claims.iss.clone()));
         };
 
-        if let Some(failure) = ServiceJWT::shape_failure(header, claims) {
+        if let Some(failure) = ServiceJWT::shape_failure_with_options(
+            header,
+            claims,
+            self.config.allow_development_dids,
+        ) {
             return Err(failure);
         }
 

@@ -5,6 +5,7 @@ use hmac::{Hmac, Mac};
 use p256::elliptic_curve::sec1::ToEncodedPoint as _;
 use p256::{PublicKey as P256PublicKey, SecretKey as P256SecretKey};
 use sha2::Sha256;
+use subtle::ConstantTimeEq as _;
 use zeroize::Zeroizing;
 
 use crate::did_key::P256DIDKey;
@@ -33,13 +34,24 @@ pub enum SpaceMACError {
 }
 
 /// Output of encapsulating a fresh SpaceMAC secret to an author's `did:key`.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, Eq)]
 #[allow(clippy::upper_case_acronyms)]
 pub struct SpaceMACEncapsulation {
     /// Ephemeral sender `did:key` (`P256DIDKey`).
     pub key_share: String,
     /// Derived 32-byte HPKE exported shared secret.
     pub shared_secret: Zeroizing<[u8; 32]>,
+}
+
+impl PartialEq for SpaceMACEncapsulation {
+    fn eq(&self, other: &Self) -> bool {
+        let secret_eq = self
+            .shared_secret
+            .as_slice()
+            .ct_eq(other.shared_secret.as_slice());
+        let share_eq = self.key_share.as_bytes().ct_eq(other.key_share.as_bytes());
+        bool::from(secret_eq & share_eq)
+    }
 }
 
 impl std::fmt::Debug for SpaceMACEncapsulation {
@@ -189,7 +201,7 @@ fn labeled_extract(
     label: &[u8],
     input: &[u8],
 ) -> Result<Zeroizing<[u8; 32]>, SpaceMACError> {
-    let mut ikm = Vec::with_capacity(7 + id.len() + label.len() + input.len());
+    let mut ikm = Zeroizing::new(Vec::with_capacity(7 + id.len() + label.len() + input.len()));
     ikm.extend_from_slice(b"HPKE-v1");
     ikm.extend_from_slice(id);
     ikm.extend_from_slice(label);

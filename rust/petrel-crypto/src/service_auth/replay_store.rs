@@ -30,7 +30,8 @@ pub enum ReplayStoreError {
 pub trait ServiceAuthReplayStore: MaybeSend + MaybeSync {
     /// Atomically records `(issuer, nonce)` until `expires_at`.
     ///
-    /// Returns `Ok(true)` if this is the first use, or `Ok(false)` if already recorded.
+    /// Returns `Ok(true)` if this is the first use and `expires_at` is still in the future,
+    /// or `Ok(false)` if already recorded or already expired under the store's clock.
     fn claim<'a>(
         &'a self,
         nonce: &'a str,
@@ -397,7 +398,10 @@ impl ServiceAuthReplayStore for InMemoryServiceAuthReplayStore {
                 return Ok(false);
             }
             if expires_at <= now {
-                return Ok(true);
+                // Fail closed rather than accepting without recording: if a caller's
+                // clock lags the replay store's clock, returning `Ok(true)` without
+                // inserting would let the same `jti` be replayed indefinitely.
+                return Ok(false);
             }
             if let Some(limit) = self.per_issuer_capacity
                 && state.issuer_len(issuer) >= limit
