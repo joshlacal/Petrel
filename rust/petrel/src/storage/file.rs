@@ -36,9 +36,16 @@ const V2_MAGIC: &[u8; 8] = b"PTLSECv2";
 /// `FileEncryptedStore`, including `.petrel-key-check`) remain readable
 /// transparently. Unix operations use a held directory descriptor and require
 /// the owner to be the current user, with group and other access disabled.
-/// Windows inherits ACLs from the chosen private directory and rejects reparse
-/// points. Keep the directory private on Windows, where file data is flushed
-/// before an atomic rename but directory metadata cannot be explicitly flushed.
+/// Windows pins the store directory with an open handle (`FILE_FLAG_BACKUP_SEMANTICS |
+/// FILE_FLAG_OPEN_REPARSE_POINT`, omitting `FILE_SHARE_DELETE`), rejects symlinks, reparse points,
+/// device namespaces, and alternate data streams, and verifies file handles with
+/// `SECURITY_ANONYMOUS` across reads, writes, locks, renames, links, and removals. Under the
+/// workspace's `unsafe_code = "forbid"` lint, pure safe `std` cannot inspect or author Win32
+/// owner SIDs / protected DACLs (`GetSecurityInfo` / `PROTECTED_DACL_SECURITY_INFORMATION`);
+/// closing that residual Windows ACL gap requires a dedicated workspace-approved safe FFI wrapper
+/// crate. Until then, keep the directory inside a user-private Windows path (such as
+/// `%USERPROFILE%\.petrel-secrets`), where file data is flushed before an atomic rename but
+/// directory metadata cannot be explicitly flushed.
 ///
 /// Container compatibility applies to raw secret bytes with supported
 /// names. A namespace cannot contain a period. The typed session records
@@ -546,6 +553,22 @@ fn optional<T>(result: io::Result<T>) -> io::Result<Option<T>> {
     }
 }
 
+/// Validates that an entry filename is a single normal path component without path separators,
+/// drive/ADS colons, or NUL bytes.
+#[cfg(any(windows, test))]
+fn validate_entry_filename(name: &str) -> io::Result<()> {
+    use std::path::Component;
+
+    if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\', ':', '\0']) {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let mut components = Path::new(name).components();
+    match (components.next(), components.next()) {
+        (Some(Component::Normal(_)), None) => Ok(()),
+        _ => Err(ErrorKind::InvalidInput.into()),
+    }
+}
+
 // Consumes the underlying error at the Result boundary and reports only its
 // kind, since the underlying error can contain paths or backend data.
 #[allow(clippy::needless_pass_by_value)]
@@ -589,5 +612,35 @@ mod tests {
                 .iter()
                 .all(|name| !name.starts_with(".petrel-temp."))
         );
+    }
+
+    #[test]
+    fn entry_filename_validation_blocks_traversal_and_ads() {
+        for valid in [
+            ".petrel-lock",
+            ".petrel-key-check",
+            ".petrel-temp.0123456789abcdef0123456789abcdef",
+            "aW50ZXJvcC5zd2lmdC10b2tlbg",
+        ] {
+            assert!(validate_entry_filename(valid).is_ok(), "{valid}");
+        }
+        for invalid in [
+            "",
+            ".",
+            "..",
+            "../escape",
+            "..\\escape",
+            "sub/file",
+            "sub\\file",
+            "entry:ads",
+            "C:entry",
+            "bad\0name",
+        ] {
+            assert_eq!(
+                validate_entry_filename(invalid).unwrap_err().kind(),
+                ErrorKind::InvalidInput,
+                "{invalid:?}"
+            );
+        }
     }
 }
