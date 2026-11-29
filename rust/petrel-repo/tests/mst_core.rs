@@ -710,3 +710,189 @@ async fn mst_all_entries_rejects_diamond_dag_blowup_and_enforces_bounds() {
     ));
     assert_eq!(rec_capped.all_entries_bounded(3).await.unwrap().len(), 3);
 }
+
+#[allow(clippy::too_many_lines)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn commit_diff_verify_inversion_and_mst_load_node_enforce_rs04_invariants() {
+    use petrel::rt::BoxFuture;
+    use petrel_repo::block_store::BlockSource;
+    use petrel_repo::diff::{CommitDiff, CommitOperation};
+    use petrel_repo::error::{BlockStoreError, CommitDiffError};
+    use petrel_repo::limits::RepositoryLimits;
+    use petrel_repo::types::RepositoryPath;
+
+    #[derive(Debug, Default)]
+    struct UncheckedSource(BTreeMap<Cid, Vec<u8>>);
+
+    impl BlockSource for UncheckedSource {
+        fn get_block<'a>(
+            &'a self,
+            cid: &'a Cid,
+        ) -> BoxFuture<'a, Result<Option<Vec<u8>>, BlockStoreError>> {
+            Box::pin(async move { Ok(self.0.get(cid).cloned()) })
+        }
+    }
+
+    let options = MstOptions::default();
+    let limits = RepositoryLimits::standard();
+    let policy = RepositoryReadPolicy::strict();
+    let val_cid = synthetic_val(42);
+    let key = "com.example.item/r04".to_owned();
+    let (valid_root, valid_blocks) =
+        build_mst_from_entries(vec![(key.clone(), val_cid.clone())], options).unwrap();
+
+    // 1. Empty wrapper root `{"e": [], "l": child}` rejected by `CommitDiff::verify_inversion`
+    //    on BOTH non-empty ops AND empty-op commits with `previous_data_cid = None`.
+    let (wrapper_cid, wrapper_bytes) = encode_mst_node(&MstNodeView {
+        left: Some(valid_root.root_cid().clone()),
+        entries: vec![],
+    })
+    .unwrap();
+    let store = Arc::new(InMemoryBlockStore::new());
+    for b in valid_blocks {
+        store.put_block(&b.cid, &b.bytes).await.unwrap();
+    }
+    store.put_block(&wrapper_cid, &wrapper_bytes).await.unwrap();
+
+    let empty_root = Cid::parse(petrel_repo::CANONICAL_EMPTY_MST_CID).unwrap();
+    let create_op = CommitOperation::Create {
+        path: RepositoryPath::from_mst_key(&key).unwrap(),
+        cid: val_cid.clone(),
+    };
+    let err_non_empty = CommitDiff::verify_inversion(
+        &wrapper_cid,
+        &[create_op],
+        Some(&empty_root),
+        Arc::clone(&store),
+        &limits,
+        &policy,
+    )
+    .await
+    .expect_err("empty wrapper root must be rejected on non-empty commit");
+    assert!(matches!(
+        err_non_empty,
+        CommitDiffError::Mst(MstError::NonCanonical(_))
+    ));
+
+    let err_empty_none = CommitDiff::verify_inversion(
+        &wrapper_cid,
+        &[],
+        None,
+        Arc::clone(&store),
+        &limits,
+        &policy,
+    )
+    .await
+    .expect_err("empty wrapper root must be rejected on empty-op commit with prev=None");
+    assert!(matches!(
+        err_empty_none,
+        CommitDiffError::Mst(MstError::NonCanonical(_))
+    ));
+
+    // Empty-op commit with `prev = None` and missing root block must also fail.
+    let missing_cid = Cid::for_dag_cbor(b"\xa0");
+    let err_missing = CommitDiff::verify_inversion(
+        &missing_cid,
+        &[],
+        None,
+        Arc::clone(&store),
+        &limits,
+        &policy,
+    )
+    .await
+    .expect_err("empty-op commit with missing data_cid must fail");
+    assert!(matches!(
+        err_missing,
+        CommitDiffError::Mst(MstError::MissingBlock(_))
+    ));
+
+    // 2. Wrong key height in MST node rejected by `CommitDiff::verify_inversion` before inversion.
+    let h0 = (0..200_usize)
+        .map(|i| format!("com.example.item/a{i}"))
+        .find(|k| petrel_repo::mst::key_depth(k.as_bytes()) == 0)
+        .unwrap();
+    let h1 = (0..200_usize)
+        .map(|i| format!("com.example.item/b{i}"))
+        .find(|k| petrel_repo::mst::key_depth(k.as_bytes()) == 1)
+        .unwrap();
+    let (mixed_cid, mixed_bytes) = encode_mst_node(&MstNodeView {
+        left: None,
+        entries: vec![
+            MstNodeEntryView {
+                key: h0.clone(),
+                value: val_cid.clone(),
+                tree: None,
+            },
+            MstNodeEntryView {
+                key: h1.clone(),
+                value: val_cid.clone(),
+                tree: None,
+            },
+        ],
+    })
+    .unwrap();
+    store.put_block(&mixed_cid, &mixed_bytes).await.unwrap();
+    let (before_tree, _) = build_mst_from_entries(vec![(h0, val_cid.clone())], options).unwrap();
+    let err_height = CommitDiff::verify_inversion(
+        &mixed_cid,
+        &[CommitOperation::Create {
+            path: RepositoryPath::from_mst_key(&h1).unwrap(),
+            cid: val_cid.clone(),
+        }],
+        Some(before_tree.root_cid()),
+        Arc::clone(&store),
+        &limits,
+        &policy,
+    )
+    .await
+    .expect_err("mixed key heights in MST node must fail proof verification");
+    assert!(matches!(
+        err_height,
+        CommitDiffError::Mst(MstError::KeyHeightMismatch { .. })
+    ));
+
+    // 3. `RepositoryMst::load_node` rejects corrupted bytes (hash mismatch) and non-dag-cbor CIDs
+    //    served from an untrusted external `BlockSource`.
+    let (leaf_cid, leaf_bytes) = encode_mst_node(&MstNodeView {
+        left: None,
+        entries: vec![MstNodeEntryView {
+            key: key.clone(),
+            value: val_cid.clone(),
+            tree: None,
+        }],
+    })
+    .unwrap();
+
+    // Non-dag-cbor (`raw`) CID pointing to valid MST node bytes
+    let raw_node_cid = Cid::for_raw(&leaf_bytes);
+    let mut bad_source = UncheckedSource::default();
+    bad_source
+        .0
+        .insert(raw_node_cid.clone(), leaf_bytes.clone());
+    // Valid dag-cbor CID pointing to tampered bytes (different valid MST node!)
+    let (_, other_bytes) = encode_mst_node(&MstNodeView {
+        left: None,
+        entries: vec![MstNodeEntryView {
+            key: "com.example.item/tampered".into(),
+            value: val_cid,
+            tree: None,
+        }],
+    })
+    .unwrap();
+    bad_source.0.insert(leaf_cid.clone(), other_bytes);
+    let bad_source_arc: Arc<dyn BlockSource> = Arc::new(bad_source);
+
+    let mut raw_mst =
+        RepositoryMst::open_with_options(raw_node_cid, Arc::clone(&bad_source_arc), options);
+    assert!(matches!(
+        raw_mst.get(&key).await,
+        Err(MstError::InvalidNode(_))
+    ));
+
+    let mut tampered_mst = RepositoryMst::open_with_options(leaf_cid, bad_source_arc, options);
+    assert!(matches!(
+        tampered_mst.get(&key).await,
+        Err(MstError::InvalidNode(_))
+    ));
+}

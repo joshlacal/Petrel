@@ -15,6 +15,66 @@ use crate::mst::tree::MstOptions;
 pub struct MstProof;
 
 impl MstProof {
+    /// Verifies that `root_cid` resolves to a structurally canonical MST root node
+    /// (dag-cbor codec, content hash, block size ceiling, no empty wrapper root,
+    /// uniform key height, and layer-0 leaf invariant).
+    pub async fn verify_root(
+        root_cid: &Cid,
+        source: &dyn BlockSource,
+        options: &MstOptions,
+    ) -> Result<(), MstError> {
+        let bytes = source
+            .get_block(root_cid)
+            .await?
+            .ok_or_else(|| MstError::MissingBlock(root_cid.clone()))?;
+        if bytes.len() > options.max_single_block_bytes {
+            return Err(MstError::BlockTooLarge {
+                len: bytes.len(),
+                limit: options.max_single_block_bytes,
+            });
+        }
+        if root_cid.blessed_kind() != Some(BlessedKind::DagCbor)
+            || !root_cid.matches_content(&bytes)
+        {
+            return Err(MstError::InvalidProof(format!(
+                "proof root CID hash mismatch for {root_cid}"
+            )));
+        }
+        let view = decode_mst_node(
+            &bytes,
+            options.key_syntax,
+            &options.policy,
+            options.require_canonical_prefix,
+        )?;
+        if view.entries.is_empty() {
+            if view.left.is_some() {
+                return Err(MstError::NonCanonical(
+                    "non-empty MST root cannot have zero entries and a left pointer".into(),
+                ));
+            }
+            return Ok(());
+        }
+        let node_layer = key_depth(view.entries[0].key.as_bytes());
+        for entry in &view.entries {
+            let h = key_depth(entry.key.as_bytes());
+            if h != node_layer {
+                return Err(MstError::KeyHeightMismatch {
+                    key: entry.key.clone(),
+                    actual: h,
+                    expected: node_layer,
+                });
+            }
+        }
+        if node_layer == 0
+            && (view.left.is_some() || view.entries.iter().any(|entry| entry.tree.is_some()))
+        {
+            return Err(MstError::InvalidProof(format!(
+                "layer-0 node {root_cid} cannot reference non-empty subtree"
+            )));
+        }
+        Ok(())
+    }
+
     /// Verifies whether `key` exists or is proven absent under `root_cid` using
     /// only the MST node blocks along `key`'s search path in `source`.
     ///
@@ -116,6 +176,12 @@ fn verify_path<'a>(
             .get_block(node_cid)
             .await?
             .ok_or_else(|| MstError::MissingBlock(node_cid.clone()))?;
+        if bytes.len() > options.max_single_block_bytes {
+            return Err(MstError::BlockTooLarge {
+                len: bytes.len(),
+                limit: options.max_single_block_bytes,
+            });
+        }
         if node_cid.blessed_kind() != Some(BlessedKind::DagCbor)
             || !node_cid.matches_content(&bytes)
         {
@@ -201,6 +267,13 @@ fn verify_path<'a>(
                     expected: node_layer,
                 });
             }
+        }
+        if node_layer == 0
+            && (view.left.is_some() || view.entries.iter().any(|entry| entry.tree.is_some()))
+        {
+            return Err(MstError::InvalidProof(format!(
+                "layer-0 node {node_cid} cannot reference non-empty subtree"
+            )));
         }
 
         let key_bytes = key.as_bytes();

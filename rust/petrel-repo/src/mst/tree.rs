@@ -209,12 +209,22 @@ impl RepositoryMst {
         }
         let from_base_source = !self.dirty_blocks.contains_key(node_cid)
             && matches!(self.source, NodeSource::External(_));
+        if from_base_source && node_cid.blessed_kind() != Some(BlessedKind::DagCbor) {
+            return Err(MstError::InvalidNode(format!(
+                "MST node CID must use dag-cbor codec: {node_cid}"
+            )));
+        }
         let bytes = self.get_raw_block(node_cid).await?;
         if bytes.len() > self.options.max_single_block_bytes {
             return Err(MstError::BlockTooLarge {
                 len: bytes.len(),
                 limit: self.options.max_single_block_bytes,
             });
+        }
+        if from_base_source && !node_cid.matches_content(&bytes) {
+            return Err(MstError::InvalidNode(format!(
+                "MST node block CID hash mismatch for {node_cid}"
+            )));
         }
         let view = decode_mst_node(
             &bytes,

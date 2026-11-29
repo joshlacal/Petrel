@@ -15,6 +15,7 @@ use crate::error::DomainError;
 pub struct RepositoryReadPolicy {
     pub requires_safe_integers: bool,
     pub requires_blessed_links_in_records: bool,
+    pub requires_raw_blob_cids: bool,
     pub requires_blessed_record_links_in_mst: bool,
     pub requires_record_type_to_match_collection: bool,
     pub rejects_foreign_car_blocks: bool,
@@ -27,6 +28,7 @@ impl RepositoryReadPolicy {
         Self {
             requires_safe_integers: true,
             requires_blessed_links_in_records: true,
+            requires_raw_blob_cids: true,
             requires_blessed_record_links_in_mst: true,
             requires_record_type_to_match_collection: true,
             rejects_foreign_car_blocks: true,
@@ -39,6 +41,7 @@ impl RepositoryReadPolicy {
         Self {
             requires_safe_integers: false,
             requires_blessed_links_in_records: false,
+            requires_raw_blob_cids: false,
             requires_blessed_record_links_in_mst: false,
             requires_record_type_to_match_collection: false,
             rejects_foreign_car_blocks: false,

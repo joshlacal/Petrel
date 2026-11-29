@@ -229,6 +229,12 @@ impl RecordCodec {
         fields: &BTreeMap<String, Value>,
         policy: &RepositoryReadPolicy,
     ) -> Result<(), RecordCodecError> {
+        if fields.contains_key("$link") || fields.contains_key("$bytes") {
+            return Err(RecordJsonError::InvalidSpecialWrapper(
+                "reserved '$link' or '$bytes' key is disallowed in record maps".into(),
+            )
+            .into());
+        }
         if let Some(type_val) = fields.get("$type") {
             let Value::String(type_str) = type_val else {
                 return Err(RecordCodecError::InvalidTypeField(
@@ -280,6 +286,12 @@ fn validate_value(
             Ok(())
         }
         Value::Object(map) => {
+            if map.contains_key("$link") || map.contains_key("$bytes") {
+                return Err(RecordJsonError::InvalidSpecialWrapper(
+                    "reserved '$link' or '$bytes' key is disallowed in record maps".into(),
+                )
+                .into());
+            }
             if let Some(t) = map.get("$type") {
                 let Value::String(kind) = t else {
                     return Err(RecordCodecError::InvalidTypeField(
@@ -314,6 +326,13 @@ fn validate_typed_blob(
     };
     if policy.requires_blessed_links_in_records && !cid.is_blessed() {
         return Err(RecordCodecError::UnblessedLink(cid.to_string()));
+    }
+    if policy.requires_raw_blob_cids
+        && cid.blessed_kind() != Some(petrel_core::cid::BlessedKind::Raw)
+    {
+        return Err(RecordCodecError::InvalidBlob(format!(
+            "blob ref must use raw (0x55) codec: {cid}"
+        )));
     }
     let Some(Value::String(mime_type)) = map.get("mimeType") else {
         return Err(RecordCodecError::InvalidBlob(
@@ -644,6 +663,11 @@ fn value_to_json(val: &Value, depth: usize) -> Result<JsonValue, RecordJsonError
             Ok(JsonValue::Array(out))
         }
         Value::Object(obj) => {
+            if obj.contains_key("$link") || obj.contains_key("$bytes") {
+                return Err(RecordJsonError::InvalidSpecialWrapper(
+                    "plain object cannot contain reserved '$link' or '$bytes' key".into(),
+                ));
+            }
             let mut map = JsonMap::new();
             for (k, v) in obj {
                 map.insert(k.clone(), value_to_json(v, depth + 1)?);
