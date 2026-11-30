@@ -1,0 +1,21 @@
+[workspace]
+
+[package]
+name = "bench-petrel"
+publish = false
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+petrel-core = { path = "../../../rust/petrel-core" }
+petrel-api = { path = "../../../rust/petrel-api", features = ["app_bsky", "com_atproto"] }
+petrel-crypto = { path = "../../../rust/petrel-crypto" }
+petrel-repo = { path = "../../../rust/petrel-repo" }
+petrel-lexicon = { path = "../../../rust/petrel-lexicon" }
+petrel = { path = "../../../rust/petrel" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+base64 = "0.22"
+bs58 = "0.5"
+tokio = { version = "1", features = ["rt", "macros"] }
+url = "2.5"
