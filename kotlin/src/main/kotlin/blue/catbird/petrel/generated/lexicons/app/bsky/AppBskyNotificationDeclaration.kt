@@ -19,11 +19,19 @@ object AppBskyNotificationDeclarationDefs {
     /**
      * A declaration of the user's choices related to notifications that can be produced by them.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyNotificationDeclarationSerializer::class)
     data class AppBskyNotificationDeclaration(
 /** A declaration of the user's preference for allowing activity subscriptions from other users. Absence of a record implies 'followers'. */        @SerialName("allowSubscriptions")
         val allowSubscriptions: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.notification.declaration"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyNotificationDeclarationSerializer : RecordTaggedSerializer<AppBskyNotificationDeclaration>(
+        AppBskyNotificationDeclaration.TYPE_IDENTIFIER,
+        AppBskyNotificationDeclaration.generatedSerializer(),
+    )

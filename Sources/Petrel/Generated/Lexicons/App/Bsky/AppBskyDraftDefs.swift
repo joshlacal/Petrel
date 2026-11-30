@@ -7,7 +7,7 @@ public struct AppBskyDraftDefs {
     public static let typeIdentifier = "app.bsky.draft.defs"
 
     /// A draft with an identifier, used to store drafts in private storage (stash).
-    public struct DraftWithId: ATProtocolCodable, ATProtocolValue {
+    public struct DraftWithId: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draftWithId"
 
         /// A TID to be used as a draft identifier.
@@ -30,19 +30,47 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            id = try container.decode(TID.self, forKey: .id)
-            draft = try container.decode(Draft.self, forKey: .draft)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            id = try container.decode(TID.self, forKey: "id")
+            draft = try container.decode(Draft.self, forKey: "draft")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(id, forKey: .id)
             try container.encode(draft, forKey: .draft)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -53,38 +81,42 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if id != other.id {
-                return false
-            }
-            if draft != other.draft {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.id != rhs.id {
+                return false
+            }
+            if lhs.draft != rhs.draft {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let idValue = try id.toCBORValue()
-            map = map.adding(key: "id", value: idValue)
+            map.append(key: "id", value: idValue)
             let draftValue = try draft.toCBORValue()
-            map = map.adding(key: "draft", value: draftValue)
+            map.append(key: "draft", value: draftValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "draft"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case id
             case draft
         }
     }
 
     /// A draft containing an array of draft posts.
-    public struct Draft: ATProtocolCodable, ATProtocolValue {
+    public struct Draft: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draft"
 
         /// UUIDv4 identifier of the device that created this draft.
@@ -124,84 +156,101 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                deviceId = try container.decodeIfPresent(String.self, forKey: .deviceId, rejectingNull: strict)
+                deviceId = try container.decodeIfPresent(String.self, forKey: "deviceId", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'deviceId' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("deviceId", error)
                 deviceId = nil
                 malformedFields.insert("deviceId")
             }
             do {
-                deviceName = try container.decodeIfPresent(String.self, forKey: .deviceName, rejectingNull: strict)
+                deviceName = try container.decodeIfPresent(String.self, forKey: "deviceName", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'deviceName' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("deviceName", error)
                 deviceName = nil
                 malformedFields.insert("deviceName")
             }
-            posts = try container.decode([DraftPost].self, forKey: .posts)
+            posts = try container.decode([DraftPost].self, forKey: "posts")
             do {
-                langs = try container.decodeIfPresent([LanguageCodeContainer].self, forKey: .langs, rejectingNull: strict)
+                langs = try container.decodeIfPresent([LanguageCodeContainer].self, forKey: "langs", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'langs' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("langs", error)
                 langs = nil
                 malformedFields.insert("langs")
             }
             do {
-                postgateEmbeddingRules = try container.decodeIfPresent([DraftPostgateEmbeddingRulesUnion].self, forKey: .postgateEmbeddingRules, rejectingNull: strict)
+                postgateEmbeddingRules = try container.decodeIfPresent([DraftPostgateEmbeddingRulesUnion].self, forKey: "postgateEmbeddingRules", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'postgateEmbeddingRules' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("postgateEmbeddingRules", error)
                 postgateEmbeddingRules = nil
                 malformedFields.insert("postgateEmbeddingRules")
             }
             do {
-                threadgateAllow = try container.decodeIfPresent([DraftThreadgateAllowUnion].self, forKey: .threadgateAllow, rejectingNull: strict)
+                threadgateAllow = try container.decodeIfPresent([DraftThreadgateAllowUnion].self, forKey: "threadgateAllow", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'threadgateAllow' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("threadgateAllow", error)
                 threadgateAllow = nil
                 malformedFields.insert("threadgateAllow")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(deviceId, forKey: .deviceId)
-            try container.encodeIfPresent(deviceName, forKey: .deviceName)
+            if let value = deviceId {
+                try container.encode(value, forKey: .deviceId)
+            }
+            if let value = deviceName {
+                try container.encode(value, forKey: .deviceName)
+            }
             try container.encode(posts, forKey: .posts)
-            try container.encodeIfPresent(langs, forKey: .langs)
-            try container.encodeIfPresent(postgateEmbeddingRules, forKey: .postgateEmbeddingRules)
-            try container.encodeIfPresent(threadgateAllow, forKey: .threadgateAllow)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = langs {
+                try container.encode(value, forKey: .langs)
+            }
+            if let value = postgateEmbeddingRules {
+                try container.encode(value, forKey: .postgateEmbeddingRules)
+            }
+            if let value = threadgateAllow {
+                try container.encode(value, forKey: .threadgateAllow)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -236,54 +285,57 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if deviceId != other.deviceId {
-                return false
-            }
-            if deviceName != other.deviceName {
-                return false
-            }
-            if posts != other.posts {
-                return false
-            }
-            if langs != other.langs {
-                return false
-            }
-            if postgateEmbeddingRules != other.postgateEmbeddingRules {
-                return false
-            }
-            if threadgateAllow != other.threadgateAllow {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.deviceId != rhs.deviceId {
+                return false
+            }
+            if lhs.deviceName != rhs.deviceName {
+                return false
+            }
+            if lhs.posts != rhs.posts {
+                return false
+            }
+            if lhs.langs != rhs.langs {
+                return false
+            }
+            if lhs.postgateEmbeddingRules != rhs.postgateEmbeddingRules {
+                return false
+            }
+            if lhs.threadgateAllow != rhs.threadgateAllow {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             if let value = deviceId {
                 let deviceIdValue = try value.toCBORValue()
-                map = map.adding(key: "deviceId", value: deviceIdValue)
+                map.append(key: "deviceId", value: deviceIdValue)
             }
             if let value = deviceName {
                 let deviceNameValue = try value.toCBORValue()
-                map = map.adding(key: "deviceName", value: deviceNameValue)
+                map.append(key: "deviceName", value: deviceNameValue)
             }
             let postsValue = try posts.toCBORValue()
-            map = map.adding(key: "posts", value: postsValue)
+            map.append(key: "posts", value: postsValue)
             if let value = langs {
                 let langsValue = try value.toCBORValue()
-                map = map.adding(key: "langs", value: langsValue)
+                map.append(key: "langs", value: langsValue)
             }
             if let value = postgateEmbeddingRules {
                 let postgateEmbeddingRulesValue = try value.toCBORValue()
-                map = map.adding(key: "postgateEmbeddingRules", value: postgateEmbeddingRulesValue)
+                map.append(key: "postgateEmbeddingRules", value: postgateEmbeddingRulesValue)
             }
             if let value = threadgateAllow {
                 let threadgateAllowValue = try value.toCBORValue()
-                map = map.adding(key: "threadgateAllow", value: threadgateAllowValue)
+                map.append(key: "threadgateAllow", value: threadgateAllowValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -305,6 +357,7 @@ public struct AppBskyDraftDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case deviceId
             case deviceName
             case posts
@@ -315,7 +368,7 @@ public struct AppBskyDraftDefs {
     }
 
     /// One of the posts that compose a draft.
-    public struct DraftPost: ATProtocolCodable, ATProtocolValue {
+    public struct DraftPost: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draftPost"
 
         /// The primary post content. It has a higher limit than post contents to allow storing a larger text that can later be refined into smaller posts.
@@ -354,97 +407,112 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            text = try container.decode(String.self, forKey: .text)
+            text = try container.decode(String.self, forKey: "text")
             do {
-                labels = try container.decodeIfPresent(DraftPostLabelsUnion.self, forKey: .labels, rejectingNull: strict)
+                labels = try container.decodeIfPresent(DraftPostLabelsUnion.self, forKey: "labels", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'labels' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("labels", error)
                 labels = nil
                 malformedFields.insert("labels")
             }
             do {
-                embedImages = try container.decodeIfPresent([DraftEmbedImage].self, forKey: .embedImages, rejectingNull: strict)
+                embedImages = try container.decodeIfPresent([DraftEmbedImage].self, forKey: "embedImages", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'embedImages' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("embedImages", error)
                 embedImages = nil
                 malformedFields.insert("embedImages")
             }
             do {
-                embedGallery = try container.decodeIfPresent(DraftEmbedGallery.self, forKey: .embedGallery, rejectingNull: strict)
+                embedGallery = try container.decodeIfPresent(DraftEmbedGallery.self, forKey: "embedGallery", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'embedGallery' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("embedGallery", error)
                 embedGallery = nil
                 malformedFields.insert("embedGallery")
             }
             do {
-                embedVideos = try container.decodeIfPresent([DraftEmbedVideo].self, forKey: .embedVideos, rejectingNull: strict)
+                embedVideos = try container.decodeIfPresent([DraftEmbedVideo].self, forKey: "embedVideos", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'embedVideos' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("embedVideos", error)
                 embedVideos = nil
                 malformedFields.insert("embedVideos")
             }
             do {
-                embedExternals = try container.decodeIfPresent([DraftEmbedExternal].self, forKey: .embedExternals, rejectingNull: strict)
+                embedExternals = try container.decodeIfPresent([DraftEmbedExternal].self, forKey: "embedExternals", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'embedExternals' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("embedExternals", error)
                 embedExternals = nil
                 malformedFields.insert("embedExternals")
             }
             do {
-                embedRecords = try container.decodeIfPresent([DraftEmbedRecord].self, forKey: .embedRecords, rejectingNull: strict)
+                embedRecords = try container.decodeIfPresent([DraftEmbedRecord].self, forKey: "embedRecords", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'embedRecords' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("embedRecords", error)
                 embedRecords = nil
                 malformedFields.insert("embedRecords")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(text, forKey: .text)
-            try container.encodeIfPresent(labels, forKey: .labels)
-            try container.encodeIfPresent(embedImages, forKey: .embedImages)
-            try container.encodeIfPresent(embedGallery, forKey: .embedGallery)
-            try container.encodeIfPresent(embedVideos, forKey: .embedVideos)
-            try container.encodeIfPresent(embedExternals, forKey: .embedExternals)
-            try container.encodeIfPresent(embedRecords, forKey: .embedRecords)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = labels {
+                try container.encode(value, forKey: .labels)
+            }
+            if let value = embedImages {
+                try container.encode(value, forKey: .embedImages)
+            }
+            if let value = embedGallery {
+                try container.encode(value, forKey: .embedGallery)
+            }
+            if let value = embedVideos {
+                try container.encode(value, forKey: .embedVideos)
+            }
+            if let value = embedExternals {
+                try container.encode(value, forKey: .embedExternals)
+            }
+            if let value = embedRecords {
+                try container.encode(value, forKey: .embedRecords)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -484,61 +552,64 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if text != other.text {
-                return false
-            }
-            if labels != other.labels {
-                return false
-            }
-            if embedImages != other.embedImages {
-                return false
-            }
-            if embedGallery != other.embedGallery {
-                return false
-            }
-            if embedVideos != other.embedVideos {
-                return false
-            }
-            if embedExternals != other.embedExternals {
-                return false
-            }
-            if embedRecords != other.embedRecords {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.text != rhs.text {
+                return false
+            }
+            if lhs.labels != rhs.labels {
+                return false
+            }
+            if lhs.embedImages != rhs.embedImages {
+                return false
+            }
+            if lhs.embedGallery != rhs.embedGallery {
+                return false
+            }
+            if lhs.embedVideos != rhs.embedVideos {
+                return false
+            }
+            if lhs.embedExternals != rhs.embedExternals {
+                return false
+            }
+            if lhs.embedRecords != rhs.embedRecords {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 7)
             let textValue = try text.toCBORValue()
-            map = map.adding(key: "text", value: textValue)
+            map.append(key: "text", value: textValue)
             if let value = labels {
                 let labelsValue = try value.toCBORValue()
-                map = map.adding(key: "labels", value: labelsValue)
+                map.append(key: "labels", value: labelsValue)
             }
             if let value = embedImages {
                 let embedImagesValue = try value.toCBORValue()
-                map = map.adding(key: "embedImages", value: embedImagesValue)
+                map.append(key: "embedImages", value: embedImagesValue)
             }
             if let value = embedGallery {
                 let embedGalleryValue = try value.toCBORValue()
-                map = map.adding(key: "embedGallery", value: embedGalleryValue)
+                map.append(key: "embedGallery", value: embedGalleryValue)
             }
             if let value = embedVideos {
                 let embedVideosValue = try value.toCBORValue()
-                map = map.adding(key: "embedVideos", value: embedVideosValue)
+                map.append(key: "embedVideos", value: embedVideosValue)
             }
             if let value = embedExternals {
                 let embedExternalsValue = try value.toCBORValue()
-                map = map.adding(key: "embedExternals", value: embedExternalsValue)
+                map.append(key: "embedExternals", value: embedExternalsValue)
             }
             if let value = embedRecords {
                 let embedRecordsValue = try value.toCBORValue()
-                map = map.adding(key: "embedRecords", value: embedRecordsValue)
+                map.append(key: "embedRecords", value: embedRecordsValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -561,6 +632,7 @@ public struct AppBskyDraftDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case text
             case labels
             case embedImages
@@ -572,7 +644,7 @@ public struct AppBskyDraftDefs {
     }
 
     /// View to present drafts data to users.
-    public struct DraftView: ATProtocolCodable, ATProtocolValue {
+    public struct DraftView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draftView"
 
         /// A TID to be used as a draft identifier.
@@ -603,23 +675,51 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            id = try container.decode(TID.self, forKey: .id)
-            draft = try container.decode(Draft.self, forKey: .draft)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            updatedAt = try container.decode(ATProtocolDate.self, forKey: .updatedAt)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            id = try container.decode(TID.self, forKey: "id")
+            draft = try container.decode(Draft.self, forKey: "draft")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            updatedAt = try container.decode(ATProtocolDate.self, forKey: "updatedAt")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(id, forKey: .id)
             try container.encode(draft, forKey: .draft)
             try container.encode(createdAt, forKey: .createdAt)
             try container.encode(updatedAt, forKey: .updatedAt)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -632,41 +732,45 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if id != other.id {
-                return false
-            }
-            if draft != other.draft {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if updatedAt != other.updatedAt {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.id != rhs.id {
+                return false
+            }
+            if lhs.draft != rhs.draft {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.updatedAt != rhs.updatedAt {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let idValue = try id.toCBORValue()
-            map = map.adding(key: "id", value: idValue)
+            map.append(key: "id", value: idValue)
             let draftValue = try draft.toCBORValue()
-            map = map.adding(key: "draft", value: draftValue)
+            map.append(key: "draft", value: draftValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let updatedAtValue = try updatedAt.toCBORValue()
-            map = map.adding(key: "updatedAt", value: updatedAtValue)
+            map.append(key: "updatedAt", value: updatedAtValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "draft", "createdAt", "updatedAt"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case id
             case draft
             case createdAt
@@ -674,7 +778,7 @@ public struct AppBskyDraftDefs {
         }
     }
 
-    public struct DraftEmbedLocalRef: ATProtocolCodable, ATProtocolValue {
+    public struct DraftEmbedLocalRef: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draftEmbedLocalRef"
 
         /// Local, on-device ref to file to be embedded. Embeds are currently device-bound for drafts.
@@ -694,17 +798,45 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            path = try container.decode(String.self, forKey: .path)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            path = try container.decode(String.self, forKey: "path")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(path, forKey: .path)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -714,31 +846,35 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if path != other.path {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.path != rhs.path {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let pathValue = try path.toCBORValue()
-            map = map.adding(key: "path", value: pathValue)
+            map.append(key: "path", value: pathValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "path"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case path
         }
     }
 
-    public struct DraftEmbedCaption: ATProtocolCodable, ATProtocolValue {
+    public struct DraftEmbedCaption: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draftEmbedCaption"
 
         public let lang: LanguageCodeContainer
@@ -760,19 +896,47 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            lang = try container.decode(LanguageCodeContainer.self, forKey: .lang)
-            content = try container.decode(String.self, forKey: .content)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            lang = try container.decode(LanguageCodeContainer.self, forKey: "lang")
+            content = try container.decode(String.self, forKey: "content")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(lang, forKey: .lang)
             try container.encode(content, forKey: .content)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -783,37 +947,41 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if lang != other.lang {
-                return false
-            }
-            if content != other.content {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.lang != rhs.lang {
+                return false
+            }
+            if lhs.content != rhs.content {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let langValue = try lang.toCBORValue()
-            map = map.adding(key: "lang", value: langValue)
+            map.append(key: "lang", value: langValue)
             let contentValue = try content.toCBORValue()
-            map = map.adding(key: "content", value: contentValue)
+            map.append(key: "content", value: contentValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "lang", "content"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case lang
             case content
         }
     }
 
-    public struct DraftEmbedGallery: ATProtocolCodable, ATProtocolValue {
+    public struct DraftEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draftEmbedGallery"
 
         public let items: DraftEmbedGalleryItems
@@ -832,17 +1000,45 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            items = try container.decode(DraftEmbedGalleryItems.self, forKey: .items)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            items = try container.decode(DraftEmbedGalleryItems.self, forKey: "items")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(items, forKey: .items)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -852,31 +1048,35 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if items != other.items {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.items != rhs.items {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let itemsValue = try items.toCBORValue()
-            map = map.adding(key: "items", value: itemsValue)
+            map.append(key: "items", value: itemsValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "items"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case items
         }
     }
 
-    public struct DraftEmbedImage: ATProtocolCodable, ATProtocolValue {
+    public struct DraftEmbedImage: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draftEmbedImage"
 
         public let localRef: DraftEmbedLocalRef
@@ -898,32 +1098,57 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            localRef = try container.decode(DraftEmbedLocalRef.self, forKey: .localRef)
+            localRef = try container.decode(DraftEmbedLocalRef.self, forKey: "localRef")
             do {
-                alt = try container.decodeIfPresent(String.self, forKey: .alt, rejectingNull: strict)
+                alt = try container.decodeIfPresent(String.self, forKey: "alt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'alt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("alt", error)
                 alt = nil
                 malformedFields.insert("alt")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(localRef, forKey: .localRef)
-            try container.encodeIfPresent(alt, forKey: .alt)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = alt {
+                try container.encode(value, forKey: .alt)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -938,26 +1163,29 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if localRef != other.localRef {
-                return false
-            }
-            if alt != other.alt {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.localRef != rhs.localRef {
+                return false
+            }
+            if lhs.alt != rhs.alt {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let localRefValue = try localRef.toCBORValue()
-            map = map.adding(key: "localRef", value: localRefValue)
+            map.append(key: "localRef", value: localRefValue)
             if let value = alt {
                 let altValue = try value.toCBORValue()
-                map = map.adding(key: "alt", value: altValue)
+                map.append(key: "alt", value: altValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -975,12 +1203,13 @@ public struct AppBskyDraftDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case localRef
             case alt
         }
     }
 
-    public struct DraftEmbedVideo: ATProtocolCodable, ATProtocolValue {
+    public struct DraftEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draftEmbedVideo"
 
         public let localRef: DraftEmbedLocalRef
@@ -1005,45 +1234,68 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            localRef = try container.decode(DraftEmbedLocalRef.self, forKey: .localRef)
+            localRef = try container.decode(DraftEmbedLocalRef.self, forKey: "localRef")
             do {
-                alt = try container.decodeIfPresent(String.self, forKey: .alt, rejectingNull: strict)
+                alt = try container.decodeIfPresent(String.self, forKey: "alt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'alt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("alt", error)
                 alt = nil
                 malformedFields.insert("alt")
             }
             do {
-                captions = try container.decodeIfPresent([DraftEmbedCaption].self, forKey: .captions, rejectingNull: strict)
+                captions = try container.decodeIfPresent([DraftEmbedCaption].self, forKey: "captions", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'captions' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("captions", error)
                 captions = nil
                 malformedFields.insert("captions")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(localRef, forKey: .localRef)
-            try container.encodeIfPresent(alt, forKey: .alt)
-            try container.encodeIfPresent(captions, forKey: .captions)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = alt {
+                try container.encode(value, forKey: .alt)
+            }
+            if let value = captions {
+                try container.encode(value, forKey: .captions)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -1063,33 +1315,36 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if localRef != other.localRef {
-                return false
-            }
-            if alt != other.alt {
-                return false
-            }
-            if captions != other.captions {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.localRef != rhs.localRef {
+                return false
+            }
+            if lhs.alt != rhs.alt {
+                return false
+            }
+            if lhs.captions != rhs.captions {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let localRefValue = try localRef.toCBORValue()
-            map = map.adding(key: "localRef", value: localRefValue)
+            map.append(key: "localRef", value: localRefValue)
             if let value = alt {
                 let altValue = try value.toCBORValue()
-                map = map.adding(key: "alt", value: altValue)
+                map.append(key: "alt", value: altValue)
             }
             if let value = captions {
                 let captionsValue = try value.toCBORValue()
-                map = map.adding(key: "captions", value: captionsValue)
+                map.append(key: "captions", value: captionsValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -1108,13 +1363,14 @@ public struct AppBskyDraftDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case localRef
             case alt
             case captions
         }
     }
 
-    public struct DraftEmbedExternal: ATProtocolCodable, ATProtocolValue {
+    public struct DraftEmbedExternal: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draftEmbedExternal"
 
         public let uri: URI
@@ -1133,17 +1389,45 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            uri = try container.decode(URI.self, forKey: .uri)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            uri = try container.decode(URI.self, forKey: "uri")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(uri, forKey: .uri)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -1153,31 +1437,35 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if uri != other.uri {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.uri != rhs.uri {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let uriValue = try uri.toCBORValue()
-            map = map.adding(key: "uri", value: uriValue)
+            map.append(key: "uri", value: uriValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "uri"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case uri
         }
     }
 
-    public struct DraftEmbedRecord: ATProtocolCodable, ATProtocolValue {
+    public struct DraftEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.draft.defs#draftEmbedRecord"
 
         public let record: ComAtprotoRepoStrongRef
@@ -1196,17 +1484,45 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            record = try container.decode(ComAtprotoRepoStrongRef.self, forKey: .record)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            record = try container.decode(ComAtprotoRepoStrongRef.self, forKey: "record")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(record, forKey: .record)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -1216,26 +1532,30 @@ public struct AppBskyDraftDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if record != other.record {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.record != rhs.record {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let recordValue = try record.toCBORValue()
-            map = map.adding(key: "record", value: recordValue)
+            map.append(key: "record", value: recordValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "record"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case record
         }
     }
@@ -1250,12 +1570,12 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "app.bsky.feed.postgate#disableRule":
-                let value = try AppBskyFeedPostgate.DisableRule(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyFeedPostgate.DisableRule.self, from: container, decoder: decoder)
                 self = .appBskyFeedPostgateDisableRule(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -1264,12 +1584,9 @@ public struct AppBskyDraftDefs {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .appBskyFeedPostgateDisableRule(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.feed.postgate#disableRule", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.feed.postgate#disableRule", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -1286,10 +1603,6 @@ public struct AppBskyDraftDefs {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: DraftPostgateEmbeddingRulesUnion, rhs: DraftPostgateEmbeddingRulesUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -1298,7 +1611,7 @@ public struct AppBskyDraftDefs {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -1309,29 +1622,15 @@ public struct AppBskyDraftDefs {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .appBskyFeedPostgateDisableRule(value):
-                map = map.adding(key: "$type", value: "app.bsky.feed.postgate#disableRule")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.feed.postgate#disableRule",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
@@ -1363,21 +1662,21 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "app.bsky.feed.threadgate#mentionRule":
-                let value = try AppBskyFeedThreadgate.MentionRule(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyFeedThreadgate.MentionRule.self, from: container, decoder: decoder)
                 self = .appBskyFeedThreadgateMentionRule(value)
             case "app.bsky.feed.threadgate#followerRule":
-                let value = try AppBskyFeedThreadgate.FollowerRule(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyFeedThreadgate.FollowerRule.self, from: container, decoder: decoder)
                 self = .appBskyFeedThreadgateFollowerRule(value)
             case "app.bsky.feed.threadgate#followingRule":
-                let value = try AppBskyFeedThreadgate.FollowingRule(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyFeedThreadgate.FollowingRule.self, from: container, decoder: decoder)
                 self = .appBskyFeedThreadgateFollowingRule(value)
             case "app.bsky.feed.threadgate#listRule":
-                let value = try AppBskyFeedThreadgate.ListRule(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyFeedThreadgate.ListRule.self, from: container, decoder: decoder)
                 self = .appBskyFeedThreadgateListRule(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -1386,21 +1685,15 @@ public struct AppBskyDraftDefs {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .appBskyFeedThreadgateMentionRule(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.feed.threadgate#mentionRule", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.feed.threadgate#mentionRule", to: encoder)
             case let .appBskyFeedThreadgateFollowerRule(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.feed.threadgate#followerRule", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.feed.threadgate#followerRule", to: encoder)
             case let .appBskyFeedThreadgateFollowingRule(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.feed.threadgate#followingRule", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.feed.threadgate#followingRule", to: encoder)
             case let .appBskyFeedThreadgateListRule(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.feed.threadgate#listRule", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.feed.threadgate#listRule", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -1426,10 +1719,6 @@ public struct AppBskyDraftDefs {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: DraftThreadgateAllowUnion, rhs: DraftThreadgateAllowUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -1453,7 +1742,7 @@ public struct AppBskyDraftDefs {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -1464,80 +1753,30 @@ public struct AppBskyDraftDefs {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .appBskyFeedThreadgateMentionRule(value):
-                map = map.adding(key: "$type", value: "app.bsky.feed.threadgate#mentionRule")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.feed.threadgate#mentionRule",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyFeedThreadgateFollowerRule(value):
-                map = map.adding(key: "$type", value: "app.bsky.feed.threadgate#followerRule")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.feed.threadgate#followerRule",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyFeedThreadgateFollowingRule(value):
-                map = map.adding(key: "$type", value: "app.bsky.feed.threadgate#followingRule")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.feed.threadgate#followingRule",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyFeedThreadgateListRule(value):
-                map = map.adding(key: "$type", value: "app.bsky.feed.threadgate#listRule")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.feed.threadgate#listRule",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
@@ -1554,12 +1793,12 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "com.atproto.label.defs#selfLabels":
-                let value = try ComAtprotoLabelDefs.SelfLabels(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoLabelDefs.SelfLabels.self, from: container, decoder: decoder)
                 self = .comAtprotoLabelDefsSelfLabels(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -1568,12 +1807,9 @@ public struct AppBskyDraftDefs {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .comAtprotoLabelDefsSelfLabels(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.label.defs#selfLabels", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.label.defs#selfLabels", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -1590,10 +1826,6 @@ public struct AppBskyDraftDefs {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: DraftPostLabelsUnion, rhs: DraftPostLabelsUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -1602,7 +1834,7 @@ public struct AppBskyDraftDefs {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -1613,29 +1845,15 @@ public struct AppBskyDraftDefs {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .comAtprotoLabelDefsSelfLabels(value):
-                map = map.adding(key: "$type", value: "com.atproto.label.defs#selfLabels")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.label.defs#selfLabels",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
@@ -1654,6 +1872,9 @@ public struct AppBskyDraftDefs {
         public init(from decoder: Decoder) throws {
             var container = try decoder.unkeyedContainer()
             var items = [DraftEmbedGalleryItemsForUnionArray]()
+            if let count = container.count {
+                items.reserveCapacity(count)
+            }
             while !container.isAtEnd {
                 let item = try container.decode(DraftEmbedGalleryItemsForUnionArray.self)
                 items.append(item)
@@ -1669,20 +1890,19 @@ public struct AppBskyDraftDefs {
             }
         }
 
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let other = other as? DraftEmbedGalleryItems else { return false }
-
-            if items != other.items {
-                return false
-            }
-
-            return true
+        public static func == (lhs: DraftEmbedGalleryItems, rhs: DraftEmbedGalleryItems) -> Bool {
+            lhs.items == rhs.items
         }
 
-        /// DAGCBOR encoding with field ordering
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? DraftEmbedGalleryItems else { return false }
+            return items == other.items
+        }
+
+        /// DAG-CBOR encoding with field ordering
         public func toCBORValue() throws -> Any {
-            // For union arrays, we need to encode each item while preserving its order
             var itemsArray = [Any]()
+            itemsArray.reserveCapacity(items.count)
 
             for item in items {
                 let itemValue = try item.toCBORValue()
@@ -1703,12 +1923,12 @@ public struct AppBskyDraftDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "app.bsky.draft.defs#draftEmbedImage":
-                let value = try DraftEmbedImage(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(DraftEmbedImage.self, from: container, decoder: decoder)
                 self = .draftEmbedImage(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -1717,12 +1937,9 @@ public struct AppBskyDraftDefs {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .draftEmbedImage(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.draft.defs#draftEmbedImage", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.draft.defs#draftEmbedImage", to: encoder)
             case let .unexpected(unknownValue):
                 try unknownValue.encode(to: encoder)
             }
@@ -1739,6 +1956,20 @@ public struct AppBskyDraftDefs {
             }
         }
 
+        public static func == (lhs: DraftEmbedGalleryItemsForUnionArray, rhs: DraftEmbedGalleryItemsForUnionArray) -> Bool {
+            switch (lhs, rhs) {
+            case let (
+                .draftEmbedImage(selfValue),
+                .draftEmbedImage(otherValue)
+            ):
+                return selfValue == otherValue
+            case let (.unexpected(selfValue), .unexpected(otherValue)):
+                return selfValue == otherValue
+            default:
+                return false
+            }
+        }
+
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let otherValue = other as? DraftEmbedGalleryItemsForUnionArray else { return false }
 
@@ -1749,38 +1980,20 @@ public struct AppBskyDraftDefs {
             ):
                 return selfValue == otherValue
             case let (.unexpected(selfValue), .unexpected(otherValue)):
-                return selfValue.isEqual(to: otherValue)
+                return selfValue == otherValue
             default:
                 return false
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
-
             switch self {
             case let .draftEmbedImage(value):
-                map = map.adding(key: "$type", value: "app.bsky.draft.defs#draftEmbedImage")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.draft.defs#draftEmbedImage",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

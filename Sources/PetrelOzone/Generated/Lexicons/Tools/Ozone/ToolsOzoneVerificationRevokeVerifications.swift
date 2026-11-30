@@ -9,7 +9,7 @@ public enum ToolsOzoneVerificationRevokeVerifications {
     public static let typeIdentifier = "tools.ozone.verification.revokeVerifications"
 
     /// Error object for failed revocations
-    public struct RevokeError: ATProtocolCodable, ATProtocolValue {
+    public struct RevokeError: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.verification.revokeVerifications#revokeError"
 
         /// The AT-URI of the verification record that failed to revoke.
@@ -33,19 +33,47 @@ public enum ToolsOzoneVerificationRevokeVerifications {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            uri = try container.decode(ATProtocolURI.self, forKey: .uri)
-            error = try container.decode(String.self, forKey: .error)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            uri = try container.decode(ATProtocolURI.self, forKey: "uri")
+            error = try container.decode(String.self, forKey: "error")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(uri, forKey: .uri)
             try container.encode(error, forKey: .error)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -56,37 +84,41 @@ public enum ToolsOzoneVerificationRevokeVerifications {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if uri != other.uri {
-                return false
-            }
-            if error != other.error {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.uri != rhs.uri {
+                return false
+            }
+            if lhs.error != rhs.error {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let uriValue = try uri.toCBORValue()
-            map = map.adding(key: "uri", value: uriValue)
+            map.append(key: "uri", value: uriValue)
             let errorValue = try error.toCBORValue()
-            map = map.adding(key: "error", value: errorValue)
+            map.append(key: "error", value: errorValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "uri", "error"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case uri
             case error
         }
     }
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Array of verification record uris to revoke
         public let uris: [ATProtocolURI]
         /// Reason for revoking the verification. This is optional and can be omitted if not needed.
@@ -101,25 +133,50 @@ public enum ToolsOzoneVerificationRevokeVerifications {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            uris = try container.decode([ATProtocolURI].self, forKey: .uris)
-            revokeReason = try container.decodeIfPresent(String.self, forKey: .revokeReason, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            uris = try container.decode([ATProtocolURI].self, forKey: "uris")
+            revokeReason = try container.decodeIfPresent(String.self, forKey: "revokeReason", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(uris, forKey: .uris)
-            try container.encodeIfPresent(revokeReason, forKey: .revokeReason)
+            if let value = revokeReason {
+                try container.encode(value, forKey: .revokeReason)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let urisValue = try uris.toCBORValue()
-            map = map.adding(key: "uris", value: urisValue)
+            map.append(key: "uris", value: urisValue)
             if let value = revokeReason {
                 let revokeReasonValue = try value.toCBORValue()
-                map = map.adding(key: "revokeReason", value: revokeReasonValue)
+                map.append(key: "revokeReason", value: revokeReasonValue)
             }
             return map
         }
@@ -130,7 +187,7 @@ public enum ToolsOzoneVerificationRevokeVerifications {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// List of verification uris successfully revoked
         public let revokedVerifications: [ATProtocolURI]
         /// List of verification uris that couldn't be revoked, including failure reasons
@@ -145,23 +202,47 @@ public enum ToolsOzoneVerificationRevokeVerifications {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            revokedVerifications = try container.decode([ATProtocolURI].self, forKey: .revokedVerifications)
-            failedRevocations = try container.decode([RevokeError].self, forKey: .failedRevocations)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            revokedVerifications = try container.decode([ATProtocolURI].self, forKey: "revokedVerifications")
+            failedRevocations = try container.decode([RevokeError].self, forKey: "failedRevocations")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(revokedVerifications, forKey: .revokedVerifications)
             try container.encode(failedRevocations, forKey: .failedRevocations)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let revokedVerificationsValue = try revokedVerifications.toCBORValue()
-            map = map.adding(key: "revokedVerifications", value: revokedVerificationsValue)
+            map.append(key: "revokedVerifications", value: revokedVerificationsValue)
             let failedRevocationsValue = try failedRevocations.toCBORValue()
-            map = map.adding(key: "failedRevocations", value: failedRevocationsValue)
+            map.append(key: "failedRevocations", value: failedRevocationsValue)
             return map
         }
 

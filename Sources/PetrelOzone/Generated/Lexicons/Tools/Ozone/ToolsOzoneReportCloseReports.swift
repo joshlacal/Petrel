@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneReportCloseReports {
     public static let typeIdentifier = "tools.ozone.report.closeReports"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Subject DID (account-level reports) or AT-URI (record-level reports) whose reports should be closed.
         public let subject: URI
         /// If true, also close reports on all subjects owned by the account, including records, messages, and conversations. Only valid when subject is an account DID.
@@ -47,61 +47,98 @@ public enum ToolsOzoneReportCloseReports {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            subject = try container.decode(URI.self, forKey: .subject)
-            includeAllOwned = try container.decodeIfPresent(Bool.self, forKey: .includeAllOwned, rejectingNull: strict)
-            reportTypes = try container.decodeIfPresent([String].self, forKey: .reportTypes, rejectingNull: strict)
-            excludedReportTypes = try container.decodeIfPresent([String].self, forKey: .excludedReportTypes, rejectingNull: strict)
-            actionEventId = try container.decodeIfPresent(Int.self, forKey: .actionEventId, rejectingNull: strict)
-            internalNote = try container.decodeIfPresent(String.self, forKey: .internalNote, rejectingNull: strict)
-            isAutomated = try container.decodeIfPresent(Bool.self, forKey: .isAutomated, rejectingNull: strict)
-            meta = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: .meta, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            subject = try container.decode(URI.self, forKey: "subject")
+            includeAllOwned = try container.decodeIfPresent(Bool.self, forKey: "includeAllOwned", rejectingNull: strict)
+            reportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reportTypes", rejectingNull: strict)?.values
+            excludedReportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "excludedReportTypes", rejectingNull: strict)?.values
+            actionEventId = try container.decodeIfPresent(Int.self, forKey: "actionEventId", rejectingNull: strict)
+            internalNote = try container.decodeIfPresent(String.self, forKey: "internalNote", rejectingNull: strict)
+            isAutomated = try container.decodeIfPresent(Bool.self, forKey: "isAutomated", rejectingNull: strict)
+            meta = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "meta", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(subject, forKey: .subject)
-            try container.encodeIfPresent(includeAllOwned, forKey: .includeAllOwned)
-            try container.encodeIfPresent(reportTypes, forKey: .reportTypes)
-            try container.encodeIfPresent(excludedReportTypes, forKey: .excludedReportTypes)
-            try container.encodeIfPresent(actionEventId, forKey: .actionEventId)
-            try container.encodeIfPresent(internalNote, forKey: .internalNote)
-            try container.encodeIfPresent(isAutomated, forKey: .isAutomated)
-            try container.encodeIfPresent(meta, forKey: .meta)
+            if let value = includeAllOwned {
+                try container.encode(value, forKey: .includeAllOwned)
+            }
+            if let value = reportTypes {
+                try container.encode(value, forKey: .reportTypes)
+            }
+            if let value = excludedReportTypes {
+                try container.encode(value, forKey: .excludedReportTypes)
+            }
+            if let value = actionEventId {
+                try container.encode(value, forKey: .actionEventId)
+            }
+            if let value = internalNote {
+                try container.encode(value, forKey: .internalNote)
+            }
+            if let value = isAutomated {
+                try container.encode(value, forKey: .isAutomated)
+            }
+            if let value = meta {
+                try container.encode(value, forKey: .meta)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 8)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
             if let value = includeAllOwned {
                 let includeAllOwnedValue = try value.toCBORValue()
-                map = map.adding(key: "includeAllOwned", value: includeAllOwnedValue)
+                map.append(key: "includeAllOwned", value: includeAllOwnedValue)
             }
             if let value = reportTypes {
                 let reportTypesValue = try value.toCBORValue()
-                map = map.adding(key: "reportTypes", value: reportTypesValue)
+                map.append(key: "reportTypes", value: reportTypesValue)
             }
             if let value = excludedReportTypes {
                 let excludedReportTypesValue = try value.toCBORValue()
-                map = map.adding(key: "excludedReportTypes", value: excludedReportTypesValue)
+                map.append(key: "excludedReportTypes", value: excludedReportTypesValue)
             }
             if let value = actionEventId {
                 let actionEventIdValue = try value.toCBORValue()
-                map = map.adding(key: "actionEventId", value: actionEventIdValue)
+                map.append(key: "actionEventId", value: actionEventIdValue)
             }
             if let value = internalNote {
                 let internalNoteValue = try value.toCBORValue()
-                map = map.adding(key: "internalNote", value: internalNoteValue)
+                map.append(key: "internalNote", value: internalNoteValue)
             }
             if let value = isAutomated {
                 let isAutomatedValue = try value.toCBORValue()
-                map = map.adding(key: "isAutomated", value: isAutomatedValue)
+                map.append(key: "isAutomated", value: isAutomatedValue)
             }
             if let value = meta {
                 let metaValue = try value.toCBORValue()
-                map = map.adding(key: "meta", value: metaValue)
+                map.append(key: "meta", value: metaValue)
             }
             return map
         }
@@ -118,7 +155,7 @@ public enum ToolsOzoneReportCloseReports {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// Number of reports that were transitioned to closed.
         public let closedCount: Int
         /// IDs of the reports that were closed.
@@ -133,23 +170,47 @@ public enum ToolsOzoneReportCloseReports {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            closedCount = try container.decode(Int.self, forKey: .closedCount)
-            reportIds = try container.decode([Int].self, forKey: .reportIds)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            closedCount = try container.decode(Int.self, forKey: "closedCount")
+            reportIds = try container.decode(_LexiconIntArray.self, forKey: "reportIds").values
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(closedCount, forKey: .closedCount)
             try container.encode(reportIds, forKey: .reportIds)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let closedCountValue = try closedCount.toCBORValue()
-            map = map.adding(key: "closedCount", value: closedCountValue)
+            map.append(key: "closedCount", value: closedCountValue)
             let reportIdsValue = try reportIds.toCBORValue()
-            map = map.adding(key: "reportIds", value: reportIdsValue)
+            map.append(key: "reportIds", value: reportIdsValue)
             return map
         }
 

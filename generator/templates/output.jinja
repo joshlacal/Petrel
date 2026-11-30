@@ -28,7 +28,7 @@
         }
     }
 {% else %}
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
 {{ object_members(properties, ctx) }}
     }
 {% endif %}

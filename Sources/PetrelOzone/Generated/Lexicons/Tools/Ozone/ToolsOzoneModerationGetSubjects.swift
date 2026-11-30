@@ -18,7 +18,7 @@ public enum ToolsOzoneModerationGetSubjects {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let subjects: [ToolsOzoneModerationDefs.SubjectView]
 
         public init(
@@ -28,19 +28,43 @@ public enum ToolsOzoneModerationGetSubjects {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            subjects = try container.decode([ToolsOzoneModerationDefs.SubjectView].self, forKey: .subjects)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            subjects = try container.decode([ToolsOzoneModerationDefs.SubjectView].self, forKey: "subjects")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(subjects, forKey: .subjects)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let subjectsValue = try subjects.toCBORValue()
-            map = map.adding(key: "subjects", value: subjectsValue)
+            map.append(key: "subjects", value: subjectsValue)
             return map
         }
 

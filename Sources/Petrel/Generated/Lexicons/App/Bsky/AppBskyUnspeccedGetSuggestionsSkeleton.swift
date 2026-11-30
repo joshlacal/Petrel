@@ -26,7 +26,7 @@ public enum AppBskyUnspeccedGetSuggestionsSkeleton {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let cursor: String?
         public let actors: [AppBskyUnspeccedDefs.SkeletonSearchActor]
         /// DID of the account these suggestions are relative to. If this is returned undefined, suggestions are based on the viewer.
@@ -51,79 +51,98 @@ public enum AppBskyUnspeccedGetSuggestionsSkeleton {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: .cursor, rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'cursor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
                 cursor = nil
             }
-            actors = try container.decode([AppBskyUnspeccedDefs.SkeletonSearchActor].self, forKey: .actors)
+            actors = try container.decode([AppBskyUnspeccedDefs.SkeletonSearchActor].self, forKey: "actors")
             do {
-                relativeToDid = try container.decodeIfPresent(DID.self, forKey: .relativeToDid, rejectingNull: strict)
+                relativeToDid = try container.decodeIfPresent(DID.self, forKey: "relativeToDid", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'relativeToDid' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("relativeToDid", error)
                 relativeToDid = nil
             }
             do {
-                recId = try container.decodeIfPresent(Int.self, forKey: .recId, rejectingNull: strict)
+                recId = try container.decodeIfPresent(Int.self, forKey: "recId", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'recId' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recId", error)
                 recId = nil
             }
             do {
-                recIdStr = try container.decodeIfPresent(String.self, forKey: .recIdStr, rejectingNull: strict)
+                recIdStr = try container.decodeIfPresent(String.self, forKey: "recIdStr", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'recIdStr' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", error)
                 recIdStr = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(cursor, forKey: .cursor)
+            if let value = cursor {
+                try container.encode(value, forKey: .cursor)
+            }
             try container.encode(actors, forKey: .actors)
-            try container.encodeIfPresent(relativeToDid, forKey: .relativeToDid)
-            try container.encodeIfPresent(recId, forKey: .recId)
-            try container.encodeIfPresent(recIdStr, forKey: .recIdStr)
+            if let value = relativeToDid {
+                try container.encode(value, forKey: .relativeToDid)
+            }
+            if let value = recId {
+                try container.encode(value, forKey: .recId)
+            }
+            if let value = recIdStr {
+                try container.encode(value, forKey: .recIdStr)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             if let value = cursor {
                 let cursorValue = try value.toCBORValue()
-                map = map.adding(key: "cursor", value: cursorValue)
+                map.append(key: "cursor", value: cursorValue)
             }
             let actorsValue = try actors.toCBORValue()
-            map = map.adding(key: "actors", value: actorsValue)
+            map.append(key: "actors", value: actorsValue)
             if let value = relativeToDid {
                 let relativeToDidValue = try value.toCBORValue()
-                map = map.adding(key: "relativeToDid", value: relativeToDidValue)
+                map.append(key: "relativeToDid", value: relativeToDidValue)
             }
             if let value = recId {
                 let recIdValue = try value.toCBORValue()
-                map = map.adding(key: "recId", value: recIdValue)
+                map.append(key: "recId", value: recIdValue)
             }
             if let value = recIdStr {
                 let recIdStrValue = try value.toCBORValue()
-                map = map.adding(key: "recIdStr", value: recIdStrValue)
+                map.append(key: "recIdStr", value: recIdStrValue)
             }
             return map
         }

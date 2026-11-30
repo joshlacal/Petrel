@@ -116,470 +116,222 @@ object ChatBskyConvoGetLogOutputLogsUnionSerializer : kotlinx.serialization.KSer
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoGetLogOutputLogsUnion")
 
-    private val TYPE_LogBeginConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logBeginConvo")
-    private val TYPE_LogAcceptConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logAcceptConvo")
-    private val TYPE_LogLeaveConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logLeaveConvo")
-    private val TYPE_LogMuteConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logMuteConvo")
-    private val TYPE_LogUnmuteConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logUnmuteConvo")
-    private val TYPE_LogCreateMessage = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logCreateMessage")
-    private val TYPE_LogDeleteMessage = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logDeleteMessage")
-    private val TYPE_LogReadMessage = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logReadMessage")
-    private val TYPE_LogAddReaction = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logAddReaction")
-    private val TYPE_LogRemoveReaction = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logRemoveReaction")
-    private val TYPE_LogReadConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logReadConvo")
-    private val TYPE_LogAddMember = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logAddMember")
-    private val TYPE_LogRemoveMember = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logRemoveMember")
-    private val TYPE_LogMemberJoin = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logMemberJoin")
-    private val TYPE_LogMemberLeave = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logMemberLeave")
-    private val TYPE_LogLockConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logLockConvo")
-    private val TYPE_LogUnlockConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logUnlockConvo")
-    private val TYPE_LogLockConvoPermanently = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logLockConvoPermanently")
-    private val TYPE_LogEditGroup = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logEditGroup")
-    private val TYPE_LogCreateJoinLink = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logCreateJoinLink")
-    private val TYPE_LogEditJoinLink = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logEditJoinLink")
-    private val TYPE_LogEnableJoinLink = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logEnableJoinLink")
-    private val TYPE_LogDisableJoinLink = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logDisableJoinLink")
-    private val TYPE_LogIncomingJoinRequest = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logIncomingJoinRequest")
-    private val TYPE_LogApproveJoinRequest = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logApproveJoinRequest")
-    private val TYPE_LogRejectJoinRequest = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logRejectJoinRequest")
-    private val TYPE_LogOutgoingJoinRequest = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logOutgoingJoinRequest")
-    private val TYPE_LogWithdrawIncomingJoinRequest = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logWithdrawIncomingJoinRequest")
-    private val TYPE_LogWithdrawOutgoingJoinRequest = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest")
-    private val TYPE_LogReadJoinRequests = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#logReadJoinRequests")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoGetLogOutputLogsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoGetLogOutputLogsUnion.LogBeginConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoGetLogOutputLogsUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoGetLogOutputLogsUnion.LogBeginConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logBeginConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogBeginConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogBeginConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogBeginConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogAcceptConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogAcceptConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logAcceptConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogAcceptConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogAcceptConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogAcceptConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogLeaveConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogLeaveConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logLeaveConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogLeaveConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogLeaveConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogLeaveConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogMuteConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogMuteConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logMuteConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogMuteConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogMuteConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogMuteConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogUnmuteConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogUnmuteConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logUnmuteConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogUnmuteConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogUnmuteConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogUnmuteConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogCreateMessage -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogCreateMessage ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logCreateMessage",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogCreateMessage.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogCreateMessage
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogCreateMessage)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogDeleteMessage -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogDeleteMessage ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logDeleteMessage",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogDeleteMessage.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogDeleteMessage
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogDeleteMessage)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogReadMessage -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogReadMessage ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logReadMessage",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogReadMessage.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogReadMessage
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogReadMessage)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogAddReaction -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogAddReaction ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logAddReaction",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogAddReaction.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogAddReaction
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogAddReaction)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogRemoveReaction -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogRemoveReaction ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logRemoveReaction",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogRemoveReaction.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogRemoveReaction
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogRemoveReaction)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogReadConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogReadConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logReadConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogReadConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogReadConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogReadConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogAddMember -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogAddMember ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logAddMember",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogAddMember.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogAddMember
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogAddMember)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogRemoveMember -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogRemoveMember ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logRemoveMember",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogRemoveMember.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogRemoveMember
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogRemoveMember)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogMemberJoin -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogMemberJoin ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logMemberJoin",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogMemberJoin.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogMemberJoin
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogMemberJoin)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogMemberLeave -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogMemberLeave ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logMemberLeave",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogMemberLeave.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogMemberLeave
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogMemberLeave)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogLockConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogLockConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logLockConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogLockConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogLockConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogLockConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogUnlockConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogUnlockConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logUnlockConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogUnlockConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogUnlockConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogUnlockConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogLockConvoPermanently -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogLockConvoPermanently ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logLockConvoPermanently",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogLockConvoPermanently.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogLockConvoPermanently
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogLockConvoPermanently)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogEditGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogEditGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logEditGroup",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogEditGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogEditGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogEditGroup)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogCreateJoinLink -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogCreateJoinLink ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logCreateJoinLink",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogCreateJoinLink.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogCreateJoinLink
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogCreateJoinLink)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogEditJoinLink -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogEditJoinLink ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logEditJoinLink",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogEditJoinLink.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogEditJoinLink
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogEditJoinLink)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogEnableJoinLink -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogEnableJoinLink ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logEnableJoinLink",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogEnableJoinLink.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogEnableJoinLink
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogEnableJoinLink)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogDisableJoinLink -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogDisableJoinLink ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logDisableJoinLink",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogDisableJoinLink.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogDisableJoinLink
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogDisableJoinLink)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogIncomingJoinRequest -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogIncomingJoinRequest ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logIncomingJoinRequest",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogIncomingJoinRequest.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogIncomingJoinRequest
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogIncomingJoinRequest)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogApproveJoinRequest -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogApproveJoinRequest ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logApproveJoinRequest",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogApproveJoinRequest.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogApproveJoinRequest
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogApproveJoinRequest)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogRejectJoinRequest -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogRejectJoinRequest ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logRejectJoinRequest",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogRejectJoinRequest.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogRejectJoinRequest
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogRejectJoinRequest)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogOutgoingJoinRequest -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogOutgoingJoinRequest ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logOutgoingJoinRequest",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogOutgoingJoinRequest.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogOutgoingJoinRequest
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogOutgoingJoinRequest)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogWithdrawIncomingJoinRequest -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogWithdrawIncomingJoinRequest ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogWithdrawIncomingJoinRequest.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogWithdrawIncomingJoinRequest
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogWithdrawIncomingJoinRequest)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogWithdrawOutgoingJoinRequest -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogWithdrawOutgoingJoinRequest ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogWithdrawOutgoingJoinRequest.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogWithdrawOutgoingJoinRequest
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogWithdrawOutgoingJoinRequest)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.LogReadJoinRequests -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.LogReadJoinRequests ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#logReadJoinRequests",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsLogReadJoinRequests.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LogReadJoinRequests
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LogReadJoinRequests)
-                }
-                obj
-            }
-            is ChatBskyConvoGetLogOutputLogsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoGetLogOutputLogsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoGetLogOutputLogsUnion {
@@ -592,96 +344,98 @@ object ChatBskyConvoGetLogOutputLogsUnionSerializer : kotlinx.serialization.KSer
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoGetLogOutputLogsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#logBeginConvo" -> ChatBskyConvoGetLogOutputLogsUnion.LogBeginConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogBeginConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogBeginConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#logAcceptConvo" -> ChatBskyConvoGetLogOutputLogsUnion.LogAcceptConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogAcceptConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogAcceptConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#logLeaveConvo" -> ChatBskyConvoGetLogOutputLogsUnion.LogLeaveConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogLeaveConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogLeaveConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#logMuteConvo" -> ChatBskyConvoGetLogOutputLogsUnion.LogMuteConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogMuteConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogMuteConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#logUnmuteConvo" -> ChatBskyConvoGetLogOutputLogsUnion.LogUnmuteConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogUnmuteConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogUnmuteConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#logCreateMessage" -> ChatBskyConvoGetLogOutputLogsUnion.LogCreateMessage(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogCreateMessage.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogCreateMessage.serializer(), payload)
             )
             "chat.bsky.convo.defs#logDeleteMessage" -> ChatBskyConvoGetLogOutputLogsUnion.LogDeleteMessage(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogDeleteMessage.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogDeleteMessage.serializer(), payload)
             )
             "chat.bsky.convo.defs#logReadMessage" -> ChatBskyConvoGetLogOutputLogsUnion.LogReadMessage(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogReadMessage.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogReadMessage.serializer(), payload)
             )
             "chat.bsky.convo.defs#logAddReaction" -> ChatBskyConvoGetLogOutputLogsUnion.LogAddReaction(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogAddReaction.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogAddReaction.serializer(), payload)
             )
             "chat.bsky.convo.defs#logRemoveReaction" -> ChatBskyConvoGetLogOutputLogsUnion.LogRemoveReaction(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogRemoveReaction.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogRemoveReaction.serializer(), payload)
             )
             "chat.bsky.convo.defs#logReadConvo" -> ChatBskyConvoGetLogOutputLogsUnion.LogReadConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogReadConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogReadConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#logAddMember" -> ChatBskyConvoGetLogOutputLogsUnion.LogAddMember(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogAddMember.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogAddMember.serializer(), payload)
             )
             "chat.bsky.convo.defs#logRemoveMember" -> ChatBskyConvoGetLogOutputLogsUnion.LogRemoveMember(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogRemoveMember.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogRemoveMember.serializer(), payload)
             )
             "chat.bsky.convo.defs#logMemberJoin" -> ChatBskyConvoGetLogOutputLogsUnion.LogMemberJoin(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogMemberJoin.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogMemberJoin.serializer(), payload)
             )
             "chat.bsky.convo.defs#logMemberLeave" -> ChatBskyConvoGetLogOutputLogsUnion.LogMemberLeave(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogMemberLeave.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogMemberLeave.serializer(), payload)
             )
             "chat.bsky.convo.defs#logLockConvo" -> ChatBskyConvoGetLogOutputLogsUnion.LogLockConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogLockConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogLockConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#logUnlockConvo" -> ChatBskyConvoGetLogOutputLogsUnion.LogUnlockConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogUnlockConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogUnlockConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#logLockConvoPermanently" -> ChatBskyConvoGetLogOutputLogsUnion.LogLockConvoPermanently(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogLockConvoPermanently.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogLockConvoPermanently.serializer(), payload)
             )
             "chat.bsky.convo.defs#logEditGroup" -> ChatBskyConvoGetLogOutputLogsUnion.LogEditGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogEditGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogEditGroup.serializer(), payload)
             )
             "chat.bsky.convo.defs#logCreateJoinLink" -> ChatBskyConvoGetLogOutputLogsUnion.LogCreateJoinLink(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogCreateJoinLink.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogCreateJoinLink.serializer(), payload)
             )
             "chat.bsky.convo.defs#logEditJoinLink" -> ChatBskyConvoGetLogOutputLogsUnion.LogEditJoinLink(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogEditJoinLink.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogEditJoinLink.serializer(), payload)
             )
             "chat.bsky.convo.defs#logEnableJoinLink" -> ChatBskyConvoGetLogOutputLogsUnion.LogEnableJoinLink(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogEnableJoinLink.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogEnableJoinLink.serializer(), payload)
             )
             "chat.bsky.convo.defs#logDisableJoinLink" -> ChatBskyConvoGetLogOutputLogsUnion.LogDisableJoinLink(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogDisableJoinLink.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogDisableJoinLink.serializer(), payload)
             )
             "chat.bsky.convo.defs#logIncomingJoinRequest" -> ChatBskyConvoGetLogOutputLogsUnion.LogIncomingJoinRequest(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogIncomingJoinRequest.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogIncomingJoinRequest.serializer(), payload)
             )
             "chat.bsky.convo.defs#logApproveJoinRequest" -> ChatBskyConvoGetLogOutputLogsUnion.LogApproveJoinRequest(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogApproveJoinRequest.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogApproveJoinRequest.serializer(), payload)
             )
             "chat.bsky.convo.defs#logRejectJoinRequest" -> ChatBskyConvoGetLogOutputLogsUnion.LogRejectJoinRequest(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogRejectJoinRequest.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogRejectJoinRequest.serializer(), payload)
             )
             "chat.bsky.convo.defs#logOutgoingJoinRequest" -> ChatBskyConvoGetLogOutputLogsUnion.LogOutgoingJoinRequest(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogOutgoingJoinRequest.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogOutgoingJoinRequest.serializer(), payload)
             )
             "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest" -> ChatBskyConvoGetLogOutputLogsUnion.LogWithdrawIncomingJoinRequest(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogWithdrawIncomingJoinRequest.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogWithdrawIncomingJoinRequest.serializer(), payload)
             )
             "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest" -> ChatBskyConvoGetLogOutputLogsUnion.LogWithdrawOutgoingJoinRequest(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogWithdrawOutgoingJoinRequest.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogWithdrawOutgoingJoinRequest.serializer(), payload)
             )
             "chat.bsky.convo.defs#logReadJoinRequests" -> ChatBskyConvoGetLogOutputLogsUnion.LogReadJoinRequests(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogReadJoinRequests.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsLogReadJoinRequests.serializer(), payload)
             )
             else -> ChatBskyConvoGetLogOutputLogsUnion.Unexpected(element)
         }

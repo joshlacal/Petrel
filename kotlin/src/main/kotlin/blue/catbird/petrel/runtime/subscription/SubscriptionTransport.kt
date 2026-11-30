@@ -1,6 +1,12 @@
 package blue.catbird.petrel.runtime.subscription
 
 import blue.catbird.petrel.client.ATProtoClient
+import blue.catbird.petrel.network.CleartextNotPermittedException
+import blue.catbird.petrel.network.InvalidEndpointPathException
+import blue.catbird.petrel.network.NetworkOrigin
+import blue.catbird.petrel.network.NetworkSecurityException
+import blue.catbird.petrel.network.SsrfBlockedException
+import blue.catbird.petrel.network.SsrfHostPolicy
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.WebSockets
@@ -13,35 +19,12 @@ import java.util.logging.Logger
 
 /**
  * Shared WebSocket transport for ATProto subscription endpoints.
- *
- * Generated subscription functions call this helper to avoid duplicating URL
- * construction, ktor plumbing, and frame dispatch across every subscription
- * lexicon. The function is generic over the concrete message-union type —
- * the caller provides a [onFrame] callback that dispatches on `CborFrame.Message`
- * header tags and decodes the payload.
  */
 
 private val transportLogger = Logger.getLogger("blue.catbird.petrel.runtime.subscription.SubscriptionTransport")
 
-/**
- * Open a WebSocket to [endpoint] and stream frames until the connection
- * closes. This is a `suspend` function, not a [kotlinx.coroutines.flow.Flow];
- * callers wrap it in `flow { ... }` so cancellation of the outer flow cancels
- * the underlying WebSocket coroutine.
- *
- * @param endpoint  XRPC NSID (e.g. `blue.catbird.mlsChat.subscribeEvents`).
- * @param queryItems Query string as ordered (key, value) pairs. Keys may repeat
- *                   for array-valued ATProto params; empty values are skipped.
- * @param hostOverride Optional fully-qualified ws/wss URL (used for custom
- *                     delivery services). If `null`, derives wss host from the
- *                     client's configured base URL.
- * @param websocketClient Optional pre-configured ktor [HttpClient]. If `null`,
- *                         a default CIO engine with the WebSockets plugin is
- *                         created and closed when the call returns.
- * @param onFrame Callback invoked for every successfully parsed [CborFrame].
- *                `null` parse results (malformed / ignored frames) are dropped
- *                without calling this.
- */
+const val DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE: Long = 5_000_000L
+
 suspend fun ATProtoClient.openSubscription(
     endpoint: String,
     queryItems: List<Pair<String, String>>,
@@ -55,9 +38,12 @@ suspend fun ATProtoClient.openSubscription(
         endpoint = endpoint,
         queryItems = queryItems,
         hostOverride = hostOverride,
+        allowPrivateNetworks = networkService.allowPrivateNetworks,
     )
 
-    val wsClient = websocketClient ?: createDefaultSubscriptionClient()
+    val wsClient = websocketClient ?: createDefaultSubscriptionClient(
+        maxFrameSize = limits.maxFrameBytes.toLong().coerceAtLeast(1L),
+    )
     try {
         wsClient.webSocket(wsUrl) {
             for (frame in incoming) {
@@ -67,8 +53,6 @@ suspend fun ATProtoClient.openSubscription(
                         if (parsed != null) onFrame(parsed)
                     }
                     is Frame.Text -> {
-                        // ATProto subscriptions are binary, but some test stubs
-                        // and error surfaces send text. Log and skip.
                         transportLogger.fine("Ignoring text frame: ${frame.readText()}")
                     }
                     else -> {
@@ -85,27 +69,32 @@ suspend fun ATProtoClient.openSubscription(
 }
 
 /**
- * Assemble the full `wss://…/xrpc/<endpoint>?…` URL.
- *
- * If [hostOverride] is a full URL (includes scheme), it is used verbatim as
- * the base; otherwise the client's base URL has its scheme rewritten to `wss`
- * (or `ws` for `http://`) and `/xrpc/<endpoint>` appended.
+ * Assemble and validate the `wss://.../xrpc/<endpoint>?...` subscription URL.
+ * Rejects cleartext `ws://` to non-loopback hosts, path traversal in [endpoint], and SSRF targets.
  */
 internal fun buildSubscriptionUrl(
     baseUrl: String,
     endpoint: String,
     queryItems: List<Pair<String, String>>,
     hostOverride: String?,
+    allowPrivateNetworks: Boolean = false,
 ): String {
+    if (!SsrfHostPolicy.isValidEndpointOrUrl(endpoint)) {
+        throw InvalidEndpointPathException("Invalid subscription XRPC endpoint: $endpoint")
+    }
+
     val host = when {
-        hostOverride != null && (hostOverride.startsWith("ws://") || hostOverride.startsWith("wss://")) ->
+        hostOverride != null && (hostOverride.startsWith("ws://", ignoreCase = true) || hostOverride.startsWith("wss://", ignoreCase = true)) ->
             hostOverride.trimEnd('/')
-        hostOverride != null && (hostOverride.startsWith("http://") || hostOverride.startsWith("https://")) ->
-            hostOverride.replaceFirst("http", "ws").trimEnd('/')
+        hostOverride != null && (hostOverride.startsWith("http://", ignoreCase = true) || hostOverride.startsWith("https://", ignoreCase = true)) ->
+            hostOverride
+                .replaceFirst(Regex("^https://", RegexOption.IGNORE_CASE), "wss://")
+                .replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "ws://")
+                .trimEnd('/')
         hostOverride != null -> "wss://${hostOverride.trimEnd('/')}"
         else -> baseUrl
-            .replaceFirst("https://", "wss://")
-            .replaceFirst("http://", "ws://")
+            .replaceFirst(Regex("^https://", RegexOption.IGNORE_CASE), "wss://")
+            .replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "ws://")
             .trimEnd('/')
     }
 
@@ -121,12 +110,34 @@ internal fun buildSubscriptionUrl(
         }
     }
 
-    return "$host$path$query"
+    val fullUrl = "$host$path$query"
+    val origin = NetworkOrigin.parse(fullUrl)
+        ?: throw NetworkSecurityException("Malformed WebSocket subscription URL: $fullUrl")
+    if (origin.scheme != "wss" && origin.scheme != "ws") {
+        throw NetworkSecurityException("Unsupported WebSocket scheme '${origin.scheme}' in $fullUrl")
+    }
+    if (!origin.isSecure && !origin.isLoopback) {
+        throw CleartextNotPermittedException(
+            "Cleartext WebSocket (ws://) is not permitted for non-loopback origin: $fullUrl"
+        )
+    }
+    if (!allowPrivateNetworks) {
+        val baseOrigin = NetworkOrigin.parse(baseUrl)
+        val allowLoopback = baseOrigin?.isLoopback == true
+        if (SsrfHostPolicy.isBlockedTargetHost(origin.host, allowLoopback = allowLoopback)) {
+            throw SsrfBlockedException("Blocked private or loopback WebSocket SSRF target: $fullUrl")
+        }
+    }
+
+    return fullUrl
 }
 
-private fun createDefaultSubscriptionClient(): HttpClient =
+internal fun createDefaultSubscriptionClient(
+    maxFrameSize: Long = DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE,
+): HttpClient =
     HttpClient(CIO) {
         install(WebSockets) {
             pingIntervalMillis = 30_000
+            this.maxFrameSize = maxFrameSize
         }
     }

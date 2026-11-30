@@ -67,7 +67,6 @@ public struct CIDAsLink {
 
 /// Represents the codec type for Content Identifiers
 public enum CIDCodec: UInt8, Codable, Equatable, Hashable, Sendable, DAGCBOREncodable {
-
     public func toCBORValue() throws -> Any {
         return rawValue
     }
@@ -91,7 +90,6 @@ public enum CIDCodec: UInt8, Codable, Equatable, Hashable, Sendable, DAGCBOREnco
 
 /// Represents a multihash structure as used in IPFS and AT Protocol
 public struct Multihash: Codable, Equatable, Hashable, Sendable, DAGCBOREncodable {
-
     public func toCBORValue() throws -> Any {
         return bytes
     }
@@ -135,7 +133,11 @@ public struct Multihash: Codable, Equatable, Hashable, Sendable, DAGCBOREncodabl
     }
 
     public var bytes: Data {
-        Data([algorithm, length]) + digest
+        var out = Data(capacity: 2 + digest.count)
+        out.append(algorithm)
+        out.append(length)
+        out.append(digest)
+        return out
     }
 
     public static func sha256(_ data: Data) -> Multihash {
@@ -174,10 +176,30 @@ public struct ATProtoLink: Codable, DAGCBORCodable, Hashable, Equatable, Sendabl
 
     // --- Codable Conformance ---
 
+    private struct AnyLinkKey: CodingKey {
+        var stringValue: String
+        var intValue: Int? {
+            nil
+        }
+
+        init?(stringValue: String) {
+            self.stringValue = stringValue
+        }
+
+        init?(intValue _: Int) {
+            nil
+        }
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let cidString = try container.decode(String.self, forKey: .cidString)
         self = try ATProtoLink(cidString: cidString)
+        if let box = _PetrelPureDecodeScope.current, box.isPure {
+            if (try? decoder.container(keyedBy: AnyLinkKey.self).allKeys.count) != 1 {
+                box.isPure = false
+            }
+        }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -186,7 +208,6 @@ public struct ATProtoLink: Codable, DAGCBORCodable, Hashable, Equatable, Sendabl
         // Encode back to the string representation for JSON compatibility
         try container.encode(cid.string, forKey: .cidString)
     }
-
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(cid)
@@ -245,12 +266,95 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
 
     /// Returns the full binary representation of the CID (version + codec + multihash)
     public var bytes: Data {
-        Data([CID.version, codec.rawValue]) + multihash.bytes
+        var out = Data(capacity: 4 + multihash.digest.count)
+        out.append(CID.version)
+        out.append(codec.rawValue)
+        out.append(multihash.algorithm)
+        out.append(multihash.length)
+        out.append(multihash.digest)
+        return out
     }
 
     /// Returns the base32 string representation (e.g., "bafy...")
     public var string: String {
-        "b" + base32Encode(bytes).lowercased()
+        let digestCount = multihash.digest.count
+        let totalBytes = 4 + digestCount
+        let base32Len = (totalBytes * 8 + 4) / 5
+        let outLen = 1 + base32Len
+        let table = base32LowerStatic.utf8Start
+        return String(unsafeUninitializedCapacity: outLen) { out in
+            out[0] = 0x62 // 'b'
+            var value: UInt32 = (UInt32(CID.version) << 24)
+                | (UInt32(codec.rawValue) << 16)
+                | (UInt32(multihash.algorithm) << 8)
+                | UInt32(multihash.length)
+            out[1] = table[Int((value >> 27) & 0x1F)]
+            out[2] = table[Int((value >> 22) & 0x1F)]
+            out[3] = table[Int((value >> 17) & 0x1F)]
+            out[4] = table[Int((value >> 12) & 0x1F)]
+            out[5] = table[Int((value >> 7) & 0x1F)]
+            out[6] = table[Int((value >> 2) & 0x1F)]
+            var outIdx = 7
+            var bits = 2
+            value &= 0x03
+            multihash.digest.withUnsafeBytes { rawBuf in
+                guard let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+                for i in 0 ..< digestCount {
+                    value = (value << 8) | UInt32(ptr[i])
+                    bits += 8
+                    while bits >= 5 {
+                        bits -= 5
+                        out[outIdx] = table[Int((value >> bits) & 0x1F)]
+                        outIdx += 1
+                    }
+                }
+            }
+            if bits > 0 {
+                out[outIdx] = table[Int((value << (5 - bits)) & 0x1F)]
+                outIdx += 1
+            }
+            return outIdx
+        }
+    }
+
+    /// Appends `'b'` + lowercase unpadded base32 CID characters directly into a UTF-8 buffer.
+    @inline(__always)
+    fileprivate func appendUTF8String(to buffer: inout [UInt8]) {
+        let digestCount = multihash.digest.count
+        let table = base32LowerStatic.utf8Start
+        buffer.append(0x62) // 'b'
+        var value: UInt32 = (UInt32(CID.version) << 24)
+            | (UInt32(codec.rawValue) << 16)
+            | (UInt32(multihash.algorithm) << 8)
+            | UInt32(multihash.length)
+        buffer.append(table[Int((value >> 27) & 0x1F)])
+        buffer.append(table[Int((value >> 22) & 0x1F)])
+        buffer.append(table[Int((value >> 17) & 0x1F)])
+        buffer.append(table[Int((value >> 12) & 0x1F)])
+        buffer.append(table[Int((value >> 7) & 0x1F)])
+        buffer.append(table[Int((value >> 2) & 0x1F)])
+        var bits = 2
+        value &= 0x03
+        multihash.digest.withUnsafeBytes { rawBuf in
+            guard let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+            for i in 0 ..< digestCount {
+                value = (value << 8) | UInt32(ptr[i])
+                bits += 8
+                while bits >= 5 {
+                    bits -= 5
+                    buffer.append(table[Int((value >> bits) & 0x1F)])
+                }
+            }
+        }
+        if bits > 0 {
+            buffer.append(table[Int((value << (5 - bits)) & 0x1F)])
+        }
+    }
+
+    /// UTF-8 byte length of `string` (`1 + ceil((4 + digest.count) * 8 / 5)`).
+    @inline(__always)
+    fileprivate var utf8StringByteCount: Int {
+        1 + ((4 + multihash.digest.count) * 8 + 4) / 5
     }
 
     public var description: String {
@@ -283,38 +387,113 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
     }
 
     public static func parse(_ cidString: String) throws -> CID {
-        // Input validation
         guard !cidString.isEmpty else {
             throw CIDParseError.invalidPrefix("CID string cannot be empty")
+        }
+
+        // Fast contiguous UTF-8 path for ASCII inputs; non-ASCII inputs fall back to
+        // Character-exact prefix/length checks before rejecting base32.
+        if let outer = try cidString.utf8.withContiguousStorageIfAvailable({ bytes -> CID? in
+            for b in bytes where b >= 0x80 {
+                return nil
+            }
+            return try Self.parseASCIIBytes(bytes)
+        }) {
+            if let result = outer {
+                return result
+            }
+            // Saw a non-ASCII byte (`>= 0x80`): apply Character-exact prefix/length checks then reject.
+            guard cidString.hasPrefix("b") else {
+                throw CIDParseError.invalidPrefix("Requires 'b' prefix")
+            }
+            guard cidString.count >= 10 && cidString.count <= 110 else {
+                throw CIDParseError.invalidPrefix("CID string length out of valid range")
+            }
+            throw CIDParseError.invalidBase32Encoding
+        }
+
+        let utf8Array = Array(cidString.utf8)
+        if utf8Array.allSatisfy({ $0 < 0x80 }) {
+            return try utf8Array.withUnsafeBufferPointer { try Self.parseASCIIBytes($0) }
         }
 
         guard cidString.hasPrefix("b") else {
             throw CIDParseError.invalidPrefix("Requires 'b' prefix")
         }
-
-        // A blessed CID is 59 characters. The longest CID this type can hold
-        // (a 64-byte digest) is 110; anything longer cannot be one.
         guard cidString.count >= 10 && cidString.count <= 110 else {
             throw CIDParseError.invalidPrefix("CID string length out of valid range")
         }
+        throw CIDParseError.invalidBase32Encoding
+    }
 
-        let base32Part = String(cidString.dropFirst())
-
-        guard let cidBytes = base32Decode(base32Part.uppercased()) else {
-            throw CIDParseError.invalidBase32Encoding
+    @inline(__always)
+    private static func parseASCIIBytes(_ bytes: UnsafeBufferPointer<UInt8>) throws -> CID {
+        let count = bytes.count
+        guard bytes[0] == 0x62 else {
+            throw CIDParseError.invalidPrefix("Requires 'b' prefix")
+        }
+        // A blessed CID is 59 characters. The longest CID this type can hold
+        // (a 64-byte digest) is 110; anything longer cannot be one.
+        guard count >= 10 && count <= 110 else {
+            throw CIDParseError.invalidPrefix("CID string length out of valid range")
         }
 
-        let cid = try CID(bytes: cidBytes)
-        // Multibase `b` is lower-case, unpadded RFC 4648 base32. The decoder
-        // above is case-insensitive and drops leftover bits, so without this
-        // check a mixed-case string, a string with one surplus trailing
-        // character, or one with non-zero padding bits would all parse to the
-        // same CID as the canonical spelling. Two different strings must not
-        // name one CID.
-        guard cid.string == cidString else {
-            throw CIDParseError.nonCanonicalEncoding
+        return try withUnsafeTemporaryAllocation(of: UInt8.self, capacity: 72) { raw in
+            var rawCount = 0
+            var bits = 0
+            var value: UInt32 = 0
+            var sawUppercase = false
+
+            for i in 1 ..< count {
+                let b = bytes[i]
+                let sextet: UInt8
+                if b >= 0x61 && b <= 0x7A {
+                    sextet = b &- 0x61
+                } else if b >= 0x32 && b <= 0x37 {
+                    sextet = b &- 0x32 &+ 26
+                } else if b >= 0x41 && b <= 0x5A {
+                    sextet = b &- 0x41
+                    sawUppercase = true
+                } else {
+                    throw CIDParseError.invalidBase32Encoding
+                }
+
+                value = (value << 5) | UInt32(sextet)
+                bits += 5
+                if bits >= 8 {
+                    bits -= 8
+                    raw[rawCount] = UInt8((value >> bits) & 0xFF)
+                    rawCount += 1
+                }
+            }
+
+            guard rawCount >= 4 else {
+                throw CIDParseError.insufficientLength
+            }
+            guard raw[0] == CID.version else {
+                throw CIDParseError.invalidVersion(raw[0])
+            }
+            guard let codec = CIDCodec(rawValue: raw[1]) else {
+                throw CIDParseError.unsupportedCodec(raw[1])
+            }
+            let hashAlgorithm = raw[2]
+            let hashLength = raw[3]
+            guard hashLength > 0, hashLength <= 64, rawCount == 4 + Int(hashLength) else {
+                throw CIDParseError.insufficientLength
+            }
+
+            // Multibase `b` is lower-case, unpadded RFC 4648 base32: reject mixed case,
+            // surplus trailing characters (`bits >= 5`), and non-zero padding bits.
+            guard !sawUppercase, bits < 5, (value & ((1 << bits) - 1)) == 0 else {
+                throw CIDParseError.nonCanonicalEncoding
+            }
+
+            let digestBytes = Data(bytes: raw.baseAddress! + 4, count: Int(hashLength))
+            return CID(
+                codec: codec,
+                multihash: Multihash(algorithm: hashAlgorithm, length: hashLength, digest: digestBytes)
+            )
         }
-        return cid
     }
 
     // MARK: Blessed format (the single home of the rule)
@@ -338,7 +517,8 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
     public var blessedKind: BlessedKind? {
         guard multihash.algorithm == Multihash.sha256Code,
               multihash.length == Multihash.sha256Length,
-              multihash.digest.count == Int(Multihash.sha256Length) else {
+              multihash.digest.count == Int(Multihash.sha256Length)
+        else {
             return nil
         }
         switch codec {
@@ -349,7 +529,9 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
     }
 
     /// Whether this CID is in one of the blessed formats.
-    public var isBlessed: Bool { blessedKind != nil }
+    public var isBlessed: Bool {
+        blessedKind != nil
+    }
 
     /// Strictly parses the canonical string form of a blessed CID.
     ///
@@ -379,71 +561,49 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
     /// non-blessed CID rather than guessing.
     public func matchesContent(_ bytes: Data) -> Bool {
         guard isBlessed else { return false }
-        return Data(SHA256.hash(data: bytes)) == multihash.digest
+        let computed = SHA256.hash(data: bytes)
+        return computed.withUnsafeBytes { computedPtr in
+            multihash.digest.withUnsafeBytes { expectedPtr in
+                guard let a = computedPtr.baseAddress, let b = expectedPtr.baseAddress else {
+                    return false
+                }
+                return computedPtr.count == expectedPtr.count && memcmp(a, b, computedPtr.count) == 0
+            }
+        }
     }
 
     /// Initialize CID from its raw binary representation (version + codec + multihash)
     public init(bytes cidBytes: Data) throws {
-        // Basic length validation
-        guard cidBytes.count >= 4 else {
+        let count = cidBytes.count
+        guard count >= 4 else {
             throw CIDParseError.insufficientLength
         }
 
-        // Safe array access with bounds checking
-        guard cidBytes.indices.contains(0) else {
-            throw CIDParseError.insufficientLength
+        let parsed: (CIDCodec, UInt8, UInt8, Data) = try cidBytes.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
+                throw CIDParseError.insufficientLength
+            }
+            guard base[0] == CID.version else {
+                throw CIDParseError.invalidVersion(base[0])
+            }
+            guard let codec = CIDCodec(rawValue: base[1]) else {
+                throw CIDParseError.unsupportedCodec(base[1])
+            }
+            let hashAlgorithm = base[2]
+            let hashLength = base[3]
+            guard hashLength > 0, hashLength <= 64 else {
+                throw CIDParseError.insufficientLength
+            }
+            let expectedTotalLength = 4 + Int(hashLength)
+            guard count == expectedTotalLength else {
+                throw CIDParseError.insufficientLength
+            }
+            let digestBytes = Data(bytes: base + 4, count: Int(hashLength))
+            return (codec, hashAlgorithm, hashLength, digestBytes)
         }
 
-        guard cidBytes[0] == CID.version else {
-            throw CIDParseError.invalidVersion(cidBytes[0])
-        }
-
-        guard cidBytes.indices.contains(1) else {
-            throw CIDParseError.insufficientLength
-        }
-
-        guard let codec = CIDCodec(rawValue: cidBytes[1]) else {
-            let codecByte = cidBytes[1]
-            throw CIDParseError.unsupportedCodec(codecByte)
-        }
-
-        // Safe access to hash algorithm and length bytes
-        guard cidBytes.indices.contains(2), cidBytes.indices.contains(3) else {
-            throw CIDParseError.insufficientLength
-        }
-
-        let hashAlgorithm = cidBytes[2]
-        let hashLength = cidBytes[3]
-        let digestStart = 4
-
-        // Validate hash length is reasonable (prevent overflow attacks)
-        guard hashLength > 0, hashLength <= 64 else {
-            throw CIDParseError.insufficientLength
-        }
-
-        let expectedTotalLength = digestStart + Int(hashLength)
-        guard cidBytes.count == expectedTotalLength else {
-            throw CIDParseError.insufficientLength
-        }
-
-        // Safe digest extraction with bounds validation
-        guard digestStart >= 0, digestStart <= cidBytes.count else {
-            throw CIDParseError.insufficientLength
-        }
-
-        // Create digest safely - avoid suffix() which may cause runtime issues
-        let digestBytes = Data(cidBytes[digestStart...])
-
-        // Final validation that we got the expected digest length
-        guard digestBytes.count == Int(hashLength) else {
-            throw CIDParseError.insufficientLength
-        }
-
-        self.codec = codec
-        multihash = Multihash(algorithm: hashAlgorithm, length: hashLength, digest: digestBytes)
-
-        // AT Protocol typically uses SHA-256, but CAR files may contain other hash algorithms
-        // Allow parsing to continue for all hash algorithms
+        codec = parsed.0
+        multihash = Multihash(algorithm: parsed.1, length: parsed.2, digest: parsed.3)
     }
 
     /// --- Codable Conformance ---
@@ -485,187 +645,257 @@ public class DAGCBOR {
     /// Encode a standard Swift value (Int, String, Array, Dictionary, CID, etc.)
     /// to canonical DAG-CBOR bytes.
     public static func encodeValue(_ value: Any) throws -> Data {
-        // 1. Convert the Swift value into its CBOR enum representation (e.g., .utf8String, .map, .tagged)
-        //    This step handles converting ATProtoLink -> CID struct -> CBOR.tagged(42, ...)
-        //    and StrongRef -> OrderedMap -> CBOR.map(string_keys, string_cid_value)
-        let cborItem = try convertToCBORItem(value)
-
-        // 2. Canonically encode the typed CBOR tree without decoding it back to
-        //    Swift values. This preserves the distinction between string-format
-        //    CIDs and Tag 42 cid-links at every nesting level.
-        return try encodeCanonicalCBORItem(cborItem)
+        var buffer: [UInt8] = []
+        buffer.reserveCapacity(256)
+        try encodeValueInto(value, buffer: &buffer)
+        return Data(buffer)
     }
 
-    private static func encodeCanonicalCBORItem(_ item: CBOR) throws -> Data {
-        switch item {
-        case let .map(map):
-            return try encodeCanonicalMap(map)
-        case let .array(array):
-            var result = encodeMajorTypeHeader(majorType: 4, argument: UInt64(array.count))
-            for nestedItem in array {
-                try result.append(encodeCanonicalCBORItem(nestedItem))
-            }
-            return result
-        case let .tagged(tag, nestedItem):
-            var result = encodeMajorTypeHeader(majorType: 6, argument: tag.rawValue)
-            try result.append(encodeCanonicalCBORItem(nestedItem))
-            return result
-        default:
-            return Data(item.encode(options: CBOROptions()))
-        }
-    }
-
-    private static func encodeMajorTypeHeader(majorType: UInt8, argument: UInt64) -> Data {
-        let prefix = majorType << 5
-        var result = Data()
-
+    @inline(__always)
+    package static func appendMajorHeader(major: UInt8, argument: UInt64, to buffer: inout [UInt8]) {
+        let prefix = major << 5
         switch argument {
         case 0 ..< 24:
-            result.append(prefix | UInt8(argument))
+            buffer.append(prefix | UInt8(argument))
         case 24 ... UInt64(UInt8.max):
-            result.append(prefix | 24)
-            result.append(UInt8(argument))
+            buffer.append(prefix | 24)
+            buffer.append(UInt8(argument))
         case (UInt64(UInt8.max) + 1) ... UInt64(UInt16.max):
-            result.append(prefix | 25)
-            var value = UInt16(argument).bigEndian
-            result.append(Data(bytes: &value, count: MemoryLayout<UInt16>.size))
+            buffer.append(prefix | 25)
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 8))
+            buffer.append(UInt8(truncatingIfNeeded: argument))
         case (UInt64(UInt16.max) + 1) ... UInt64(UInt32.max):
-            result.append(prefix | 26)
-            var value = UInt32(argument).bigEndian
-            result.append(Data(bytes: &value, count: MemoryLayout<UInt32>.size))
+            buffer.append(prefix | 26)
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 24))
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 16))
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 8))
+            buffer.append(UInt8(truncatingIfNeeded: argument))
         default:
-            result.append(prefix | 27)
-            var value = argument.bigEndian
-            result.append(Data(bytes: &value, count: MemoryLayout<UInt64>.size))
+            buffer.append(prefix | 27)
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 56))
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 48))
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 40))
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 32))
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 24))
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 16))
+            buffer.append(UInt8(truncatingIfNeeded: argument >> 8))
+            buffer.append(UInt8(truncatingIfNeeded: argument))
         }
-
-        return result
     }
 
-    /// --- Canonical Map Encoding ---
-    private static func encodeCanonicalMap(_ map: [CBOR: CBOR]) throws -> Data {
-        // 1. Extract keys and sort (Length then Lexicographical)
-        var keyPairs: [(key: CBOR, utf8Bytes: Data, value: CBOR)] = []
-        for (key, value) in map {
-            guard case let .utf8String(keyString) = key else {
-                throw DAGCBORError.invalidMapKey
-            }
-            let utf8Bytes = keyString.data(using: .utf8)!
-            keyPairs.append((key: key, utf8Bytes: utf8Bytes, value: value))
+    @inline(__always)
+    package static func appendSignedInt64(_ value: Int64, to buffer: inout [UInt8]) {
+        if value < 0 {
+            appendMajorHeader(major: 1, argument: UInt64(bitPattern: ~value), to: &buffer)
+        } else {
+            appendMajorHeader(major: 0, argument: UInt64(value), to: &buffer)
         }
-
-        keyPairs.sort { a, b in
-            if a.utf8Bytes.count != b.utf8Bytes.count {
-                return a.utf8Bytes.count < b.utf8Bytes.count
-            }
-            return a.utf8Bytes.lexicographicallyPrecedes(b.utf8Bytes)
-        }
-
-        // 3. Create a minimal map header.
-        var result = encodeMajorTypeHeader(majorType: 5, argument: UInt64(map.count))
-
-        // 4. Add sorted key-value pairs while preserving their typed CBOR values.
-        let keyEncodingOptions = CBOROptions() // Defaults for simple string keys
-        for pair in keyPairs {
-            // Encode the key (always a UTF8 string here)
-            let keyBytes = pair.key.encode(options: keyEncodingOptions)
-            result.append(contentsOf: keyBytes)
-
-            let valueBytes = try encodeCanonicalCBORItem(pair.value)
-            result.append(contentsOf: valueBytes)
-        }
-        return result
     }
 
-    /// --- Swift Value -> CBOR Enum Conversion ---
-    private static func convertToCBORItem(_ value: Any) throws -> CBOR {
+    @inline(__always)
+    package static func appendUTF8Text(_ string: String, to buffer: inout [UInt8]) {
+        let utf8 = string.utf8
+        appendMajorHeader(major: 3, argument: UInt64(utf8.count), to: &buffer)
+        buffer.append(contentsOf: utf8)
+    }
+
+    @inline(__always)
+    package static func appendCIDTag42(_ cid: CID, to buffer: inout [UInt8]) {
+        // Tag 42 header: 0xd8, 0x2a
+        buffer.append(0xD8)
+        buffer.append(0x2A)
+        let payloadLen = 1 + 4 + cid.multihash.digest.count
+        appendMajorHeader(major: 2, argument: UInt64(payloadLen), to: &buffer)
+        buffer.append(0x00)
+        buffer.append(CID.version)
+        buffer.append(cid.codec.rawValue)
+        buffer.append(cid.multihash.algorithm)
+        buffer.append(cid.multihash.length)
+        buffer.append(contentsOf: cid.multihash.digest)
+    }
+
+    @inline(__always)
+    package static func canonicalKeyPrecedes(_ lhs: String, _ rhs: String) -> Bool {
+        let lu = lhs.utf8
+        let ru = rhs.utf8
+        let lc = lu.count
+        let rc = ru.count
+        if lc != rc { return lc < rc }
+        return lu.lexicographicallyPrecedes(ru)
+    }
+
+    private static func encodeOrderedMap(_ entries: [(key: String, value: Any)], to buffer: inout [UInt8]) throws {
+        let count = entries.count
+        if count == 0 {
+            buffer.append(0xA0)
+            return
+        }
+        if count == 1 {
+            appendMajorHeader(major: 5, argument: 1, to: &buffer)
+            appendUTF8Text(entries[0].key, to: &buffer)
+            try encodeValueInto(entries[0].value, buffer: &buffer)
+            return
+        }
+
+        // Check if any key contains non-ASCII bytes; if so, deduplicate via Swift String equality first
+        // (matching CBOR.utf8String dictionary semantics) while still validating overwritten values.
+        var hasNonASCIIKey = false
+        for i in 0 ..< count where !entries[i].key.utf8.allSatisfy({ $0 < 0x80 }) {
+            hasNonASCIIKey = true
+            break
+        }
+
+        if hasNonASCIIKey {
+            var dedup: [String: Any] = [:]
+            dedup.reserveCapacity(count)
+            var scratch: [UInt8] = []
+            for (k, v) in entries {
+                if let overwritten = dedup.updateValue(v, forKey: k) {
+                    scratch.removeAll(keepingCapacity: true)
+                    try encodeValueInto(overwritten, buffer: &scratch)
+                }
+            }
+            try encodeStringDict(dedup, to: &buffer)
+            return
+        }
+
+        var indices = Array(0 ..< count)
+        indices.sort { ia, ib in
+            let ka = entries[ia].key.utf8
+            let kb = entries[ib].key.utf8
+            let ca = ka.count
+            let cb = kb.count
+            if ca != cb { return ca < cb }
+            var pa = ka.startIndex
+            var pb = kb.startIndex
+            while pa < ka.endIndex {
+                let ba = ka[pa]
+                let bb = kb[pb]
+                if ba != bb { return ba < bb }
+                pa = ka.index(after: pa)
+                pb = kb.index(after: pb)
+            }
+            return ia < ib
+        }
+
+        // Detect adjacent duplicate ASCII keys; last occurrence wins (matching dictionary insertion).
+        var duplicateCount = 0
+        for i in 0 ..< (count - 1) where entries[indices[i]].key == entries[indices[i + 1]].key {
+            duplicateCount += 1
+        }
+
+        if duplicateCount == 0 {
+            appendMajorHeader(major: 5, argument: UInt64(count), to: &buffer)
+            for idx in indices {
+                appendUTF8Text(entries[idx].key, to: &buffer)
+                try encodeValueInto(entries[idx].value, buffer: &buffer)
+            }
+        } else {
+            appendMajorHeader(major: 5, argument: UInt64(count - duplicateCount), to: &buffer)
+            var scratch: [UInt8] = []
+            for i in 0 ..< count {
+                let idx = indices[i]
+                if i + 1 < count, entries[idx].key == entries[indices[i + 1]].key {
+                    // Validate overwritten value so error behavior is preserved, then skip emitting it.
+                    scratch.removeAll(keepingCapacity: true)
+                    try encodeValueInto(entries[idx].value, buffer: &scratch)
+                    continue
+                }
+                appendUTF8Text(entries[idx].key, to: &buffer)
+                try encodeValueInto(entries[idx].value, buffer: &buffer)
+            }
+        }
+    }
+
+    private static func encodeStringDict(_ dict: [String: Any], to buffer: inout [UInt8]) throws {
+        let count = dict.count
+        if count == 0 {
+            buffer.append(0xA0)
+            return
+        }
+        var pairs = Array(dict)
+        if count > 1 {
+            pairs.sort { canonicalKeyPrecedes($0.key, $1.key) }
+        }
+        appendMajorHeader(major: 5, argument: UInt64(count), to: &buffer)
+        for (key, val) in pairs {
+            appendUTF8Text(key, to: &buffer)
+            try encodeValueInto(val, buffer: &buffer)
+        }
+    }
+
+    private static func encodeValueInto(_ value: Any, buffer: inout [UInt8]) throws {
         switch value {
-        // Handle ATProtoLink by using its toCBORValue method
         case let link as ATProtoLink:
-            return try convertToCBORItem(link.toCBORValue())
+            try encodeValueInto(link.toCBORValue(), buffer: &buffer)
         case let cidValue as CIDAsLink:
             switch cidValue.representation {
             case .link:
-                return try encodeCIDLinkForCBOR(cidValue.cid)
+                appendCIDTag42(cidValue.cid, to: &buffer)
             case .string:
-                return .utf8String(cidValue.cid.string)
+                appendMajorHeader(major: 3, argument: UInt64(cidValue.cid.utf8StringByteCount), to: &buffer)
+                cidValue.cid.appendUTF8String(to: &buffer)
             }
         case let cid as CID:
-            return .utf8String(cid.string)
-        // Other cases remain the same...
+            appendMajorHeader(major: 3, argument: UInt64(cid.utf8StringByteCount), to: &buffer)
+            cid.appendUTF8String(to: &buffer)
         case let orderedMap as OrderedCBORMap:
-            var cborDict = [CBOR: CBOR]()
-            for (key, value) in orderedMap.entries {
-                let cborKey = CBOR.utf8String(key)
-                let cborValue = try convertToCBORItem(value) // Recursive call
-                cborDict[cborKey] = cborValue
-            }
-            return .map(cborDict)
-        // Handle basic Swift types
-        case let string as String: return .utf8String(string)
-        case let bool as Bool: return .boolean(bool)
-        case let data as Data: return .byteString(data.map { $0 })
-        case let int as Int: return CBOR.fromInt(int) // Handles positive/negative
+            try encodeOrderedMap(orderedMap.entries, to: &buffer)
+        case let string as String:
+            appendUTF8Text(string, to: &buffer)
+        case let bool as Bool:
+            buffer.append(bool ? 0xF5 : 0xF4)
+        case let data as Data:
+            appendMajorHeader(major: 2, argument: UInt64(data.count), to: &buffer)
+            buffer.append(contentsOf: data)
+        case let int as Int:
+            appendSignedInt64(Int64(int), to: &buffer)
         case let uint as UInt:
             // The data model's integer is a signed 64-bit value.
             guard UInt64(uint) <= UInt64(Int64.max) else {
                 throw DAGCBORError.encodingFailed("Unsigned integer exceeds the signed 64-bit range")
             }
-            return .unsignedInt(UInt64(uint))
-        case let int8 as Int8: return CBOR.fromInt(Int(int8))
-        case let uint8 as UInt8: return .unsignedInt(UInt64(uint8))
-        case let int16 as Int16: return CBOR.fromInt(Int(int16))
-        case let uint16 as UInt16: return .unsignedInt(UInt64(uint16))
-        case let int32 as Int32: return CBOR.fromInt(Int(int32))
-        case let uint32 as UInt32: return .unsignedInt(UInt64(uint32))
-        case let int64 as Int64: return CBOR.fromInt64(int64)
+            appendMajorHeader(major: 0, argument: UInt64(uint), to: &buffer)
+        case let int8 as Int8:
+            appendSignedInt64(Int64(int8), to: &buffer)
+        case let uint8 as UInt8:
+            appendMajorHeader(major: 0, argument: UInt64(uint8), to: &buffer)
+        case let int16 as Int16:
+            appendSignedInt64(Int64(int16), to: &buffer)
+        case let uint16 as UInt16:
+            appendMajorHeader(major: 0, argument: UInt64(uint16), to: &buffer)
+        case let int32 as Int32:
+            appendSignedInt64(Int64(int32), to: &buffer)
+        case let uint32 as UInt32:
+            appendMajorHeader(major: 0, argument: UInt64(uint32), to: &buffer)
+        case let int64 as Int64:
+            appendSignedInt64(int64, to: &buffer)
         case let uint64 as UInt64:
             guard uint64 <= UInt64(Int64.max) else {
                 throw DAGCBORError.encodingFailed("Unsigned integer exceeds the signed 64-bit range")
             }
-            return .unsignedInt(uint64)
-        // Handle Arrays
+            appendMajorHeader(major: 0, argument: uint64, to: &buffer)
         case let array as [Any]:
-            var cborArray = [CBOR]()
+            appendMajorHeader(major: 4, argument: UInt64(array.count), to: &buffer)
             for item in array {
-                try cborArray.append(convertToCBORItem(item)) // Recursive call
+                try encodeValueInto(item, buffer: &buffer)
             }
-            return .array(cborArray)
-        // Handle standard Dictionaries (less common if using OrderedCBORMap)
         case let dict as [String: Any]:
-            var cborDict = [CBOR: CBOR]()
-            for (key, value) in dict {
-                let cborKey = CBOR.utf8String(key)
-                let cborValue = try convertToCBORItem(value) // Recursive call
-                cborDict[cborKey] = cborValue
-            }
-            return .map(cborDict) // Note: This CBOR.map is inherently unordered
-        // Handle nil / null
+            try encodeStringDict(dict, to: &buffer)
         case Optional<Any>.none:
-            return .null
-        case is NSNull: // Just in case NSNull is used somewhere
-            return .null
-        // Handle floating point (disallowed)
+            buffer.append(0xF6)
+        case is NSNull:
+            buffer.append(0xF6)
         case is Float, is Double, is CGFloat:
             throw DAGCBORError.floatingPointNotAllowed
-        // Default: Check for other DAGCBOREncodable types
         default:
             if let encodableValue = value as? DAGCBOREncodable {
                 let intermediateValue = try encodableValue.toCBORValue()
-                // Recursively call with the result (e.g., if ATProtoDate.toCBORValue returns a String)
-                return try convertToCBORItem(intermediateValue)
+                try encodeValueInto(intermediateValue, buffer: &buffer)
             } else {
-                // Truly unsupported type
                 throw DAGCBORError.unsupportedType(String(describing: type(of: value)))
             }
         }
-    }
-
-    /// Creates the CBOR.tagged enum case for a CID (used by convertToCBORItem).
-    private static func encodeCIDLinkForCBOR(_ cid: CID) throws -> CBOR {
-        let cidPayload = Data([0x00]) + cid.bytes // Add 0x00 prefix
-        // Return the standard CBOR tagged structure using SwiftCBOR's types
-        return .tagged(.init(rawValue: cidTagValue), .byteString(cidPayload.map { $0 }))
     }
 
     /// --- Decoding ---
@@ -718,6 +948,7 @@ public class DAGCBOR {
             )
         }
     }
+
     // MARK: - Preflight Scanner
 
     public struct PreflightLimits: Sendable, Equatable {
@@ -727,8 +958,8 @@ public class DAGCBOR {
 
         public static let standard = PreflightLimits(
             maximumDepth: 64,
-            maximumNodes: 10_000,
-            maximumContainerElements: 65_536
+            maximumNodes: 10000,
+            maximumContainerElements: 65536
         )
 
         /// Limits for one repository block (a record or an MST node).
@@ -746,8 +977,8 @@ public class DAGCBOR {
 
         public init(
             maximumDepth: Int = 64,
-            maximumNodes: Int = 10_000,
-            maximumContainerElements: Int = 65_536
+            maximumNodes: Int = 10000,
+            maximumContainerElements: Int = 65536
         ) {
             self.maximumDepth = maximumDepth
             self.maximumNodes = maximumNodes
@@ -761,17 +992,23 @@ public class DAGCBOR {
         guard !data.isEmpty else {
             throw DAGCBORError.decodingFailed("Cannot decode empty data")
         }
-        var scanner = PreflightScanner(bytes: Array(data), limits: limits)
-        try scanner.scanItem(depth: 0)
-        if !allowTrailingBytes {
-            guard scanner.offset == scanner.bytes.count else {
-                throw DAGCBORError.unconsumedTrailingBytes
+        try data.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
+                throw DAGCBORError.decodingFailed("Cannot decode empty data")
+            }
+            let buf = UnsafeBufferPointer(start: base, count: rawBuf.count)
+            var scanner = PreflightScanner(bytes: buf, limits: limits)
+            try scanner.scanItem(depth: 0)
+            if !allowTrailingBytes {
+                guard scanner.offset == scanner.bytes.count else {
+                    throw DAGCBORError.unconsumedTrailingBytes
+                }
             }
         }
     }
 
     private struct PreflightScanner {
-        let bytes: [UInt8]
+        let bytes: UnsafeBufferPointer<UInt8>
         var offset = 0
         var nodeCount = 0
         let limits: PreflightLimits
@@ -807,15 +1044,18 @@ public class DAGCBOR {
                 guard bytes.count - offset >= length else {
                     throw DAGCBORError.invalidLength
                 }
-                let textBytes = bytes[offset ..< (offset + length)]
-                guard String(bytes: textBytes, encoding: .utf8) != nil else {
-                    throw DAGCBORError.decodingFailed("Invalid UTF-8 string")
+                let textSlice = UnsafeBufferPointer(rebasing: bytes[offset ..< (offset + length)])
+                if !textSlice.allSatisfy({ $0 < 0x80 }) {
+                    guard String(bytes: textSlice, encoding: .utf8) != nil else {
+                        throw DAGCBORError.decodingFailed("Invalid UTF-8 string")
+                    }
                 }
                 offset += length
             case 4: // array
                 let count = try readLength(major: 4)
                 guard count <= limits.maximumContainerElements,
-                      count <= bytes.count - offset else {
+                      count <= bytes.count - offset
+                else {
                     throw DAGCBORError.invalidLength
                 }
                 for _ in 0 ..< count {
@@ -824,15 +1064,20 @@ public class DAGCBOR {
             case 5: // map
                 let count = try readLength(major: 5)
                 guard count <= limits.maximumContainerElements,
-                      count <= (bytes.count - offset) / 2 else {
+                      count <= (bytes.count - offset) / 2
+                else {
                     throw DAGCBORError.invalidLength
                 }
-                var previousKey: [UInt8]?
+                var prevRawStart = -1
+                var prevRawEnd = -1
                 // Decoders build dictionaries keyed by Swift String, which compares by
-                // canonical equivalence: byte-distinct NFC/NFD keys would collapse into
-                // one entry and silently drop a value.
-                var keyStrings = Set<String>()
-                keyStrings.reserveCapacity(count)
+                // canonical equivalence: byte-distinct NFC/NFD keys (or singleton decompositions
+                // like U+212A KELVIN SIGN -> 'K') would collapse into one entry.
+                // Pure-ASCII maps (99.99% of objects) cannot collide once byte-strictly sorted,
+                // so only materialize `Set<String>` if a non-ASCII key byte appears.
+                var sawNonASCIIKey = false
+                var keyStrings: Set<String> = []
+                var asciiKeySpans: [(Int, Int)] = []
                 for _ in 0 ..< count {
                     guard offset < bytes.count else {
                         throw DAGCBORError.decodingFailed("Unexpected end of CBOR map key")
@@ -841,29 +1086,58 @@ public class DAGCBOR {
                     guard keyMajor == 3 else {
                         throw DAGCBORError.invalidMapKey
                     }
-                    let keyStart = offset
+                    let rawKeyStart = offset
                     let keyLength = try readLength(major: 3)
                     guard bytes.count - offset >= keyLength else {
                         throw DAGCBORError.invalidLength
                     }
-                    let rawKey = Array(bytes[keyStart ..< (offset + keyLength)])
-                    offset += keyLength
+                    let textStart = offset
+                    let textEnd = offset + keyLength
+                    offset = textEnd
 
-                    if let prev = previousKey {
-                        // In DAG-CBOR, map keys must be sorted canonically by length then lexicographically
-                        let isCanonical: Bool
-                        if prev.count == rawKey.count {
-                            isCanonical = prev.lexicographicallyPrecedes(rawKey)
-                        } else {
-                            isCanonical = prev.count < rawKey.count
+                    // Validate UTF-8 on map key too!
+                    let keyTextSlice = UnsafeBufferPointer(rebasing: bytes[textStart ..< textEnd])
+                    let isASCII = keyTextSlice.allSatisfy { $0 < 0x80 }
+                    if !isASCII {
+                        guard String(bytes: keyTextSlice, encoding: .utf8) != nil else {
+                            throw DAGCBORError.decodingFailed("Invalid UTF-8 string")
                         }
-                        guard isCanonical && prev != rawKey else {
+                    }
+
+                    if prevRawStart >= 0 {
+                        let prevSlice = UnsafeBufferPointer(rebasing: bytes[prevRawStart ..< prevRawEnd])
+                        let curSlice = UnsafeBufferPointer(rebasing: bytes[rawKeyStart ..< textEnd])
+                        let isCanonical: Bool
+                        if prevSlice.count == curSlice.count {
+                            isCanonical = prevSlice.lexicographicallyPrecedes(curSlice)
+                        } else {
+                            isCanonical = prevSlice.count < curSlice.count
+                        }
+                        guard isCanonical else {
                             throw DAGCBORError.decodingFailed("Map keys are not strictly increasing or canonical")
                         }
                     }
-                    previousKey = rawKey
-                    guard keyStrings.insert(String(decoding: bytes[(offset - keyLength) ..< offset], as: UTF8.self)).inserted else {
-                        throw DAGCBORError.decodingFailed("Map keys are canonically equivalent Unicode strings")
+                    prevRawStart = rawKeyStart
+                    prevRawEnd = textEnd
+
+                    if !sawNonASCIIKey {
+                        if !isASCII {
+                            sawNonASCIIKey = true
+                            keyStrings.reserveCapacity(count)
+                            for (s, e) in asciiKeySpans {
+                                _ = keyStrings.insert(String(decoding: UnsafeBufferPointer(rebasing: bytes[s ..< e]), as: UTF8.self))
+                            }
+                            asciiKeySpans.removeAll()
+                            guard keyStrings.insert(String(decoding: keyTextSlice, as: UTF8.self)).inserted else {
+                                throw DAGCBORError.decodingFailed("Map keys are canonically equivalent Unicode strings")
+                            }
+                        } else {
+                            asciiKeySpans.append((textStart, textEnd))
+                        }
+                    } else {
+                        guard keyStrings.insert(String(decoding: keyTextSlice, as: UTF8.self)).inserted else {
+                            throw DAGCBORError.decodingFailed("Map keys are canonically equivalent Unicode strings")
+                        }
                     }
 
                     // Scan value
@@ -887,7 +1161,7 @@ public class DAGCBOR {
                 }
                 offset += length
             case 7: // simple/float/null/bool
-                let info = bytes[offset] & 0x1f
+                let info = bytes[offset] & 0x1F
                 offset += 1
                 switch info {
                 case 20, 21, 22: // false, true, null
@@ -902,7 +1176,7 @@ public class DAGCBOR {
 
         private mutating func readArgument(major: UInt8) throws -> UInt64 {
             guard offset < bytes.count else { throw DAGCBORError.decodingFailed("Unexpected EOF") }
-            let info = bytes[offset] & 0x1f
+            let info = bytes[offset] & 0x1F
             guard (bytes[offset] >> 5) == major else {
                 throw DAGCBORError.decodingFailed("Unexpected major type")
             }
@@ -925,14 +1199,18 @@ public class DAGCBOR {
             case 26:
                 guard bytes.count - offset >= 4 else { throw DAGCBORError.decodingFailed("Unexpected EOF") }
                 var val: UInt32 = 0
-                for i in 0 ..< 4 { val = (val << 8) | UInt32(bytes[offset + i]) }
+                for i in 0 ..< 4 {
+                    val = (val << 8) | UInt32(bytes[offset + i])
+                }
                 guard val > UInt32(UInt16.max) else { throw DAGCBORError.decodingFailed("Non-canonical integer") }
                 offset += 4
                 return UInt64(val)
             case 27:
                 guard bytes.count - offset >= 8 else { throw DAGCBORError.decodingFailed("Unexpected EOF") }
                 var val: UInt64 = 0
-                for i in 0 ..< 8 { val = (val << 8) | UInt64(bytes[offset + i]) }
+                for i in 0 ..< 8 {
+                    val = (val << 8) | UInt64(bytes[offset + i])
+                }
                 guard val > UInt64(UInt32.max) else { throw DAGCBORError.decodingFailed("Non-canonical integer") }
                 offset += 8
                 return val
@@ -979,78 +1257,72 @@ public extension DAGCBOREncodable {
 // MARK: - ================== Base32 ==================
 
 /// Character set for Base32 encoding (RFC 4648, lowercase) - ATProto uses lowercase
-private let base32Alphabet = "abcdefghijklmnopqrstuvwxyz234567"
-private let base32Lookup: [UInt8: UInt8] = {
-    var lookup = [UInt8: UInt8]()
-    for (i, char) in base32Alphabet.utf8.enumerated() {
-        lookup[char] = UInt8(i)
-    }
-    return lookup
-}()
+private let base32LowerStatic: StaticString = "abcdefghijklmnopqrstuvwxyz234567"
 
 /// Encodes data to a Base32 string (lowercase, no padding)
 public func base32Encode(_ data: Data) -> String {
-    var result = ""
-    var bits = 0
-    var value: UInt32 = 0 // Use UInt32 to avoid overflow during shifts
-
-    for byte in data {
-        value = (value << 8) | UInt32(byte)
-        bits += 8
-
-        while bits >= 5 {
-            bits -= 5
-            let index = Int((value >> bits) & 0x1F)
-            result.append(
-                base32Alphabet[base32Alphabet.index(base32Alphabet.startIndex, offsetBy: index)]
-            )
+    if data.isEmpty { return "" }
+    let byteCount = data.count
+    let outLen = (byteCount * 8 + 4) / 5
+    let table = base32LowerStatic.utf8Start
+    return String(unsafeUninitializedCapacity: outLen) { out in
+        var outIdx = 0
+        var bits = 0
+        var value: UInt32 = 0
+        data.withUnsafeBytes { rawBuf in
+            guard let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+            for i in 0 ..< byteCount {
+                value = (value << 8) | UInt32(ptr[i])
+                bits += 8
+                while bits >= 5 {
+                    bits -= 5
+                    out[outIdx] = table[Int((value >> bits) & 0x1F)]
+                    outIdx += 1
+                }
+            }
         }
+        if bits > 0 {
+            out[outIdx] = table[Int((value << (5 - bits)) & 0x1F)]
+            outIdx += 1
+        }
+        return outIdx
     }
-
-    if bits > 0 {
-        let index = Int((value << (5 - bits)) & 0x1F)
-        result.append(base32Alphabet[base32Alphabet.index(base32Alphabet.startIndex, offsetBy: index)])
-    }
-
-    return result // No padding in ATProto CIDs typically
 }
 
 /// Decodes a Base32 string (lowercase or uppercase, no padding) to data
 public func base32Decode(_ string: String) -> Data? {
-    // Input validation
     guard !string.isEmpty else {
         return nil
     }
-
-    // Validate reasonable length to prevent memory exhaustion attacks
     guard string.count <= 200 else {
         return nil
     }
 
-    // Work with lowercase internally
-    let lowercasedString = string.lowercased()
-    var result = Data()
+    let utf8 = string.utf8
+    var result = Data(capacity: (utf8.count * 5) / 8)
     var bits = 0
     var value: UInt32 = 0
 
-    for charCode in lowercasedString.utf8 {
-        guard let charValue = base32Lookup[charCode] else {
-            return nil // Invalid character
+    for charCode in utf8 {
+        let charValue: UInt8
+        if charCode >= 0x61, charCode <= 0x7A {
+            charValue = charCode &- 0x61
+        } else if charCode >= 0x32, charCode <= 0x37 {
+            charValue = charCode &- 0x32 &+ 26
+        } else if charCode >= 0x41, charCode <= 0x5A {
+            charValue = charCode &- 0x41
+        } else {
+            return nil
         }
 
-        // Safe bit operations - UInt32 can handle the shifts for valid base32 data
         value = (value << 5) | UInt32(charValue)
         bits += 5
 
         if bits >= 8 {
             bits -= 8
-            let byteValue = UInt8((value >> bits) & 0xFF)
-            result.append(byteValue)
+            result.append(UInt8((value >> bits) & 0xFF))
         }
     }
-
-    // The check `bits >= 8` handles completion. Any remaining bits < 8 are padding
-    // and discarded in unpadded base32 as used by CIDs.
 
     return result
 }

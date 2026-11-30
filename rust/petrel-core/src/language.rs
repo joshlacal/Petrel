@@ -144,7 +144,7 @@ impl Language {
     /// Parses a tag that meets both grammar and validity requirements.
     pub fn parse_validated(value: impl Into<String>) -> Result<Self, SyntaxError> {
         let value = value.into();
-        LanguageTag::parse(&value)?;
+        validate_tag_slice(&value, true).map_err(failure)?;
         Ok(Self(value))
     }
 
@@ -159,7 +159,107 @@ fn failure(reason: &'static str) -> SyntaxError {
 }
 
 fn validate_language(value: &str) -> Result<(), &'static str> {
-    parse_tag(value).map(|_| ())
+    validate_tag_slice(value, false)
+}
+
+#[inline]
+fn validate_tag_slice(raw: &str, check_validity: bool) -> Result<(), &'static str> {
+    // Fast path for 2–3 letter lowercase primary language tags ("en", "ja", "eng").
+    if (2..=3).contains(&raw.len()) && raw.bytes().all(|b| b.is_ascii_lowercase()) {
+        return Ok(());
+    }
+    if raw.is_empty() || raw.len() > LanguageTag::MAX_BYTES {
+        return Err("language tag must be 1–256 bytes");
+    }
+    if !raw.split('-').all(|subtag| {
+        (1..=8).contains(&subtag.len()) && subtag.bytes().all(|b| b.is_ascii_alphanumeric())
+    }) {
+        return Err("each subtag must be 1–8 ASCII letters or digits");
+    }
+    if GRANDFATHERED
+        .iter()
+        .any(|tag| raw.eq_ignore_ascii_case(tag))
+    {
+        return Ok(());
+    }
+
+    let mut parts = raw.split('-').peekable();
+    let primary = parts.next().ok_or("primary language subtag is missing")?;
+    if private_use(primary) {
+        if parts.peek().is_none() {
+            return Err("private-use singleton must have a subtag");
+        }
+        return Ok(());
+    }
+    if primary.len() < 2 || !primary.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return Err("primary language subtag must be 2–8 ASCII letters");
+    }
+    if check_validity
+        && (!(2..=3).contains(&primary.len()) || !primary.bytes().all(|b| b.is_ascii_lowercase()))
+    {
+        return Err("primary language must be two or three lowercase ASCII letters");
+    }
+
+    if primary.len() <= 3 {
+        for _ in 0..3 {
+            if parts.next_if(|part| alpha_at_len(part, 3)).is_none() {
+                break;
+            }
+        }
+    }
+
+    let _ = parts.next_if(|part| alpha_at_len(part, 4));
+    let _ = parts.next_if(|part| {
+        alpha_at_len(part, 2) || (part.len() == 3 && part.bytes().all(|b| b.is_ascii_digit()))
+    });
+
+    let mut variants = [""; 64];
+    let mut variant_count = 0;
+    while let Some(part) = parts.next_if(|part| variant(part)) {
+        if check_validity {
+            if variants[..variant_count]
+                .iter()
+                .any(|prev| prev.eq_ignore_ascii_case(part))
+            {
+                return Err("a variant subtag is repeated");
+            }
+            variants[variant_count] = part;
+            variant_count += 1;
+        }
+    }
+
+    let mut seen_singletons = 0_u64;
+    while let Some(singleton) = parts.next_if(|part| part.len() == 1 && !private_use(part)) {
+        if parts.next_if(|part| part.len() >= 2).is_none() {
+            return Err("extension singleton must have a subtag of at least two characters");
+        }
+        while parts.next_if(|part| part.len() >= 2).is_some() {}
+        if check_validity {
+            let s = singleton.as_bytes()[0].to_ascii_lowercase();
+            let index = if s.is_ascii_digit() {
+                s - b'0'
+            } else {
+                s - b'a' + 10
+            };
+            let bit = 1_u64 << index;
+            if seen_singletons & bit != 0 {
+                return Err("an extension singleton is repeated");
+            }
+            seen_singletons |= bit;
+        }
+    }
+
+    if parts.next_if(|part| private_use(part)).is_some() {
+        if parts.next().is_none() {
+            return Err("private-use singleton must have a subtag");
+        }
+        for _ in parts.by_ref() {}
+    }
+
+    if parts.peek().is_some() {
+        return Err("subtag is invalid at this position");
+    }
+    Ok(())
 }
 
 fn alpha_at_len(value: &str, len: usize) -> bool {

@@ -32,50 +32,26 @@ object ChatBskyConvoDefsMessageInputEmbedUnionSerializer : kotlinx.serialization
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsMessageInputEmbedUnion")
 
-    private val TYPE_Record = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.record")
-    private val TYPE_JoinLink = kotlinx.serialization.json.JsonPrimitive("chat.bsky.embed.joinLink")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsMessageInputEmbedUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsMessageInputEmbedUnion.Record -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsMessageInputEmbedUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsMessageInputEmbedUnion.Record ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.record",
                     blue.catbird.petrel.generated.AppBskyEmbedRecord.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Record
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Record)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsMessageInputEmbedUnion.JoinLink -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsMessageInputEmbedUnion.JoinLink ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.embed.joinLink",
                     blue.catbird.petrel.generated.ChatBskyEmbedJoinLink.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_JoinLink
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_JoinLink)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsMessageInputEmbedUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsMessageInputEmbedUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsMessageInputEmbedUnion {
@@ -88,12 +64,14 @@ object ChatBskyConvoDefsMessageInputEmbedUnionSerializer : kotlinx.serialization
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsMessageInputEmbedUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.embed.record" -> ChatBskyConvoDefsMessageInputEmbedUnion.Record(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecord.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecord.serializer(), payload)
             )
             "chat.bsky.embed.joinLink" -> ChatBskyConvoDefsMessageInputEmbedUnion.JoinLink(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyEmbedJoinLink.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyEmbedJoinLink.serializer(), payload)
             )
             else -> ChatBskyConvoDefsMessageInputEmbedUnion.Unexpected(element)
         }
@@ -116,50 +94,26 @@ object ChatBskyConvoDefsMessageViewEmbedUnionSerializer : kotlinx.serialization.
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsMessageViewEmbedUnion")
 
-    private val TYPE_View = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.record#view")
-    private val TYPE_ChatBskyEmbedJoinLinkView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.embed.joinLink#view")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsMessageViewEmbedUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsMessageViewEmbedUnion.View -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsMessageViewEmbedUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsMessageViewEmbedUnion.View ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.record#view",
                     blue.catbird.petrel.generated.AppBskyEmbedRecordView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_View
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_View)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsMessageViewEmbedUnion.ChatBskyEmbedJoinLinkView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsMessageViewEmbedUnion.ChatBskyEmbedJoinLinkView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.embed.joinLink#view",
                     blue.catbird.petrel.generated.ChatBskyEmbedJoinLinkView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ChatBskyEmbedJoinLinkView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ChatBskyEmbedJoinLinkView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsMessageViewEmbedUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsMessageViewEmbedUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsMessageViewEmbedUnion {
@@ -172,12 +126,14 @@ object ChatBskyConvoDefsMessageViewEmbedUnionSerializer : kotlinx.serialization.
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsMessageViewEmbedUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.embed.record#view" -> ChatBskyConvoDefsMessageViewEmbedUnion.View(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordView.serializer(), payload)
             )
             "chat.bsky.embed.joinLink#view" -> ChatBskyConvoDefsMessageViewEmbedUnion.ChatBskyEmbedJoinLinkView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyEmbedJoinLinkView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyEmbedJoinLinkView.serializer(), payload)
             )
             else -> ChatBskyConvoDefsMessageViewEmbedUnion.Unexpected(element)
         }
@@ -203,65 +159,33 @@ object ChatBskyConvoDefsMessageViewReplyToUnionSerializer : kotlinx.serializatio
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsMessageViewReplyToUnion")
 
-    private val TYPE_MessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageView")
-    private val TYPE_DeletedMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#deletedMessageView")
-    private val TYPE_MessageBeforeUserJoinedGroupView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageBeforeUserJoinedGroupView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsMessageViewReplyToUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsMessageViewReplyToUnion.MessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsMessageViewReplyToUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsMessageViewReplyToUnion.MessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsMessageViewReplyToUnion.DeletedMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsMessageViewReplyToUnion.DeletedMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#deletedMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeletedMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeletedMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsMessageViewReplyToUnion.MessageBeforeUserJoinedGroupView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsMessageViewReplyToUnion.MessageBeforeUserJoinedGroupView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageBeforeUserJoinedGroupView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageBeforeUserJoinedGroupView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageBeforeUserJoinedGroupView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageBeforeUserJoinedGroupView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsMessageViewReplyToUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsMessageViewReplyToUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsMessageViewReplyToUnion {
@@ -274,15 +198,17 @@ object ChatBskyConvoDefsMessageViewReplyToUnionSerializer : kotlinx.serializatio
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsMessageViewReplyToUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#messageView" -> ChatBskyConvoDefsMessageViewReplyToUnion.MessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#deletedMessageView" -> ChatBskyConvoDefsMessageViewReplyToUnion.DeletedMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#messageBeforeUserJoinedGroupView" -> ChatBskyConvoDefsMessageViewReplyToUnion.MessageBeforeUserJoinedGroupView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageBeforeUserJoinedGroupView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageBeforeUserJoinedGroupView.serializer(), payload)
             )
             else -> ChatBskyConvoDefsMessageViewReplyToUnion.Unexpected(element)
         }
@@ -335,200 +261,96 @@ object ChatBskyConvoDefsSystemMessageViewDataUnionSerializer : kotlinx.serializa
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsSystemMessageViewDataUnion")
 
-    private val TYPE_SystemMessageDataAddMember = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataAddMember")
-    private val TYPE_SystemMessageDataRemoveMember = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataRemoveMember")
-    private val TYPE_SystemMessageDataMemberJoin = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataMemberJoin")
-    private val TYPE_SystemMessageDataMemberLeave = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataMemberLeave")
-    private val TYPE_SystemMessageDataLockConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataLockConvo")
-    private val TYPE_SystemMessageDataUnlockConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataUnlockConvo")
-    private val TYPE_SystemMessageDataLockConvoPermanently = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataLockConvoPermanently")
-    private val TYPE_SystemMessageDataEditGroup = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataEditGroup")
-    private val TYPE_SystemMessageDataCreateJoinLink = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataCreateJoinLink")
-    private val TYPE_SystemMessageDataEditJoinLink = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataEditJoinLink")
-    private val TYPE_SystemMessageDataEnableJoinLink = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataEnableJoinLink")
-    private val TYPE_SystemMessageDataDisableJoinLink = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageDataDisableJoinLink")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsSystemMessageViewDataUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataAddMember -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsSystemMessageViewDataUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataAddMember ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataAddMember",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataAddMember.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataAddMember
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataAddMember)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataRemoveMember -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataRemoveMember ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataRemoveMember",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataRemoveMember.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataRemoveMember
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataRemoveMember)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataMemberJoin -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataMemberJoin ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataMemberJoin",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataMemberJoin.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataMemberJoin
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataMemberJoin)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataMemberLeave -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataMemberLeave ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataMemberLeave",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataMemberLeave.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataMemberLeave
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataMemberLeave)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataLockConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataLockConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataLockConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataLockConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataLockConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataLockConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataUnlockConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataUnlockConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataUnlockConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataUnlockConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataUnlockConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataUnlockConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataLockConvoPermanently -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataLockConvoPermanently ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataLockConvoPermanently.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataLockConvoPermanently
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataLockConvoPermanently)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataEditGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataEditGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataEditGroup",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataEditGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataEditGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataEditGroup)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataCreateJoinLink -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataCreateJoinLink ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataCreateJoinLink",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataCreateJoinLink.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataCreateJoinLink
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataCreateJoinLink)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataEditJoinLink -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataEditJoinLink ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataEditJoinLink",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataEditJoinLink.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataEditJoinLink
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataEditJoinLink)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataEnableJoinLink -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataEnableJoinLink ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataEnableJoinLink",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataEnableJoinLink.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataEnableJoinLink
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataEnableJoinLink)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataDisableJoinLink -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataDisableJoinLink ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageDataDisableJoinLink",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataDisableJoinLink.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageDataDisableJoinLink
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageDataDisableJoinLink)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsSystemMessageViewDataUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsSystemMessageViewDataUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsSystemMessageViewDataUnion {
@@ -541,42 +363,44 @@ object ChatBskyConvoDefsSystemMessageViewDataUnionSerializer : kotlinx.serializa
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsSystemMessageViewDataUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#systemMessageDataAddMember" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataAddMember(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataAddMember.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataAddMember.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataRemoveMember" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataRemoveMember(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataRemoveMember.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataRemoveMember.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataMemberJoin" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataMemberJoin(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataMemberJoin.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataMemberJoin.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataMemberLeave" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataMemberLeave(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataMemberLeave.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataMemberLeave.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataLockConvo" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataLockConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataLockConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataLockConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataUnlockConvo" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataUnlockConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataUnlockConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataUnlockConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataLockConvoPermanently(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataLockConvoPermanently.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataLockConvoPermanently.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataEditGroup" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataEditGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataEditGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataEditGroup.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataCreateJoinLink" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataCreateJoinLink(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataCreateJoinLink.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataCreateJoinLink.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataEditJoinLink" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataEditJoinLink(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataEditJoinLink.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataEditJoinLink.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataEnableJoinLink" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataEnableJoinLink(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataEnableJoinLink.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataEnableJoinLink.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageDataDisableJoinLink" -> ChatBskyConvoDefsSystemMessageViewDataUnion.SystemMessageDataDisableJoinLink(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataDisableJoinLink.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageDataDisableJoinLink.serializer(), payload)
             )
             else -> ChatBskyConvoDefsSystemMessageViewDataUnion.Unexpected(element)
         }
@@ -602,65 +426,33 @@ object ChatBskyConvoDefsConvoViewLastMessageUnionSerializer : kotlinx.serializat
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsConvoViewLastMessageUnion")
 
-    private val TYPE_MessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageView")
-    private val TYPE_DeletedMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#deletedMessageView")
-    private val TYPE_SystemMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsConvoViewLastMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsConvoViewLastMessageUnion.MessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsConvoViewLastMessageUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsConvoViewLastMessageUnion.MessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsConvoViewLastMessageUnion.DeletedMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsConvoViewLastMessageUnion.DeletedMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#deletedMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeletedMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeletedMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsConvoViewLastMessageUnion.SystemMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsConvoViewLastMessageUnion.SystemMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsConvoViewLastMessageUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsConvoViewLastMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsConvoViewLastMessageUnion {
@@ -673,15 +465,17 @@ object ChatBskyConvoDefsConvoViewLastMessageUnionSerializer : kotlinx.serializat
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsConvoViewLastMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#messageView" -> ChatBskyConvoDefsConvoViewLastMessageUnion.MessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#deletedMessageView" -> ChatBskyConvoDefsConvoViewLastMessageUnion.DeletedMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageView" -> ChatBskyConvoDefsConvoViewLastMessageUnion.SystemMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(), payload)
             )
             else -> ChatBskyConvoDefsConvoViewLastMessageUnion.Unexpected(element)
         }
@@ -701,35 +495,19 @@ object ChatBskyConvoDefsConvoViewLastReactionUnionSerializer : kotlinx.serializa
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsConvoViewLastReactionUnion")
 
-    private val TYPE_MessageAndReactionView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageAndReactionView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsConvoViewLastReactionUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsConvoViewLastReactionUnion.MessageAndReactionView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsConvoViewLastReactionUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsConvoViewLastReactionUnion.MessageAndReactionView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageAndReactionView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageAndReactionView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageAndReactionView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageAndReactionView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsConvoViewLastReactionUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsConvoViewLastReactionUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsConvoViewLastReactionUnion {
@@ -742,9 +520,11 @@ object ChatBskyConvoDefsConvoViewLastReactionUnionSerializer : kotlinx.serializa
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsConvoViewLastReactionUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#messageAndReactionView" -> ChatBskyConvoDefsConvoViewLastReactionUnion.MessageAndReactionView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageAndReactionView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageAndReactionView.serializer(), payload)
             )
             else -> ChatBskyConvoDefsConvoViewLastReactionUnion.Unexpected(element)
         }
@@ -767,50 +547,26 @@ object ChatBskyConvoDefsConvoViewKindUnionSerializer : kotlinx.serialization.KSe
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsConvoViewKindUnion")
 
-    private val TYPE_DirectConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#directConvo")
-    private val TYPE_GroupConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#groupConvo")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsConvoViewKindUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsConvoViewKindUnion.DirectConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsConvoViewKindUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsConvoViewKindUnion.DirectConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#directConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsDirectConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DirectConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DirectConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsConvoViewKindUnion.GroupConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsConvoViewKindUnion.GroupConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#groupConvo",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsGroupConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_GroupConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_GroupConvo)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsConvoViewKindUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsConvoViewKindUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsConvoViewKindUnion {
@@ -823,12 +579,14 @@ object ChatBskyConvoDefsConvoViewKindUnionSerializer : kotlinx.serialization.KSe
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsConvoViewKindUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#directConvo" -> ChatBskyConvoDefsConvoViewKindUnion.DirectConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDirectConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDirectConvo.serializer(), payload)
             )
             "chat.bsky.convo.defs#groupConvo" -> ChatBskyConvoDefsConvoViewKindUnion.GroupConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsGroupConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsGroupConvo.serializer(), payload)
             )
             else -> ChatBskyConvoDefsConvoViewKindUnion.Unexpected(element)
         }
@@ -851,50 +609,26 @@ object ChatBskyConvoDefsLogCreateMessageMessageUnionSerializer : kotlinx.seriali
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsLogCreateMessageMessageUnion")
 
-    private val TYPE_MessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageView")
-    private val TYPE_DeletedMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#deletedMessageView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsLogCreateMessageMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsLogCreateMessageMessageUnion.MessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsLogCreateMessageMessageUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsLogCreateMessageMessageUnion.MessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogCreateMessageMessageUnion.DeletedMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsLogCreateMessageMessageUnion.DeletedMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#deletedMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeletedMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeletedMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogCreateMessageMessageUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsLogCreateMessageMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsLogCreateMessageMessageUnion {
@@ -907,12 +641,14 @@ object ChatBskyConvoDefsLogCreateMessageMessageUnionSerializer : kotlinx.seriali
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsLogCreateMessageMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#messageView" -> ChatBskyConvoDefsLogCreateMessageMessageUnion.MessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#deletedMessageView" -> ChatBskyConvoDefsLogCreateMessageMessageUnion.DeletedMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), payload)
             )
             else -> ChatBskyConvoDefsLogCreateMessageMessageUnion.Unexpected(element)
         }
@@ -935,50 +671,26 @@ object ChatBskyConvoDefsLogDeleteMessageMessageUnionSerializer : kotlinx.seriali
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsLogDeleteMessageMessageUnion")
 
-    private val TYPE_MessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageView")
-    private val TYPE_DeletedMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#deletedMessageView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsLogDeleteMessageMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsLogDeleteMessageMessageUnion.MessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsLogDeleteMessageMessageUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsLogDeleteMessageMessageUnion.MessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogDeleteMessageMessageUnion.DeletedMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsLogDeleteMessageMessageUnion.DeletedMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#deletedMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeletedMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeletedMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogDeleteMessageMessageUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsLogDeleteMessageMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsLogDeleteMessageMessageUnion {
@@ -991,12 +703,14 @@ object ChatBskyConvoDefsLogDeleteMessageMessageUnionSerializer : kotlinx.seriali
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsLogDeleteMessageMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#messageView" -> ChatBskyConvoDefsLogDeleteMessageMessageUnion.MessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#deletedMessageView" -> ChatBskyConvoDefsLogDeleteMessageMessageUnion.DeletedMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), payload)
             )
             else -> ChatBskyConvoDefsLogDeleteMessageMessageUnion.Unexpected(element)
         }
@@ -1022,65 +736,33 @@ object ChatBskyConvoDefsLogReadMessageMessageUnionSerializer : kotlinx.serializa
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsLogReadMessageMessageUnion")
 
-    private val TYPE_MessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageView")
-    private val TYPE_DeletedMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#deletedMessageView")
-    private val TYPE_SystemMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsLogReadMessageMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsLogReadMessageMessageUnion.MessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsLogReadMessageMessageUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsLogReadMessageMessageUnion.MessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogReadMessageMessageUnion.DeletedMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsLogReadMessageMessageUnion.DeletedMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#deletedMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeletedMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeletedMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogReadMessageMessageUnion.SystemMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsLogReadMessageMessageUnion.SystemMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogReadMessageMessageUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsLogReadMessageMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsLogReadMessageMessageUnion {
@@ -1093,15 +775,17 @@ object ChatBskyConvoDefsLogReadMessageMessageUnionSerializer : kotlinx.serializa
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsLogReadMessageMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#messageView" -> ChatBskyConvoDefsLogReadMessageMessageUnion.MessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#deletedMessageView" -> ChatBskyConvoDefsLogReadMessageMessageUnion.DeletedMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageView" -> ChatBskyConvoDefsLogReadMessageMessageUnion.SystemMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(), payload)
             )
             else -> ChatBskyConvoDefsLogReadMessageMessageUnion.Unexpected(element)
         }
@@ -1124,50 +808,26 @@ object ChatBskyConvoDefsLogAddReactionMessageUnionSerializer : kotlinx.serializa
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsLogAddReactionMessageUnion")
 
-    private val TYPE_MessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageView")
-    private val TYPE_DeletedMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#deletedMessageView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsLogAddReactionMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsLogAddReactionMessageUnion.MessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsLogAddReactionMessageUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsLogAddReactionMessageUnion.MessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogAddReactionMessageUnion.DeletedMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsLogAddReactionMessageUnion.DeletedMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#deletedMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeletedMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeletedMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogAddReactionMessageUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsLogAddReactionMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsLogAddReactionMessageUnion {
@@ -1180,12 +840,14 @@ object ChatBskyConvoDefsLogAddReactionMessageUnionSerializer : kotlinx.serializa
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsLogAddReactionMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#messageView" -> ChatBskyConvoDefsLogAddReactionMessageUnion.MessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#deletedMessageView" -> ChatBskyConvoDefsLogAddReactionMessageUnion.DeletedMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), payload)
             )
             else -> ChatBskyConvoDefsLogAddReactionMessageUnion.Unexpected(element)
         }
@@ -1208,50 +870,26 @@ object ChatBskyConvoDefsLogRemoveReactionMessageUnionSerializer : kotlinx.serial
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsLogRemoveReactionMessageUnion")
 
-    private val TYPE_MessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageView")
-    private val TYPE_DeletedMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#deletedMessageView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsLogRemoveReactionMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsLogRemoveReactionMessageUnion.MessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsLogRemoveReactionMessageUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsLogRemoveReactionMessageUnion.MessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogRemoveReactionMessageUnion.DeletedMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsLogRemoveReactionMessageUnion.DeletedMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#deletedMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeletedMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeletedMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogRemoveReactionMessageUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsLogRemoveReactionMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsLogRemoveReactionMessageUnion {
@@ -1264,12 +902,14 @@ object ChatBskyConvoDefsLogRemoveReactionMessageUnionSerializer : kotlinx.serial
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsLogRemoveReactionMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#messageView" -> ChatBskyConvoDefsLogRemoveReactionMessageUnion.MessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#deletedMessageView" -> ChatBskyConvoDefsLogRemoveReactionMessageUnion.DeletedMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), payload)
             )
             else -> ChatBskyConvoDefsLogRemoveReactionMessageUnion.Unexpected(element)
         }
@@ -1295,65 +935,33 @@ object ChatBskyConvoDefsLogReadConvoMessageUnionSerializer : kotlinx.serializati
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoDefsLogReadConvoMessageUnion")
 
-    private val TYPE_MessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageView")
-    private val TYPE_DeletedMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#deletedMessageView")
-    private val TYPE_SystemMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoDefsLogReadConvoMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoDefsLogReadConvoMessageUnion.MessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoDefsLogReadConvoMessageUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoDefsLogReadConvoMessageUnion.MessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogReadConvoMessageUnion.DeletedMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsLogReadConvoMessageUnion.DeletedMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#deletedMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeletedMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeletedMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogReadConvoMessageUnion.SystemMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoDefsLogReadConvoMessageUnion.SystemMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageView)
-                }
-                obj
-            }
-            is ChatBskyConvoDefsLogReadConvoMessageUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoDefsLogReadConvoMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoDefsLogReadConvoMessageUnion {
@@ -1366,15 +974,17 @@ object ChatBskyConvoDefsLogReadConvoMessageUnionSerializer : kotlinx.serializati
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoDefsLogReadConvoMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#messageView" -> ChatBskyConvoDefsLogReadConvoMessageUnion.MessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#deletedMessageView" -> ChatBskyConvoDefsLogReadConvoMessageUnion.DeletedMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsDeletedMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageView" -> ChatBskyConvoDefsLogReadConvoMessageUnion.SystemMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(), payload)
             )
             else -> ChatBskyConvoDefsLogReadConvoMessageUnion.Unexpected(element)
         }
@@ -1527,7 +1137,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val did: DID,        @SerialName("convoId")
         val convoId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsConvoRef"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#convoRef"
         }
     }
 
@@ -1538,7 +1148,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,        @SerialName("messageId")
         val messageId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsMessageRef"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#messageRef"
         }
     }
 
@@ -1550,7 +1160,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val embed: ChatBskyConvoDefsMessageInputEmbedUnion? = null,/** If set, the message this message is replying to. The referenced message must be in the same convo. */        @SerialName("replyTo")
         val replyTo: ChatBskyConvoDefsReplyRef? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsMessageInput"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#messageInput"
         }
     }
 
@@ -1562,7 +1172,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         @SerialName("messageId")
         val messageId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsReplyRef"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#replyRef"
         }
     }
 
@@ -1579,7 +1189,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val sender: ChatBskyConvoDefsMessageViewSender,        @SerialName("sentAt")
         val sentAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsMessageView"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#messageView"
         }
     }
 
@@ -1588,7 +1198,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         @SerialName("did")
         val did: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageReferredUser"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageReferredUser"
         }
     }
 
@@ -1600,7 +1210,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val sentAt: ATProtocolDate,        @SerialName("data")
         val `data`: ChatBskyConvoDefsSystemMessageViewDataUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageView"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageView"
         }
     }
 
@@ -1614,7 +1224,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val role: ChatBskyActorDefsMemberRole,        @SerialName("addedBy")
         val addedBy: ChatBskyConvoDefsSystemMessageReferredUser    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataAddMember"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataAddMember"
         }
     }
 
@@ -1627,7 +1237,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val member: ChatBskyConvoDefsSystemMessageReferredUser,        @SerialName("removedBy")
         val removedBy: ChatBskyConvoDefsSystemMessageReferredUser    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataRemoveMember"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataRemoveMember"
         }
     }
 
@@ -1641,7 +1251,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val role: ChatBskyActorDefsMemberRole,/** If join link was configured to require approval, this will be set to who approved the request. Undefined if approval was not required. */        @SerialName("approvedBy")
         val approvedBy: ChatBskyConvoDefsSystemMessageReferredUser? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataMemberJoin"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataMemberJoin"
         }
     }
 
@@ -1653,7 +1263,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
 /** Current view of the member who left the group. */        @SerialName("member")
         val member: ChatBskyConvoDefsSystemMessageReferredUser    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataMemberLeave"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataMemberLeave"
         }
     }
 
@@ -1665,7 +1275,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
 /** Current view of the member who locked the group. */        @SerialName("lockedBy")
         val lockedBy: ChatBskyConvoDefsSystemMessageReferredUser    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataLockConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataLockConvo"
         }
     }
 
@@ -1677,7 +1287,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
 /** Current view of the member who unlocked the group. */        @SerialName("unlockedBy")
         val unlockedBy: ChatBskyConvoDefsSystemMessageReferredUser    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataUnlockConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataUnlockConvo"
         }
     }
 
@@ -1689,7 +1299,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
 /** Current view of the member who locked the group. */        @SerialName("lockedBy")
         val lockedBy: ChatBskyConvoDefsSystemMessageReferredUser    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataLockConvoPermanently"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently"
         }
     }
 
@@ -1702,7 +1312,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val oldName: String? = null,/** Group name that replaced the old. */        @SerialName("newName")
         val newName: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataEditGroup"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataEditGroup"
         }
     }
 
@@ -1712,7 +1322,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
     @Serializable
     class ChatBskyConvoDefsSystemMessageDataCreateJoinLink {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataCreateJoinLink"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataCreateJoinLink"
         }
     }
 
@@ -1722,7 +1332,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
     @Serializable
     class ChatBskyConvoDefsSystemMessageDataEditJoinLink {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataEditJoinLink"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataEditJoinLink"
         }
     }
 
@@ -1732,7 +1342,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
     @Serializable
     class ChatBskyConvoDefsSystemMessageDataEnableJoinLink {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataEnableJoinLink"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataEnableJoinLink"
         }
     }
 
@@ -1742,7 +1352,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
     @Serializable
     class ChatBskyConvoDefsSystemMessageDataDisableJoinLink {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsSystemMessageDataDisableJoinLink"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#systemMessageDataDisableJoinLink"
         }
     }
 
@@ -1754,7 +1364,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val sender: ChatBskyConvoDefsMessageViewSender,        @SerialName("sentAt")
         val sentAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsDeletedMessageView"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#deletedMessageView"
         }
     }
 
@@ -1764,7 +1374,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
     @Serializable
     class ChatBskyConvoDefsMessageBeforeUserJoinedGroupView {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsMessageBeforeUserJoinedGroupView"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#messageBeforeUserJoinedGroupView"
         }
     }
 
@@ -1773,7 +1383,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         @SerialName("did")
         val did: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsMessageViewSender"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#messageViewSender"
         }
     }
 
@@ -1784,7 +1394,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val sender: ChatBskyConvoDefsReactionViewSender,        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsReactionView"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#reactionView"
         }
     }
 
@@ -1793,7 +1403,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         @SerialName("did")
         val did: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsReactionViewSender"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#reactionViewSender"
         }
     }
 
@@ -1803,7 +1413,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val message: ChatBskyConvoDefsMessageView,        @SerialName("reaction")
         val reaction: ChatBskyConvoDefsReactionView    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsMessageAndReactionView"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#messageAndReactionView"
         }
     }
 
@@ -1817,17 +1427,17 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val lastReaction: ChatBskyConvoDefsConvoViewLastReactionUnion? = null,        @SerialName("muted")
         val muted: Boolean,/** Convo status for the viewer member (not the convo itself). */        @SerialName("status")
         val status: ChatBskyConvoDefsConvoStatus? = null,        @SerialName("unreadCount")
-        val unreadCount: Int,/** Union field that has data specific to different kinds of convos. */        @SerialName("kind")
+        val unreadCount: Long,/** Union field that has data specific to different kinds of convos. */        @SerialName("kind")
         val kind: ChatBskyConvoDefsConvoViewKindUnion? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsConvoView"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#convoView"
         }
     }
 
     @Serializable
     class ChatBskyConvoDefsDirectConvo {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsDirectConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#directConvo"
         }
     }
 
@@ -1836,15 +1446,15 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         @SerialName("createdAt")
         val createdAt: ATProtocolDate,        @SerialName("joinLink")
         val joinLink: ChatBskyGroupDefsJoinLinkView? = null,/** The total number of pending join requests for the group conversation. Only present for the owner. Capped at 21. */        @SerialName("joinRequestCount")
-        val joinRequestCount: Int? = null,/** The lock status of the conversation. */        @SerialName("lockStatus")
+        val joinRequestCount: Long? = null,/** The lock status of the conversation. */        @SerialName("lockStatus")
         val lockStatus: ChatBskyConvoDefsConvoLockStatus,/** Whether the lock status is being forced by a moderation override (account inactivation or convo takedown) rather than the owner's own setting. */        @SerialName("lockStatusModerationOverride")
         val lockStatusModerationOverride: Boolean,/** The total number of members in the group conversation. */        @SerialName("memberCount")
-        val memberCount: Int,/** The maximum number of members allowed in the group conversation. */        @SerialName("memberLimit")
-        val memberLimit: Int,/** The display name of the group conversation. */        @SerialName("name")
+        val memberCount: Long,/** The maximum number of members allowed in the group conversation. */        @SerialName("memberLimit")
+        val memberLimit: Long,/** The display name of the group conversation. */        @SerialName("name")
         val name: String,/** The number of unread join requests for the group conversation. Only present for the owner. */        @SerialName("unreadJoinRequestCount")
-        val unreadJoinRequestCount: Int? = null    ) {
+        val unreadJoinRequestCount: Long? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsGroupConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#groupConvo"
         }
     }
 
@@ -1857,7 +1467,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val rev: String,        @SerialName("convoId")
         val convoId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogBeginConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logBeginConvo"
         }
     }
 
@@ -1870,7 +1480,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val rev: String,        @SerialName("convoId")
         val convoId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogAcceptConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logAcceptConvo"
         }
     }
 
@@ -1883,7 +1493,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val rev: String,        @SerialName("convoId")
         val convoId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogLeaveConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logLeaveConvo"
         }
     }
 
@@ -1896,7 +1506,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val rev: String,        @SerialName("convoId")
         val convoId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogMuteConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logMuteConvo"
         }
     }
 
@@ -1909,7 +1519,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val rev: String,        @SerialName("convoId")
         val convoId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogUnmuteConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logUnmuteConvo"
         }
     }
 
@@ -1924,7 +1534,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val message: ChatBskyConvoDefsLogCreateMessageMessageUnion,/** Profiles referred to in the message view. This isn't required for compatibility, because it was added later, but should generally be present. */        @SerialName("relatedProfiles")
         val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogCreateMessage"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logCreateMessage"
         }
     }
 
@@ -1938,7 +1548,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,        @SerialName("message")
         val message: ChatBskyConvoDefsLogDeleteMessageMessageUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogDeleteMessage"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logDeleteMessage"
         }
     }
 
@@ -1952,7 +1562,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,        @SerialName("message")
         val message: ChatBskyConvoDefsLogReadMessageMessageUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogReadMessage"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logReadMessage"
         }
     }
 
@@ -1968,7 +1578,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val reaction: ChatBskyConvoDefsReactionView,/** Profiles referred in the message and reaction views. This isn't required for compatibility, because it was added later, but should generally be present. */        @SerialName("relatedProfiles")
         val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogAddReaction"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logAddReaction"
         }
     }
 
@@ -1984,7 +1594,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val reaction: ChatBskyConvoDefsReactionView,/** Profiles referred in the message and reaction views. This isn't required for compatibility, because it was added later, but should generally be present. */        @SerialName("relatedProfiles")
         val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogRemoveReaction"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logRemoveReaction"
         }
     }
 
@@ -1998,7 +1608,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,        @SerialName("message")
         val message: ChatBskyConvoDefsLogReadConvoMessageUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogReadConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logReadConvo"
         }
     }
 
@@ -2013,7 +1623,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val message: ChatBskyConvoDefsSystemMessageView,/** Profiles referred in the system message. */        @SerialName("relatedProfiles")
         val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogAddMember"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logAddMember"
         }
     }
 
@@ -2028,7 +1638,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val message: ChatBskyConvoDefsSystemMessageView,/** Profiles referred in the system message. */        @SerialName("relatedProfiles")
         val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogRemoveMember"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logRemoveMember"
         }
     }
 
@@ -2043,7 +1653,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val message: ChatBskyConvoDefsSystemMessageView,/** Profiles referred in the system message. */        @SerialName("relatedProfiles")
         val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogMemberJoin"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logMemberJoin"
         }
     }
 
@@ -2058,7 +1668,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val message: ChatBskyConvoDefsSystemMessageView,/** Profiles referred in the system message. */        @SerialName("relatedProfiles")
         val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogMemberLeave"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logMemberLeave"
         }
     }
 
@@ -2073,7 +1683,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val message: ChatBskyConvoDefsSystemMessageView,/** Profiles referred in the system message. */        @SerialName("relatedProfiles")
         val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogLockConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logLockConvo"
         }
     }
 
@@ -2088,7 +1698,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val message: ChatBskyConvoDefsSystemMessageView,/** Profiles referred in the system message. */        @SerialName("relatedProfiles")
         val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogUnlockConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logUnlockConvo"
         }
     }
 
@@ -2103,7 +1713,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val message: ChatBskyConvoDefsSystemMessageView,/** Profiles referred in the system message. */        @SerialName("relatedProfiles")
         val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogLockConvoPermanently"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logLockConvoPermanently"
         }
     }
 
@@ -2117,7 +1727,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,/** A system message with data of type #systemMessageDataEditGroup */        @SerialName("message")
         val message: ChatBskyConvoDefsSystemMessageView    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogEditGroup"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logEditGroup"
         }
     }
 
@@ -2131,7 +1741,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,/** A system message with data of type #systemMessageDataCreateJoinLink */        @SerialName("message")
         val message: ChatBskyConvoDefsSystemMessageView    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogCreateJoinLink"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logCreateJoinLink"
         }
     }
 
@@ -2145,7 +1755,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,/** A system message with data of type #systemMessageDataEditJoinLink */        @SerialName("message")
         val message: ChatBskyConvoDefsSystemMessageView    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogEditJoinLink"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logEditJoinLink"
         }
     }
 
@@ -2159,7 +1769,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,/** A system message with data of type #systemMessageDataEnableJoinLink */        @SerialName("message")
         val message: ChatBskyConvoDefsSystemMessageView    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogEnableJoinLink"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logEnableJoinLink"
         }
     }
 
@@ -2173,7 +1783,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,/** A system message with data of type #systemMessageDataDisableJoinLink */        @SerialName("message")
         val message: ChatBskyConvoDefsSystemMessageView    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogDisableJoinLink"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logDisableJoinLink"
         }
     }
 
@@ -2187,7 +1797,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,/** Prospective member who requested to join. */        @SerialName("member")
         val member: ChatBskyActorDefsProfileViewBasic    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogIncomingJoinRequest"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logIncomingJoinRequest"
         }
     }
 
@@ -2201,7 +1811,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,/** Prospective member who requested to join. */        @SerialName("member")
         val member: ChatBskyActorDefsProfileViewBasic    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogApproveJoinRequest"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logApproveJoinRequest"
         }
     }
 
@@ -2215,7 +1825,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,/** Prospective member who requested to join. */        @SerialName("member")
         val member: ChatBskyActorDefsProfileViewBasic    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogRejectJoinRequest"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logRejectJoinRequest"
         }
     }
 
@@ -2228,7 +1838,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val rev: String,        @SerialName("convoId")
         val convoId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogOutgoingJoinRequest"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logOutgoingJoinRequest"
         }
     }
 
@@ -2242,7 +1852,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val convoId: String,/** Prospective member who withdrew their join request. */        @SerialName("member")
         val member: ChatBskyActorDefsProfileViewBasic    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogWithdrawIncomingJoinRequest"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest"
         }
     }
 
@@ -2255,7 +1865,7 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val rev: String,        @SerialName("convoId")
         val convoId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogWithdrawOutgoingJoinRequest"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest"
         }
     }
 
@@ -2268,6 +1878,6 @@ object ChatBskyConvoDefsConvoStatusSerializer : kotlinx.serialization.KSerialize
         val rev: String,        @SerialName("convoId")
         val convoId: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoDefsLogReadJoinRequests"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.defs#logReadJoinRequests"
         }
     }

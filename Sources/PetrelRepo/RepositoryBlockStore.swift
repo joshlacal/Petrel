@@ -120,6 +120,31 @@ public actor InMemoryRepositoryBlockStore: RepositoryBlockStore {
     public func storedCIDs() async throws -> [CID] {
         order
     }
+
+    func isEmptyStore() -> Bool {
+        storage.isEmpty
+    }
+
+    func putVerified(_ blocks: [PublicRepositoryBlock]) throws {
+        if storage.isEmpty {
+            storage.reserveCapacity(blocks.count)
+            order.reserveCapacity(blocks.count)
+        }
+        for block in blocks {
+            if storage[block.cid] != nil { continue }
+            let (next, overflow) = byteCount.addingReportingOverflow(block.bytes.count)
+            guard !overflow, maximumBytes.map({ next <= $0 }) ?? true else {
+                throw RepositoryBlockStoreError.capacityExceeded
+            }
+            storage[block.cid] = block.bytes
+            order.append(block.cid)
+            byteCount = next
+        }
+    }
+
+    func snapshotStorage() -> [CID: Data] {
+        storage
+    }
 }
 
 // MARK: - File backed

@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: app.bsky.feed.like
 
 /// Record declaring a 'like' of a piece of subject content.
-public struct AppBskyFeedLike: ATProtocolCodable, ATProtocolValue {
+public struct AppBskyFeedLike: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.feed.like"
 
     /// The record key type this collection declares (`key` in the Lexicon).
@@ -30,33 +30,56 @@ public struct AppBskyFeedLike: ATProtocolCodable, ATProtocolValue {
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
         let strict = decoder.isATProtoStrictDecoding
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict: Bool,
+        hidingTypeTag _: Bool
+    ) throws {
         var malformedFields: Swift.Set<String> = []
-        subject = try container.decode(ComAtprotoRepoStrongRef.self, forKey: .subject)
-        createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
+        subject = try container.decode(ComAtprotoRepoStrongRef.self, forKey: "subject")
+        createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
         do {
-            via = try container.decodeIfPresent(ComAtprotoRepoStrongRef.self, forKey: .via, rejectingNull: strict)
+            via = try container.decodeIfPresent(ComAtprotoRepoStrongRef.self, forKey: "via", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'via' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("via", error)
             via = nil
             malformedFields.insert("via")
         }
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
         try container.encode(subject, forKey: .subject)
         try container.encode(createdAt, forKey: .createdAt)
-        try container.encodeIfPresent(via, forKey: .via)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        if let value = via {
+            try container.encode(value, forKey: .via)
+        }
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -72,32 +95,35 @@ public struct AppBskyFeedLike: ATProtocolCodable, ATProtocolValue {
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if subject != other.subject {
-            return false
-        }
-        if createdAt != other.createdAt {
-            return false
-        }
-        if via != other.via {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.subject != rhs.subject {
+            return false
+        }
+        if lhs.createdAt != rhs.createdAt {
+            return false
+        }
+        if lhs.via != rhs.via {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
-        map = map.adding(key: "$type", value: Self.typeIdentifier)
+        var map = OrderedCBORMap(minimumCapacity: 4)
+        map.append(key: "$type", value: Self.typeIdentifier)
         let subjectValue = try subject.toCBORValue()
-        map = map.adding(key: "subject", value: subjectValue)
+        map.append(key: "subject", value: subjectValue)
         let createdAtValue = try createdAt.toCBORValue()
-        map = map.adding(key: "createdAt", value: createdAtValue)
+        map.append(key: "createdAt", value: createdAtValue)
         if let value = via {
             let viaValue = try value.toCBORValue()
-            map = map.adding(key: "via", value: viaValue)
+            map.append(key: "via", value: viaValue)
+        }
+        if extraFields.isEmpty {
+            return map
         }
         return try ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))
     }

@@ -23,11 +23,11 @@ object ComAtprotoServerCheckAccountStatusDefs {
         val validDid: Boolean,        @SerialName("repoCommit")
         val repoCommit: CID,        @SerialName("repoRev")
         val repoRev: String,        @SerialName("repoBlocks")
-        val repoBlocks: Int,        @SerialName("indexedRecords")
-        val indexedRecords: Int,        @SerialName("privateStateValues")
-        val privateStateValues: Int,        @SerialName("expectedBlobs")
-        val expectedBlobs: Int,        @SerialName("importedBlobs")
-        val importedBlobs: Int    )
+        val repoBlocks: Long,        @SerialName("indexedRecords")
+        val indexedRecords: Long,        @SerialName("privateStateValues")
+        val privateStateValues: Long,        @SerialName("expectedBlobs")
+        val expectedBlobs: Long,        @SerialName("importedBlobs")
+        val importedBlobs: Long    )
 
 /**
  * Returns the status of an account, especially as pertaining to import or recovery. Can be called many times over the course of an account migration. Requires auth and can only be called pertaining to oneself.

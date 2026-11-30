@@ -80,7 +80,7 @@ object ComAtprotoLabelDefsLabelValueSerializer : kotlinx.serialization.KSerializ
     @Serializable
     data class ComAtprotoLabelDefsLabel(
 /** The AT Protocol version of the label object. */        @SerialName("ver")
-        val ver: Int? = null,/** DID of the actor who created this label. */        @SerialName("src")
+        val ver: Long? = null,/** DID of the actor who created this label. */        @SerialName("src")
         val src: DID,/** AT URI of the record, repository (account), or other resource that this label applies to. */        @SerialName("uri")
         val uri: URI,/** Optionally, CID specifying the specific version of 'uri' resource this label applies to. */        @SerialName("cid")
         val cid: CID? = null,/** The short string name of the value or type of this label. */        @SerialName("val")
@@ -90,7 +90,7 @@ object ComAtprotoLabelDefsLabelValueSerializer : kotlinx.serialization.KSerializ
         val exp: ATProtocolDate? = null,/** Signature of dag-cbor encoded label. */        @SerialName("sig")
         val sig: Bytes? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoLabelDefsLabel"
+            const val TYPE_IDENTIFIER = "com.atproto.label.defs#label"
         }
     }
 
@@ -102,7 +102,7 @@ object ComAtprotoLabelDefsLabelValueSerializer : kotlinx.serialization.KSerializ
         @SerialName("values")
         val values: List<ComAtprotoLabelDefsSelfLabel>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoLabelDefsSelfLabels"
+            const val TYPE_IDENTIFIER = "com.atproto.label.defs#selfLabels"
         }
     }
 
@@ -114,7 +114,7 @@ object ComAtprotoLabelDefsLabelValueSerializer : kotlinx.serialization.KSerializ
 /** The short string name of the value or type of this label. */        @SerialName("val")
         val `val`: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoLabelDefsSelfLabel"
+            const val TYPE_IDENTIFIER = "com.atproto.label.defs#selfLabel"
         }
     }
 
@@ -131,7 +131,7 @@ object ComAtprotoLabelDefsLabelValueSerializer : kotlinx.serialization.KSerializ
         val adultOnly: Boolean? = null,        @SerialName("locales")
         val locales: List<ComAtprotoLabelDefsLabelValueDefinitionStrings>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoLabelDefsLabelValueDefinition"
+            const val TYPE_IDENTIFIER = "com.atproto.label.defs#labelValueDefinition"
         }
     }
 
@@ -145,6 +145,6 @@ object ComAtprotoLabelDefsLabelValueSerializer : kotlinx.serialization.KSerializ
         val name: String,/** A longer description of what the label means and why it might be applied. */        @SerialName("description")
         val description: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoLabelDefsLabelValueDefinitionStrings"
+            const val TYPE_IDENTIFIER = "com.atproto.label.defs#labelValueDefinitionStrings"
         }
     }

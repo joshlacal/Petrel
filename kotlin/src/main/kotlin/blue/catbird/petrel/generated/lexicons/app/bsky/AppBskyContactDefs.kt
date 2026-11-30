@@ -25,7 +25,7 @@ object AppBskyContactDefsDefs {
         val match: AppBskyActorDefsProfileView,/** The index of this match in the import contact input. */        @SerialName("contactIndex")
         val contactIndex: Int    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyContactDefsMatchAndContactIndex"
+            const val TYPE_IDENTIFIER = "app.bsky.contact.defs#matchAndContactIndex"
         }
     }
 
@@ -33,9 +33,9 @@ object AppBskyContactDefsDefs {
     data class AppBskyContactDefsSyncStatus(
 /** Last date when contacts where imported. */        @SerialName("syncedAt")
         val syncedAt: ATProtocolDate,/** Number of existing contact matches resulting of the user imports and of their imported contacts having imported the user. Matches stop being counted when the user either follows the matched contact or dismisses the match. */        @SerialName("matchesCount")
-        val matchesCount: Int    ) {
+        val matchesCount: Long    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyContactDefsSyncStatus"
+            const val TYPE_IDENTIFIER = "app.bsky.contact.defs#syncStatus"
         }
     }
 
@@ -48,6 +48,6 @@ object AppBskyContactDefsDefs {
         val from: DID,/** The DID of who this notification should go to. */        @SerialName("to")
         val to: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyContactDefsNotification"
+            const val TYPE_IDENTIFIER = "app.bsky.contact.defs#notification"
         }
     }

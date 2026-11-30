@@ -19,13 +19,21 @@ object AppBskyGraphFollowDefs {
     /**
      * Record declaring a social 'follow' relationship of another account. Duplicate follows will be ignored by the AppView.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyGraphFollowSerializer::class)
     data class AppBskyGraphFollow(
         @SerialName("subject")
         val subject: DID,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,        @SerialName("via")
         val via: ComAtprotoRepoStrongRef? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.graph.follow"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyGraphFollowSerializer : RecordTaggedSerializer<AppBskyGraphFollow>(
+        AppBskyGraphFollow.TYPE_IDENTIFIER,
+        AppBskyGraphFollow.generatedSerializer(),
+    )

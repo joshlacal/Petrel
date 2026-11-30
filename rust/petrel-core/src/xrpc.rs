@@ -158,7 +158,7 @@ pub fn json_body<T: ToValue>(input: &T) -> Result<Option<Vec<u8>>, EncodeError> 
 ///
 /// Implemented here for `()` (body ignored) and [`Bytes`] (taken as is). The
 /// generator implements it for each JSON output struct with
-/// [`from_json`](crate::from_json).
+/// [`from_json`].
 pub trait XrpcOutput: Sized {
     /// Decodes a successful response body.
     fn from_body(body: &[u8]) -> Result<Self, DecodeError>;

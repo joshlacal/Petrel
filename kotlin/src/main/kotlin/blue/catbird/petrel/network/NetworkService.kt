@@ -1,5 +1,6 @@
 package blue.catbird.petrel.network
 
+import blue.catbird.petrel.auth.oauth.OAuthClient
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
@@ -14,7 +15,6 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.jvm.javaio.toInputStream
 import io.ktor.utils.io.readAvailable
 import java.io.BufferedInputStream
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
@@ -40,12 +40,9 @@ data class NetworkOrigin(
 ) {
     val isSecure: Boolean get() = scheme == "https" || scheme == "wss"
 
-    val isLoopback: Boolean get() =
-        host == "127.0.0.1" || host == "::1" || host == "localhost" || host == "[::1]"
+    val isLoopback: Boolean get() = SsrfHostPolicy.isLoopbackHost(host)
 
-    fun matches(url: Url): Boolean {
-        return this == fromUrl(url)
-    }
+    fun matches(url: Url): Boolean = this == fromUrl(url)
 
     companion object {
         fun fromUrl(url: Url): NetworkOrigin {
@@ -86,6 +83,236 @@ open class NetworkSecurityException(message: String, cause: Throwable? = null) :
 class ResponseSizeExceededException(message: String) : NetworkSecurityException(message)
 
 class CleartextNotPermittedException(message: String) : NetworkSecurityException(message)
+
+class SsrfBlockedException(message: String) : NetworkSecurityException(message)
+
+class InvalidEndpointPathException(message: String) : NetworkSecurityException(message)
+
+/**
+ * Pure-Kotlin SSRF & endpoint path validation (zero DNS lookups, safe with offline `MockEngine` tests).
+ */
+internal object SsrfHostPolicy {
+
+    fun isSensitiveCredentialHeader(headerName: String): Boolean =
+        headerName.equals(HttpHeaders.Authorization, ignoreCase = true) ||
+            headerName.equals("DPoP", ignoreCase = true) ||
+            headerName.equals("atproto-proxy", ignoreCase = true)
+
+    fun isLoopbackHost(rawHost: String): Boolean {
+        val h = rawHost.lowercase().removePrefix("[").removeSuffix("]")
+        if (h == "localhost" || h.endsWith(".localhost") || h == "::1" || h == "0:0:0:0:0:0:0:1") {
+            return true
+        }
+        val v4 = parseIpv4Literal(h)
+        if (v4 != null) {
+            return (v4[0].toInt() and 0xFF) == 127
+        }
+        val v6 = parseIpv6Literal(h)
+        if (v6 != null) {
+            return isIpv6Loopback(v6)
+        }
+        return false
+    }
+
+    /**
+     * Returns `true` if [rawHost] must be blocked under SSRF rules when `allowPrivateNetworks == false`.
+     * When [allowLoopback] is `true` (because the client's configured `baseUrl` is itself loopback),
+     * loopback targets (`127.0.0.0/8`, `::1`, `localhost`) remain permitted while RFC 1918, link-local
+     * metadata (`169.254.0.0/16`), CGNAT (`100.64.0.0/10`), `0.0.0.0/8`, `fc00::/7`, and `fe80::/10` stay blocked.
+     */
+    fun isBlockedTargetHost(rawHost: String, allowLoopback: Boolean): Boolean {
+        val h = rawHost.lowercase().removePrefix("[").removeSuffix("]").trim()
+        if (h.isEmpty()) return true
+
+        if (h == "localhost" || h.endsWith(".localhost")) {
+            return !allowLoopback
+        }
+        if (h.endsWith(".local") || h.endsWith(".internal") || h == "metadata.google.internal") {
+            return true
+        }
+
+        val v4 = parseIpv4Literal(h)
+        if (v4 != null) {
+            return isBlockedIpv4Bytes(v4, allowLoopback)
+        }
+
+        if (h.all { it in '0'..'9' || it == '.' }) return true
+        if (':' in h) {
+            if ('%' in h) return true
+            val address = parseIpv6Literal(h) ?: return true
+            return isBlockedIpv6Bytes(address, allowLoopback)
+        }
+
+        return false
+    }
+
+    internal fun isBlockedAddress(bytes: ByteArray, allowLoopback: Boolean): Boolean = when (bytes.size) {
+        4 -> isBlockedIpv4Bytes(bytes, allowLoopback)
+        16 -> isBlockedIpv6Bytes(bytes, allowLoopback)
+        else -> true
+    }
+
+    private fun isBlockedIpv4Bytes(b: ByteArray, allowLoopback: Boolean): Boolean {
+        val o0 = b[0].toInt() and 0xFF
+        val o1 = b[1].toInt() and 0xFF
+        val o2 = b[2].toInt() and 0xFF
+        return when {
+            o0 == 127 -> !allowLoopback
+            o0 == 0 -> true // 0.0.0.0/8
+            o0 == 10 -> true // 10.0.0.0/8
+            o0 == 172 && o1 in 16..31 -> true // 172.16.0.0/12
+            o0 == 192 && o1 == 168 -> true // 192.168.0.0/16
+            o0 == 169 && o1 == 254 -> true // 169.254.0.0/16 (link-local / cloud metadata)
+            o0 == 100 && o1 in 64..127 -> true // 100.64.0.0/10 (CGNAT)
+            o0 == 192 && o1 == 0 && (o2 == 0 || o2 == 2) -> true
+            o0 == 192 && o1 == 88 && o2 == 99 -> true
+            o0 == 198 && (o1 == 18 || o1 == 19) -> true
+            o0 == 198 && o1 == 51 && o2 == 100 -> true
+            o0 == 203 && o1 == 0 && o2 == 113 -> true
+            o0 >= 224 -> true // Multicast / reserved / broadcast
+            else -> false
+        }
+    }
+
+    private fun isIpv6Loopback(b: ByteArray): Boolean {
+        for (i in 0 until 15) {
+            if (b[i].toInt() != 0) return false
+        }
+        return b[15].toInt() == 1
+    }
+
+    private fun isBlockedIpv6Bytes(b: ByteArray, allowLoopback: Boolean): Boolean {
+        if (isIpv6Loopback(b)) return !allowLoopback
+        if ((0 until 10).all { b[it] == 0.toByte() } && b[10] == (-1).toByte() && b[11] == (-1).toByte()) {
+            return isBlockedIpv4Bytes(b.copyOfRange(12, 16), allowLoopback)
+        }
+
+        val first = b[0].toInt() and 0xff
+        val second = b[1].toInt() and 0xff
+        val third = b[2].toInt() and 0xff
+        return when {
+            first and 0xe0 != 0x20 -> true // Outside global unicast 2000::/3.
+            first == 0x20 && second == 0x01 && third < 2 -> true // IETF 2001::/23.
+            first == 0x20 && second == 0x01 && third == 0x0d && b[3] == 0xb8.toByte() -> true
+            first == 0x20 && second == 0x02 -> true // 6to4.
+            first == 0x3f && second == 0xff && third < 0x10 -> true // Documentation.
+            else -> false
+        }
+    }
+
+    internal fun parseIpv4Literal(host: String): ByteArray? {
+        val parts = host.split('.')
+        if (parts.size != 4) return null
+        val out = ByteArray(4)
+        for (i in 0 until 4) {
+            val p = parts[i]
+            if (p.isEmpty() || p.length > 3 || (p.length > 1 && p[0] == '0') || !p.all { it in '0'..'9' }) return null
+            val v = p.toIntOrNull() ?: return null
+            if (v !in 0..255) return null
+            out[i] = v.toByte()
+        }
+        return out
+    }
+
+    internal fun parseIpv6Literal(rawHost: String): ByteArray? {
+        val zoneIdx = rawHost.indexOf('%')
+        val host = if (zoneIdx >= 0) rawHost.substring(0, zoneIdx) else rawHost
+        if (!host.contains(':')) return null
+
+        val doubleColonIdx = host.indexOf("::")
+        if (doubleColonIdx >= 0 && host.indexOf("::", doubleColonIdx + 2) >= 0) {
+            return null // At most one "::"
+        }
+
+        val leftPart = if (doubleColonIdx >= 0) host.substring(0, doubleColonIdx) else host
+        val rightPart = if (doubleColonIdx >= 0) host.substring(doubleColonIdx + 2) else ""
+
+        val leftGroups = if (leftPart.isEmpty()) emptyList() else leftPart.split(':')
+        val rightGroupsRaw = if (rightPart.isEmpty()) emptyList() else rightPart.split(':')
+
+        val rightHextets = ArrayList<Int>()
+        for ((idx, grp) in rightGroupsRaw.withIndex()) {
+            if (idx == rightGroupsRaw.lastIndex && grp.contains('.')) {
+                val v4 = parseIpv4Literal(grp) ?: return null
+                rightHextets.add(((v4[0].toInt() and 0xFF) shl 8) or (v4[1].toInt() and 0xFF))
+                rightHextets.add(((v4[2].toInt() and 0xFF) shl 8) or (v4[3].toInt() and 0xFF))
+            } else {
+                val h = parseHextet(grp) ?: return null
+                rightHextets.add(h)
+            }
+        }
+
+        val leftHextets = ArrayList<Int>()
+        for ((idx, grp) in leftGroups.withIndex()) {
+            if (doubleColonIdx < 0 && idx == leftGroups.lastIndex && grp.contains('.')) {
+                val v4 = parseIpv4Literal(grp) ?: return null
+                leftHextets.add(((v4[0].toInt() and 0xFF) shl 8) or (v4[1].toInt() and 0xFF))
+                leftHextets.add(((v4[2].toInt() and 0xFF) shl 8) or (v4[3].toInt() and 0xFF))
+            } else {
+                val h = parseHextet(grp) ?: return null
+                leftHextets.add(h)
+            }
+        }
+
+        val totalExplicit = leftHextets.size + rightHextets.size
+        val hextets: List<Int> = if (doubleColonIdx >= 0) {
+            if (totalExplicit >= 8) return null
+            val zeroFill = List(8 - totalExplicit) { 0 }
+            leftHextets + zeroFill + rightHextets
+        } else {
+            if (totalExplicit != 8) return null
+            leftHextets
+        }
+
+        val out = ByteArray(16)
+        for (i in 0 until 8) {
+            val v = hextets[i]
+            out[i * 2] = ((v ushr 8) and 0xFF).toByte()
+            out[i * 2 + 1] = (v and 0xFF).toByte()
+        }
+        return out
+    }
+
+    private fun parseHextet(s: String): Int? {
+        if (s.isEmpty() || s.length > 4) return null
+        var v = 0
+        for (c in s) {
+            val d = when (c) {
+                in '0'..'9' -> c - '0'
+                in 'a'..'f' -> c - 'a' + 10
+                in 'A'..'F' -> c - 'A' + 10
+                else -> return null
+            }
+            v = (v shl 4) or d
+        }
+        return v
+    }
+
+    /**
+     * Validates an XRPC endpoint name or absolute URL against path traversal (`..`, `/`, `\`, encoded slashes/dots).
+     */
+    fun isValidEndpointOrUrl(endpoint: String): Boolean {
+        if (endpoint.isEmpty()) return false
+        val lower = endpoint.lowercase()
+        if (lower.startsWith("http://") || lower.startsWith("https://")) {
+            val url = runCatching { Url(endpoint) }.getOrNull() ?: return false
+            if (lower.contains("%2e") || lower.contains("%2f") || lower.contains("%5c") || endpoint.contains('\\')) {
+                return false
+            }
+            val segments = url.encodedPath.split('/')
+            return segments.none { it == "." || it == ".." }
+        }
+        // Relative XRPC endpoint identifier (e.g. "app.bsky.feed.getTimeline"):
+        // forbid slashes, backslashes, '..', query/fragment injection, percent-encoding, and whitespace/controls.
+        if (endpoint == "." || endpoint.contains("..")) return false
+        for (c in endpoint) {
+            if (c == '/' || c == '\\' || c == '?' || c == '#' || c == '%' || c.code <= 0x20 || c.code == 0x7F) {
+                return false
+            }
+        }
+        return true
+    }
+}
 
 private class BoundedCountingInputStream(
     private val delegate: InputStream,
@@ -205,6 +432,11 @@ private fun createDefaultHttpClient(logLevel: LogLevel, json: Json = DEFAULT_JSO
     }
 }
 
+private val NETWORK_SERVICE_OWNER_KEY =
+    io.ktor.util.AttributeKey<NetworkService>("PetrelNetworkServiceOwner")
+
+internal data class DirectOAuthSession(val client: OAuthClient, val did: String, val pds: String)
+
 open class NetworkService(
     private val baseUrl: String = "https://bsky.social",
     private val logLevel: LogLevel = LogLevel.NONE,
@@ -213,16 +445,22 @@ open class NetworkService(
     val responseLimits: NetworkResponseLimits = NetworkResponseLimits(),
     @PublishedApi
     internal val json: Json = DEFAULT_JSON,
+    val allowPrivateNetworks: Boolean = false,
 ) {
     @PublishedApi
-    internal val serviceDIDs = mutableMapOf<String, String>()
+    internal val serviceDIDs = java.util.concurrent.ConcurrentHashMap<String, String>()
     var authenticatedDID: String? = null
     var authorizationHeader: String? = null
+    @Volatile internal var directOAuthSession: DirectOAuthSession? = null
 
     var authorizedOrigin: NetworkOrigin? = NetworkOrigin.parse(baseUrl)
 
     init {
         client.sendPipeline.intercept(HttpSendPipeline.State) {
+            val owner = context.attributes.getOrNull(NETWORK_SERVICE_OWNER_KEY)
+            if (owner != null && owner !== this@NetworkService) {
+                return@intercept
+            }
             val requestUrl = context.url.build()
             val destOrigin = NetworkOrigin.fromUrl(requestUrl)
             val auth = authorizedOrigin
@@ -231,35 +469,28 @@ open class NetworkService(
                 throw CleartextNotPermittedException("Cleartext HTTP is not permitted for remote origin: $requestUrl")
             }
 
-            if (context.headers.contains(HttpHeaders.Authorization)) {
-                if (auth == null || !auth.matches(requestUrl)) {
-                    context.headers.remove(HttpHeaders.Authorization)
+            if (!allowPrivateNetworks) {
+                val allowLoopback = auth?.isLoopback == true
+                if (SsrfHostPolicy.isBlockedTargetHost(destOrigin.host, allowLoopback = allowLoopback)) {
+                    throw SsrfBlockedException("Blocked disallowed private or loopback SSRF target: $requestUrl")
+                }
+            }
+
+            // Strip Authorization, DPoP, and atproto-proxy (case-insensitively) on any cross-origin request or redirect
+            if (auth == null || !auth.matches(requestUrl)) {
+                val sensitiveNames = context.headers.names().filter { SsrfHostPolicy.isSensitiveCredentialHeader(it) }
+                for (headerName in sensitiveNames) {
+                    context.headers.remove(headerName)
                 }
             }
         }
     }
 
-    /**
-     * Host of [baseUrl], cached once so [performRequest] can cheaply tag every
-     * response with the origin it came from. Used by gateway auth strategies
-     * that only want to invalidate sessions on 401s from the gateway itself.
-     */
     @PublishedApi
     internal val baseUrlHost: String? = runCatching { Url(baseUrl).host }.getOrNull()
 
-    /**
-     * Called on every non-2xx response with HTTP 401. Lets an attached auth
-     * strategy (e.g. `ConfidentialGatewayStrategy.handleUnauthorizedResponse`)
-     * classify the 401, optionally clear its local session, and throw a typed
-     * exception. `performRequest` swallows any exception this throws and
-     * continues to return the 401 to the caller — the handler's only job is
-     * to keep persistent auth state consistent with the server's verdict.
-     */
     var unauthorizedHandler: (suspend (host: String?, authorization: String?, body: ByteArray) -> Unit)? = null
 
-    /**
-     * Provider for default headers attached to outgoing requests (e.g. atproto-accept-labelers).
-     */
     var defaultHeadersProvider: (() -> Map<String, String>)? = null
 
     fun setServiceDID(did: String, namespace: String) {
@@ -299,9 +530,10 @@ open class NetworkService(
         body: Any? = null,
         queryItems: Any? = null
     ): ATProtoResponse<T> {
-        // Canonical shape: List<Pair<String, String>> preserves repeated keys
-        // (needed for ATProto query params like `actors=did:plc:aaa&actors=did:plc:bbb`
-        // used by getProfiles, getKeyPackages, etc.).
+        if (!SsrfHostPolicy.isValidEndpointOrUrl(endpoint)) {
+            return ATProtoResponse(0, null, errorBody = "Invalid or traversal XRPC endpoint")
+        }
+
         val resolvedQueryItems: List<Pair<String, String>>? = when (queryItems) {
             is List<*> -> queryItems as? List<Pair<String, String>>
             is Map<*, *> -> (queryItems as? Map<String, String>)?.map { (k, v) -> k to v }
@@ -311,13 +543,25 @@ open class NetworkService(
             ?.map { (k, v) -> k to v }
             ?: resolvedQueryItems
 
-        val targetUrlString = buildUrl(endpoint, resolvedParams)
+        val directSession = directOAuthSession
+        val targetUrlString = try {
+            buildUrl(endpoint, resolvedParams, directSession?.pds ?: baseUrl)
+        } catch (e: NetworkSecurityException) {
+            return ATProtoResponse(0, null, errorBody = e.message)
+        }
         val targetUrl = runCatching { Url(targetUrlString) }.getOrNull()
             ?: return ATProtoResponse(0, null)
         val targetOrigin = NetworkOrigin.fromUrl(targetUrl)
 
         if (!targetOrigin.isSecure && !targetOrigin.isLoopback) {
             return ATProtoResponse(0, null, errorBody = "Cleartext HTTP is not permitted for remote traffic")
+        }
+
+        if (!allowPrivateNetworks) {
+            val allowLoopback = authorizedOrigin?.isLoopback == true
+            if (SsrfHostPolicy.isBlockedTargetHost(targetOrigin.host, allowLoopback = allowLoopback)) {
+                return ATProtoResponse(0, null, errorBody = "SSRF protection blocked private or loopback network target")
+            }
         }
 
         val isOriginAuthorized = authorizedOrigin?.matches(targetUrl) == true
@@ -330,36 +574,42 @@ open class NetworkService(
             null
         }
 
-        try {
-            return client.prepareRequest(targetUrlString) {
+        val proxyDid = if (isOriginAuthorized) getServiceDID(endpoint) else null
+
+        suspend fun send(signed: Map<String, String>): OAuthClient.ResourceAttempt<ATProtoResponse<T>> =
+            (if (signed.isEmpty()) client else requireNotNull(directSession).client.http).prepareRequest(targetUrlString) {
+                attributes.put(NETWORK_SERVICE_OWNER_KEY, this@NetworkService)
                 this.method = HttpMethod.parse(method)
 
-                // Inject stored/explicit auth header using exact captured value and origin check
-                if (effectiveAuth != null) {
+                signed.forEach { (name, value) -> header(name, value) }
+                if (effectiveAuth != null && signed.isEmpty()) {
                     header(HttpHeaders.Authorization, effectiveAuth)
                 }
 
                 defaultHeadersProvider?.invoke()?.forEach { (key, value) ->
-                    if (!headers.keys.any { it.equals(key, ignoreCase = true) }) {
-                        header(key, value)
+                    if (!signed.keys.any { it.equals(key, true) } && !headers.keys.any { it.equals(key, ignoreCase = true) }) {
+                        if (shouldAttachAuth || !SsrfHostPolicy.isSensitiveCredentialHeader(key)) {
+                            header(key, value)
+                        }
                     }
                 }
 
                 headers.forEach { (key, value) ->
-                    if (key.equals(HttpHeaders.Authorization, ignoreCase = true)) {
-                        // Handled above via effectiveAuth (with origin check & exact captured value)
-                    } else {
-                        header(key, value)
+                    when {
+                        signed.keys.any { it.equals(key, true) } || key.equals(HttpHeaders.Authorization, ignoreCase = true) -> {
+                            // Handled above via effectiveAuth
+                        }
+                        SsrfHostPolicy.isSensitiveCredentialHeader(key) -> {
+                            if (shouldAttachAuth) {
+                                header(key, value)
+                            }
+                        }
+                        else -> header(key, value)
                     }
                 }
 
-                // Add atproto-proxy header if applicable and origin is authorized
-                if (isOriginAuthorized) {
-                    serviceDIDs.forEach { (namespace, did) ->
-                        if (endpoint.startsWith(namespace)) {
-                            header("atproto-proxy", did)
-                        }
-                    }
+                if (isOriginAuthorized && !this.headers.contains("atproto-proxy")) {
+                    proxyDid?.let { header("atproto-proxy", it) }
                 }
 
                 body?.let {
@@ -372,7 +622,7 @@ open class NetworkService(
             }.execute { response ->
                 val statusCode = response.status.value
 
-                if (statusCode in 200..299) {
+                val result: ATProtoResponse<T> = if (statusCode in 200..299) {
                     try {
                         val declaredLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
                         if (declaredLength != null && declaredLength > responseLimits.maxWireBytes) {
@@ -414,27 +664,38 @@ open class NetworkService(
                                 handler(actualHost, actualAuthorization, errorText?.toByteArray() ?: ByteArray(0))
                             } catch (e: Throwable) {
                                 if (e is CancellationException) throw e
-                                // no-op; classifier always throws, that's the contract
                             }
                         }
                     }
                     ATProtoResponse(statusCode, null, errorBody = errorText)
                 }
+                OAuthClient.ResourceAttempt(response, result.errorBody?.encodeToByteArray() ?: ByteArray(0), result)
+            }
+
+        try {
+            return if (directSession != null && shouldAttachAuth && explicitAuthHeader == null) {
+                directSession.client.withResourceAuthorization(directSession.did, method, targetUrlString, ::send)
+            } else {
+                send(emptyMap()).result
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            // Network error or security policy refusal
-            return ATProtoResponse(0, null)
+            return ATProtoResponse(0, null, errorBody = e.message)
         }
     }
 
     suspend fun getServiceDID(endpoint: String): String? {
-        // Placeholder - implement service DID resolution
-        return null
+        if (endpoint == "app.bsky.actor.getPreferences" || endpoint == "app.bsky.actor.putPreferences") return null
+        return serviceDIDs.entries
+            .filter { (prefix, _) -> endpoint == prefix || endpoint.startsWith("$prefix.") }
+            .maxByOrNull { it.key.length }?.value
     }
 
     @PublishedApi
-    internal fun buildUrl(endpoint: String, queryParams: List<Pair<String, String>>?): String {
+    internal fun buildUrl(endpoint: String, queryParams: List<Pair<String, String>>?, origin: String = baseUrl): String {
+        if (!SsrfHostPolicy.isValidEndpointOrUrl(endpoint)) {
+            throw InvalidEndpointPathException("Invalid XRPC endpoint: $endpoint")
+        }
         val url = if (endpoint.startsWith("http://", ignoreCase = true) || endpoint.startsWith("https://", ignoreCase = true)) {
             URLBuilder(endpoint).apply {
                 queryParams?.forEach { (key, value) ->
@@ -442,7 +703,7 @@ open class NetworkService(
                 }
             }
         } else {
-            URLBuilder(baseUrl).apply {
+            URLBuilder(origin).apply {
                 path("xrpc", endpoint)
                 queryParams?.forEach { (key, value) ->
                     parameters.append(key, value)

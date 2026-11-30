@@ -19,12 +19,12 @@ object ChatBskyModerationGetActorMetadataDefs {
     @Serializable
     data class ChatBskyModerationGetActorMetadataMetadata(
         @SerialName("messagesSent")
-        val messagesSent: Int,        @SerialName("messagesReceived")
-        val messagesReceived: Int,        @SerialName("convos")
-        val convos: Int,        @SerialName("convosStarted")
-        val convosStarted: Int    ) {
+        val messagesSent: Long,        @SerialName("messagesReceived")
+        val messagesReceived: Long,        @SerialName("convos")
+        val convos: Long,        @SerialName("convosStarted")
+        val convosStarted: Long    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationGetActorMetadataMetadata"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.getActorMetadata#metadata"
         }
     }
 

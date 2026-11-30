@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneVerificationGrantVerifications {
     public static let typeIdentifier = "tools.ozone.verification.grantVerifications"
 
-    public struct VerificationInput: ATProtocolCodable, ATProtocolValue {
+    public struct VerificationInput: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.verification.grantVerifications#verificationInput"
 
         /// The did of the subject being verified
@@ -40,36 +40,61 @@ public enum ToolsOzoneVerificationGrantVerifications {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            subject = try container.decode(DID.self, forKey: .subject)
-            handle = try container.decode(Handle.self, forKey: .handle)
-            displayName = try container.decode(String.self, forKey: .displayName)
+            subject = try container.decode(DID.self, forKey: "subject")
+            handle = try container.decode(Handle.self, forKey: "handle")
+            displayName = try container.decode(String.self, forKey: "displayName")
             do {
-                createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .createdAt, rejectingNull: strict)
+                createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'createdAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", error)
                 createdAt = nil
                 malformedFields.insert("createdAt")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(subject, forKey: .subject)
             try container.encode(handle, forKey: .handle)
             try container.encode(displayName, forKey: .displayName)
-            try container.encodeIfPresent(createdAt, forKey: .createdAt)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = createdAt {
+                try container.encode(value, forKey: .createdAt)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -86,36 +111,39 @@ public enum ToolsOzoneVerificationGrantVerifications {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if subject != other.subject {
-                return false
-            }
-            if handle != other.handle {
-                return false
-            }
-            if displayName != other.displayName {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.subject != rhs.subject {
+                return false
+            }
+            if lhs.handle != rhs.handle {
+                return false
+            }
+            if lhs.displayName != rhs.displayName {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
             let handleValue = try handle.toCBORValue()
-            map = map.adding(key: "handle", value: handleValue)
+            map.append(key: "handle", value: handleValue)
             let displayNameValue = try displayName.toCBORValue()
-            map = map.adding(key: "displayName", value: displayNameValue)
+            map.append(key: "displayName", value: displayNameValue)
             if let value = createdAt {
                 let createdAtValue = try value.toCBORValue()
-                map = map.adding(key: "createdAt", value: createdAtValue)
+                map.append(key: "createdAt", value: createdAtValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -135,6 +163,7 @@ public enum ToolsOzoneVerificationGrantVerifications {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case subject
             case handle
             case displayName
@@ -143,7 +172,7 @@ public enum ToolsOzoneVerificationGrantVerifications {
     }
 
     /// Error object for failed verifications.
-    public struct GrantError: ATProtocolCodable, ATProtocolValue {
+    public struct GrantError: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.verification.grantVerifications#grantError"
 
         /// Error message describing the reason for failure.
@@ -167,19 +196,47 @@ public enum ToolsOzoneVerificationGrantVerifications {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            error = try container.decode(String.self, forKey: .error)
-            subject = try container.decode(DID.self, forKey: .subject)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            error = try container.decode(String.self, forKey: "error")
+            subject = try container.decode(DID.self, forKey: "subject")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(error, forKey: .error)
             try container.encode(subject, forKey: .subject)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -190,37 +247,41 @@ public enum ToolsOzoneVerificationGrantVerifications {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if error != other.error {
-                return false
-            }
-            if subject != other.subject {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.error != rhs.error {
+                return false
+            }
+            if lhs.subject != rhs.subject {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let errorValue = try error.toCBORValue()
-            map = map.adding(key: "error", value: errorValue)
+            map.append(key: "error", value: errorValue)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "error", "subject"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case error
             case subject
         }
     }
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Array of verification requests to process
         public let verifications: [VerificationInput]
 
@@ -231,19 +292,43 @@ public enum ToolsOzoneVerificationGrantVerifications {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            verifications = try container.decode([VerificationInput].self, forKey: .verifications)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            verifications = try container.decode([VerificationInput].self, forKey: "verifications")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(verifications, forKey: .verifications)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let verificationsValue = try verifications.toCBORValue()
-            map = map.adding(key: "verifications", value: verificationsValue)
+            map.append(key: "verifications", value: verificationsValue)
             return map
         }
 
@@ -252,7 +337,7 @@ public enum ToolsOzoneVerificationGrantVerifications {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let verifications: [ToolsOzoneVerificationDefs.VerificationView]
         public let failedVerifications: [GrantError]
 
@@ -265,23 +350,47 @@ public enum ToolsOzoneVerificationGrantVerifications {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            verifications = try container.decode([ToolsOzoneVerificationDefs.VerificationView].self, forKey: .verifications)
-            failedVerifications = try container.decode([GrantError].self, forKey: .failedVerifications)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            verifications = try container.decode([ToolsOzoneVerificationDefs.VerificationView].self, forKey: "verifications")
+            failedVerifications = try container.decode([GrantError].self, forKey: "failedVerifications")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(verifications, forKey: .verifications)
             try container.encode(failedVerifications, forKey: .failedVerifications)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let verificationsValue = try verifications.toCBORValue()
-            map = map.adding(key: "verifications", value: verificationsValue)
+            map.append(key: "verifications", value: verificationsValue)
             let failedVerificationsValue = try failedVerifications.toCBORValue()
-            map = map.adding(key: "failedVerifications", value: failedVerificationsValue)
+            map.append(key: "failedVerifications", value: failedVerificationsValue)
             return map
         }
 

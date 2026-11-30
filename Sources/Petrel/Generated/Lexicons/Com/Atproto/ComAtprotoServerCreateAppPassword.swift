@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoServerCreateAppPassword {
     public static let typeIdentifier = "com.atproto.server.createAppPassword"
 
-    public struct AppPassword: ATProtocolCodable, ATProtocolValue {
+    public struct AppPassword: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.server.createAppPassword#appPassword"
 
         public let name: String
@@ -35,36 +35,61 @@ public enum ComAtprotoServerCreateAppPassword {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            name = try container.decode(String.self, forKey: .name)
-            password = try container.decode(String.self, forKey: .password)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
+            name = try container.decode(String.self, forKey: "name")
+            password = try container.decode(String.self, forKey: "password")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
             do {
-                privileged = try container.decodeIfPresent(Bool.self, forKey: .privileged, rejectingNull: strict)
+                privileged = try container.decodeIfPresent(Bool.self, forKey: "privileged", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'privileged' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("privileged", error)
                 privileged = nil
                 malformedFields.insert("privileged")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(name, forKey: .name)
             try container.encode(password, forKey: .password)
             try container.encode(createdAt, forKey: .createdAt)
-            try container.encodeIfPresent(privileged, forKey: .privileged)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = privileged {
+                try container.encode(value, forKey: .privileged)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -81,36 +106,39 @@ public enum ComAtprotoServerCreateAppPassword {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if name != other.name {
-                return false
-            }
-            if password != other.password {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if privileged != other.privileged {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.name != rhs.name {
+                return false
+            }
+            if lhs.password != rhs.password {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.privileged != rhs.privileged {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let nameValue = try name.toCBORValue()
-            map = map.adding(key: "name", value: nameValue)
+            map.append(key: "name", value: nameValue)
             let passwordValue = try password.toCBORValue()
-            map = map.adding(key: "password", value: passwordValue)
+            map.append(key: "password", value: passwordValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             if let value = privileged {
                 let privilegedValue = try value.toCBORValue()
-                map = map.adding(key: "privileged", value: privilegedValue)
+                map.append(key: "privileged", value: privilegedValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -130,6 +158,7 @@ public enum ComAtprotoServerCreateAppPassword {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case name
             case password
             case createdAt
@@ -137,7 +166,7 @@ public enum ComAtprotoServerCreateAppPassword {
         }
     }
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// A short name for the App Password, to help distinguish them.
         public let name: String
         /// If an app password has 'privileged' access to possibly sensitive account state. Meant for use with trusted clients.
@@ -152,25 +181,50 @@ public enum ComAtprotoServerCreateAppPassword {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            name = try container.decode(String.self, forKey: .name)
-            privileged = try container.decodeIfPresent(Bool.self, forKey: .privileged, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            name = try container.decode(String.self, forKey: "name")
+            privileged = try container.decodeIfPresent(Bool.self, forKey: "privileged", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(name, forKey: .name)
-            try container.encodeIfPresent(privileged, forKey: .privileged)
+            if let value = privileged {
+                try container.encode(value, forKey: .privileged)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let nameValue = try name.toCBORValue()
-            map = map.adding(key: "name", value: nameValue)
+            map.append(key: "name", value: nameValue)
             if let value = privileged {
                 let privilegedValue = try value.toCBORValue()
-                map = map.adding(key: "privileged", value: privilegedValue)
+                map.append(key: "privileged", value: privilegedValue)
             }
             return map
         }

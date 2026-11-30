@@ -19,13 +19,21 @@ object AppBskyFeedRepostDefs {
     /**
      * Record representing a 'repost' of an existing Bluesky post.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyFeedRepostSerializer::class)
     data class AppBskyFeedRepost(
         @SerialName("subject")
         val subject: ComAtprotoRepoStrongRef,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,        @SerialName("via")
         val via: ComAtprotoRepoStrongRef? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.feed.repost"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyFeedRepostSerializer : RecordTaggedSerializer<AppBskyFeedRepost>(
+        AppBskyFeedRepost.TYPE_IDENTIFIER,
+        AppBskyFeedRepost.generatedSerializer(),
+    )

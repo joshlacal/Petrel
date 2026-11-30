@@ -28,7 +28,7 @@ object AppBskyUnspeccedSearchStarterPacksSkeletonDefs {
     data class AppBskyUnspeccedSearchStarterPacksSkeletonOutput(
         @SerialName("cursor")
         val cursor: String? = null,// Count of search hits. Optional, may be rounded/truncated, and may not be possible to paginate through all hits.        @SerialName("hitsTotal")
-        val hitsTotal: Int? = null,        @SerialName("starterPacks")
+        val hitsTotal: Long? = null,        @SerialName("starterPacks")
         val starterPacks: List<AppBskyUnspeccedDefsSkeletonSearchStarterPack>    )
 
 sealed class AppBskyUnspeccedSearchStarterPacksSkeletonError(val name: String, val description: String?) {

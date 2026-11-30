@@ -19,12 +19,20 @@ object AppBskyGraphBlockDefs {
     /**
      * Record declaring a 'block' relationship against another account. NOTE: blocks are public in Bluesky; see blog posts for details.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyGraphBlockSerializer::class)
     data class AppBskyGraphBlock(
 /** DID of the account to be blocked. */        @SerialName("subject")
         val subject: DID,        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.graph.block"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyGraphBlockSerializer : RecordTaggedSerializer<AppBskyGraphBlock>(
+        AppBskyGraphBlock.TYPE_IDENTIFIER,
+        AppBskyGraphBlock.generatedSerializer(),
+    )

@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoAdminSendEmail {
     public static let typeIdentifier = "com.atproto.admin.sendEmail"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let recipientDid: DID
         public let content: String
         public let subject: String?
@@ -30,39 +30,66 @@ public enum ComAtprotoAdminSendEmail {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            recipientDid = try container.decode(DID.self, forKey: .recipientDid)
-            content = try container.decode(String.self, forKey: .content)
-            subject = try container.decodeIfPresent(String.self, forKey: .subject, rejectingNull: strict)
-            senderDid = try container.decode(DID.self, forKey: .senderDid)
-            comment = try container.decodeIfPresent(String.self, forKey: .comment, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            recipientDid = try container.decode(DID.self, forKey: "recipientDid")
+            content = try container.decode(String.self, forKey: "content")
+            subject = try container.decodeIfPresent(String.self, forKey: "subject", rejectingNull: strict)
+            senderDid = try container.decode(DID.self, forKey: "senderDid")
+            comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(recipientDid, forKey: .recipientDid)
             try container.encode(content, forKey: .content)
-            try container.encodeIfPresent(subject, forKey: .subject)
+            if let value = subject {
+                try container.encode(value, forKey: .subject)
+            }
             try container.encode(senderDid, forKey: .senderDid)
-            try container.encodeIfPresent(comment, forKey: .comment)
+            if let value = comment {
+                try container.encode(value, forKey: .comment)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let recipientDidValue = try recipientDid.toCBORValue()
-            map = map.adding(key: "recipientDid", value: recipientDidValue)
+            map.append(key: "recipientDid", value: recipientDidValue)
             let contentValue = try content.toCBORValue()
-            map = map.adding(key: "content", value: contentValue)
+            map.append(key: "content", value: contentValue)
             if let value = subject {
                 let subjectValue = try value.toCBORValue()
-                map = map.adding(key: "subject", value: subjectValue)
+                map.append(key: "subject", value: subjectValue)
             }
             let senderDidValue = try senderDid.toCBORValue()
-            map = map.adding(key: "senderDid", value: senderDidValue)
+            map.append(key: "senderDid", value: senderDidValue)
             if let value = comment {
                 let commentValue = try value.toCBORValue()
-                map = map.adding(key: "comment", value: commentValue)
+                map.append(key: "comment", value: commentValue)
             }
             return map
         }
@@ -76,7 +103,7 @@ public enum ComAtprotoAdminSendEmail {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let sent: Bool
 
         public init(
@@ -86,19 +113,43 @@ public enum ComAtprotoAdminSendEmail {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            sent = try container.decode(Bool.self, forKey: .sent)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            sent = try container.decode(Bool.self, forKey: "sent")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(sent, forKey: .sent)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let sentValue = try sent.toCBORValue()
-            map = map.adding(key: "sent", value: sentValue)
+            map.append(key: "sent", value: sentValue)
             return map
         }
 

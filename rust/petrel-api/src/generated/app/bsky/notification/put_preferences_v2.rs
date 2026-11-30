@@ -68,9 +68,61 @@ impl petrel_core::ToValue for Input {
         writer.optional("verified", &self.verified)?;
         Ok(writer.finish())
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let len = usize::from(self.chat.is_some()) + usize::from(self.follow.is_some()) + usize::from(self.like.is_some()) + usize::from(self.like_via_repost.is_some()) + usize::from(self.mention.is_some()) + usize::from(self.quote.is_some()) + usize::from(self.reply.is_some()) + usize::from(self.repost.is_some()) + usize::from(self.repost_via_repost.is_some()) + usize::from(self.starterpack_joined.is_some()) + usize::from(self.subscribed_post.is_some()) + usize::from(self.unverified.is_some()) + usize::from(self.verified.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 1 + usize::from(self.chat.is_some()) + usize::from(self.follow.is_some()) + usize::from(self.like.is_some()) + usize::from(self.like_via_repost.is_some()) + usize::from(self.mention.is_some()) + usize::from(self.quote.is_some()) + usize::from(self.reply.is_some()) + usize::from(self.repost.is_some()) + usize::from(self.repost_via_repost.is_some()) + usize::from(self.starterpack_joined.is_some()) + usize::from(self.subscribed_post.is_some()) + usize::from(self.unverified.is_some()) + usize::from(self.verified.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
 }
 
 impl Input {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_optional(map, "chat", &self.chat)?;
+        petrel_core::serde_bridge::ser_optional(map, "follow", &self.follow)?;
+        petrel_core::serde_bridge::ser_optional(map, "like", &self.like)?;
+        petrel_core::serde_bridge::ser_optional(map, "likeViaRepost", &self.like_via_repost)?;
+        petrel_core::serde_bridge::ser_optional(map, "mention", &self.mention)?;
+        petrel_core::serde_bridge::ser_optional(map, "quote", &self.quote)?;
+        petrel_core::serde_bridge::ser_optional(map, "reply", &self.reply)?;
+        petrel_core::serde_bridge::ser_optional(map, "repost", &self.repost)?;
+        petrel_core::serde_bridge::ser_optional(map, "repostViaRepost", &self.repost_via_repost)?;
+        petrel_core::serde_bridge::ser_optional(map, "starterpackJoined", &self.starterpack_joined)?;
+        petrel_core::serde_bridge::ser_optional(map, "subscribedPost", &self.subscribed_post)?;
+        petrel_core::serde_bridge::ser_optional(map, "unverified", &self.unverified)?;
+        petrel_core::serde_bridge::ser_optional(map, "verified", &self.verified)?;
+        Ok(())
+    }
+
     /// Reads the fields. The reader decides whether a malformed optional
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
@@ -148,9 +200,49 @@ impl petrel_core::ToValue for Output {
         writer.field("preferences", &self.preferences)?;
         Ok(writer.finish())
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let len = 1usize;
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 2;
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
 }
 
 impl Output {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_field(map, "preferences", &self.preferences)?;
+        Ok(())
+    }
+
     /// Reads the fields. The reader decides whether a malformed optional
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
@@ -160,13 +252,86 @@ impl Output {
     }
 }
 
+impl petrel_core::serde_bridge::StreamLenientMap for Output {
+    const HAS_EXTRA: bool = false;
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+        let mut seen_mask: u64 = 0;
+        let mut f_0 = None;
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, None)?,
+                "preferences" => {
+                    if (seen_mask & (1_u64 << 0)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 0;
+                    f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "preferences", &mut state)?;
+                }
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+        if state.is_recovering()
+            && ((seen_mask & 1_u64) != 1_u64
+                || state.has_failed_required())
+        {
+            let mut map = state.into_degraded_map(&["preferences"]);
+            petrel_core::serde_bridge::recover_field(&mut map, "preferences", f_0.as_ref());
+            return Ok(Err(petrel_core::Value::Object(map)));
+        }
+        Ok(Ok(Self {
+            preferences: f_0.ok_or_else(|| serde::de::Error::missing_field("preferences"))?,
+        }))
+    }
+}
+
 impl petrel_core::FromValue for Output {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
     fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new(value)?)
     }
 
     fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
     }
 }
 

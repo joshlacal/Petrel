@@ -44,110 +44,54 @@ object AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnionSerializ
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion")
 
-    private val TYPE_ProfileViewBasic = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#profileViewBasic")
-    private val TYPE_BlockedPost = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.defs#blockedPost")
-    private val TYPE_GeneratorView = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.defs#generatorView")
-    private val TYPE_NotFoundPost = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.defs#notFoundPost")
-    private val TYPE_PostView = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.defs#postView")
-    private val TYPE_StarterPackViewBasic = kotlinx.serialization.json.JsonPrimitive("app.bsky.graph.defs#starterPackViewBasic")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.ProfileViewBasic -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.ProfileViewBasic ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#profileViewBasic",
                     blue.catbird.petrel.generated.AppBskyActorDefsProfileViewBasic.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ProfileViewBasic
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ProfileViewBasic)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.BlockedPost -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.BlockedPost ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.defs#blockedPost",
                     blue.catbird.petrel.generated.AppBskyFeedDefsBlockedPost.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_BlockedPost
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_BlockedPost)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.GeneratorView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.GeneratorView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.defs#generatorView",
                     blue.catbird.petrel.generated.AppBskyFeedDefsGeneratorView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_GeneratorView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_GeneratorView)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.NotFoundPost -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.NotFoundPost ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.defs#notFoundPost",
                     blue.catbird.petrel.generated.AppBskyFeedDefsNotFoundPost.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_NotFoundPost
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_NotFoundPost)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.PostView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.PostView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.defs#postView",
                     blue.catbird.petrel.generated.AppBskyFeedDefsPostView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_PostView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_PostView)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.StarterPackViewBasic -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.StarterPackViewBasic ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.graph.defs#starterPackViewBasic",
                     blue.catbird.petrel.generated.AppBskyGraphDefsStarterPackViewBasic.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_StarterPackViewBasic
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_StarterPackViewBasic)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion {
@@ -160,24 +104,26 @@ object AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnionSerializ
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.actor.defs#profileViewBasic" -> AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.ProfileViewBasic(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsProfileViewBasic.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsProfileViewBasic.serializer(), payload)
             )
             "app.bsky.feed.defs#blockedPost" -> AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.BlockedPost(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsBlockedPost.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsBlockedPost.serializer(), payload)
             )
             "app.bsky.feed.defs#generatorView" -> AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.GeneratorView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsGeneratorView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsGeneratorView.serializer(), payload)
             )
             "app.bsky.feed.defs#notFoundPost" -> AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.NotFoundPost(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsNotFoundPost.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsNotFoundPost.serializer(), payload)
             )
             "app.bsky.feed.defs#postView" -> AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.PostView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsPostView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsPostView.serializer(), payload)
             )
             "app.bsky.graph.defs#starterPackViewBasic" -> AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.StarterPackViewBasic(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyGraphDefsStarterPackViewBasic.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyGraphDefsStarterPackViewBasic.serializer(), payload)
             )
             else -> AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion.Unexpected(element)
         }
@@ -251,305 +197,145 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyNotificationGetGroupedNotificationsGroupKindUnion")
 
-    private val TYPE_LikeGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#likeGroup")
-    private val TYPE_MultiPostLikeGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#multiPostLikeGroup")
-    private val TYPE_MultiPostRepostGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#multiPostRepostGroup")
-    private val TYPE_MultiPostLikeViaRepostGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup")
-    private val TYPE_MultiPostRepostViaRepostGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup")
-    private val TYPE_RepostGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#repostGroup")
-    private val TYPE_LikeViaRepostGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#likeViaRepostGroup")
-    private val TYPE_RepostViaRepostGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#repostViaRepostGroup")
-    private val TYPE_FollowGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#followGroup")
-    private val TYPE_SubscribedPostGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#subscribedPostGroup")
-    private val TYPE_GeneratorLikeGroup = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#generatorLikeGroup")
-    private val TYPE_ReplyNotification = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#replyNotification")
-    private val TYPE_QuoteNotification = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#quoteNotification")
-    private val TYPE_MentionNotification = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#mentionNotification")
-    private val TYPE_FollowBackNotification = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#followBackNotification")
-    private val TYPE_VerifiedNotification = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#verifiedNotification")
-    private val TYPE_UnverifiedNotification = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#unverifiedNotification")
-    private val TYPE_StarterPackJoinedNotification = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification")
-    private val TYPE_ContactMatchNotification = kotlinx.serialization.json.JsonPrimitive("app.bsky.notification.getGroupedNotifications#contactMatchNotification")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyNotificationGetGroupedNotificationsGroupKindUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.LikeGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyNotificationGetGroupedNotificationsGroupKindUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.LikeGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#likeGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsLikeGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LikeGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LikeGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostLikeGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostLikeGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#multiPostLikeGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostLikeGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MultiPostLikeGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MultiPostLikeGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostRepostGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostRepostGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostRepostGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MultiPostRepostGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MultiPostRepostGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostLikeViaRepostGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostLikeViaRepostGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostLikeViaRepostGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MultiPostLikeViaRepostGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MultiPostLikeViaRepostGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostRepostViaRepostGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostRepostViaRepostGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostRepostViaRepostGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MultiPostRepostViaRepostGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MultiPostRepostViaRepostGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.RepostGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.RepostGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#repostGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsRepostGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepostGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepostGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.LikeViaRepostGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.LikeViaRepostGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#likeViaRepostGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsLikeViaRepostGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LikeViaRepostGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LikeViaRepostGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.RepostViaRepostGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.RepostViaRepostGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#repostViaRepostGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsRepostViaRepostGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepostViaRepostGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepostViaRepostGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.FollowGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.FollowGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#followGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsFollowGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_FollowGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_FollowGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.SubscribedPostGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.SubscribedPostGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#subscribedPostGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsSubscribedPostGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SubscribedPostGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SubscribedPostGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.GeneratorLikeGroup -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.GeneratorLikeGroup ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#generatorLikeGroup",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsGeneratorLikeGroup.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_GeneratorLikeGroup
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_GeneratorLikeGroup)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.ReplyNotification -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.ReplyNotification ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#replyNotification",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsReplyNotification.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ReplyNotification
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ReplyNotification)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.QuoteNotification -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.QuoteNotification ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#quoteNotification",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsQuoteNotification.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_QuoteNotification
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_QuoteNotification)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MentionNotification -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MentionNotification ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#mentionNotification",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMentionNotification.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MentionNotification
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MentionNotification)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.FollowBackNotification -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.FollowBackNotification ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#followBackNotification",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsFollowBackNotification.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_FollowBackNotification
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_FollowBackNotification)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.VerifiedNotification -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.VerifiedNotification ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#verifiedNotification",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsVerifiedNotification.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_VerifiedNotification
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_VerifiedNotification)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.UnverifiedNotification -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.UnverifiedNotification ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#unverifiedNotification",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsUnverifiedNotification.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_UnverifiedNotification
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_UnverifiedNotification)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.StarterPackJoinedNotification -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.StarterPackJoinedNotification ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsStarterPackJoinedNotification.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_StarterPackJoinedNotification
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_StarterPackJoinedNotification)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.ContactMatchNotification -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.ContactMatchNotification ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.notification.getGroupedNotifications#contactMatchNotification",
                     blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsContactMatchNotification.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ContactMatchNotification
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ContactMatchNotification)
-                }
-                obj
-            }
-            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyNotificationGetGroupedNotificationsGroupKindUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyNotificationGetGroupedNotificationsGroupKindUnion {
@@ -562,63 +348,65 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyNotificationGetGroupedNotificationsGroupKindUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.notification.getGroupedNotifications#likeGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.LikeGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsLikeGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsLikeGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#multiPostLikeGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostLikeGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostLikeGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostLikeGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostRepostGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostRepostGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostRepostGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostLikeViaRepostGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostLikeViaRepostGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostLikeViaRepostGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MultiPostRepostViaRepostGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostRepostViaRepostGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMultiPostRepostViaRepostGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#repostGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.RepostGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsRepostGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsRepostGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#likeViaRepostGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.LikeViaRepostGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsLikeViaRepostGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsLikeViaRepostGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#repostViaRepostGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.RepostViaRepostGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsRepostViaRepostGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsRepostViaRepostGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#followGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.FollowGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsFollowGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsFollowGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#subscribedPostGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.SubscribedPostGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsSubscribedPostGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsSubscribedPostGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#generatorLikeGroup" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.GeneratorLikeGroup(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsGeneratorLikeGroup.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsGeneratorLikeGroup.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#replyNotification" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.ReplyNotification(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsReplyNotification.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsReplyNotification.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#quoteNotification" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.QuoteNotification(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsQuoteNotification.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsQuoteNotification.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#mentionNotification" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.MentionNotification(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMentionNotification.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsMentionNotification.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#followBackNotification" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.FollowBackNotification(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsFollowBackNotification.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsFollowBackNotification.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#verifiedNotification" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.VerifiedNotification(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsVerifiedNotification.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsVerifiedNotification.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#unverifiedNotification" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.UnverifiedNotification(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsUnverifiedNotification.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsUnverifiedNotification.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.StarterPackJoinedNotification(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsStarterPackJoinedNotification.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsStarterPackJoinedNotification.serializer(), payload)
             )
             "app.bsky.notification.getGroupedNotifications#contactMatchNotification" -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.ContactMatchNotification(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsContactMatchNotification.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyNotificationGetGroupedNotificationsContactMatchNotification.serializer(), payload)
             )
             else -> AppBskyNotificationGetGroupedNotificationsGroupKindUnion.Unexpected(element)
         }
@@ -634,10 +422,10 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val id: String,        @SerialName("isRead")
         val isRead: Boolean,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate,        @SerialName("count")
-        val count: Int,        @SerialName("kind")
+        val count: Long,        @SerialName("kind")
         val kind: AppBskyNotificationGetGroupedNotificationsGroupKindUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#group"
         }
     }
 
@@ -650,7 +438,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val post: ATProtocolURI,        @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsLikeItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsLikeGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#likeGroup"
         }
     }
 
@@ -662,7 +450,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("actor")
         val actor: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsLikeItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#likeItem"
         }
     }
 
@@ -675,7 +463,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val actor: DID,        @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsMultiPostLikeItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsMultiPostLikeGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#multiPostLikeGroup"
         }
     }
 
@@ -687,7 +475,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("post")
         val post: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsMultiPostLikeItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#multiPostLikeItem"
         }
     }
 
@@ -700,7 +488,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val actor: DID,        @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsMultiPostRepostItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsMultiPostRepostGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup"
         }
     }
 
@@ -712,7 +500,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("post")
         val post: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsMultiPostRepostItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#multiPostRepostItem"
         }
     }
 
@@ -725,7 +513,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val actor: DID,        @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsMultiPostLikeViaRepostItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsMultiPostLikeViaRepostGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup"
         }
     }
 
@@ -738,7 +526,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val post: ATProtocolURI,        @SerialName("viaRepost")
         val viaRepost: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsMultiPostLikeViaRepostItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostItem"
         }
     }
 
@@ -751,7 +539,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val actor: DID,        @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsMultiPostRepostViaRepostItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsMultiPostRepostViaRepostGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup"
         }
     }
 
@@ -764,7 +552,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val post: ATProtocolURI,        @SerialName("viaRepost")
         val viaRepost: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsMultiPostRepostViaRepostItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostItem"
         }
     }
 
@@ -777,7 +565,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val post: ATProtocolURI,        @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsRepostItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsRepostGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#repostGroup"
         }
     }
 
@@ -789,7 +577,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("actor")
         val actor: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsRepostItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#repostItem"
         }
     }
 
@@ -803,7 +591,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val viaRepost: ATProtocolURI,        @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsLikeViaRepostItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsLikeViaRepostGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#likeViaRepostGroup"
         }
     }
 
@@ -815,7 +603,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("actor")
         val actor: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsLikeViaRepostItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#likeViaRepostItem"
         }
     }
 
@@ -829,7 +617,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val viaRepost: ATProtocolURI,        @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsRepostViaRepostItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsRepostViaRepostGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#repostViaRepostGroup"
         }
     }
 
@@ -841,7 +629,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("actor")
         val actor: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsRepostViaRepostItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#repostViaRepostItem"
         }
     }
 
@@ -853,7 +641,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsFollowItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsFollowGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#followGroup"
         }
     }
 
@@ -866,7 +654,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val actor: DID,        @SerialName("starterPack")
         val starterPack: ATProtocolURI? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsFollowItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#followItem"
         }
     }
 
@@ -878,7 +666,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsSubscribedPostItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsSubscribedPostGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#subscribedPostGroup"
         }
     }
 
@@ -892,7 +680,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val post: ATProtocolURI,/** The post this one replies to, if it is a reply. */        @SerialName("parent")
         val parent: ATProtocolURI? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsSubscribedPostItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#subscribedPostItem"
         }
     }
 
@@ -905,7 +693,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val generator: ATProtocolURI,        @SerialName("items")
         val items: List<AppBskyNotificationGetGroupedNotificationsGeneratorLikeItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsGeneratorLikeGroup"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#generatorLikeGroup"
         }
     }
 
@@ -917,7 +705,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("actor")
         val actor: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsGeneratorLikeItem"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#generatorLikeItem"
         }
     }
 
@@ -930,7 +718,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val post: ATProtocolURI,        @SerialName("parent")
         val parent: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsReplyNotification"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#replyNotification"
         }
     }
 
@@ -943,7 +731,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val post: ATProtocolURI,        @SerialName("parent")
         val parent: ATProtocolURI? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsQuoteNotification"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#quoteNotification"
         }
     }
 
@@ -956,7 +744,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val post: ATProtocolURI,        @SerialName("parent")
         val parent: ATProtocolURI? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsMentionNotification"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#mentionNotification"
         }
     }
 
@@ -969,7 +757,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val actor: DID,        @SerialName("starterPack")
         val starterPack: ATProtocolURI? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsFollowBackNotification"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#followBackNotification"
         }
     }
 
@@ -981,7 +769,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("actor")
         val actor: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsVerifiedNotification"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#verifiedNotification"
         }
     }
 
@@ -993,7 +781,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("actor")
         val actor: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsUnverifiedNotification"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#unverifiedNotification"
         }
     }
 
@@ -1006,7 +794,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         val actor: DID,        @SerialName("starterPack")
         val starterPack: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsStarterPackJoinedNotification"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification"
         }
     }
 
@@ -1018,7 +806,7 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
         @SerialName("actor")
         val actor: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationGetGroupedNotificationsContactMatchNotification"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.getGroupedNotifications#contactMatchNotification"
         }
     }
 

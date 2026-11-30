@@ -19,12 +19,20 @@ object SiteStandardGraphSubscriptionDefs {
     /**
      * Record declaring a subscription to a publication.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = SiteStandardGraphSubscriptionSerializer::class)
     data class SiteStandardGraphSubscription(
         @SerialName("createdAt")
         val createdAt: ATProtocolDate? = null,/** AT-URI reference to the publication record being subscribed to (ex: at://did:plc:abc123/site.standard.publication/xyz789). */        @SerialName("publication")
         val publication: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "site.standard.graph.subscription"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object SiteStandardGraphSubscriptionSerializer : RecordTaggedSerializer<SiteStandardGraphSubscription>(
+        SiteStandardGraphSubscription.TYPE_IDENTIFIER,
+        SiteStandardGraphSubscription.generatedSerializer(),
+    )

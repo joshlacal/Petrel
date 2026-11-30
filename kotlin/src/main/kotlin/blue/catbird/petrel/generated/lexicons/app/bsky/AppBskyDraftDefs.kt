@@ -29,35 +29,19 @@ object AppBskyDraftDefsDraftPostgateEmbeddingRulesUnionSerializer : kotlinx.seri
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion")
 
-    private val TYPE_DisableRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.postgate#disableRule")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion.DisableRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion.DisableRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.postgate#disableRule",
                     blue.catbird.petrel.generated.AppBskyFeedPostgateDisableRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DisableRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DisableRule)
-                }
-                obj
-            }
-            is AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion {
@@ -70,9 +54,11 @@ object AppBskyDraftDefsDraftPostgateEmbeddingRulesUnionSerializer : kotlinx.seri
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.feed.postgate#disableRule" -> AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion.DisableRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedPostgateDisableRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedPostgateDisableRule.serializer(), payload)
             )
             else -> AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion.Unexpected(element)
         }
@@ -101,80 +87,40 @@ object AppBskyDraftDefsDraftThreadgateAllowUnionSerializer : kotlinx.serializati
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyDraftDefsDraftThreadgateAllowUnion")
 
-    private val TYPE_MentionRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#mentionRule")
-    private val TYPE_FollowerRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#followerRule")
-    private val TYPE_FollowingRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#followingRule")
-    private val TYPE_ListRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#listRule")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyDraftDefsDraftThreadgateAllowUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyDraftDefsDraftThreadgateAllowUnion.MentionRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyDraftDefsDraftThreadgateAllowUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyDraftDefsDraftThreadgateAllowUnion.MentionRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#mentionRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateMentionRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MentionRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MentionRule)
-                }
-                obj
-            }
-            is AppBskyDraftDefsDraftThreadgateAllowUnion.FollowerRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyDraftDefsDraftThreadgateAllowUnion.FollowerRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#followerRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowerRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_FollowerRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_FollowerRule)
-                }
-                obj
-            }
-            is AppBskyDraftDefsDraftThreadgateAllowUnion.FollowingRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyDraftDefsDraftThreadgateAllowUnion.FollowingRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#followingRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowingRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_FollowingRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_FollowingRule)
-                }
-                obj
-            }
-            is AppBskyDraftDefsDraftThreadgateAllowUnion.ListRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyDraftDefsDraftThreadgateAllowUnion.ListRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#listRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateListRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ListRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ListRule)
-                }
-                obj
-            }
-            is AppBskyDraftDefsDraftThreadgateAllowUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyDraftDefsDraftThreadgateAllowUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyDraftDefsDraftThreadgateAllowUnion {
@@ -187,18 +133,20 @@ object AppBskyDraftDefsDraftThreadgateAllowUnionSerializer : kotlinx.serializati
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyDraftDefsDraftThreadgateAllowUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.feed.threadgate#mentionRule" -> AppBskyDraftDefsDraftThreadgateAllowUnion.MentionRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateMentionRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateMentionRule.serializer(), payload)
             )
             "app.bsky.feed.threadgate#followerRule" -> AppBskyDraftDefsDraftThreadgateAllowUnion.FollowerRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowerRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowerRule.serializer(), payload)
             )
             "app.bsky.feed.threadgate#followingRule" -> AppBskyDraftDefsDraftThreadgateAllowUnion.FollowingRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowingRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowingRule.serializer(), payload)
             )
             "app.bsky.feed.threadgate#listRule" -> AppBskyDraftDefsDraftThreadgateAllowUnion.ListRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateListRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateListRule.serializer(), payload)
             )
             else -> AppBskyDraftDefsDraftThreadgateAllowUnion.Unexpected(element)
         }
@@ -218,35 +166,19 @@ object AppBskyDraftDefsDraftPostLabelsUnionSerializer : kotlinx.serialization.KS
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyDraftDefsDraftPostLabelsUnion")
 
-    private val TYPE_SelfLabels = kotlinx.serialization.json.JsonPrimitive("com.atproto.label.defs#selfLabels")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyDraftDefsDraftPostLabelsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyDraftDefsDraftPostLabelsUnion.SelfLabels -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyDraftDefsDraftPostLabelsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyDraftDefsDraftPostLabelsUnion.SelfLabels ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.label.defs#selfLabels",
                     blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SelfLabels
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SelfLabels)
-                }
-                obj
-            }
-            is AppBskyDraftDefsDraftPostLabelsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyDraftDefsDraftPostLabelsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyDraftDefsDraftPostLabelsUnion {
@@ -259,9 +191,11 @@ object AppBskyDraftDefsDraftPostLabelsUnionSerializer : kotlinx.serialization.KS
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyDraftDefsDraftPostLabelsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.label.defs#selfLabels" -> AppBskyDraftDefsDraftPostLabelsUnion.SelfLabels(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), payload)
             )
             else -> AppBskyDraftDefsDraftPostLabelsUnion.Unexpected(element)
         }
@@ -281,35 +215,19 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnionSerializ
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion")
 
-    private val TYPE_DraftEmbedImage = kotlinx.serialization.json.JsonPrimitive("app.bsky.draft.defs#draftEmbedImage")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion.DraftEmbedImage -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion.DraftEmbedImage ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.draft.defs#draftEmbedImage",
                     blue.catbird.petrel.generated.AppBskyDraftDefsDraftEmbedImage.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DraftEmbedImage
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DraftEmbedImage)
-                }
-                obj
-            }
-            is AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion {
@@ -322,9 +240,11 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnionSerializ
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.draft.defs#draftEmbedImage" -> AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion.DraftEmbedImage(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyDraftDefsDraftEmbedImage.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyDraftDefsDraftEmbedImage.serializer(), payload)
             )
             else -> AppBskyDraftDefsDraftEmbedGalleryItemsDraftEmbedGalleryItemsUnion.Unexpected(element)
         }
@@ -344,35 +264,19 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyDraftDefsDraftEmbedGalleryItemsUnion")
 
-    private val TYPE_DraftEmbedImage = kotlinx.serialization.json.JsonPrimitive("app.bsky.draft.defs#draftEmbedImage")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyDraftDefsDraftEmbedGalleryItemsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyDraftDefsDraftEmbedGalleryItemsUnion.DraftEmbedImage -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyDraftDefsDraftEmbedGalleryItemsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyDraftDefsDraftEmbedGalleryItemsUnion.DraftEmbedImage ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.draft.defs#draftEmbedImage",
                     blue.catbird.petrel.generated.AppBskyDraftDefsDraftEmbedImage.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DraftEmbedImage
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DraftEmbedImage)
-                }
-                obj
-            }
-            is AppBskyDraftDefsDraftEmbedGalleryItemsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyDraftDefsDraftEmbedGalleryItemsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyDraftDefsDraftEmbedGalleryItemsUnion {
@@ -385,9 +289,11 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyDraftDefsDraftEmbedGalleryItemsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.draft.defs#draftEmbedImage" -> AppBskyDraftDefsDraftEmbedGalleryItemsUnion.DraftEmbedImage(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyDraftDefsDraftEmbedImage.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyDraftDefsDraftEmbedImage.serializer(), payload)
             )
             else -> AppBskyDraftDefsDraftEmbedGalleryItemsUnion.Unexpected(element)
         }
@@ -403,7 +309,7 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         val id: String,        @SerialName("draft")
         val draft: AppBskyDraftDefsDraft    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraftWithId"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draftWithId"
         }
     }
 
@@ -420,7 +326,7 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         val postgateEmbeddingRules: List<AppBskyDraftDefsDraftPostgateEmbeddingRulesUnion>? = null,/** Allow-rules for the threadgate to be created when this draft is published. */        @SerialName("threadgateAllow")
         val threadgateAllow: List<AppBskyDraftDefsDraftThreadgateAllowUnion>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraft"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draft"
         }
     }
 
@@ -438,7 +344,7 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         val embedExternals: List<AppBskyDraftDefsDraftEmbedExternal>? = null,        @SerialName("embedRecords")
         val embedRecords: List<AppBskyDraftDefsDraftEmbedRecord>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraftPost"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draftPost"
         }
     }
 
@@ -453,7 +359,7 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         val createdAt: ATProtocolDate,/** The time the draft was last updated. */        @SerialName("updatedAt")
         val updatedAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraftView"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draftView"
         }
     }
 
@@ -462,7 +368,7 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
 /** Local, on-device ref to file to be embedded. Embeds are currently device-bound for drafts. */        @SerialName("path")
         val path: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraftEmbedLocalRef"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draftEmbedLocalRef"
         }
     }
 
@@ -472,7 +378,7 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         val lang: Language,        @SerialName("content")
         val content: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraftEmbedCaption"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draftEmbedCaption"
         }
     }
 
@@ -481,7 +387,7 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         @SerialName("items")
         val items: AppBskyDraftDefsDraftEmbedGalleryItems    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraftEmbedGallery"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draftEmbedGallery"
         }
     }
 
@@ -496,7 +402,7 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         val localRef: AppBskyDraftDefsDraftEmbedLocalRef,        @SerialName("alt")
         val alt: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraftEmbedImage"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draftEmbedImage"
         }
     }
 
@@ -507,7 +413,7 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         val alt: String? = null,        @SerialName("captions")
         val captions: List<AppBskyDraftDefsDraftEmbedCaption>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraftEmbedVideo"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draftEmbedVideo"
         }
     }
 
@@ -516,7 +422,7 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         @SerialName("uri")
         val uri: URI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraftEmbedExternal"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draftEmbedExternal"
         }
     }
 
@@ -525,6 +431,6 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
         @SerialName("record")
         val record: ComAtprotoRepoStrongRef    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyDraftDefsDraftEmbedRecord"
+            const val TYPE_IDENTIFIER = "app.bsky.draft.defs#draftEmbedRecord"
         }
     }

@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoRepoCreateRecord {
     public static let typeIdentifier = "com.atproto.repo.createRecord"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The handle or DID of the repo (aka, current account).
         public let repo: ATIdentifier
         /// The NSID of the record collection.
@@ -38,45 +38,74 @@ public enum ComAtprotoRepoCreateRecord {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            repo = try container.decode(ATIdentifier.self, forKey: .repo)
-            collection = try container.decode(NSID.self, forKey: .collection)
-            rkey = try container.decodeIfPresent(RecordKey.self, forKey: .rkey, rejectingNull: strict)
-            validate = try container.decodeIfPresent(Bool.self, forKey: .validate, rejectingNull: strict)
-            record = try container.decode(ATProtocolValueContainer.self, forKey: .record)
-            swapCommit = try container.decodeIfPresent(CIDString.self, forKey: .swapCommit, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            repo = try container.decode(ATIdentifier.self, forKey: "repo")
+            collection = try container.decode(NSID.self, forKey: "collection")
+            rkey = try container.decodeIfPresent(RecordKey.self, forKey: "rkey", rejectingNull: strict)
+            validate = try container.decodeIfPresent(Bool.self, forKey: "validate", rejectingNull: strict)
+            record = try container.decode(ATProtocolValueContainer.self, forKey: "record")
+            swapCommit = try container.decodeIfPresent(CIDString.self, forKey: "swapCommit", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(repo, forKey: .repo)
             try container.encode(collection, forKey: .collection)
-            try container.encodeIfPresent(rkey, forKey: .rkey)
-            try container.encodeIfPresent(validate, forKey: .validate)
+            if let value = rkey {
+                try container.encode(value, forKey: .rkey)
+            }
+            if let value = validate {
+                try container.encode(value, forKey: .validate)
+            }
             try container.encode(record, forKey: .record)
-            try container.encodeIfPresent(swapCommit, forKey: .swapCommit)
+            if let value = swapCommit {
+                try container.encode(value, forKey: .swapCommit)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             let repoValue = try repo.toCBORValue()
-            map = map.adding(key: "repo", value: repoValue)
+            map.append(key: "repo", value: repoValue)
             let collectionValue = try collection.toCBORValue()
-            map = map.adding(key: "collection", value: collectionValue)
+            map.append(key: "collection", value: collectionValue)
             if let value = rkey {
                 let rkeyValue = try value.toCBORValue()
-                map = map.adding(key: "rkey", value: rkeyValue)
+                map.append(key: "rkey", value: rkeyValue)
             }
             if let value = validate {
                 let validateValue = try value.toCBORValue()
-                map = map.adding(key: "validate", value: validateValue)
+                map.append(key: "validate", value: validateValue)
             }
             let recordValue = try record.toCBORValue()
-            map = map.adding(key: "record", value: recordValue)
+            map.append(key: "record", value: recordValue)
             if let value = swapCommit {
                 let swapCommitValue = try value.toCBORValue()
-                map = map.adding(key: "swapCommit", value: swapCommitValue)
+                map.append(key: "swapCommit", value: swapCommitValue)
             }
             return map
         }
@@ -91,7 +120,7 @@ public enum ComAtprotoRepoCreateRecord {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let uri: ATProtocolURI
         public let cid: CIDString
         public let commit: ComAtprotoRepoDefs.CommitMeta?
@@ -110,53 +139,74 @@ public enum ComAtprotoRepoCreateRecord {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            uri = try container.decode(ATProtocolURI.self, forKey: .uri)
-            cid = try container.decode(CIDString.self, forKey: .cid)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            uri = try container.decode(ATProtocolURI.self, forKey: "uri")
+            cid = try container.decode(CIDString.self, forKey: "cid")
             do {
-                commit = try container.decodeIfPresent(ComAtprotoRepoDefs.CommitMeta.self, forKey: .commit, rejectingNull: strict)
+                commit = try container.decodeIfPresent(ComAtprotoRepoDefs.CommitMeta.self, forKey: "commit", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'commit' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("commit", error)
                 commit = nil
             }
             do {
-                validationStatus = try container.decodeIfPresent(String.self, forKey: .validationStatus, rejectingNull: strict)
+                validationStatus = try container.decodeIfPresent(String.self, forKey: "validationStatus", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'validationStatus' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("validationStatus", error)
                 validationStatus = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(uri, forKey: .uri)
             try container.encode(cid, forKey: .cid)
-            try container.encodeIfPresent(commit, forKey: .commit)
-            try container.encodeIfPresent(validationStatus, forKey: .validationStatus)
+            if let value = commit {
+                try container.encode(value, forKey: .commit)
+            }
+            if let value = validationStatus {
+                try container.encode(value, forKey: .validationStatus)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let uriValue = try uri.toCBORValue()
-            map = map.adding(key: "uri", value: uriValue)
+            map.append(key: "uri", value: uriValue)
             let cidValue = try cid.toCBORValue()
-            map = map.adding(key: "cid", value: cidValue)
+            map.append(key: "cid", value: cidValue)
             if let value = commit {
                 let commitValue = try value.toCBORValue()
-                map = map.adding(key: "commit", value: commitValue)
+                map.append(key: "commit", value: commitValue)
             }
             if let value = validationStatus {
                 let validationStatusValue = try value.toCBORValue()
-                map = map.adding(key: "validationStatus", value: validationStatusValue)
+                map.append(key: "validationStatus", value: validationStatusValue)
             }
             return map
         }

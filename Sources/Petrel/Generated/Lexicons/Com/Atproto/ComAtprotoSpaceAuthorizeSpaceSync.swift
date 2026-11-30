@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoSpaceAuthorizeSpaceSync {
     public static let typeIdentifier = "com.atproto.space.authorizeSpaceSync"
 
-    public struct Notify: ATProtocolCodable, ATProtocolValue {
+    public struct Notify: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.space.authorizeSpaceSync#notify"
 
         /// Base HTTPS URL that notification methods are called against.
@@ -31,19 +31,47 @@ public enum ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            endpoint = try container.decode(URI.self, forKey: .endpoint)
-            token = try container.decode(String.self, forKey: .token)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            endpoint = try container.decode(URI.self, forKey: "endpoint")
+            token = try container.decode(String.self, forKey: "token")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(endpoint, forKey: .endpoint)
             try container.encode(token, forKey: .token)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -54,37 +82,41 @@ public enum ComAtprotoSpaceAuthorizeSpaceSync {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if endpoint != other.endpoint {
-                return false
-            }
-            if token != other.token {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.endpoint != rhs.endpoint {
+                return false
+            }
+            if lhs.token != rhs.token {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let endpointValue = try endpoint.toCBORValue()
-            map = map.adding(key: "endpoint", value: endpointValue)
+            map.append(key: "endpoint", value: endpointValue)
             let tokenValue = try token.toCBORValue()
-            map = map.adding(key: "token", value: tokenValue)
+            map.append(key: "token", value: tokenValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "endpoint", "token"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case endpoint
             case token
         }
     }
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef
         /// P-256 did:key that the credential is bound to.
         public let credentialKey: String
@@ -109,11 +141,31 @@ public enum ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            space = try container.decode(SpaceRef.self, forKey: .space)
-            credentialKey = try container.decode(String.self, forKey: .credentialKey)
-            if container.contains(.delegationToken) {
-                guard try !container.decodeNil(forKey: .delegationToken) else {
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            space = try container.decode(SpaceRef.self, forKey: "space")
+            credentialKey = try container.decode(String.self, forKey: "credentialKey")
+            if container.contains("delegationToken") {
+                guard try !container.decodeNil(forKey: "delegationToken") else {
                     throw DecodingError.valueNotFound(
                         String.self,
                         DecodingError.Context(
@@ -122,12 +174,12 @@ public enum ComAtprotoSpaceAuthorizeSpaceSync {
                         )
                     )
                 }
-                delegationToken = try container.decode(String.self, forKey: .delegationToken)
+                delegationToken = try container.decode(String.self, forKey: "delegationToken")
             } else {
                 delegationToken = nil
             }
-            if container.contains(.clientAttestation) {
-                guard try !container.decodeNil(forKey: .clientAttestation) else {
+            if container.contains("clientAttestation") {
+                guard try !container.decodeNil(forKey: "clientAttestation") else {
                     throw DecodingError.valueNotFound(
                         String.self,
                         DecodingError.Context(
@@ -136,12 +188,12 @@ public enum ComAtprotoSpaceAuthorizeSpaceSync {
                         )
                     )
                 }
-                clientAttestation = try container.decode(String.self, forKey: .clientAttestation)
+                clientAttestation = try container.decode(String.self, forKey: "clientAttestation")
             } else {
                 clientAttestation = nil
             }
-            if container.contains(.notify) {
-                guard try !container.decodeNil(forKey: .notify) else {
+            if container.contains("notify") {
+                guard try !container.decodeNil(forKey: "notify") else {
                     throw DecodingError.valueNotFound(
                         Notify.self,
                         DecodingError.Context(
@@ -150,38 +202,48 @@ public enum ComAtprotoSpaceAuthorizeSpaceSync {
                         )
                     )
                 }
-                notify = try container.decode(Notify.self, forKey: .notify)
+                notify = try container.decode(Notify.self, forKey: "notify")
             } else {
                 notify = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(space, forKey: .space)
             try container.encode(credentialKey, forKey: .credentialKey)
-            try container.encodeIfPresent(delegationToken, forKey: .delegationToken)
-            try container.encodeIfPresent(clientAttestation, forKey: .clientAttestation)
-            try container.encodeIfPresent(notify, forKey: .notify)
+            if let value = delegationToken {
+                try container.encode(value, forKey: .delegationToken)
+            }
+            if let value = clientAttestation {
+                try container.encode(value, forKey: .clientAttestation)
+            }
+            if let value = notify {
+                try container.encode(value, forKey: .notify)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let spaceValue = try space.toCBORValue()
-            map = map.adding(key: "space", value: spaceValue)
+            map.append(key: "space", value: spaceValue)
             let credentialKeyValue = try credentialKey.toCBORValue()
-            map = map.adding(key: "credentialKey", value: credentialKeyValue)
+            map.append(key: "credentialKey", value: credentialKeyValue)
             if let value = delegationToken {
                 let delegationTokenValue = try value.toCBORValue()
-                map = map.adding(key: "delegationToken", value: delegationTokenValue)
+                map.append(key: "delegationToken", value: delegationTokenValue)
             }
             if let value = clientAttestation {
                 let clientAttestationValue = try value.toCBORValue()
-                map = map.adding(key: "clientAttestation", value: clientAttestationValue)
+                map.append(key: "clientAttestation", value: clientAttestationValue)
             }
             if let value = notify {
                 let notifyValue = try value.toCBORValue()
-                map = map.adding(key: "notify", value: notifyValue)
+                map.append(key: "notify", value: notifyValue)
             }
             return map
         }
@@ -195,7 +257,7 @@ public enum ComAtprotoSpaceAuthorizeSpaceSync {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let credential: String
         /// The space's current revision. Omitted before the space's first update.
         public let spaceRev: TID?
@@ -209,34 +271,56 @@ public enum ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            credential = try container.decode(String.self, forKey: .credential)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            credential = try container.decode(String.self, forKey: "credential")
             do {
-                spaceRev = try container.decodeIfPresent(TID.self, forKey: .spaceRev, rejectingNull: strict)
+                spaceRev = try container.decodeIfPresent(TID.self, forKey: "spaceRev", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'spaceRev' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("spaceRev", error)
                 spaceRev = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(credential, forKey: .credential)
-            try container.encodeIfPresent(spaceRev, forKey: .spaceRev)
+            if let value = spaceRev {
+                try container.encode(value, forKey: .spaceRev)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let credentialValue = try credential.toCBORValue()
-            map = map.adding(key: "credential", value: credentialValue)
+            map.append(key: "credential", value: credentialValue)
             if let value = spaceRev {
                 let spaceRevValue = try value.toCBORValue()
-                map = map.adding(key: "spaceRev", value: spaceRevValue)
+                map.append(key: "spaceRev", value: spaceRevValue)
             }
             return map
         }

@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoSpaceConfirmRegistration {
     public static let typeIdentifier = "com.atproto.space.confirmRegistration"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef
         public let token: String
         public let challenge: String
@@ -23,13 +23,37 @@ public enum ComAtprotoSpaceConfirmRegistration {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            space = try container.decode(SpaceRef.self, forKey: .space)
-            token = try container.decode(String.self, forKey: .token)
-            challenge = try container.decode(String.self, forKey: .challenge)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            space = try container.decode(SpaceRef.self, forKey: "space")
+            token = try container.decode(String.self, forKey: "token")
+            challenge = try container.decode(String.self, forKey: "challenge")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(space, forKey: .space)
             try container.encode(token, forKey: .token)
@@ -37,13 +61,13 @@ public enum ComAtprotoSpaceConfirmRegistration {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let spaceValue = try space.toCBORValue()
-            map = map.adding(key: "space", value: spaceValue)
+            map.append(key: "space", value: spaceValue)
             let tokenValue = try token.toCBORValue()
-            map = map.adding(key: "token", value: tokenValue)
+            map.append(key: "token", value: tokenValue)
             let challengeValue = try challenge.toCBORValue()
-            map = map.adding(key: "challenge", value: challengeValue)
+            map.append(key: "challenge", value: challengeValue)
             return map
         }
 
@@ -54,7 +78,7 @@ public enum ComAtprotoSpaceConfirmRegistration {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let challenge: String
 
         public init(
@@ -64,19 +88,43 @@ public enum ComAtprotoSpaceConfirmRegistration {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            challenge = try container.decode(String.self, forKey: .challenge)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            challenge = try container.decode(String.self, forKey: "challenge")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(challenge, forKey: .challenge)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let challengeValue = try challenge.toCBORValue()
-            map = map.adding(key: "challenge", value: challengeValue)
+            map.append(key: "challenge", value: challengeValue)
             return map
         }
 

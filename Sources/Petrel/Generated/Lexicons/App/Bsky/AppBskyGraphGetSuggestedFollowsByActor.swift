@@ -17,7 +17,7 @@ public enum AppBskyGraphGetSuggestedFollowsByActor {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let suggestions: [AppBskyActorDefs.ProfileView]
         /// Snowflake for this recommendation, use when submitting recommendation events.
         public let recIdStr: String?
@@ -39,64 +39,84 @@ public enum AppBskyGraphGetSuggestedFollowsByActor {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            suggestions = try container.decode([AppBskyActorDefs.ProfileView].self, forKey: .suggestions)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            suggestions = try container.decode([AppBskyActorDefs.ProfileView].self, forKey: "suggestions")
             do {
-                recIdStr = try container.decodeIfPresent(String.self, forKey: .recIdStr, rejectingNull: strict)
+                recIdStr = try container.decodeIfPresent(String.self, forKey: "recIdStr", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'recIdStr' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", error)
                 recIdStr = nil
             }
             do {
-                isFallback = try container.decodeIfPresent(Bool.self, forKey: .isFallback, rejectingNull: strict)
+                isFallback = try container.decodeIfPresent(Bool.self, forKey: "isFallback", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'isFallback' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("isFallback", error)
                 isFallback = nil
             }
             do {
-                recId = try container.decodeIfPresent(Int.self, forKey: .recId, rejectingNull: strict)
+                recId = try container.decodeIfPresent(Int.self, forKey: "recId", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'recId' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recId", error)
                 recId = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(suggestions, forKey: .suggestions)
-            try container.encodeIfPresent(recIdStr, forKey: .recIdStr)
-            try container.encodeIfPresent(isFallback, forKey: .isFallback)
-            try container.encodeIfPresent(recId, forKey: .recId)
+            if let value = recIdStr {
+                try container.encode(value, forKey: .recIdStr)
+            }
+            if let value = isFallback {
+                try container.encode(value, forKey: .isFallback)
+            }
+            if let value = recId {
+                try container.encode(value, forKey: .recId)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let suggestionsValue = try suggestions.toCBORValue()
-            map = map.adding(key: "suggestions", value: suggestionsValue)
+            map.append(key: "suggestions", value: suggestionsValue)
             if let value = recIdStr {
                 let recIdStrValue = try value.toCBORValue()
-                map = map.adding(key: "recIdStr", value: recIdStrValue)
+                map.append(key: "recIdStr", value: recIdStrValue)
             }
             if let value = isFallback {
                 let isFallbackValue = try value.toCBORValue()
-                map = map.adding(key: "isFallback", value: isFallbackValue)
+                map.append(key: "isFallback", value: isFallbackValue)
             }
             if let value = recId {
                 let recIdValue = try value.toCBORValue()
-                map = map.adding(key: "recId", value: recIdValue)
+                map.append(key: "recId", value: recIdValue)
             }
             return map
         }

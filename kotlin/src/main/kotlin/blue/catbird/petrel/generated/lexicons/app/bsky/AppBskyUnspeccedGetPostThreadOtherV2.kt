@@ -29,35 +29,19 @@ object AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnionSerializer : kotl
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion")
 
-    private val TYPE_ThreadItemPost = kotlinx.serialization.json.JsonPrimitive("app.bsky.unspecced.defs#threadItemPost")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion.ThreadItemPost -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion.ThreadItemPost ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.unspecced.defs#threadItemPost",
                     blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemPost.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ThreadItemPost
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ThreadItemPost)
-                }
-                obj
-            }
-            is AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion {
@@ -70,9 +54,11 @@ object AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnionSerializer : kotl
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.unspecced.defs#threadItemPost" -> AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion.ThreadItemPost(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemPost.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemPost.serializer(), payload)
             )
             else -> AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion.Unexpected(element)
         }
@@ -83,10 +69,10 @@ object AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnionSerializer : kotl
     data class AppBskyUnspeccedGetPostThreadOtherV2ThreadItem(
         @SerialName("uri")
         val uri: ATProtocolURI,/** The nesting level of this item in the thread. Depth 0 means the anchor item. Items above have negative depths, items below have positive depths. */        @SerialName("depth")
-        val depth: Int,        @SerialName("value")
+        val depth: Long,        @SerialName("value")
         val value: AppBskyUnspeccedGetPostThreadOtherV2ThreadItemValueUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetPostThreadOtherV2ThreadItem"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getPostThreadOtherV2#threadItem"
         }
     }
 

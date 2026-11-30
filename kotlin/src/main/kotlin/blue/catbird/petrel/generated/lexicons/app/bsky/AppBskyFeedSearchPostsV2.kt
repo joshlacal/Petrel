@@ -53,7 +53,7 @@ object AppBskyFeedSearchPostsV2Defs {
     data class AppBskyFeedSearchPostsV2Output(
 // Cursor for the next page of results.        @SerialName("cursor")
         val cursor: String? = null,// Estimated total number of matching hits. May be rounded or truncated.        @SerialName("hitsTotal")
-        val hitsTotal: Int? = null,// Hydrated views of matching posts.        @SerialName("posts")
+        val hitsTotal: Long? = null,// Hydrated views of matching posts.        @SerialName("posts")
         val posts: List<AppBskyFeedDefsPostView>,// Query languages detected for CJK, Thai, or Arabic text. Empty or omitted for other scripts.        @SerialName("detectedQueryLanguages")
         val detectedQueryLanguages: List<String>? = null    )
 

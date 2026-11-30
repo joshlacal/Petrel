@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneModerationGetAccountTimeline {
     public static let typeIdentifier = "tools.ozone.moderation.getAccountTimeline"
 
-    public struct TimelineItem: ATProtocolCodable, ATProtocolValue {
+    public struct TimelineItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.moderation.getAccountTimeline#timelineItem"
 
         public let day: String
@@ -30,19 +30,47 @@ public enum ToolsOzoneModerationGetAccountTimeline {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            day = try container.decode(String.self, forKey: .day)
-            summary = try container.decode([TimelineItemSummary].self, forKey: .summary)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            day = try container.decode(String.self, forKey: "day")
+            summary = try container.decode([TimelineItemSummary].self, forKey: "summary")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(day, forKey: .day)
             try container.encode(summary, forKey: .summary)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -53,37 +81,41 @@ public enum ToolsOzoneModerationGetAccountTimeline {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if day != other.day {
-                return false
-            }
-            if summary != other.summary {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.day != rhs.day {
+                return false
+            }
+            if lhs.summary != rhs.summary {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let dayValue = try day.toCBORValue()
-            map = map.adding(key: "day", value: dayValue)
+            map.append(key: "day", value: dayValue)
             let summaryValue = try summary.toCBORValue()
-            map = map.adding(key: "summary", value: summaryValue)
+            map.append(key: "summary", value: summaryValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "day", "summary"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case day
             case summary
         }
     }
 
-    public struct TimelineItemSummary: ATProtocolCodable, ATProtocolValue {
+    public struct TimelineItemSummary: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.moderation.getAccountTimeline#timelineItemSummary"
 
         public let eventSubjectType: String
@@ -108,21 +140,49 @@ public enum ToolsOzoneModerationGetAccountTimeline {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            eventSubjectType = try container.decode(String.self, forKey: .eventSubjectType)
-            eventType = try container.decode(String.self, forKey: .eventType)
-            count = try container.decode(Int.self, forKey: .count)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            eventSubjectType = try container.decode(String.self, forKey: "eventSubjectType")
+            eventType = try container.decode(String.self, forKey: "eventType")
+            count = try container.decode(Int.self, forKey: "count")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(eventSubjectType, forKey: .eventSubjectType)
             try container.encode(eventType, forKey: .eventType)
             try container.encode(count, forKey: .count)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -134,36 +194,40 @@ public enum ToolsOzoneModerationGetAccountTimeline {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if eventSubjectType != other.eventSubjectType {
-                return false
-            }
-            if eventType != other.eventType {
-                return false
-            }
-            if count != other.count {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.eventSubjectType != rhs.eventSubjectType {
+                return false
+            }
+            if lhs.eventType != rhs.eventType {
+                return false
+            }
+            if lhs.count != rhs.count {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let eventSubjectTypeValue = try eventSubjectType.toCBORValue()
-            map = map.adding(key: "eventSubjectType", value: eventSubjectTypeValue)
+            map.append(key: "eventSubjectType", value: eventSubjectTypeValue)
             let eventTypeValue = try eventType.toCBORValue()
-            map = map.adding(key: "eventType", value: eventTypeValue)
+            map.append(key: "eventType", value: eventTypeValue)
             let countValue = try count.toCBORValue()
-            map = map.adding(key: "count", value: countValue)
+            map.append(key: "count", value: countValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "eventSubjectType", "eventType", "count"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case eventSubjectType
             case eventType
             case count
@@ -180,7 +244,7 @@ public enum ToolsOzoneModerationGetAccountTimeline {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let timeline: [TimelineItem]
 
         public init(
@@ -190,19 +254,43 @@ public enum ToolsOzoneModerationGetAccountTimeline {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            timeline = try container.decode([TimelineItem].self, forKey: .timeline)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            timeline = try container.decode([TimelineItem].self, forKey: "timeline")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(timeline, forKey: .timeline)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let timelineValue = try timeline.toCBORValue()
-            map = map.adding(key: "timeline", value: timelineValue)
+            map.append(key: "timeline", value: timelineValue)
             return map
         }
 

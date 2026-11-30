@@ -21,7 +21,7 @@ object ComAtprotoSyncListReposByCollectionDefs {
         @SerialName("did")
         val did: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSyncListReposByCollectionRepo"
+            const val TYPE_IDENTIFIER = "com.atproto.sync.listReposByCollection#repo"
         }
     }
 

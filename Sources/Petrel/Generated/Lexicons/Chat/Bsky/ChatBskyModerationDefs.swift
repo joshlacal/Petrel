@@ -7,7 +7,7 @@ public enum ChatBskyModerationDefs {
     public static let typeIdentifier = "chat.bsky.moderation.defs"
 
     /// A view of a conversation for moderation purposes. Unlike chat.bsky.convo.defs#convoView, it does not include viewer-specific data (such as muted, unreadCount, status, lastMessage, lastReaction), since the requester is a moderator and not a member of the conversation. The member list is not included; use chat.bsky.moderation.getConvoMembers to list members.
-    public struct ConvoView: ATProtocolCodable, ATProtocolValue {
+    public struct ConvoView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.defs#convoView"
 
         public let id: String
@@ -33,34 +33,59 @@ public enum ChatBskyModerationDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            id = try container.decode(String.self, forKey: .id)
-            rev = try container.decode(String.self, forKey: .rev)
+            id = try container.decode(String.self, forKey: "id")
+            rev = try container.decode(String.self, forKey: "rev")
             do {
-                kind = try container.decodeIfPresent(ConvoViewKindUnion.self, forKey: .kind, rejectingNull: strict)
+                kind = try container.decodeIfPresent(ConvoViewKindUnion.self, forKey: "kind", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'kind' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("kind", error)
                 kind = nil
                 malformedFields.insert("kind")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(id, forKey: .id)
             try container.encode(rev, forKey: .rev)
-            try container.encodeIfPresent(kind, forKey: .kind)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = kind {
+                try container.encode(value, forKey: .kind)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -76,31 +101,34 @@ public enum ChatBskyModerationDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if id != other.id {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if kind != other.kind {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.id != rhs.id {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.kind != rhs.kind {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let idValue = try id.toCBORValue()
-            map = map.adding(key: "id", value: idValue)
+            map.append(key: "id", value: idValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             if let value = kind {
                 let kindValue = try value.toCBORValue()
-                map = map.adding(key: "kind", value: kindValue)
+                map.append(key: "kind", value: kindValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -119,6 +147,7 @@ public enum ChatBskyModerationDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case id
             case rev
             case kind
@@ -126,7 +155,7 @@ public enum ChatBskyModerationDefs {
     }
 
     /// Data specific to a direct conversation, for moderation purposes.
-    public struct DirectConvo: ATProtocolCodable, ATProtocolValue {
+    public struct DirectConvo: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.defs#directConvo"
 
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
@@ -142,14 +171,43 @@ public enum ChatBskyModerationDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
-            _ = encoder.container(keyedBy: CodingKeys.self)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -158,25 +216,30 @@ public enum ChatBskyModerationDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
             let map = OrderedCBORMap()
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type"]
 
-        private enum CodingKeys: CodingKey {}
+        private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
+        }
     }
 
     /// Data specific to a group conversation, for moderation purposes. Unlike chat.bsky.convo.defs#groupConvo, it does not include viewer-specific data (such as unreadJoinRequestCount), since the requester is a moderator and not a member of the conversation.
-    public struct GroupConvo: ATProtocolCodable, ATProtocolValue {
+    public struct GroupConvo: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.defs#groupConvo"
 
         public let createdAt: ATProtocolDate
@@ -218,42 +281,67 @@ public enum ChatBskyModerationDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
             do {
-                joinLink = try container.decodeIfPresent(ChatBskyGroupDefs.JoinLinkView.self, forKey: .joinLink, rejectingNull: strict)
+                joinLink = try container.decodeIfPresent(ChatBskyGroupDefs.JoinLinkView.self, forKey: "joinLink", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'joinLink' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("joinLink", error)
                 joinLink = nil
                 malformedFields.insert("joinLink")
             }
-            joinRequestCount = try container.decode(Int.self, forKey: .joinRequestCount)
-            lockStatus = try container.decode(ChatBskyConvoDefs.ConvoLockStatus.self, forKey: .lockStatus)
-            memberCount = try container.decode(Int.self, forKey: .memberCount)
-            memberLimit = try container.decode(Int.self, forKey: .memberLimit)
-            name = try container.decode(String.self, forKey: .name)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            joinRequestCount = try container.decode(Int.self, forKey: "joinRequestCount")
+            lockStatus = try container.decode(ChatBskyConvoDefs.ConvoLockStatus.self, forKey: "lockStatus")
+            memberCount = try container.decode(Int.self, forKey: "memberCount")
+            memberLimit = try container.decode(Int.self, forKey: "memberLimit")
+            name = try container.decode(String.self, forKey: "name")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(createdAt, forKey: .createdAt)
-            try container.encodeIfPresent(joinLink, forKey: .joinLink)
+            if let value = joinLink {
+                try container.encode(value, forKey: .joinLink)
+            }
             try container.encode(joinRequestCount, forKey: .joinRequestCount)
             try container.encode(lockStatus, forKey: .lockStatus)
             try container.encode(memberCount, forKey: .memberCount)
             try container.encode(memberLimit, forKey: .memberLimit)
             try container.encode(name, forKey: .name)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -273,52 +361,55 @@ public enum ChatBskyModerationDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if joinLink != other.joinLink {
-                return false
-            }
-            if joinRequestCount != other.joinRequestCount {
-                return false
-            }
-            if lockStatus != other.lockStatus {
-                return false
-            }
-            if memberCount != other.memberCount {
-                return false
-            }
-            if memberLimit != other.memberLimit {
-                return false
-            }
-            if name != other.name {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.joinLink != rhs.joinLink {
+                return false
+            }
+            if lhs.joinRequestCount != rhs.joinRequestCount {
+                return false
+            }
+            if lhs.lockStatus != rhs.lockStatus {
+                return false
+            }
+            if lhs.memberCount != rhs.memberCount {
+                return false
+            }
+            if lhs.memberLimit != rhs.memberLimit {
+                return false
+            }
+            if lhs.name != rhs.name {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 7)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             if let value = joinLink {
                 let joinLinkValue = try value.toCBORValue()
-                map = map.adding(key: "joinLink", value: joinLinkValue)
+                map.append(key: "joinLink", value: joinLinkValue)
             }
             let joinRequestCountValue = try joinRequestCount.toCBORValue()
-            map = map.adding(key: "joinRequestCount", value: joinRequestCountValue)
+            map.append(key: "joinRequestCount", value: joinRequestCountValue)
             let lockStatusValue = try lockStatus.toCBORValue()
-            map = map.adding(key: "lockStatus", value: lockStatusValue)
+            map.append(key: "lockStatus", value: lockStatusValue)
             let memberCountValue = try memberCount.toCBORValue()
-            map = map.adding(key: "memberCount", value: memberCountValue)
+            map.append(key: "memberCount", value: memberCountValue)
             let memberLimitValue = try memberLimit.toCBORValue()
-            map = map.adding(key: "memberLimit", value: memberLimitValue)
+            map.append(key: "memberLimit", value: memberLimitValue)
             let nameValue = try name.toCBORValue()
-            map = map.adding(key: "name", value: nameValue)
+            map.append(key: "name", value: nameValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
@@ -340,6 +431,7 @@ public enum ChatBskyModerationDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case createdAt
             case joinLink
             case joinRequestCount
@@ -365,15 +457,15 @@ public enum ChatBskyModerationDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "chat.bsky.moderation.defs#directConvo":
-                let value = try ChatBskyModerationDefs.DirectConvo(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyModerationDefs.DirectConvo.self, from: container, decoder: decoder)
                 self = .chatBskyModerationDefsDirectConvo(value)
             case "chat.bsky.moderation.defs#groupConvo":
-                let value = try ChatBskyModerationDefs.GroupConvo(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyModerationDefs.GroupConvo.self, from: container, decoder: decoder)
                 self = .chatBskyModerationDefsGroupConvo(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -382,15 +474,11 @@ public enum ChatBskyModerationDefs {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .chatBskyModerationDefsDirectConvo(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.moderation.defs#directConvo", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.moderation.defs#directConvo", to: encoder)
             case let .chatBskyModerationDefsGroupConvo(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.moderation.defs#groupConvo", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.moderation.defs#groupConvo", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -410,10 +498,6 @@ public enum ChatBskyModerationDefs {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: ConvoViewKindUnion, rhs: ConvoViewKindUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -427,7 +511,7 @@ public enum ChatBskyModerationDefs {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -438,46 +522,20 @@ public enum ChatBskyModerationDefs {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .chatBskyModerationDefsDirectConvo(value):
-                map = map.adding(key: "$type", value: "chat.bsky.moderation.defs#directConvo")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.moderation.defs#directConvo",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyModerationDefsGroupConvo(value):
-                map = map.adding(key: "$type", value: "chat.bsky.moderation.defs#groupConvo")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.moderation.defs#groupConvo",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

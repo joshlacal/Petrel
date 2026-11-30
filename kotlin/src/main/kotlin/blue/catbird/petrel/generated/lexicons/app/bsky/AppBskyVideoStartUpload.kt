@@ -23,15 +23,15 @@ object AppBskyVideoStartUploadDefs {
         val mimeType: String,// Optional client-provided file name.        @SerialName("name")
         val name: String? = null,// Advisory, non-authoritative duration used only for early failure; the authoritative probe runs asynchronously after upload.        @SerialName("durationMs")
         val durationMs: Long? = null,// Advisory, non-authoritative width used only for early failure; the authoritative probe runs asynchronously after upload.        @SerialName("width")
-        val width: Int? = null,// Advisory, non-authoritative height used only for early failure; the authoritative probe runs asynchronously after upload.        @SerialName("height")
-        val height: Int? = null    )
+        val width: Long? = null,// Advisory, non-authoritative height used only for early failure; the authoritative probe runs asynchronously after upload.        @SerialName("height")
+        val height: Long? = null    )
 
     @Serializable
     data class AppBskyVideoStartUploadOutput(
         @SerialName("jobId")
         val jobId: String,        @SerialName("partSizeBytes")
         val partSizeBytes: Long,        @SerialName("partCount")
-        val partCount: Int,        @SerialName("expiresAt")
+        val partCount: Long,        @SerialName("expiresAt")
         val expiresAt: ATProtocolDate    )
 
 sealed class AppBskyVideoStartUploadError(val name: String, val description: String?) {

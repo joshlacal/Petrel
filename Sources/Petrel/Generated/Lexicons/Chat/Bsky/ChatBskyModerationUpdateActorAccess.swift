@@ -6,7 +6,7 @@ import Foundation
 public enum ChatBskyModerationUpdateActorAccess {
     public static let typeIdentifier = "chat.bsky.moderation.updateActorAccess"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let actor: DID
         public let allowAccess: Bool
         public let ref: String?
@@ -22,29 +22,54 @@ public enum ChatBskyModerationUpdateActorAccess {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            actor = try container.decode(DID.self, forKey: .actor)
-            allowAccess = try container.decode(Bool.self, forKey: .allowAccess)
-            ref = try container.decodeIfPresent(String.self, forKey: .ref, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            actor = try container.decode(DID.self, forKey: "actor")
+            allowAccess = try container.decode(Bool.self, forKey: "allowAccess")
+            ref = try container.decodeIfPresent(String.self, forKey: "ref", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actor, forKey: .actor)
             try container.encode(allowAccess, forKey: .allowAccess)
-            try container.encodeIfPresent(ref, forKey: .ref)
+            if let value = ref {
+                try container.encode(value, forKey: .ref)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let actorValue = try actor.toCBORValue()
-            map = map.adding(key: "actor", value: actorValue)
+            map.append(key: "actor", value: actorValue)
             let allowAccessValue = try allowAccess.toCBORValue()
-            map = map.adding(key: "allowAccess", value: allowAccessValue)
+            map.append(key: "allowAccess", value: allowAccessValue)
             if let value = ref {
                 let refValue = try value.toCBORValue()
-                map = map.adding(key: "ref", value: refValue)
+                map.append(key: "ref", value: refValue)
             }
             return map
         }

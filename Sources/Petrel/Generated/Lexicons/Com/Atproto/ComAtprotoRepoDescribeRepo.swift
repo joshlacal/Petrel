@@ -17,7 +17,7 @@ public enum ComAtprotoRepoDescribeRepo {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let handle: Handle
         public let did: DID
         /// The complete DID document for this account.
@@ -42,15 +42,39 @@ public enum ComAtprotoRepoDescribeRepo {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            handle = try container.decode(Handle.self, forKey: .handle)
-            did = try container.decode(DID.self, forKey: .did)
-            didDoc = try container.decode(DIDDocument.self, forKey: .didDoc)
-            collections = try container.decode([NSID].self, forKey: .collections)
-            handleIsCorrect = try container.decode(Bool.self, forKey: .handleIsCorrect)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            handle = try container.decode(Handle.self, forKey: "handle")
+            did = try container.decode(DID.self, forKey: "did")
+            didDoc = try container.decode(DIDDocument.self, forKey: "didDoc")
+            collections = try container.decode([NSID].self, forKey: "collections")
+            handleIsCorrect = try container.decode(Bool.self, forKey: "handleIsCorrect")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(handle, forKey: .handle)
             try container.encode(did, forKey: .did)
@@ -60,17 +84,17 @@ public enum ComAtprotoRepoDescribeRepo {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let handleValue = try handle.toCBORValue()
-            map = map.adding(key: "handle", value: handleValue)
+            map.append(key: "handle", value: handleValue)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             let didDocValue = try didDoc.toCBORValue()
-            map = map.adding(key: "didDoc", value: didDocValue)
+            map.append(key: "didDoc", value: didDocValue)
             let collectionsValue = try collections.toCBORValue()
-            map = map.adding(key: "collections", value: collectionsValue)
+            map.append(key: "collections", value: collectionsValue)
             let handleIsCorrectValue = try handleIsCorrect.toCBORValue()
-            map = map.adding(key: "handleIsCorrect", value: handleIsCorrectValue)
+            map.append(key: "handleIsCorrect", value: handleIsCorrectValue)
             return map
         }
 

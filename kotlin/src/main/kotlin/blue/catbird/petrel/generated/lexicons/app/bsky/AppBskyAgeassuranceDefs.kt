@@ -47,125 +47,61 @@ object AppBskyAgeassuranceDefsConfigRegionRulesUnionSerializer : kotlinx.seriali
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyAgeassuranceDefsConfigRegionRulesUnion")
 
-    private val TYPE_ConfigRegionRuleDefault = kotlinx.serialization.json.JsonPrimitive("app.bsky.ageassurance.defs#configRegionRuleDefault")
-    private val TYPE_ConfigRegionRuleIfDeclaredOverAge = kotlinx.serialization.json.JsonPrimitive("app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge")
-    private val TYPE_ConfigRegionRuleIfDeclaredUnderAge = kotlinx.serialization.json.JsonPrimitive("app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge")
-    private val TYPE_ConfigRegionRuleIfAssuredOverAge = kotlinx.serialization.json.JsonPrimitive("app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge")
-    private val TYPE_ConfigRegionRuleIfAssuredUnderAge = kotlinx.serialization.json.JsonPrimitive("app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge")
-    private val TYPE_ConfigRegionRuleIfAccountNewerThan = kotlinx.serialization.json.JsonPrimitive("app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan")
-    private val TYPE_ConfigRegionRuleIfAccountOlderThan = kotlinx.serialization.json.JsonPrimitive("app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyAgeassuranceDefsConfigRegionRulesUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleDefault -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyAgeassuranceDefsConfigRegionRulesUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleDefault ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.ageassurance.defs#configRegionRuleDefault",
                     blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleDefault.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ConfigRegionRuleDefault
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ConfigRegionRuleDefault)
-                }
-                obj
-            }
-            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfDeclaredOverAge -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfDeclaredOverAge ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge",
                     blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfDeclaredOverAge.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ConfigRegionRuleIfDeclaredOverAge
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ConfigRegionRuleIfDeclaredOverAge)
-                }
-                obj
-            }
-            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfDeclaredUnderAge -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfDeclaredUnderAge ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge",
                     blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfDeclaredUnderAge.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ConfigRegionRuleIfDeclaredUnderAge
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ConfigRegionRuleIfDeclaredUnderAge)
-                }
-                obj
-            }
-            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAssuredOverAge -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAssuredOverAge ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge",
                     blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAssuredOverAge.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ConfigRegionRuleIfAssuredOverAge
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ConfigRegionRuleIfAssuredOverAge)
-                }
-                obj
-            }
-            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAssuredUnderAge -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAssuredUnderAge ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge",
                     blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAssuredUnderAge.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ConfigRegionRuleIfAssuredUnderAge
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ConfigRegionRuleIfAssuredUnderAge)
-                }
-                obj
-            }
-            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAccountNewerThan -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAccountNewerThan ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan",
                     blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAccountNewerThan.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ConfigRegionRuleIfAccountNewerThan
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ConfigRegionRuleIfAccountNewerThan)
-                }
-                obj
-            }
-            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAccountOlderThan -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAccountOlderThan ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan",
                     blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAccountOlderThan.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ConfigRegionRuleIfAccountOlderThan
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ConfigRegionRuleIfAccountOlderThan)
-                }
-                obj
-            }
-            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyAgeassuranceDefsConfigRegionRulesUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyAgeassuranceDefsConfigRegionRulesUnion {
@@ -178,27 +114,29 @@ object AppBskyAgeassuranceDefsConfigRegionRulesUnionSerializer : kotlinx.seriali
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyAgeassuranceDefsConfigRegionRulesUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.ageassurance.defs#configRegionRuleDefault" -> AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleDefault(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleDefault.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleDefault.serializer(), payload)
             )
             "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge" -> AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfDeclaredOverAge(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfDeclaredOverAge.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfDeclaredOverAge.serializer(), payload)
             )
             "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge" -> AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfDeclaredUnderAge(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfDeclaredUnderAge.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfDeclaredUnderAge.serializer(), payload)
             )
             "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge" -> AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAssuredOverAge(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAssuredOverAge.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAssuredOverAge.serializer(), payload)
             )
             "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge" -> AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAssuredUnderAge(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAssuredUnderAge.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAssuredUnderAge.serializer(), payload)
             )
             "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan" -> AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAccountNewerThan(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAccountNewerThan.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAccountNewerThan.serializer(), payload)
             )
             "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan" -> AppBskyAgeassuranceDefsConfigRegionRulesUnion.ConfigRegionRuleIfAccountOlderThan(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAccountOlderThan.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyAgeassuranceDefsConfigRegionRuleIfAccountOlderThan.serializer(), payload)
             )
             else -> AppBskyAgeassuranceDefsConfigRegionRulesUnion.Unexpected(element)
         }
@@ -315,7 +253,7 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
         val status: AppBskyAgeassuranceDefsStatus,        @SerialName("access")
         val access: AppBskyAgeassuranceDefsAccess    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsState"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#state"
         }
     }
 
@@ -327,7 +265,7 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
 /** The account creation timestamp. */        @SerialName("accountCreatedAt")
         val accountCreatedAt: ATProtocolDate? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsStateMetadata"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#stateMetadata"
         }
     }
 
@@ -336,7 +274,7 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
 /** The per-region Age Assurance configuration. */        @SerialName("regions")
         val regions: List<AppBskyAgeassuranceDefsConfigRegion>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsConfig"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#config"
         }
     }
 
@@ -349,11 +287,11 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
         val platforms: List<String>? = null,/** The ISO 3166-1 alpha-2 country code this configuration applies to. */        @SerialName("countryCode")
         val countryCode: String,/** The ISO 3166-2 region code this configuration applies to. If omitted, the configuration applies to the entire country. */        @SerialName("regionCode")
         val regionCode: String? = null,/** The minimum age (as a whole integer) required to use Bluesky in this region. */        @SerialName("minAccessAge")
-        val minAccessAge: Int,/** Verification methods permitted in this region in addition to the third-party (KWS) flow, which is always supported. `device` permits using the native on-device age APIs (e.g. Apple Declared Age Range, Google Play Age Signals). */        @SerialName("additionalVerificationMethods")
+        val minAccessAge: Long,/** Verification methods permitted in this region in addition to the third-party (KWS) flow, which is always supported. `device` permits using the native on-device age APIs (e.g. Apple Declared Age Range, Google Play Age Signals). */        @SerialName("additionalVerificationMethods")
         val additionalVerificationMethods: List<String>? = null,/** The ordered list of Age Assurance rules that apply to this region. Rules should be applied in order, and the first matching rule determines the access level granted. The rules array should always include a default rule as the last item. */        @SerialName("rules")
         val rules: List<AppBskyAgeassuranceDefsConfigRegionRulesUnion>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsConfigRegion"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#configRegion"
         }
     }
 
@@ -365,7 +303,7 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
         @SerialName("access")
         val access: AppBskyAgeassuranceDefsAccess    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsConfigRegionRuleDefault"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#configRegionRuleDefault"
         }
     }
 
@@ -375,10 +313,10 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
     @Serializable
     data class AppBskyAgeassuranceDefsConfigRegionRuleIfDeclaredOverAge(
 /** The age threshold as a whole integer. */        @SerialName("age")
-        val age: Int,        @SerialName("access")
+        val age: Long,        @SerialName("access")
         val access: AppBskyAgeassuranceDefsAccess    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsConfigRegionRuleIfDeclaredOverAge"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge"
         }
     }
 
@@ -388,10 +326,10 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
     @Serializable
     data class AppBskyAgeassuranceDefsConfigRegionRuleIfDeclaredUnderAge(
 /** The age threshold as a whole integer. */        @SerialName("age")
-        val age: Int,        @SerialName("access")
+        val age: Long,        @SerialName("access")
         val access: AppBskyAgeassuranceDefsAccess    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsConfigRegionRuleIfDeclaredUnderAge"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge"
         }
     }
 
@@ -401,10 +339,10 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
     @Serializable
     data class AppBskyAgeassuranceDefsConfigRegionRuleIfAssuredOverAge(
 /** The age threshold as a whole integer. */        @SerialName("age")
-        val age: Int,        @SerialName("access")
+        val age: Long,        @SerialName("access")
         val access: AppBskyAgeassuranceDefsAccess    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsConfigRegionRuleIfAssuredOverAge"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge"
         }
     }
 
@@ -414,10 +352,10 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
     @Serializable
     data class AppBskyAgeassuranceDefsConfigRegionRuleIfAssuredUnderAge(
 /** The age threshold as a whole integer. */        @SerialName("age")
-        val age: Int,        @SerialName("access")
+        val age: Long,        @SerialName("access")
         val access: AppBskyAgeassuranceDefsAccess    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsConfigRegionRuleIfAssuredUnderAge"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge"
         }
     }
 
@@ -430,7 +368,7 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
         val date: ATProtocolDate,        @SerialName("access")
         val access: AppBskyAgeassuranceDefsAccess    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsConfigRegionRuleIfAccountNewerThan"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan"
         }
     }
 
@@ -443,7 +381,7 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
         val date: ATProtocolDate,        @SerialName("access")
         val access: AppBskyAgeassuranceDefsAccess    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsConfigRegionRuleIfAccountOlderThan"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan"
         }
     }
 
@@ -465,6 +403,6 @@ object AppBskyAgeassuranceDefsStatusSerializer : kotlinx.serialization.KSerializ
         val completeIp: String? = null,/** The user agent used when completing the Age Assurance flow. */        @SerialName("completeUa")
         val completeUa: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyAgeassuranceDefsEvent"
+            const val TYPE_IDENTIFIER = "app.bsky.ageassurance.defs#event"
         }
     }

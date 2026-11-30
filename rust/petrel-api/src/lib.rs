@@ -8,5 +8,10 @@
 //! The generated code is emitted in its final form and is not passed through
 //! rustfmt, hence the `#[rustfmt::skip]` on the module.
 
+#[allow(
+    rustdoc::bare_urls,
+    rustdoc::broken_intra_doc_links,
+    rustdoc::invalid_html_tags
+)]
 #[rustfmt::skip]
 pub mod generated;

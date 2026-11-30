@@ -16,7 +16,7 @@ public enum ChatBskyConvoGetLog {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let cursor: String?
         public let logs: [OutputLogsUnion]
 
@@ -29,35 +29,57 @@ public enum ChatBskyConvoGetLog {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: .cursor, rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'cursor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
                 cursor = nil
             }
-            logs = try container.decode([OutputLogsUnion].self, forKey: .logs)
+            logs = try container.decode([OutputLogsUnion].self, forKey: "logs")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(cursor, forKey: .cursor)
+            if let value = cursor {
+                try container.encode(value, forKey: .cursor)
+            }
             try container.encode(logs, forKey: .logs)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = cursor {
                 let cursorValue = try value.toCBORValue()
-                map = map.adding(key: "cursor", value: cursorValue)
+                map.append(key: "cursor", value: cursorValue)
             }
             let logsValue = try logs.toCBORValue()
-            map = map.adding(key: "logs", value: logsValue)
+            map.append(key: "logs", value: logsValue)
             return map
         }
 
@@ -222,99 +244,99 @@ public enum ChatBskyConvoGetLog {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "chat.bsky.convo.defs#logBeginConvo":
-                let value = try ChatBskyConvoDefs.LogBeginConvo(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogBeginConvo.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogBeginConvo(value)
             case "chat.bsky.convo.defs#logAcceptConvo":
-                let value = try ChatBskyConvoDefs.LogAcceptConvo(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogAcceptConvo.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogAcceptConvo(value)
             case "chat.bsky.convo.defs#logLeaveConvo":
-                let value = try ChatBskyConvoDefs.LogLeaveConvo(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogLeaveConvo.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogLeaveConvo(value)
             case "chat.bsky.convo.defs#logMuteConvo":
-                let value = try ChatBskyConvoDefs.LogMuteConvo(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogMuteConvo.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogMuteConvo(value)
             case "chat.bsky.convo.defs#logUnmuteConvo":
-                let value = try ChatBskyConvoDefs.LogUnmuteConvo(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogUnmuteConvo.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogUnmuteConvo(value)
             case "chat.bsky.convo.defs#logCreateMessage":
-                let value = try ChatBskyConvoDefs.LogCreateMessage(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogCreateMessage.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogCreateMessage(value)
             case "chat.bsky.convo.defs#logDeleteMessage":
-                let value = try ChatBskyConvoDefs.LogDeleteMessage(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogDeleteMessage.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogDeleteMessage(value)
             case "chat.bsky.convo.defs#logReadMessage":
-                let value = try ChatBskyConvoDefs.LogReadMessage(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogReadMessage.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogReadMessage(value)
             case "chat.bsky.convo.defs#logAddReaction":
-                let value = try ChatBskyConvoDefs.LogAddReaction(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogAddReaction.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogAddReaction(value)
             case "chat.bsky.convo.defs#logRemoveReaction":
-                let value = try ChatBskyConvoDefs.LogRemoveReaction(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogRemoveReaction.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogRemoveReaction(value)
             case "chat.bsky.convo.defs#logReadConvo":
-                let value = try ChatBskyConvoDefs.LogReadConvo(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogReadConvo.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogReadConvo(value)
             case "chat.bsky.convo.defs#logAddMember":
-                let value = try ChatBskyConvoDefs.LogAddMember(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogAddMember.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogAddMember(value)
             case "chat.bsky.convo.defs#logRemoveMember":
-                let value = try ChatBskyConvoDefs.LogRemoveMember(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogRemoveMember.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogRemoveMember(value)
             case "chat.bsky.convo.defs#logMemberJoin":
-                let value = try ChatBskyConvoDefs.LogMemberJoin(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogMemberJoin.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogMemberJoin(value)
             case "chat.bsky.convo.defs#logMemberLeave":
-                let value = try ChatBskyConvoDefs.LogMemberLeave(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogMemberLeave.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogMemberLeave(value)
             case "chat.bsky.convo.defs#logLockConvo":
-                let value = try ChatBskyConvoDefs.LogLockConvo(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogLockConvo.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogLockConvo(value)
             case "chat.bsky.convo.defs#logUnlockConvo":
-                let value = try ChatBskyConvoDefs.LogUnlockConvo(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogUnlockConvo.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogUnlockConvo(value)
             case "chat.bsky.convo.defs#logLockConvoPermanently":
-                let value = try ChatBskyConvoDefs.LogLockConvoPermanently(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogLockConvoPermanently.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogLockConvoPermanently(value)
             case "chat.bsky.convo.defs#logEditGroup":
-                let value = try ChatBskyConvoDefs.LogEditGroup(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogEditGroup.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogEditGroup(value)
             case "chat.bsky.convo.defs#logCreateJoinLink":
-                let value = try ChatBskyConvoDefs.LogCreateJoinLink(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogCreateJoinLink.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogCreateJoinLink(value)
             case "chat.bsky.convo.defs#logEditJoinLink":
-                let value = try ChatBskyConvoDefs.LogEditJoinLink(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogEditJoinLink.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogEditJoinLink(value)
             case "chat.bsky.convo.defs#logEnableJoinLink":
-                let value = try ChatBskyConvoDefs.LogEnableJoinLink(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogEnableJoinLink.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogEnableJoinLink(value)
             case "chat.bsky.convo.defs#logDisableJoinLink":
-                let value = try ChatBskyConvoDefs.LogDisableJoinLink(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogDisableJoinLink.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogDisableJoinLink(value)
             case "chat.bsky.convo.defs#logIncomingJoinRequest":
-                let value = try ChatBskyConvoDefs.LogIncomingJoinRequest(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogIncomingJoinRequest.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogIncomingJoinRequest(value)
             case "chat.bsky.convo.defs#logApproveJoinRequest":
-                let value = try ChatBskyConvoDefs.LogApproveJoinRequest(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogApproveJoinRequest.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogApproveJoinRequest(value)
             case "chat.bsky.convo.defs#logRejectJoinRequest":
-                let value = try ChatBskyConvoDefs.LogRejectJoinRequest(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogRejectJoinRequest.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogRejectJoinRequest(value)
             case "chat.bsky.convo.defs#logOutgoingJoinRequest":
-                let value = try ChatBskyConvoDefs.LogOutgoingJoinRequest(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogOutgoingJoinRequest.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogOutgoingJoinRequest(value)
             case "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest":
-                let value = try ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogWithdrawIncomingJoinRequest(value)
             case "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest":
-                let value = try ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest(value)
             case "chat.bsky.convo.defs#logReadJoinRequests":
-                let value = try ChatBskyConvoDefs.LogReadJoinRequests(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyConvoDefs.LogReadJoinRequests.self, from: container, decoder: decoder)
                 self = .chatBskyConvoDefsLogReadJoinRequests(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -323,99 +345,67 @@ public enum ChatBskyConvoGetLog {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .chatBskyConvoDefsLogBeginConvo(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logBeginConvo", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logBeginConvo", to: encoder)
             case let .chatBskyConvoDefsLogAcceptConvo(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logAcceptConvo", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logAcceptConvo", to: encoder)
             case let .chatBskyConvoDefsLogLeaveConvo(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logLeaveConvo", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logLeaveConvo", to: encoder)
             case let .chatBskyConvoDefsLogMuteConvo(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logMuteConvo", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logMuteConvo", to: encoder)
             case let .chatBskyConvoDefsLogUnmuteConvo(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logUnmuteConvo", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logUnmuteConvo", to: encoder)
             case let .chatBskyConvoDefsLogCreateMessage(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logCreateMessage", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logCreateMessage", to: encoder)
             case let .chatBskyConvoDefsLogDeleteMessage(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logDeleteMessage", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logDeleteMessage", to: encoder)
             case let .chatBskyConvoDefsLogReadMessage(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logReadMessage", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logReadMessage", to: encoder)
             case let .chatBskyConvoDefsLogAddReaction(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logAddReaction", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logAddReaction", to: encoder)
             case let .chatBskyConvoDefsLogRemoveReaction(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logRemoveReaction", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logRemoveReaction", to: encoder)
             case let .chatBskyConvoDefsLogReadConvo(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logReadConvo", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logReadConvo", to: encoder)
             case let .chatBskyConvoDefsLogAddMember(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logAddMember", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logAddMember", to: encoder)
             case let .chatBskyConvoDefsLogRemoveMember(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logRemoveMember", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logRemoveMember", to: encoder)
             case let .chatBskyConvoDefsLogMemberJoin(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logMemberJoin", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logMemberJoin", to: encoder)
             case let .chatBskyConvoDefsLogMemberLeave(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logMemberLeave", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logMemberLeave", to: encoder)
             case let .chatBskyConvoDefsLogLockConvo(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logLockConvo", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logLockConvo", to: encoder)
             case let .chatBskyConvoDefsLogUnlockConvo(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logUnlockConvo", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logUnlockConvo", to: encoder)
             case let .chatBskyConvoDefsLogLockConvoPermanently(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logLockConvoPermanently", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logLockConvoPermanently", to: encoder)
             case let .chatBskyConvoDefsLogEditGroup(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logEditGroup", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logEditGroup", to: encoder)
             case let .chatBskyConvoDefsLogCreateJoinLink(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logCreateJoinLink", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logCreateJoinLink", to: encoder)
             case let .chatBskyConvoDefsLogEditJoinLink(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logEditJoinLink", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logEditJoinLink", to: encoder)
             case let .chatBskyConvoDefsLogEnableJoinLink(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logEnableJoinLink", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logEnableJoinLink", to: encoder)
             case let .chatBskyConvoDefsLogDisableJoinLink(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logDisableJoinLink", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logDisableJoinLink", to: encoder)
             case let .chatBskyConvoDefsLogIncomingJoinRequest(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logIncomingJoinRequest", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logIncomingJoinRequest", to: encoder)
             case let .chatBskyConvoDefsLogApproveJoinRequest(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logApproveJoinRequest", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logApproveJoinRequest", to: encoder)
             case let .chatBskyConvoDefsLogRejectJoinRequest(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logRejectJoinRequest", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logRejectJoinRequest", to: encoder)
             case let .chatBskyConvoDefsLogOutgoingJoinRequest(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logOutgoingJoinRequest", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logOutgoingJoinRequest", to: encoder)
             case let .chatBskyConvoDefsLogWithdrawIncomingJoinRequest(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logWithdrawIncomingJoinRequest", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest", to: encoder)
             case let .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest", to: encoder)
             case let .chatBskyConvoDefsLogReadJoinRequests(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.convo.defs#logReadJoinRequests", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logReadJoinRequests", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -517,10 +507,6 @@ public enum ChatBskyConvoGetLog {
                 hasher.combine("unexpected")
                 hasher.combine(container)
             }
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
         }
 
         public static func == (lhs: OutputLogsUnion, rhs: OutputLogsUnion) -> Bool {
@@ -676,7 +662,7 @@ public enum ChatBskyConvoGetLog {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -687,522 +673,160 @@ public enum ChatBskyConvoGetLog {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .chatBskyConvoDefsLogBeginConvo(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logBeginConvo")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logBeginConvo",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogAcceptConvo(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logAcceptConvo")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logAcceptConvo",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogLeaveConvo(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logLeaveConvo")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logLeaveConvo",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogMuteConvo(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logMuteConvo")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logMuteConvo",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogUnmuteConvo(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logUnmuteConvo")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logUnmuteConvo",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogCreateMessage(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logCreateMessage")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logCreateMessage",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogDeleteMessage(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logDeleteMessage")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logDeleteMessage",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogReadMessage(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logReadMessage")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logReadMessage",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogAddReaction(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logAddReaction")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logAddReaction",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogRemoveReaction(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logRemoveReaction")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logRemoveReaction",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogReadConvo(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logReadConvo")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logReadConvo",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogAddMember(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logAddMember")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logAddMember",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogRemoveMember(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logRemoveMember")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logRemoveMember",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogMemberJoin(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logMemberJoin")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logMemberJoin",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogMemberLeave(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logMemberLeave")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logMemberLeave",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogLockConvo(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logLockConvo")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logLockConvo",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogUnlockConvo(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logUnlockConvo")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logUnlockConvo",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogLockConvoPermanently(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logLockConvoPermanently")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logLockConvoPermanently",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogEditGroup(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logEditGroup")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logEditGroup",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogCreateJoinLink(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logCreateJoinLink")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logCreateJoinLink",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogEditJoinLink(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logEditJoinLink")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logEditJoinLink",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogEnableJoinLink(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logEnableJoinLink")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logEnableJoinLink",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogDisableJoinLink(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logDisableJoinLink")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logDisableJoinLink",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogIncomingJoinRequest(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logIncomingJoinRequest")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logIncomingJoinRequest",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogApproveJoinRequest(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logApproveJoinRequest")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logApproveJoinRequest",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogRejectJoinRequest(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logRejectJoinRequest")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logRejectJoinRequest",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogOutgoingJoinRequest(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logOutgoingJoinRequest")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logOutgoingJoinRequest",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogWithdrawIncomingJoinRequest(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyConvoDefsLogReadJoinRequests(value):
-                map = map.adding(key: "$type", value: "chat.bsky.convo.defs#logReadJoinRequests")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.convo.defs#logReadJoinRequests",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

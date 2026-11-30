@@ -32,50 +32,26 @@ object ChatBskyModerationGetMessageContextOutputMessagesUnionSerializer : kotlin
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyModerationGetMessageContextOutputMessagesUnion")
 
-    private val TYPE_MessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#messageView")
-    private val TYPE_SystemMessageView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#systemMessageView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyModerationGetMessageContextOutputMessagesUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyModerationGetMessageContextOutputMessagesUnion.MessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyModerationGetMessageContextOutputMessagesUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyModerationGetMessageContextOutputMessagesUnion.MessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#messageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MessageView)
-                }
-                obj
-            }
-            is ChatBskyModerationGetMessageContextOutputMessagesUnion.SystemMessageView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationGetMessageContextOutputMessagesUnion.SystemMessageView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#systemMessageView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SystemMessageView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SystemMessageView)
-                }
-                obj
-            }
-            is ChatBskyModerationGetMessageContextOutputMessagesUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyModerationGetMessageContextOutputMessagesUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyModerationGetMessageContextOutputMessagesUnion {
@@ -88,12 +64,14 @@ object ChatBskyModerationGetMessageContextOutputMessagesUnionSerializer : kotlin
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyModerationGetMessageContextOutputMessagesUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#messageView" -> ChatBskyModerationGetMessageContextOutputMessagesUnion.MessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsMessageView.serializer(), payload)
             )
             "chat.bsky.convo.defs#systemMessageView" -> ChatBskyModerationGetMessageContextOutputMessagesUnion.SystemMessageView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsSystemMessageView.serializer(), payload)
             )
             else -> ChatBskyModerationGetMessageContextOutputMessagesUnion.Unexpected(element)
         }
@@ -105,8 +83,8 @@ object ChatBskyModerationGetMessageContextOutputMessagesUnionSerializer : kotlin
 // Conversation that the message is from. NOTE: this field will eventually be required.        @SerialName("convoId")
         val convoId: String? = null,        @SerialName("messageId")
         val messageId: String,// Number of user messages before the target to include. System messages between the earliest returned user message and the target are also included, capped per gap by `maxInterleavedSystemMessages`. If there are no user messages before the target, up to `maxInterleavedSystemMessages` system messages immediately preceding the target are returned instead.        @SerialName("before")
-        val before: Int? = null,// Number of user messages after the target to include. System messages between the target and the latest returned user message are also included, capped per gap by `maxInterleavedSystemMessages`. If there are no user messages after the target, up to `maxInterleavedSystemMessages` system messages immediately following the target are returned instead.        @SerialName("after")
-        val after: Int? = null,// Maximum number of system messages to include per gap between consecutive returned messages (and per side when there are no user messages on that side). Within a gap, the system messages closest to the earlier message are kept.        @SerialName("maxInterleavedSystemMessages")
+        val before: Long? = null,// Number of user messages after the target to include. System messages between the target and the latest returned user message are also included, capped per gap by `maxInterleavedSystemMessages`. If there are no user messages after the target, up to `maxInterleavedSystemMessages` system messages immediately following the target are returned instead.        @SerialName("after")
+        val after: Long? = null,// Maximum number of system messages to include per gap between consecutive returned messages (and per side when there are no user messages on that side). Within a gap, the system messages closest to the earlier message are kept.        @SerialName("maxInterleavedSystemMessages")
         val maxInterleavedSystemMessages: Int? = null    )
 
     @Serializable

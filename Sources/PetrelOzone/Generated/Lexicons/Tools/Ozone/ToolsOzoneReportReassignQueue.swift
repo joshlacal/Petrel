@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneReportReassignQueue {
     public static let typeIdentifier = "tools.ozone.report.reassignQueue"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the report to reassign
         public let reportId: Int
         /// Target queue ID. Use -1 to unassign from any queue.
@@ -27,29 +27,54 @@ public enum ToolsOzoneReportReassignQueue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            reportId = try container.decode(Int.self, forKey: .reportId)
-            queueId = try container.decode(Int.self, forKey: .queueId)
-            comment = try container.decodeIfPresent(String.self, forKey: .comment, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            reportId = try container.decode(Int.self, forKey: "reportId")
+            queueId = try container.decode(Int.self, forKey: "queueId")
+            comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(reportId, forKey: .reportId)
             try container.encode(queueId, forKey: .queueId)
-            try container.encodeIfPresent(comment, forKey: .comment)
+            if let value = comment {
+                try container.encode(value, forKey: .comment)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let reportIdValue = try reportId.toCBORValue()
-            map = map.adding(key: "reportId", value: reportIdValue)
+            map.append(key: "reportId", value: reportIdValue)
             let queueIdValue = try queueId.toCBORValue()
-            map = map.adding(key: "queueId", value: queueIdValue)
+            map.append(key: "queueId", value: queueIdValue)
             if let value = comment {
                 let commentValue = try value.toCBORValue()
-                map = map.adding(key: "comment", value: commentValue)
+                map.append(key: "comment", value: commentValue)
             }
             return map
         }
@@ -61,7 +86,7 @@ public enum ToolsOzoneReportReassignQueue {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let report: ToolsOzoneReportDefs.ReportView
 
         public init(
@@ -71,19 +96,43 @@ public enum ToolsOzoneReportReassignQueue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            report = try container.decode(ToolsOzoneReportDefs.ReportView.self, forKey: .report)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            report = try container.decode(ToolsOzoneReportDefs.ReportView.self, forKey: "report")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(report, forKey: .report)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let reportValue = try report.toCBORValue()
-            map = map.adding(key: "report", value: reportValue)
+            map.append(key: "report", value: reportValue)
             return map
         }
 

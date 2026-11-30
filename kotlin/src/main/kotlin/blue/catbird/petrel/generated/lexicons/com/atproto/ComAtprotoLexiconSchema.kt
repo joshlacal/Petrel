@@ -19,11 +19,19 @@ object ComAtprotoLexiconSchemaDefs {
     /**
      * Representation of Lexicon schemas themselves, when published as atproto records. Note that the schema language is not defined in Lexicon; this meta schema currently only includes a single version field ('lexicon'). See the atproto specifications for description of the other expected top-level fields ('id', 'defs', etc).
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = ComAtprotoLexiconSchemaSerializer::class)
     data class ComAtprotoLexiconSchema(
 /** Indicates the 'version' of the Lexicon language. Must be '1' for the current atproto/Lexicon schema system. */        @SerialName("lexicon")
-        val lexicon: Int    ) {
+        val lexicon: Long    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "com.atproto.lexicon.schema"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object ComAtprotoLexiconSchemaSerializer : RecordTaggedSerializer<ComAtprotoLexiconSchema>(
+        ComAtprotoLexiconSchema.TYPE_IDENTIFIER,
+        ComAtprotoLexiconSchema.generatedSerializer(),
+    )

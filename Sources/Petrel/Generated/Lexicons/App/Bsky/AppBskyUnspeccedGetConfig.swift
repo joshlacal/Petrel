@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyUnspeccedGetConfig {
     public static let typeIdentifier = "app.bsky.unspecced.getConfig"
 
-    public struct LiveNowConfig: ATProtocolCodable, ATProtocolValue {
+    public struct LiveNowConfig: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getConfig#liveNowConfig"
 
         public let did: DID
@@ -29,19 +29,47 @@ public enum AppBskyUnspeccedGetConfig {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            did = try container.decode(DID.self, forKey: .did)
-            domains = try container.decode([String].self, forKey: .domains)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            did = try container.decode(DID.self, forKey: "did")
+            domains = try container.decode(_LexiconStringArray.self, forKey: "domains").values
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(did, forKey: .did)
             try container.encode(domains, forKey: .domains)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -52,37 +80,41 @@ public enum AppBskyUnspeccedGetConfig {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if did != other.did {
-                return false
-            }
-            if domains != other.domains {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.did != rhs.did {
+                return false
+            }
+            if lhs.domains != rhs.domains {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             let domainsValue = try domains.toCBORValue()
-            map = map.adding(key: "domains", value: domainsValue)
+            map.append(key: "domains", value: domainsValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "did", "domains"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case did
             case domains
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let checkEmailConfirmed: Bool?
         public let liveNow: [LiveNowConfig]?
 
@@ -95,45 +127,66 @@ public enum AppBskyUnspeccedGetConfig {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                checkEmailConfirmed = try container.decodeIfPresent(Bool.self, forKey: .checkEmailConfirmed, rejectingNull: strict)
+                checkEmailConfirmed = try container.decodeIfPresent(Bool.self, forKey: "checkEmailConfirmed", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'checkEmailConfirmed' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("checkEmailConfirmed", error)
                 checkEmailConfirmed = nil
             }
             do {
-                liveNow = try container.decodeIfPresent([LiveNowConfig].self, forKey: .liveNow, rejectingNull: strict)
+                liveNow = try container.decodeIfPresent([LiveNowConfig].self, forKey: "liveNow", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'liveNow' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("liveNow", error)
                 liveNow = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(checkEmailConfirmed, forKey: .checkEmailConfirmed)
-            try container.encodeIfPresent(liveNow, forKey: .liveNow)
+            if let value = checkEmailConfirmed {
+                try container.encode(value, forKey: .checkEmailConfirmed)
+            }
+            if let value = liveNow {
+                try container.encode(value, forKey: .liveNow)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = checkEmailConfirmed {
                 let checkEmailConfirmedValue = try value.toCBORValue()
-                map = map.adding(key: "checkEmailConfirmed", value: checkEmailConfirmedValue)
+                map.append(key: "checkEmailConfirmed", value: checkEmailConfirmedValue)
             }
             if let value = liveNow {
                 let liveNowValue = try value.toCBORValue()
-                map = map.adding(key: "liveNow", value: liveNowValue)
+                map.append(key: "liveNow", value: liveNowValue)
             }
             return map
         }

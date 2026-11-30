@@ -32,50 +32,26 @@ object ComAtprotoSpaceListWritersOutputReposUnionSerializer : kotlinx.serializat
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoSpaceListWritersOutputReposUnion")
 
-    private val TYPE_RepoWrite = kotlinx.serialization.json.JsonPrimitive("com.atproto.space.defs#repoWrite")
-    private val TYPE_RepoRemoved = kotlinx.serialization.json.JsonPrimitive("com.atproto.space.defs#repoRemoved")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoSpaceListWritersOutputReposUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoSpaceListWritersOutputReposUnion.RepoWrite -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoSpaceListWritersOutputReposUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoSpaceListWritersOutputReposUnion.RepoWrite ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.space.defs#repoWrite",
                     blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoWrite.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepoWrite
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepoWrite)
-                }
-                obj
-            }
-            is ComAtprotoSpaceListWritersOutputReposUnion.RepoRemoved -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoSpaceListWritersOutputReposUnion.RepoRemoved ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.space.defs#repoRemoved",
                     blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoRemoved.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepoRemoved
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepoRemoved)
-                }
-                obj
-            }
-            is ComAtprotoSpaceListWritersOutputReposUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ComAtprotoSpaceListWritersOutputReposUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoSpaceListWritersOutputReposUnion {
@@ -88,12 +64,14 @@ object ComAtprotoSpaceListWritersOutputReposUnionSerializer : kotlinx.serializat
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoSpaceListWritersOutputReposUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.space.defs#repoWrite" -> ComAtprotoSpaceListWritersOutputReposUnion.RepoWrite(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoWrite.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoWrite.serializer(), payload)
             )
             "com.atproto.space.defs#repoRemoved" -> ComAtprotoSpaceListWritersOutputReposUnion.RepoRemoved(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoRemoved.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoRemoved.serializer(), payload)
             )
             else -> ComAtprotoSpaceListWritersOutputReposUnion.Unexpected(element)
         }

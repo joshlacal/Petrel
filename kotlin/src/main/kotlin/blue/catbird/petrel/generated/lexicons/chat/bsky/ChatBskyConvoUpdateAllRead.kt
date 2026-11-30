@@ -24,7 +24,7 @@ object ChatBskyConvoUpdateAllReadDefs {
     @Serializable
     data class ChatBskyConvoUpdateAllReadOutput(
 // The count of updated convos.        @SerialName("updatedCount")
-        val updatedCount: Int    )
+        val updatedCount: Long    )
 
 /**
  * Sets conversations from a user as read to the latest message, with filters.

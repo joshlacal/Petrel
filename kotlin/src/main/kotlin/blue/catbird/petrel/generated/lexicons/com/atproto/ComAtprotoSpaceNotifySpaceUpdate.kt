@@ -38,80 +38,40 @@ object ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnionSerializer : kotlinx.seri
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion")
 
-    private val TYPE_RepoWrite = kotlinx.serialization.json.JsonPrimitive("com.atproto.space.defs#repoWrite")
-    private val TYPE_RepoRemoved = kotlinx.serialization.json.JsonPrimitive("com.atproto.space.defs#repoRemoved")
-    private val TYPE_SpaceDeleted = kotlinx.serialization.json.JsonPrimitive("com.atproto.space.notifySpaceUpdate#spaceDeleted")
-    private val TYPE_RegistrationExpired = kotlinx.serialization.json.JsonPrimitive("com.atproto.space.notifySpaceUpdate#registrationExpired")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.RepoWrite -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.RepoWrite ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.space.defs#repoWrite",
                     blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoWrite.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepoWrite
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepoWrite)
-                }
-                obj
-            }
-            is ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.RepoRemoved -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.RepoRemoved ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.space.defs#repoRemoved",
                     blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoRemoved.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepoRemoved
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepoRemoved)
-                }
-                obj
-            }
-            is ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.SpaceDeleted -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.SpaceDeleted ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.space.notifySpaceUpdate#spaceDeleted",
                     blue.catbird.petrel.generated.ComAtprotoSpaceNotifySpaceUpdateSpaceDeleted.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SpaceDeleted
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SpaceDeleted)
-                }
-                obj
-            }
-            is ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.RegistrationExpired -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.RegistrationExpired ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.space.notifySpaceUpdate#registrationExpired",
                     blue.catbird.petrel.generated.ComAtprotoSpaceNotifySpaceUpdateRegistrationExpired.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RegistrationExpired
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RegistrationExpired)
-                }
-                obj
-            }
-            is ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion {
@@ -124,18 +84,20 @@ object ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnionSerializer : kotlinx.seri
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.space.defs#repoWrite" -> ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.RepoWrite(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoWrite.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoWrite.serializer(), payload)
             )
             "com.atproto.space.defs#repoRemoved" -> ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.RepoRemoved(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoRemoved.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceDefsRepoRemoved.serializer(), payload)
             )
             "com.atproto.space.notifySpaceUpdate#spaceDeleted" -> ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.SpaceDeleted(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceNotifySpaceUpdateSpaceDeleted.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceNotifySpaceUpdateSpaceDeleted.serializer(), payload)
             )
             "com.atproto.space.notifySpaceUpdate#registrationExpired" -> ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.RegistrationExpired(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceNotifySpaceUpdateRegistrationExpired.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSpaceNotifySpaceUpdateRegistrationExpired.serializer(), payload)
             )
             else -> ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnion.Unexpected(element)
         }
@@ -148,7 +110,7 @@ object ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnionSerializer : kotlinx.seri
     @Serializable
     class ComAtprotoSpaceNotifySpaceUpdateSpaceDeleted {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSpaceNotifySpaceUpdateSpaceDeleted"
+            const val TYPE_IDENTIFIER = "com.atproto.space.notifySpaceUpdate#spaceDeleted"
         }
     }
 
@@ -160,7 +122,7 @@ object ComAtprotoSpaceNotifySpaceUpdateInputUpdateUnionSerializer : kotlinx.seri
         @SerialName("spaceRev")
         val spaceRev: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSpaceNotifySpaceUpdateRegistrationExpired"
+            const val TYPE_IDENTIFIER = "com.atproto.space.notifySpaceUpdate#registrationExpired"
         }
     }
 

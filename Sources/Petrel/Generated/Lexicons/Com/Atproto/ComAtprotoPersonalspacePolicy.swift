@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: com.atproto.personalspace.policy
 
 /// Space policy for personal data that only the space authority and authorized apps can read, such as bookmarks or drafts.
-public struct ComAtprotoPersonalspacePolicy: ATProtocolCodable, ATProtocolValue {
+public struct ComAtprotoPersonalspacePolicy: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.personalspace.policy"
 
     /// Wire fields this Lexicon revision does not declare. They are kept on decode and
@@ -20,14 +20,43 @@ public struct ComAtprotoPersonalspacePolicy: ATProtocolCodable, ATProtocolValue 
     }
 
     public init(from decoder: Decoder) throws {
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-        wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+        let strict = decoder.isATProtoStrictDecoding
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict _: Bool,
+        hidingTypeTag: Bool
+    ) throws {
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+        wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
     }
 
     public func encode(to encoder: Encoder) throws {
-        _ = encoder.container(keyedBy: CodingKeys.self)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-        try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+        }
+        if let tag = typeTag ?? wireTypeTag {
+            try container.encode(tag, forKey: .typeIdentifier)
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -36,19 +65,24 @@ public struct ComAtprotoPersonalspacePolicy: ATProtocolCodable, ATProtocolValue 
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
         let map = OrderedCBORMap()
+        if extraFields.isEmpty, wireTypeTag == nil {
+            return map
+        }
         return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
     }
 
     private static let knownFieldKeys: Swift.Set<String> = ["$type"]
 
-    private enum CodingKeys: CodingKey {}
+    private enum CodingKeys: String, CodingKey {
+        case typeIdentifier = "$type"
+    }
 }

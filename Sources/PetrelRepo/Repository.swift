@@ -332,7 +332,42 @@ public struct Repository: Sendable {
         store: any RepositoryBlockStore = InMemoryRepositoryBlockStore(),
         options: RepositoryOptions = .default
     ) async throws -> Repository {
-        try await open(
+        if let memStore = store as? InMemoryRepositoryBlockStore, await memStore.isEmptyStore() {
+            let parsed: (rootCID: CID, blocks: [PublicRepositoryBlock])
+            do {
+                parsed = try PublicRepositoryCAR.parseInMemory(
+                    car,
+                    limits: options.limits,
+                    policy: options.policy
+                )
+            } catch let error as PublicRepositoryCARError {
+                throw RepositoryError.car(error)
+            }
+            try await memStore.putVerified(parsed.blocks)
+            let snapshot = await memStore.snapshotStorage()
+            guard let commitBytes = snapshot[parsed.rootCID] else {
+                throw RepositoryError.missingCommit
+            }
+            let commit = try await verifiedCommit(
+                bytes: commitBytes,
+                cid: parsed.rootCID,
+                verification: verification,
+                expectedDID: expectedDID
+            )
+            let measured = try measurePreverifiedInMemory(
+                commit: commit,
+                storage: snapshot,
+                options: options
+            )
+            return Repository(
+                commit: commit,
+                store: store,
+                options: options,
+                statistics: measured.statistics,
+                footprint: measured.footprint
+            )
+        }
+        return try await open(
             from: DataCARByteSource(car),
             verification: verification,
             expectedDID: expectedDID,
@@ -566,6 +601,177 @@ public struct Repository: Sendable {
         let footprint = RepositoryFootprint(
             records: summary.recordCount,
             mstNodes: summary.nodeCount,
+            exportedRecords: exported,
+            framedBlockBytes: framedBytes
+        )
+        return (statistics, footprint)
+    }
+
+    /// Synchronous whole-tree + record verification over an in-memory dictionary whose
+    /// block CIDs and SHA-256 digests were just verified by `parseInMemory`.
+    private static func measurePreverifiedInMemory(
+        commit: RepositoryCommit,
+        storage: [CID: Data],
+        options: RepositoryOptions
+    ) throws -> (statistics: RepositoryStatistics, footprint: RepositoryFootprint) {
+        let rootCID = commit.dataCID
+        guard rootCID.blessedKind == .dagCBOR else {
+            throw RepositoryError.tree(.unsupportedCID)
+        }
+        let limits = options.limits
+        let policy = options.policy
+        let mstOptions = policy.mstOptions
+
+        struct Frame {
+            let leaves: [RepositoryMSTLeaf]
+            let leftTreeCID: CID?
+            let layer: Int
+            let lower: Data?
+            let upper: Data?
+            var step = 0
+        }
+
+        var nodeCount = 0
+        var recordCount = 0
+        var exported = 0
+        var framedBytes = 0
+        var previousKey: Data?
+
+        func loadNode(
+            _ cid: CID, expectedLayer: Int?, isRoot: Bool, lower: Data?, upper: Data?
+        ) throws -> Frame {
+            nodeCount += 1
+            guard nodeCount <= limits.maximumMSTNodes else {
+                throw RepositoryError.tree(.nodeLimitExceeded)
+            }
+            guard cid.blessedKind == .dagCBOR else {
+                throw RepositoryError.tree(.unsupportedCID)
+            }
+            guard let bytes = storage[cid] else {
+                throw RepositoryError.tree(.missingBlock)
+            }
+            let node: RepositoryMSTNode
+            let leaves: [RepositoryMSTLeaf]
+            do {
+                node = try RepositoryMSTCodec.decode(bytes, options: mstOptions)
+                guard node.entries.count <= limits.maximumMSTEntriesPerNode else {
+                    throw RepositoryMSTValidationError.entryLimitExceeded
+                }
+                leaves = try RepositoryMSTCodec.reconstructedLeaves(from: node, options: mstOptions)
+            } catch let error as RepositoryMSTValidationError {
+                throw RepositoryError.tree(error)
+            }
+            let layer: Int
+            if let first = leaves.first {
+                layer = first.path.keyDepth
+                guard (0 ... 128).contains(layer),
+                      expectedLayer == nil || expectedLayer == layer else {
+                    throw RepositoryError.tree(.invalidLayer)
+                }
+                guard leaves.allSatisfy({ $0.path.keyDepth == layer }) else {
+                    throw RepositoryError.tree(.leafLayerMismatch)
+                }
+                guard layer > 0 || (node.leftTreeCID == nil
+                    && leaves.allSatisfy { $0.rightTreeCID == nil }) else {
+                    throw RepositoryError.tree(.invalidLayer)
+                }
+            } else if isRoot {
+                guard node.leftTreeCID == nil else {
+                    throw RepositoryError.tree(.invalidEmptyTopology)
+                }
+                layer = 0
+            } else {
+                guard let expectedLayer, expectedLayer > 0, node.leftTreeCID != nil else {
+                    throw RepositoryError.tree(.invalidEmptyTopology)
+                }
+                layer = expectedLayer
+            }
+            framedBytes += RepositoryFootprint.framedSize(cid: cid, byteCount: bytes.count)
+            return Frame(
+                leaves: leaves, leftTreeCID: node.leftTreeCID, layer: layer,
+                lower: lower, upper: upper
+            )
+        }
+
+        let rootFrame = try loadNode(rootCID, expectedLayer: nil, isRoot: true, lower: nil, upper: nil)
+        let rootLayer = rootFrame.layer
+        var stack = [rootFrame]
+
+        while var frame = stack.popLast() {
+            try Task.checkCancellation()
+            let step = frame.step
+            frame.step += 1
+            let leafCount = frame.leaves.count
+            guard step <= 2 * leafCount else { continue }
+            stack.append(frame)
+
+            let childCID: CID?
+            let childLower: Data?
+            let childUpper: Data?
+            if step == 0 {
+                childCID = frame.leftTreeCID
+                childLower = frame.lower
+                childUpper = frame.leaves.first?.path.mstKeyBytes ?? frame.upper
+            } else if step % 2 == 1 {
+                let leaf = frame.leaves[(step - 1) / 2]
+                let key = leaf.path.mstKeyBytes
+                if let lower = frame.lower,
+                   !RepositoryMSTCodec.lexicographicallyPrecedes(lower, key) {
+                    throw RepositoryError.tree(.subtreeOutOfRange)
+                }
+                if let upper = frame.upper,
+                   !RepositoryMSTCodec.lexicographicallyPrecedes(key, upper) {
+                    throw RepositoryError.tree(.subtreeOutOfRange)
+                }
+                if let previousKey,
+                   !RepositoryMSTCodec.lexicographicallyPrecedes(previousKey, key) {
+                    throw RepositoryError.tree(.keysNotStrictlyIncreasing)
+                }
+                previousKey = key
+                recordCount += 1
+                guard recordCount <= limits.maximumRepositoryRecords else {
+                    throw RepositoryError.tree(.recordLimitExceeded)
+                }
+                if leaf.recordCID.blessedKind == .dagCBOR {
+                    guard let recBytes = storage[leaf.recordCID] else {
+                        throw RepositoryError.missingRecordBlock(path: leaf.path.mstKey)
+                    }
+                    do {
+                        try RepositoryMSTValidation.validateRecordBlock(
+                            recBytes, for: leaf.path, limits: limits, policy: policy
+                        )
+                    } catch {
+                        throw RepositoryError.invalidRecord(path: leaf.path.mstKey)
+                    }
+                    exported += 1
+                    framedBytes += RepositoryFootprint.framedSize(cid: leaf.recordCID, byteCount: recBytes.count)
+                }
+                continue
+            } else {
+                let index = step / 2 - 1
+                childCID = frame.leaves[index].rightTreeCID
+                childLower = frame.leaves[index].path.mstKeyBytes
+                childUpper = index + 1 < leafCount
+                    ? frame.leaves[index + 1].path.mstKeyBytes
+                    : frame.upper
+            }
+
+            guard let childCID else { continue }
+            stack.append(try loadNode(
+                childCID, expectedLayer: frame.layer - 1, isRoot: false,
+                lower: childLower, upper: childUpper
+            ))
+        }
+
+        let statistics = RepositoryStatistics(
+            recordCount: recordCount,
+            mstNodeCount: nodeCount,
+            rootLayer: rootLayer,
+            unverifiableRecordCount: recordCount - exported
+        )
+        let footprint = RepositoryFootprint(
+            records: recordCount,
+            mstNodes: nodeCount,
             exportedRecords: exported,
             framedBlockBytes: framedBytes
         )

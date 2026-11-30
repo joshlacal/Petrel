@@ -2,6 +2,7 @@
 private object {{ serializer_name }} : KSerializer<{{ target_type }}{% if nullable %}?{% endif %}> {
     private val delegate = {{ target_type }}.serializer()
     private const val expectedTypeIdentifier = {{ expected_type_identifier_literal }}
+    private val allowedKeys: Set<String> = hashSetOf({{ allowed_keys_literal }}, "\$type")
     override val descriptor = delegate.descriptor
 
     override fun serialize(
@@ -32,12 +33,13 @@ private object {{ serializer_name }} : KSerializer<{{ target_type }}{% if nullab
         {% endif %}
         val objectValue = element as? JsonObject
             ?: throw SerializationException("Strict reference must be a JSON object")
-        val allowedKeys = setOf({{ allowed_keys_literal }}, "\$type")
-        val unknownKeys = objectValue.keys - allowedKeys
-        if (unknownKeys.isNotEmpty()) {
-            throw SerializationException(
-                "Strict reference contains unknown keys: ${unknownKeys.sorted()}"
-            )
+        for (key in objectValue.keys) {
+            if (!allowedKeys.contains(key)) {
+                val unknownKeys = objectValue.keys - allowedKeys
+                throw SerializationException(
+                    "Strict reference contains unknown keys: ${unknownKeys.sorted()}"
+                )
+            }
         }
         objectValue["\$type"]?.let { discriminator ->
             val actualTypeIdentifier = (discriminator as? JsonPrimitive)
@@ -50,6 +52,11 @@ private object {{ serializer_name }} : KSerializer<{{ target_type }}{% if nullab
                 throw SerializationException("Strict reference discriminator mismatch")
             }
         }
-        return jsonDecoder.json.decodeFromJsonElement(delegate, element)
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys || "\$type" !in objectValue) {
+            objectValue
+        } else {
+            JsonObject(objectValue - "\$type")
+        }
+        return jsonDecoder.json.decodeFromJsonElement(delegate, payload)
     }
 }

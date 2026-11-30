@@ -20,16 +20,16 @@ object NetworkBskyJetstreamListSegmentsDefs {
     data class NetworkBskyJetstreamListSegmentsSegment(
 /** Segment filename; pass to getSegment. */        @SerialName("name")
         val name: String,/** Zero-based segment index. */        @SerialName("index")
-        val index: Int,/** File size in bytes. */        @SerialName("sizeBytes")
+        val index: Long,/** File size in bytes. */        @SerialName("sizeBytes")
         val sizeBytes: Long,/** Segment-format xxh3 metadata checksum as 16-char hex; equals the getSegment ETag. */        @SerialName("checksum")
         val checksum: String,/** Number of events in the segment. */        @SerialName("eventCount")
-        val eventCount: Int,        @SerialName("minSeq")
+        val eventCount: Long,        @SerialName("minSeq")
         val minSeq: Long,        @SerialName("maxSeq")
         val maxSeq: Long,/** Earliest witnessed-at, unix microseconds. */        @SerialName("minWitnessedAt")
         val minWitnessedAt: Long,/** Latest witnessed-at, unix microseconds. */        @SerialName("maxWitnessedAt")
         val maxWitnessedAt: Long    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#networkBskyJetstreamListSegmentsSegment"
+            const val TYPE_IDENTIFIER = "network.bsky.jetstream.listSegments#segment"
         }
     }
 

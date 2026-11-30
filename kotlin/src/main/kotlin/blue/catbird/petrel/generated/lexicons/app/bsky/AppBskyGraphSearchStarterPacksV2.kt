@@ -27,7 +27,7 @@ object AppBskyGraphSearchStarterPacksV2Defs {
     data class AppBskyGraphSearchStarterPacksV2Output(
         @SerialName("cursor")
         val cursor: String? = null,// Estimated total number of matching hits. May be rounded or truncated.        @SerialName("hitsTotal")
-        val hitsTotal: Int? = null,        @SerialName("starterPacks")
+        val hitsTotal: Long? = null,        @SerialName("starterPacks")
         val starterPacks: List<AppBskyGraphDefsStarterPackView>    )
 
 /**

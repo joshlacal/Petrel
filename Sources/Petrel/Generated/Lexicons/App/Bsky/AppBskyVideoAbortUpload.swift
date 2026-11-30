@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyVideoAbortUpload {
     public static let typeIdentifier = "app.bsky.video.abortUpload"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let jobId: String
 
         public init(
@@ -17,19 +17,43 @@ public enum AppBskyVideoAbortUpload {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            jobId = try container.decode(String.self, forKey: .jobId)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            jobId = try container.decode(String.self, forKey: "jobId")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(jobId, forKey: .jobId)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let jobIdValue = try jobId.toCBORValue()
-            map = map.adding(key: "jobId", value: jobIdValue)
+            map.append(key: "jobId", value: jobIdValue)
             return map
         }
 
@@ -38,7 +62,7 @@ public enum AppBskyVideoAbortUpload {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let state: String
         /// Present only when state is completed.
         public let completedJobId: String?
@@ -56,49 +80,70 @@ public enum AppBskyVideoAbortUpload {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            state = try container.decode(String.self, forKey: .state)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            state = try container.decode(String.self, forKey: "state")
             do {
-                completedJobId = try container.decodeIfPresent(String.self, forKey: .completedJobId, rejectingNull: strict)
+                completedJobId = try container.decodeIfPresent(String.self, forKey: "completedJobId", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'completedJobId' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("completedJobId", error)
                 completedJobId = nil
             }
             do {
-                failureReason = try container.decodeIfPresent(String.self, forKey: .failureReason, rejectingNull: strict)
+                failureReason = try container.decodeIfPresent(String.self, forKey: "failureReason", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'failureReason' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("failureReason", error)
                 failureReason = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(state, forKey: .state)
-            try container.encodeIfPresent(completedJobId, forKey: .completedJobId)
-            try container.encodeIfPresent(failureReason, forKey: .failureReason)
+            if let value = completedJobId {
+                try container.encode(value, forKey: .completedJobId)
+            }
+            if let value = failureReason {
+                try container.encode(value, forKey: .failureReason)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let stateValue = try state.toCBORValue()
-            map = map.adding(key: "state", value: stateValue)
+            map.append(key: "state", value: stateValue)
             if let value = completedJobId {
                 let completedJobIdValue = try value.toCBORValue()
-                map = map.adding(key: "completedJobId", value: completedJobIdValue)
+                map.append(key: "completedJobId", value: completedJobIdValue)
             }
             if let value = failureReason {
                 let failureReasonValue = try value.toCBORValue()
-                map = map.adding(key: "failureReason", value: failureReasonValue)
+                map.append(key: "failureReason", value: failureReasonValue)
             }
             return map
         }

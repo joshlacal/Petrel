@@ -59,185 +59,98 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyModerationSubscribeModEventsMessageUnion")
 
-    private val TYPE_EventConvoFirstMessage = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage")
-    private val TYPE_EventGroupChatCreated = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated")
-    private val TYPE_EventGroupChatMemberAdded = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded")
-    private val TYPE_EventGroupChatMemberJoined = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined")
-    private val TYPE_EventGroupChatJoinRequest = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest")
-    private val TYPE_EventGroupChatJoinRequestApproved = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved")
-    private val TYPE_EventGroupChatJoinRequestRejected = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected")
-    private val TYPE_EventChatAccepted = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventChatAccepted")
-    private val TYPE_EventGroupChatMemberLeft = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft")
-    private val TYPE_EventGroupChatUpdated = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated")
-    private val TYPE_EventRateLimitExceeded = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyModerationSubscribeModEventsMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventConvoFirstMessage -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyModerationSubscribeModEventsMessageUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventConvoFirstMessage ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventConvoFirstMessage.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventConvoFirstMessage
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventConvoFirstMessage)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatCreated -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatCreated ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatCreated.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventGroupChatCreated
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventGroupChatCreated)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberAdded -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberAdded ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberAdded.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventGroupChatMemberAdded
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventGroupChatMemberAdded)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberJoined -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberJoined ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberJoined.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventGroupChatMemberJoined
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventGroupChatMemberJoined)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequest -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequest ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequest.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventGroupChatJoinRequest
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventGroupChatJoinRequest)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequestApproved -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequestApproved ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequestApproved.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventGroupChatJoinRequestApproved
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventGroupChatJoinRequestApproved)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequestRejected -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequestRejected ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequestRejected.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventGroupChatJoinRequestRejected
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventGroupChatJoinRequestRejected)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventChatAccepted -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventChatAccepted ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventChatAccepted",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventChatAccepted.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventChatAccepted
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventChatAccepted)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberLeft -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberLeft ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberLeft.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventGroupChatMemberLeft
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventGroupChatMemberLeft)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatUpdated -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatUpdated ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatUpdated.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventGroupChatUpdated
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventGroupChatUpdated)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.EventRateLimitExceeded -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.EventRateLimitExceeded ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded",
                     blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventRateLimitExceeded.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_EventRateLimitExceeded
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_EventRateLimitExceeded)
-                }
-                obj
-            }
-            is ChatBskyModerationSubscribeModEventsMessageUnion.Unexpected -> value.value
+                )
+            is ChatBskyModerationSubscribeModEventsMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
             // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
             // subscription codegen) are runtime-only sentinels; JSON round-trip
             // serialises them as an empty object tagged with the variant class
             // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+            is ChatBskyModerationSubscribeModEventsMessageUnionError, is ChatBskyModerationSubscribeModEventsMessageUnionUnexpected -> jsonEncoder.encodeJsonElement(
+                kotlinx.serialization.json.buildJsonObject {
+                    put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
+                }
+            )
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyModerationSubscribeModEventsMessageUnion {
@@ -250,39 +163,41 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyModerationSubscribeModEventsMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventConvoFirstMessage(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventConvoFirstMessage.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventConvoFirstMessage.serializer(), payload)
             )
             "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatCreated(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatCreated.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatCreated.serializer(), payload)
             )
             "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberAdded(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberAdded.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberAdded.serializer(), payload)
             )
             "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberJoined(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberJoined.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberJoined.serializer(), payload)
             )
             "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequest(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequest.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequest.serializer(), payload)
             )
             "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequestApproved(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequestApproved.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequestApproved.serializer(), payload)
             )
             "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequestRejected(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequestRejected.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequestRejected.serializer(), payload)
             )
             "chat.bsky.moderation.subscribeModEvents#eventChatAccepted" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventChatAccepted(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventChatAccepted.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventChatAccepted.serializer(), payload)
             )
             "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberLeft(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberLeft.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberLeft.serializer(), payload)
             )
             "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatUpdated(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatUpdated.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatUpdated.serializer(), payload)
             )
             "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventRateLimitExceeded(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventRateLimitExceeded.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventRateLimitExceeded.serializer(), payload)
             )
             else -> ChatBskyModerationSubscribeModEventsMessageUnion.Unexpected(element)
         }
@@ -302,7 +217,7 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val rev: String,/** The DID of the message author. */        @SerialName("user")
         val user: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventConvoFirstMessage"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage"
         }
     }
 
@@ -316,13 +231,13 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val convoCreatedAt: ATProtocolDate,        @SerialName("convoId")
         val convoId: String,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,/** Current member count at the time of the event. */        @SerialName("groupMemberCount")
-        val groupMemberCount: Int,/** The name set at creation time. */        @SerialName("groupName")
+        val groupMemberCount: Long,/** The name set at creation time. */        @SerialName("groupName")
         val groupName: String,/** DIDs of everyone added at creation time. */        @SerialName("initialMemberDids")
         val initialMemberDids: List<DID>,/** The DID of the group chat owner. */        @SerialName("ownerDid")
         val ownerDid: DID,        @SerialName("rev")
         val rev: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventGroupChatCreated"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated"
         }
     }
 
@@ -336,15 +251,15 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val convoCreatedAt: ATProtocolDate,        @SerialName("convoId")
         val convoId: String,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,/** Current member count at the time of the event. */        @SerialName("groupMemberCount")
-        val groupMemberCount: Int,        @SerialName("groupName")
+        val groupMemberCount: Long,        @SerialName("groupName")
         val groupName: String,/** The DID of the group chat owner. */        @SerialName("ownerDid")
         val ownerDid: DID,/** The number of members who have not yet accepted the convo. */        @SerialName("requestMembersCount")
-        val requestMembersCount: Int,        @SerialName("rev")
+        val requestMembersCount: Long,        @SerialName("rev")
         val rev: String,/** The DID of the member who was added. */        @SerialName("subjectDid")
         val subjectDid: DID,/** Whether the added member follows the group owner. */        @SerialName("subjectFollowsOwner")
         val subjectFollowsOwner: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventGroupChatMemberAdded"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded"
         }
     }
 
@@ -358,14 +273,14 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val convoCreatedAt: ATProtocolDate,        @SerialName("convoId")
         val convoId: String,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,/** Current member count at the time of the event. */        @SerialName("groupMemberCount")
-        val groupMemberCount: Int,        @SerialName("groupName")
+        val groupMemberCount: Long,        @SerialName("groupName")
         val groupName: String,/** The code of the join link used to join. */        @SerialName("joinLinkCode")
         val joinLinkCode: String,/** The DID of the group chat owner. */        @SerialName("ownerDid")
         val ownerDid: DID,        @SerialName("rev")
         val rev: String,/** Whether the joining member follows the group owner. */        @SerialName("subjectFollowsOwner")
         val subjectFollowsOwner: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventGroupChatMemberJoined"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined"
         }
     }
 
@@ -379,14 +294,14 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val convoCreatedAt: ATProtocolDate,        @SerialName("convoId")
         val convoId: String,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,/** Current member count at the time of the event. */        @SerialName("groupMemberCount")
-        val groupMemberCount: Int,        @SerialName("groupName")
+        val groupMemberCount: Long,        @SerialName("groupName")
         val groupName: String,/** The code of the join link used to request joining. */        @SerialName("joinLinkCode")
         val joinLinkCode: String,/** The DID of the group chat owner. */        @SerialName("ownerDid")
         val ownerDid: DID,        @SerialName("rev")
         val rev: String,/** Whether the requesting member follows the group owner. */        @SerialName("subjectFollowsOwner")
         val subjectFollowsOwner: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventGroupChatJoinRequest"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest"
         }
     }
 
@@ -400,13 +315,13 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val convoCreatedAt: ATProtocolDate,        @SerialName("convoId")
         val convoId: String,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,/** Current member count at the time of the event. */        @SerialName("groupMemberCount")
-        val groupMemberCount: Int,        @SerialName("groupName")
+        val groupMemberCount: Long,        @SerialName("groupName")
         val groupName: String,/** The DID of the group chat owner. */        @SerialName("ownerDid")
         val ownerDid: DID,        @SerialName("rev")
         val rev: String,/** The DID of the member whose request was approved. */        @SerialName("subjectDid")
         val subjectDid: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventGroupChatJoinRequestApproved"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved"
         }
     }
 
@@ -420,13 +335,13 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val convoCreatedAt: ATProtocolDate,        @SerialName("convoId")
         val convoId: String,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,/** Current member count at the time of the event. */        @SerialName("groupMemberCount")
-        val groupMemberCount: Int,        @SerialName("groupName")
+        val groupMemberCount: Long,        @SerialName("groupName")
         val groupName: String,/** The DID of the group chat owner. */        @SerialName("ownerDid")
         val ownerDid: DID,        @SerialName("rev")
         val rev: String,/** The DID of the member whose request was rejected. */        @SerialName("subjectDid")
         val subjectDid: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventGroupChatJoinRequestRejected"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected"
         }
     }
 
@@ -440,13 +355,13 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val convoCreatedAt: ATProtocolDate,        @SerialName("convoId")
         val convoId: String,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,/** Current member count at the time of the event. Only present for group convos. */        @SerialName("groupMemberCount")
-        val groupMemberCount: Int? = null,/** The name of the group chat. Only present for group convos. */        @SerialName("groupName")
+        val groupMemberCount: Long? = null,/** The name of the group chat. Only present for group convos. */        @SerialName("groupName")
         val groupName: String? = null,/** How the convo was accepted. */        @SerialName("method")
         val method: String,/** The DID of the group chat owner. Only present for group convos. */        @SerialName("ownerDid")
         val ownerDid: DID? = null,        @SerialName("rev")
         val rev: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventChatAccepted"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventChatAccepted"
         }
     }
 
@@ -460,14 +375,14 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val convoCreatedAt: ATProtocolDate,        @SerialName("convoId")
         val convoId: String,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,/** Current member count at the time of the event. */        @SerialName("groupMemberCount")
-        val groupMemberCount: Int,        @SerialName("groupName")
+        val groupMemberCount: Long,        @SerialName("groupName")
         val groupName: String,/** How the member left. */        @SerialName("leaveMethod")
         val leaveMethod: String,/** The DID of the group chat owner. */        @SerialName("ownerDid")
         val ownerDid: DID,        @SerialName("rev")
         val rev: String,/** The DID of the member who left or was removed. */        @SerialName("subjectDid")
         val subjectDid: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventGroupChatMemberLeft"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft"
         }
     }
 
@@ -481,7 +396,7 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val convoCreatedAt: ATProtocolDate,        @SerialName("convoId")
         val convoId: String,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,/** Current member count at the time of the event. */        @SerialName("groupMemberCount")
-        val groupMemberCount: Int,/** Current group name. */        @SerialName("groupName")
+        val groupMemberCount: Long,/** Current group name. */        @SerialName("groupName")
         val groupName: String,/** The code of the join link. Only present when updateType is join-link-related. */        @SerialName("joinLinkCode")
         val joinLinkCode: String? = null,/** Whether the join link is restricted to followers of the owner. Only present when updateType is join-link-related. */        @SerialName("joinLinkFollowersOnly")
         val joinLinkFollowersOnly: Boolean? = null,/** Whether the join link requires owner approval to join. Only present when updateType is join-link-related. */        @SerialName("joinLinkRequiresApproval")
@@ -493,7 +408,7 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val rev: String,/** What changed. */        @SerialName("updateType")
         val updateType: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventGroupChatUpdated"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated"
         }
     }
 
@@ -508,7 +423,7 @@ object ChatBskyModerationSubscribeModEventsMessageUnionSerializer : kotlinx.seri
         val endpoint: String,        @SerialName("rev")
         val rev: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationSubscribeModEventsEventRateLimitExceeded"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded"
         }
     }
 
@@ -560,80 +475,78 @@ hostOverride: String? = null,
             is blue.catbird.petrel.runtime.subscription.CborFrame.Error ->
                 ChatBskyModerationSubscribeModEventsMessageUnionError(frame.name, frame.message)
             is blue.catbird.petrel.runtime.subscription.CborFrame.Message -> {
-                val json = kotlinx.serialization.json.Json {
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                }
                 try {
                     when (frame.header.t) {
                         "#eventConvoFirstMessage" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventConvoFirstMessage(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventConvoFirstMessage.serializer(),
                                 frame.payload
                             )
                         )
                         "#eventGroupChatCreated" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatCreated(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatCreated.serializer(),
                                 frame.payload
                             )
                         )
                         "#eventGroupChatMemberAdded" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberAdded(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberAdded.serializer(),
                                 frame.payload
                             )
                         )
                         "#eventGroupChatMemberJoined" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberJoined(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberJoined.serializer(),
                                 frame.payload
                             )
                         )
                         "#eventGroupChatJoinRequest" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequest(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequest.serializer(),
                                 frame.payload
                             )
                         )
                         "#eventGroupChatJoinRequestApproved" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequestApproved(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequestApproved.serializer(),
                                 frame.payload
                             )
                         )
                         "#eventGroupChatJoinRequestRejected" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequestRejected(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequestRejected.serializer(),
                                 frame.payload
                             )
                         )
                         "#eventChatAccepted" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventChatAccepted(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventChatAccepted.serializer(),
                                 frame.payload
                             )
                         )
                         "#eventGroupChatMemberLeft" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberLeft(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberLeft.serializer(),
                                 frame.payload
                             )
                         )
                         "#eventGroupChatUpdated" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatUpdated(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatUpdated.serializer(),
                                 frame.payload
                             )
                         )
                         "#eventRateLimitExceeded" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventRateLimitExceeded(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventRateLimitExceeded.serializer(),
                                 frame.payload
                             )
                         )
                         else -> ChatBskyModerationSubscribeModEventsMessageUnionUnexpected(frame.header.t, frame.payload)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     ChatBskyModerationSubscribeModEventsMessageUnionUnexpected(frame.header.t, frame.payload)
                 }

@@ -39,82 +39,18 @@ class KotlinTypeConverter(BaseTypeConverter):
     _INT32_MAX = 2_147_483_647
     _INT32_MIN = -2_147_483_648
 
-    _EXACT_64BIT_INTEGER_NAMES = frozenset({
-        'timestamp',
-        'timestamps',
-        'seq',
-        'seqs',
-        'cursor',
-        'cursors',
-        'epoch',
-        'epochs',
-        'generation',
-        'generations',
-        'revision',
-        'revisions',
-        'size',
-        'exp',
-        'iat',
-        'nbf',
-        'blobUploadLimit',
-        'paddedSize',
-        'ciphertextSize',
-        'plaintextSize',
-    })
-
-    _SUFFIX_64BIT_INTEGER_NAMES = (
-        'Ms',
-        'Millis',
-        'Us',
-        'Ns',
-        'Timestamp',
-        'Timestamps',
-        'Seq',
-        'Seqs',
-        'SeqInclusive',
-        'SeqExclusive',
-        'Cursor',
-        'Cursors',
-        'Epoch',
-        'Epochs',
-        'EpochNumber',
-        'Generation',
-        'Generations',
-        'GenerationAtOrigin',
-        'SequencerTerm',
-        'Counter',
-        'Counters',
-        'Revision',
-        'Revisions',
-        'Rev',
-        'Revs',
-        'Bytes',
-    )
-
-    _BARE_SUFFIX_64BIT_INTEGER_NAMES = frozenset(
-        suffix[0].lower() + suffix[1:] for suffix in _SUFFIX_64BIT_INTEGER_NAMES
-    )
-
     @classmethod
-    def _is_64bit_integer(cls, schema: Dict[str, Any], name: str) -> bool:
-        """Return True when a lexicon integer requires 64-bit Kotlin Long."""
-        maximum = schema.get('maximum')
-        if maximum is not None and maximum > cls._INT32_MAX:
-            return True
-        minimum = schema.get('minimum')
-        if minimum is not None and minimum < cls._INT32_MIN:
-            return True
-        if name in cls._EXACT_64BIT_INTEGER_NAMES or name.endswith(cls._SUFFIX_64BIT_INTEGER_NAMES):
-            return True
-        # The name-based rules below give way to a declared maximum that fits in Int.
-        if maximum is not None:
-            return False
-        # A field named exactly like a suffix word (`sequencerTerm` for `SequencerTerm`).
-        # Exact match only: case-folding short suffixes would capture names like `items`.
-        if name in cls._BARE_SUFFIX_64BIT_INTEGER_NAMES:
-            return True
-        # An integer `...At` field is a timestamp (seconds, milliseconds or microseconds).
-        return len(name) > 2 and name.endswith('At') and name[-3].islower()
+    def _integer_type(cls, schema: Dict[str, Any]) -> str:
+        """Keep Int only when every allowed value is representable as a signed Int."""
+        if 'const' in schema:
+            lower = upper = schema['const']
+        elif schema.get('enum'):
+            lower, upper = min(schema['enum']), max(schema['enum'])
+        else:
+            lower, upper = schema.get('minimum'), schema.get('maximum')
+        if lower is not None and upper is not None and cls._INT32_MIN <= lower <= upper <= cls._INT32_MAX:
+            return 'Int'
+        return 'Long'
 
     def determine_type(self, name: str, prop_schema: Dict[str, Any],
                        required_fields: List[str], current_struct_name: str,
@@ -155,9 +91,7 @@ class KotlinTypeConverter(BaseTypeConverter):
                 return enum_name
             return self._convert_string_type(format_type)
         elif prop_type == 'integer':
-            if self._is_64bit_integer(prop_schema, name):
-                return 'Long'
-            return 'Int'
+            return self._integer_type(prop_schema)
         elif prop_type == 'number':
             return 'Double'
         elif prop_type == 'boolean':
@@ -246,9 +180,7 @@ class KotlinTypeConverter(BaseTypeConverter):
                 return enum_name
             return self._convert_string_type(items_schema.get('format', ''))
         elif items_type == 'integer':
-            if self._is_64bit_integer(items_schema, name):
-                return 'Long'
-            return 'Int'
+            return self._integer_type(items_schema)
         elif items_type == 'number':
             return 'Double'
         elif items_type == 'boolean':
@@ -263,7 +195,7 @@ class KotlinTypeConverter(BaseTypeConverter):
         if type_name == 'string':
             return self._convert_string_type(format_name or '')
         elif type_name == 'integer':
-            return 'Int'
+            return 'Long'
         elif type_name == 'number':
             return 'Double'
         elif type_name == 'boolean':

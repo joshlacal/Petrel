@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Ordered map structure for DAG-CBOR encoding
 public struct OrderedCBORMap: DAGCBOREncodable {
@@ -31,6 +32,33 @@ public struct OrderedCBORMap: DAGCBOREncodable {
         return copy
     }
 
+    /// Builds the DAG-CBOR map for one variant of a generated union.
+    ///
+    /// The result is `$type` first, followed by the payload's entries in their
+    /// original order with any payload `$type` entry dropped. A payload that is
+    /// neither an `OrderedCBORMap` nor a `[String: Any]` contributes no entries.
+    public static func unionVariant(typeIdentifier: String, payload: Any) -> OrderedCBORMap {
+        if let orderedMap = payload as? OrderedCBORMap {
+            var map = OrderedCBORMap(minimumCapacity: orderedMap.entries.count + 1)
+            map.append(key: "$type", value: typeIdentifier)
+            for (key, value) in orderedMap.entries where key != "$type" {
+                map.append(key: key, value: value)
+            }
+            return map
+        }
+        if let dictionary = payload as? [String: Any] {
+            var map = OrderedCBORMap(minimumCapacity: dictionary.count + 1)
+            map.append(key: "$type", value: typeIdentifier)
+            for (key, value) in dictionary where key != "$type" {
+                map.append(key: key, value: value)
+            }
+            return map
+        }
+        var map = OrderedCBORMap(minimumCapacity: 1)
+        map.append(key: "$type", value: typeIdentifier)
+        return map
+    }
+
     /// Implementation of DAGCBOREncodable protocol
     public func toCBORValue() throws -> Any {
         // Return self to ensure the OrderedCBORMap is processed as an ordered map
@@ -42,5 +70,38 @@ public struct OrderedCBORMap: DAGCBOREncodable {
     public var description: String {
         let contents = entries.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ", ")
         return "OrderedCBORMap({\(contents)})"
+    }
+}
+
+/// Task-local witness tracking whether a synchronous Lexicon `init(from:)` pass decoded
+/// every field losslessly from exact wire primitives with zero undeclared fields, zero
+/// degraded optionals, and zero special-object sibling keys. When `pure` remains `true`
+/// for a verified core `_LexiconObjectCodable` record, `ATProtocolValueContainer` can
+/// accept the decoded record directly without constructing an intermediate `OrderedCBORMap`
+/// or re-walking the JSON container.
+public enum _PetrelPureDecodeScope {
+    public final class Box: Sendable {
+        private let pure = Atomic<Bool>(true)
+
+        public var isPure: Bool {
+            get { pure.load(ordering: .relaxed) }
+            set { pure.store(newValue, ordering: .relaxed) }
+        }
+        @inlinable
+        public init() {}
+    }
+
+    @TaskLocal public static var current: Box?
+
+    @inlinable
+    @inline(__always)
+    public static var isTracking: Bool {
+        current != nil
+    }
+
+    @inlinable
+    @inline(__always)
+    public static func markImpure() {
+        current?.isPure = false
     }
 }

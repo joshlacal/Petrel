@@ -30,7 +30,7 @@ object AppBskyUnspeccedGetSuggestionsSkeletonDefs {
         val cursor: String? = null,        @SerialName("actors")
         val actors: List<AppBskyUnspeccedDefsSkeletonSearchActor>,// DID of the account these suggestions are relative to. If this is returned undefined, suggestions are based on the viewer.        @SerialName("relativeToDid")
         val relativeToDid: DID? = null,// DEPRECATED: use recIdStr instead.        @SerialName("recId")
-        val recId: Int? = null,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
+        val recId: Long? = null,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
         val recIdStr: String? = null    )
 
 /**

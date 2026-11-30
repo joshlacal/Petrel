@@ -32,50 +32,26 @@ object ComAtprotoModerationCreateReportInputSubjectUnionSerializer : kotlinx.ser
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoModerationCreateReportInputSubjectUnion")
 
-    private val TYPE_RepoRef = kotlinx.serialization.json.JsonPrimitive("com.atproto.admin.defs#repoRef")
-    private val TYPE_StrongRef = kotlinx.serialization.json.JsonPrimitive("com.atproto.repo.strongRef")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoModerationCreateReportInputSubjectUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoModerationCreateReportInputSubjectUnion.RepoRef -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoModerationCreateReportInputSubjectUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoModerationCreateReportInputSubjectUnion.RepoRef ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.admin.defs#repoRef",
                     blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepoRef
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepoRef)
-                }
-                obj
-            }
-            is ComAtprotoModerationCreateReportInputSubjectUnion.StrongRef -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoModerationCreateReportInputSubjectUnion.StrongRef ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.repo.strongRef",
                     blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_StrongRef
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_StrongRef)
-                }
-                obj
-            }
-            is ComAtprotoModerationCreateReportInputSubjectUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ComAtprotoModerationCreateReportInputSubjectUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoModerationCreateReportInputSubjectUnion {
@@ -88,12 +64,14 @@ object ComAtprotoModerationCreateReportInputSubjectUnionSerializer : kotlinx.ser
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoModerationCreateReportInputSubjectUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.admin.defs#repoRef" -> ComAtprotoModerationCreateReportInputSubjectUnion.RepoRef(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(), payload)
             )
             "com.atproto.repo.strongRef" -> ComAtprotoModerationCreateReportInputSubjectUnion.StrongRef(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(), payload)
             )
             else -> ComAtprotoModerationCreateReportInputSubjectUnion.Unexpected(element)
         }
@@ -116,50 +94,26 @@ object ComAtprotoModerationCreateReportOutputSubjectUnionSerializer : kotlinx.se
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoModerationCreateReportOutputSubjectUnion")
 
-    private val TYPE_RepoRef = kotlinx.serialization.json.JsonPrimitive("com.atproto.admin.defs#repoRef")
-    private val TYPE_StrongRef = kotlinx.serialization.json.JsonPrimitive("com.atproto.repo.strongRef")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoModerationCreateReportOutputSubjectUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoModerationCreateReportOutputSubjectUnion.RepoRef -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoModerationCreateReportOutputSubjectUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoModerationCreateReportOutputSubjectUnion.RepoRef ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.admin.defs#repoRef",
                     blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepoRef
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepoRef)
-                }
-                obj
-            }
-            is ComAtprotoModerationCreateReportOutputSubjectUnion.StrongRef -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoModerationCreateReportOutputSubjectUnion.StrongRef ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.repo.strongRef",
                     blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_StrongRef
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_StrongRef)
-                }
-                obj
-            }
-            is ComAtprotoModerationCreateReportOutputSubjectUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ComAtprotoModerationCreateReportOutputSubjectUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoModerationCreateReportOutputSubjectUnion {
@@ -172,12 +126,14 @@ object ComAtprotoModerationCreateReportOutputSubjectUnionSerializer : kotlinx.se
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoModerationCreateReportOutputSubjectUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.admin.defs#repoRef" -> ComAtprotoModerationCreateReportOutputSubjectUnion.RepoRef(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(), payload)
             )
             "com.atproto.repo.strongRef" -> ComAtprotoModerationCreateReportOutputSubjectUnion.StrongRef(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(), payload)
             )
             else -> ComAtprotoModerationCreateReportOutputSubjectUnion.Unexpected(element)
         }
@@ -193,7 +149,7 @@ object ComAtprotoModerationCreateReportOutputSubjectUnionSerializer : kotlinx.se
         val name: String,/** Additional arbitrary metadata about the source */        @SerialName("meta")
         val meta: JsonElement? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoModerationCreateReportModTool"
+            const val TYPE_IDENTIFIER = "com.atproto.moderation.createReport#modTool"
         }
     }
 
@@ -208,7 +164,7 @@ object ComAtprotoModerationCreateReportOutputSubjectUnionSerializer : kotlinx.se
     @Serializable
     data class ComAtprotoModerationCreateReportOutput(
         @SerialName("id")
-        val id: Int,        @SerialName("reasonType")
+        val id: Long,        @SerialName("reasonType")
         val reasonType: ComAtprotoModerationDefsReasonType,        @SerialName("reason")
         val reason: String? = null,        @SerialName("subject")
         val subject: ComAtprotoModerationCreateReportOutputSubjectUnion,        @SerialName("reportedBy")

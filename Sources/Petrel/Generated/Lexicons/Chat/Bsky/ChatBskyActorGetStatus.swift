@@ -7,7 +7,7 @@ import Foundation
 public enum ChatBskyActorGetStatus {
     public static let typeIdentifier = "chat.bsky.actor.getStatus"
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// True when the viewer's account is disabled and cannot actively participate in chat.
         public let chatDisabled: Bool
         /// Whether the viewer's account is allowed to create group chats. New accounts are restricted from creating groups.
@@ -26,13 +26,37 @@ public enum ChatBskyActorGetStatus {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            chatDisabled = try container.decode(Bool.self, forKey: .chatDisabled)
-            canCreateGroups = try container.decode(Bool.self, forKey: .canCreateGroups)
-            groupMemberLimit = try container.decode(Int.self, forKey: .groupMemberLimit)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            chatDisabled = try container.decode(Bool.self, forKey: "chatDisabled")
+            canCreateGroups = try container.decode(Bool.self, forKey: "canCreateGroups")
+            groupMemberLimit = try container.decode(Int.self, forKey: "groupMemberLimit")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(chatDisabled, forKey: .chatDisabled)
             try container.encode(canCreateGroups, forKey: .canCreateGroups)
@@ -40,13 +64,13 @@ public enum ChatBskyActorGetStatus {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let chatDisabledValue = try chatDisabled.toCBORValue()
-            map = map.adding(key: "chatDisabled", value: chatDisabledValue)
+            map.append(key: "chatDisabled", value: chatDisabledValue)
             let canCreateGroupsValue = try canCreateGroups.toCBORValue()
-            map = map.adding(key: "canCreateGroups", value: canCreateGroupsValue)
+            map.append(key: "canCreateGroups", value: canCreateGroupsValue)
             let groupMemberLimitValue = try groupMemberLimit.toCBORValue()
-            map = map.adding(key: "groupMemberLimit", value: groupMemberLimitValue)
+            map.append(key: "groupMemberLimit", value: groupMemberLimitValue)
             return map
         }
 

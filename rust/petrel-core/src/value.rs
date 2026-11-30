@@ -62,13 +62,13 @@ const BASE64_URL_SAFE_UNPADDED: GeneralPurpose =
 /// Nested containers allowed in a JSON document. Typed decoding recurses once
 /// per level and large generated structs cost tens of kilobytes of stack each,
 /// so a deeper cap would let a remote peer overflow a 2 MiB worker stack.
-const MAX_JSON_DEPTH: usize = 64;
+pub(crate) const MAX_JSON_DEPTH: usize = 64;
 /// Strict upper bound (`2^53`) for exact safe `f64` integers: integers with
 /// `abs < 2^53` (i.e. `|n| <= 2^53 - 1`) are uniquely representable in `f64`,
 /// whereas `2^53 + 1` rounds to `2^53`.
-const MAX_EXACT_F64_INTEGER: f64 = 9_007_199_254_740_992.0;
+pub(crate) const MAX_EXACT_F64_INTEGER: f64 = 9_007_199_254_740_992.0;
 
-fn decode_base64(text: &str) -> Result<Vec<u8>, DecodeError> {
+pub(crate) fn decode_base64(text: &str) -> Result<Vec<u8>, DecodeError> {
     let url_safe = text.bytes().any(|byte| matches!(byte, b'-' | b'_'));
     let engine = match (url_safe, text.ends_with('=')) {
         (false, true) => &BASE64_STANDARD_PADDED,
@@ -352,7 +352,8 @@ impl Serialize for Value {
             }
             Self::Link(cid) => {
                 let mut map = serializer.serialize_map(Some(1))?;
-                map.serialize_entry("$link", &cid.to_string())?;
+                let mut buf = [0_u8; 140];
+                map.serialize_entry("$link", cid.format_stack(&mut buf))?;
                 map.end()
             }
             Self::Array(items) => {
@@ -409,6 +410,14 @@ impl ValueVisitor {
         depth: 0,
         mode: JsonMode::Strict,
     };
+
+    #[inline]
+    pub(crate) const fn lenient_at_depth(depth: usize) -> Self {
+        Self {
+            depth,
+            mode: JsonMode::Lenient,
+        }
+    }
 
     fn descend<E: de::Error>(self) -> Result<Self, E> {
         if self.depth < MAX_JSON_DEPTH {
@@ -498,14 +507,223 @@ impl<'de> Visitor<'de> for ValueVisitor {
 
     fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Value, A::Error> {
         let child = self.descend()?;
-        let mut map = BTreeMap::new();
-        while let Some(key) = access.next_key::<String>()? {
-            let std::collections::btree_map::Entry::Vacant(entry) = map.entry(key) else {
-                return Err(de::Error::custom("duplicate JSON object key"));
+        let Some(first_key) = access.next_key_seed(CowStrSeed)? else {
+            return Ok(Value::Object(BTreeMap::new()));
+        };
+        self.visit_map_after_first_key_with_child(first_key, access, child)
+    }
+}
+
+impl ValueVisitor {
+    pub(crate) fn visit_map_after_first_key<'de, A: MapAccess<'de>>(
+        self,
+        first_key: std::borrow::Cow<'de, str>,
+        access: A,
+    ) -> Result<Value, A::Error> {
+        let child = self.descend()?;
+        self.visit_map_after_first_key_with_child(first_key, access, child)
+    }
+
+    fn visit_map_after_first_key_with_child<'de, A: MapAccess<'de>>(
+        self,
+        first_key: std::borrow::Cow<'de, str>,
+        mut access: A,
+        child: Self,
+    ) -> Result<Value, A::Error> {
+        if first_key == "$link" {
+            let first_val = access.next_value_seed(WrapperValueSeed(child))?;
+            if let Some(second_key) = access.next_key_seed(CowStrSeed)? {
+                if second_key == "$link" {
+                    return Err(de::Error::custom("duplicate JSON object key"));
+                }
+                let mut map = BTreeMap::new();
+                map.insert("$link".to_owned(), first_val.into_value());
+                map.insert(second_key.into_owned(), access.next_value_seed(child)?);
+                return finish_remaining_map(&mut access, child, map);
+            }
+            let parsed = match &first_val {
+                WrapperCandidate::BorrowedStr(s) => Cid::parse(s).map_err(DecodeError::from),
+                WrapperCandidate::Other(Value::String(s)) => {
+                    Cid::parse(s).map_err(DecodeError::from)
+                }
+                WrapperCandidate::Other(_) => Err(DecodeError::MalformedLink),
             };
-            entry.insert(access.next_value_seed(child)?);
+            return match parsed {
+                Ok(cid) => Ok(Value::Link(cid)),
+                Err(_) if self.mode == JsonMode::Lenient => {
+                    let mut map = BTreeMap::new();
+                    map.insert("$link".to_owned(), first_val.into_value());
+                    Ok(Value::Object(map))
+                }
+                Err(err) => Err(de::Error::custom(err)),
+            };
         }
-        Value::from_json_object(map, self.mode).map_err(de::Error::custom)
+
+        if first_key == "$bytes" {
+            let first_val = access.next_value_seed(WrapperValueSeed(child))?;
+            if let Some(second_key) = access.next_key_seed(CowStrSeed)? {
+                if second_key == "$bytes" {
+                    return Err(de::Error::custom("duplicate JSON object key"));
+                }
+                let mut map = BTreeMap::new();
+                map.insert("$bytes".to_owned(), first_val.into_value());
+                map.insert(second_key.into_owned(), access.next_value_seed(child)?);
+                return finish_remaining_map(&mut access, child, map);
+            }
+            let decoded = match &first_val {
+                WrapperCandidate::BorrowedStr(s) => decode_base64(s),
+                WrapperCandidate::Other(Value::String(s)) => decode_base64(s),
+                WrapperCandidate::Other(_) => Err(DecodeError::MalformedBytes),
+            };
+            return match decoded {
+                Ok(bytes) => Ok(Value::Bytes(bytes)),
+                Err(_) if self.mode == JsonMode::Lenient => {
+                    let mut map = BTreeMap::new();
+                    map.insert("$bytes".to_owned(), first_val.into_value());
+                    Ok(Value::Object(map))
+                }
+                Err(err) => Err(de::Error::custom(err)),
+            };
+        }
+
+        let first_val = access.next_value_seed(child)?;
+        let mut map = BTreeMap::new();
+        map.insert(first_key.into_owned(), first_val);
+        finish_remaining_map(&mut access, child, map)
+    }
+}
+
+pub(crate) fn finish_remaining_map<'de, A: MapAccess<'de>>(
+    access: &mut A,
+    child: ValueVisitor,
+    mut map: BTreeMap<String, Value>,
+) -> Result<Value, A::Error> {
+    while let Some(key) = access.next_key::<String>()? {
+        let val = access.next_value_seed(child)?;
+        if map.insert(key, val).is_some() {
+            return Err(de::Error::custom("duplicate JSON object key"));
+        }
+    }
+    Ok(Value::Object(map))
+}
+
+struct CowStrSeed;
+
+impl<'de> DeserializeSeed<'de> for CowStrSeed {
+    type Value = std::borrow::Cow<'de, str>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_str(CowStrVisitor)
+    }
+}
+
+struct CowStrVisitor;
+
+impl<'de> Visitor<'de> for CowStrVisitor {
+    type Value = std::borrow::Cow<'de, str>;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a JSON object key")
+    }
+
+    fn visit_borrowed_str<E: de::Error>(self, v: &'de str) -> Result<Self::Value, E> {
+        Ok(std::borrow::Cow::Borrowed(v))
+    }
+
+    fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
+        Ok(std::borrow::Cow::Owned(v.to_owned()))
+    }
+
+    fn visit_string<E: de::Error>(self, v: String) -> Result<Self::Value, E> {
+        Ok(std::borrow::Cow::Owned(v))
+    }
+}
+
+enum WrapperCandidate<'de> {
+    BorrowedStr(&'de str),
+    Other(Value),
+}
+
+impl WrapperCandidate<'_> {
+    fn into_value(self) -> Value {
+        match self {
+            Self::BorrowedStr(s) => Value::String(s.to_owned()),
+            Self::Other(val) => val,
+        }
+    }
+}
+
+struct WrapperValueSeed(ValueVisitor);
+
+impl<'de> DeserializeSeed<'de> for WrapperValueSeed {
+    type Value = WrapperCandidate<'de>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for WrapperValueSeed {
+    type Value = WrapperCandidate<'de>;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.expecting(f)
+    }
+
+    fn visit_borrowed_str<E: de::Error>(self, v: &'de str) -> Result<Self::Value, E> {
+        Ok(WrapperCandidate::BorrowedStr(v))
+    }
+
+    fn visit_bool<E: de::Error>(self, flag: bool) -> Result<Self::Value, E> {
+        self.0.visit_bool(flag).map(WrapperCandidate::Other)
+    }
+
+    fn visit_i64<E: de::Error>(self, number: i64) -> Result<Self::Value, E> {
+        self.0.visit_i64(number).map(WrapperCandidate::Other)
+    }
+
+    fn visit_u64<E: de::Error>(self, number: u64) -> Result<Self::Value, E> {
+        self.0.visit_u64(number).map(WrapperCandidate::Other)
+    }
+
+    fn visit_f64<E: de::Error>(self, number: f64) -> Result<Self::Value, E> {
+        self.0.visit_f64(number).map(WrapperCandidate::Other)
+    }
+
+    fn visit_str<E: de::Error>(self, text: &str) -> Result<Self::Value, E> {
+        self.0.visit_str(text).map(WrapperCandidate::Other)
+    }
+
+    fn visit_string<E: de::Error>(self, text: String) -> Result<Self::Value, E> {
+        self.0.visit_string(text).map(WrapperCandidate::Other)
+    }
+
+    fn visit_bytes<E: de::Error>(self, bytes: &[u8]) -> Result<Self::Value, E> {
+        self.0.visit_bytes(bytes).map(WrapperCandidate::Other)
+    }
+
+    fn visit_byte_buf<E: de::Error>(self, bytes: Vec<u8>) -> Result<Self::Value, E> {
+        self.0.visit_byte_buf(bytes).map(WrapperCandidate::Other)
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+        self.0.visit_unit().map(WrapperCandidate::Other)
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+        self.0.visit_none().map(WrapperCandidate::Other)
+    }
+
+    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        self.0.visit_some(deserializer).map(WrapperCandidate::Other)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+        self.0.visit_seq(seq).map(WrapperCandidate::Other)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, access: A) -> Result<Self::Value, A::Error> {
+        self.0.visit_map(access).map(WrapperCandidate::Other)
     }
 }
 
@@ -627,15 +845,25 @@ impl<'a> JsonReader<'a> {
     fn string(&mut self) -> Result<String, DecodeError> {
         let start = self.pos;
         self.require(b"\"")?;
+        let mut needs_serde = false;
         while let Some(byte) = self.peek() {
             self.pos += 1;
             match byte {
                 b'"' => {
-                    // Delegate UTF-8, escapes and surrogate pairs to serde_json.
+                    if !needs_serde
+                        && let Ok(text) = std::str::from_utf8(&self.input[start + 1..self.pos - 1])
+                    {
+                        return Ok(text.to_owned());
+                    }
+                    // Delegate UTF-8 errors, escapes and surrogate pairs to serde_json.
                     return serde_json::from_slice(&self.input[start..self.pos])
                         .map_err(|_| self.malformed());
                 }
-                b'\\' if self.pos < self.input.len() => self.pos += 1,
+                b'\\' if self.pos < self.input.len() => {
+                    needs_serde = true;
+                    self.pos += 1;
+                }
+                0x00..=0x1f => return Err(self.malformed()),
                 _ => {}
             }
         }
@@ -757,9 +985,21 @@ impl ToValue for CidLink {
         }
         Ok(Value::Link(self.0.clone()))
     }
+
+    fn serialize_value<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if !self.0.is_blessed() {
+            return Err(serde::ser::Error::custom(CidError::NotBlessed));
+        }
+        let mut map = serializer.serialize_map(Some(1))?;
+        let mut buf = [0_u8; 140];
+        map.serialize_entry("$link", self.0.format_stack(&mut buf))?;
+        map.end()
+    }
 }
 
 impl FromValue for CidLink {
+    const IS_LOSSLESS_FROM_VALUE: bool = true;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         match value {
             Value::Link(cid) => Ok(Self::new(cid)?),
@@ -768,6 +1008,29 @@ impl FromValue for CidLink {
                 found: other.kind(),
             }),
         }
+    }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        match value {
+            Value::Link(cid) => {
+                if cid.is_blessed() {
+                    Ok(Self(cid))
+                } else {
+                    Err((CidError::NotBlessed.into(), Value::Link(cid)))
+                }
+            }
+            other => Err((
+                DecodeError::TypeMismatch {
+                    expected: "link",
+                    found: other.kind(),
+                },
+                other,
+            )),
+        }
+    }
+
+    fn into_lossless_value(self) -> Option<Value> {
+        Some(Value::Link(self.0))
     }
 }
 
@@ -783,9 +1046,17 @@ impl ToValue for Bytes {
     fn to_value(&self) -> Result<Value, EncodeError> {
         Ok(Value::Bytes(self.0.clone()))
     }
+
+    fn serialize_value<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry("$bytes", &STANDARD_NO_PAD.encode(&self.0))?;
+        map.end()
+    }
 }
 
 impl FromValue for Bytes {
+    const IS_LOSSLESS_FROM_VALUE: bool = true;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         match value {
             Value::Bytes(bytes) => Ok(Self(bytes)),
@@ -794,6 +1065,23 @@ impl FromValue for Bytes {
                 found: other.kind(),
             }),
         }
+    }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        match value {
+            Value::Bytes(bytes) => Ok(Self(bytes)),
+            other => Err((
+                DecodeError::TypeMismatch {
+                    expected: "bytes",
+                    found: other.kind(),
+                },
+                other,
+            )),
+        }
+    }
+
+    fn into_lossless_value(self) -> Option<Value> {
+        Some(Value::Bytes(self.0))
     }
 }
 
@@ -946,17 +1234,88 @@ impl ToValue for Blob {
             }
         }
     }
+
+    fn serialize_value<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Typed {
+                r#ref,
+                mime_type,
+                size,
+            } => {
+                if mime_type.is_empty() {
+                    return Err(serde::ser::Error::custom("blob mimeType is empty"));
+                }
+                let size_i64 = i64::try_from(*size)
+                    .map_err(|_| serde::ser::Error::custom("blob size exceeds i64"))?;
+                if !r#ref.0.is_blessed() {
+                    return Err(serde::ser::Error::custom(CidError::NotBlessed));
+                }
+                let mut map = serializer.serialize_map(Some(4))?;
+                map.serialize_entry("$type", "blob")?;
+                map.serialize_entry("mimeType", mime_type)?;
+                map.serialize_entry("ref", &crate::serde_bridge::SerializeValue(r#ref))?;
+                map.serialize_entry("size", &size_i64)?;
+                map.end()
+            }
+            Self::TypedWithCid {
+                r#ref,
+                mime_type,
+                size,
+                cid,
+            } => {
+                if mime_type.is_empty() {
+                    return Err(serde::ser::Error::custom("blob mimeType is empty"));
+                }
+                let size_i64 = i64::try_from(*size)
+                    .map_err(|_| serde::ser::Error::custom("blob size exceeds i64"))?;
+                if !r#ref.0.is_blessed() {
+                    return Err(serde::ser::Error::custom(CidError::NotBlessed));
+                }
+                let mut map = serializer.serialize_map(Some(5))?;
+                map.serialize_entry("$type", "blob")?;
+                map.serialize_entry("cid", cid)?;
+                map.serialize_entry("mimeType", mime_type)?;
+                map.serialize_entry("ref", &crate::serde_bridge::SerializeValue(r#ref))?;
+                map.serialize_entry("size", &size_i64)?;
+                map.end()
+            }
+            Self::Legacy { cid, mime_type } => {
+                let mut map = serializer.serialize_map(Some(2))?;
+                map.serialize_entry("cid", cid)?;
+                map.serialize_entry("mimeType", mime_type)?;
+                map.end()
+            }
+        }
+    }
 }
 
 impl FromValue for Blob {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
-        let fields = value.as_object().ok_or(DecodeError::TypeMismatch {
-            expected: "object",
-            found: value.kind(),
-        })?;
+        Self::try_from_value(value).map_err(|(err, _)| err)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<Value> {
+        self.to_value().ok()
+    }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        let Some(fields) = value.as_object() else {
+            return Err((
+                DecodeError::TypeMismatch {
+                    expected: "object",
+                    found: value.kind(),
+                },
+                value,
+            ));
+        };
         match fields.get("$type") {
             Some(Value::String(kind)) if kind == "blob" => {
-                let blob = BlobFields::read(fields)?;
+                let blob = match BlobFields::read(fields) {
+                    Ok(blob) => blob,
+                    Err(err) => return Err((err, value)),
+                };
                 let r#ref = CidLink(blob.reference.clone());
                 let mime_type = blob.mime_type.to_owned();
                 let size = blob.size;
@@ -975,12 +1334,43 @@ impl FromValue for Blob {
                     })
                 }
             }
-            Some(_) => Err(DecodeError::InvalidType),
+            Some(_) => Err((DecodeError::InvalidType, value)),
             None => {
-                let mut reader = ObjectReader::new(value)?;
+                let cid_opt = match fields.get("cid") {
+                    None => return Err((DecodeError::MissingField("cid".into()), value)),
+                    Some(Value::String(_)) => true,
+                    Some(other) => {
+                        return Err((
+                            DecodeError::TypeMismatch {
+                                expected: "string",
+                                found: other.kind(),
+                            }
+                            .in_field("cid"),
+                            value,
+                        ));
+                    }
+                };
+                let _ = cid_opt;
+                match fields.get("mimeType") {
+                    None => return Err((DecodeError::MissingField("mimeType".into()), value)),
+                    Some(Value::String(_)) => {}
+                    Some(other) => {
+                        return Err((
+                            DecodeError::TypeMismatch {
+                                expected: "string",
+                                found: other.kind(),
+                            }
+                            .in_field("mimeType"),
+                            value,
+                        ));
+                    }
+                }
+                let mut reader = ObjectReader::new(value).expect("checked Value::Object");
                 Ok(Self::Legacy {
-                    cid: reader.required("cid")?,
-                    mime_type: reader.required("mimeType")?,
+                    cid: reader.required("cid").expect("checked cid string"),
+                    mime_type: reader
+                        .required("mimeType")
+                        .expect("checked mimeType string"),
                 })
             }
         }
@@ -1008,9 +1398,19 @@ impl<T: ToValue> ToValue for Nullable<T> {
             Self::Value(inner) => inner.to_value(),
         }
     }
+
+    fn serialize_value<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Null => serializer.serialize_unit(),
+            Self::Value(inner) => inner.serialize_value(serializer),
+        }
+    }
 }
 
 impl<T: FromValue> FromValue for Nullable<T> {
+    const IS_LOSSLESS_FROM_VALUE: bool = T::IS_LOSSLESS_FROM_VALUE;
+    const SUPPORTS_RAW_RECOVERY: bool = T::SUPPORTS_RAW_RECOVERY;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         match value {
             Value::Null => Ok(Self::Null),
@@ -1022,6 +1422,27 @@ impl<T: FromValue> FromValue for Nullable<T> {
         match value {
             Value::Null => Ok(Self::Null),
             other => T::from_value_strict(other).map(Self::Value),
+        }
+    }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        match value {
+            Value::Null => Ok(Self::Null),
+            other => T::try_from_value(other).map(Self::Value),
+        }
+    }
+
+    fn into_lossless_value(self) -> Option<Value> {
+        match self {
+            Self::Null => Some(Value::Null),
+            Self::Value(inner) => inner.into_lossless_value(),
+        }
+    }
+
+    fn into_raw_value_lossy(self) -> Option<Value> {
+        match self {
+            Self::Null => Some(Value::Null),
+            Self::Value(inner) => inner.into_raw_value_lossy(),
         }
     }
 }

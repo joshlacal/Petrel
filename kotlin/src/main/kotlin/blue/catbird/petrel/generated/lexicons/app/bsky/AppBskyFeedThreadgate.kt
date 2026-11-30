@@ -38,80 +38,40 @@ object AppBskyFeedThreadgateAllowUnionSerializer : kotlinx.serialization.KSerial
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyFeedThreadgateAllowUnion")
 
-    private val TYPE_MentionRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#mentionRule")
-    private val TYPE_FollowerRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#followerRule")
-    private val TYPE_FollowingRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#followingRule")
-    private val TYPE_ListRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#listRule")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyFeedThreadgateAllowUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyFeedThreadgateAllowUnion.MentionRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyFeedThreadgateAllowUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyFeedThreadgateAllowUnion.MentionRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#mentionRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateMentionRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MentionRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MentionRule)
-                }
-                obj
-            }
-            is AppBskyFeedThreadgateAllowUnion.FollowerRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyFeedThreadgateAllowUnion.FollowerRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#followerRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowerRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_FollowerRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_FollowerRule)
-                }
-                obj
-            }
-            is AppBskyFeedThreadgateAllowUnion.FollowingRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyFeedThreadgateAllowUnion.FollowingRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#followingRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowingRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_FollowingRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_FollowingRule)
-                }
-                obj
-            }
-            is AppBskyFeedThreadgateAllowUnion.ListRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyFeedThreadgateAllowUnion.ListRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#listRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateListRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ListRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ListRule)
-                }
-                obj
-            }
-            is AppBskyFeedThreadgateAllowUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyFeedThreadgateAllowUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyFeedThreadgateAllowUnion {
@@ -124,18 +84,20 @@ object AppBskyFeedThreadgateAllowUnionSerializer : kotlinx.serialization.KSerial
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyFeedThreadgateAllowUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.feed.threadgate#mentionRule" -> AppBskyFeedThreadgateAllowUnion.MentionRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateMentionRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateMentionRule.serializer(), payload)
             )
             "app.bsky.feed.threadgate#followerRule" -> AppBskyFeedThreadgateAllowUnion.FollowerRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowerRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowerRule.serializer(), payload)
             )
             "app.bsky.feed.threadgate#followingRule" -> AppBskyFeedThreadgateAllowUnion.FollowingRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowingRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowingRule.serializer(), payload)
             )
             "app.bsky.feed.threadgate#listRule" -> AppBskyFeedThreadgateAllowUnion.ListRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateListRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateListRule.serializer(), payload)
             )
             else -> AppBskyFeedThreadgateAllowUnion.Unexpected(element)
         }
@@ -148,7 +110,7 @@ object AppBskyFeedThreadgateAllowUnionSerializer : kotlinx.serialization.KSerial
     @Serializable
     class AppBskyFeedThreadgateMentionRule {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyFeedThreadgateMentionRule"
+            const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#mentionRule"
         }
     }
 
@@ -158,7 +120,7 @@ object AppBskyFeedThreadgateAllowUnionSerializer : kotlinx.serialization.KSerial
     @Serializable
     class AppBskyFeedThreadgateFollowerRule {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyFeedThreadgateFollowerRule"
+            const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#followerRule"
         }
     }
 
@@ -168,7 +130,7 @@ object AppBskyFeedThreadgateAllowUnionSerializer : kotlinx.serialization.KSerial
     @Serializable
     class AppBskyFeedThreadgateFollowingRule {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyFeedThreadgateFollowingRule"
+            const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#followingRule"
         }
     }
 
@@ -180,14 +142,16 @@ object AppBskyFeedThreadgateAllowUnionSerializer : kotlinx.serialization.KSerial
         @SerialName("list")
         val list: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyFeedThreadgateListRule"
+            const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#listRule"
         }
     }
 
     /**
      * Record defining interaction gating rules for a thread (aka, reply controls). The record key (rkey) of the threadgate record must match the record key of the thread's root post, and that record must be in the same repository.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyFeedThreadgateSerializer::class)
     data class AppBskyFeedThreadgate(
 /** Reference (AT-URI) to the post record. */        @SerialName("post")
         val post: ATProtocolURI,/** List of rules defining who can reply to this post. If value is an empty array, no one can reply. If value is undefined, anyone can reply. */        @SerialName("allow")
@@ -195,6 +159,12 @@ object AppBskyFeedThreadgateAllowUnionSerializer : kotlinx.serialization.KSerial
         val createdAt: ATProtocolDate,/** List of hidden reply URIs. */        @SerialName("hiddenReplies")
         val hiddenReplies: List<ATProtocolURI>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyFeedThreadgateSerializer : RecordTaggedSerializer<AppBskyFeedThreadgate>(
+        AppBskyFeedThreadgate.TYPE_IDENTIFIER,
+        AppBskyFeedThreadgate.generatedSerializer(),
+    )

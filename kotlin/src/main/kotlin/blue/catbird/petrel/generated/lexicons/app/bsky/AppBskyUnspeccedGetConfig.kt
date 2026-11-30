@@ -22,7 +22,7 @@ object AppBskyUnspeccedGetConfigDefs {
         val did: DID,        @SerialName("domains")
         val domains: List<String>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetConfigLiveNowConfig"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getConfig#liveNowConfig"
         }
     }
 

@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneSettingUpsertOption {
     public static let typeIdentifier = "tools.ozone.setting.upsertOption"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let key: NSID
         public let scope: String
         public let value: ATProtocolValueContainer
@@ -30,39 +30,66 @@ public enum ToolsOzoneSettingUpsertOption {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            key = try container.decode(NSID.self, forKey: .key)
-            scope = try container.decode(String.self, forKey: .scope)
-            value = try container.decode(ATProtocolValueContainer.self, forKey: .value)
-            description = try container.decodeIfPresent(String.self, forKey: .description, rejectingNull: strict)
-            managerRole = try container.decodeIfPresent(String.self, forKey: .managerRole, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            key = try container.decode(NSID.self, forKey: "key")
+            scope = try container.decode(String.self, forKey: "scope")
+            value = try container.decode(ATProtocolValueContainer.self, forKey: "value")
+            description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
+            managerRole = try container.decodeIfPresent(String.self, forKey: "managerRole", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(key, forKey: .key)
             try container.encode(scope, forKey: .scope)
             try container.encode(value, forKey: .value)
-            try container.encodeIfPresent(description, forKey: .description)
-            try container.encodeIfPresent(managerRole, forKey: .managerRole)
+            if let value = description {
+                try container.encode(value, forKey: .description)
+            }
+            if let value = managerRole {
+                try container.encode(value, forKey: .managerRole)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let keyValue = try key.toCBORValue()
-            map = map.adding(key: "key", value: keyValue)
+            map.append(key: "key", value: keyValue)
             let scopeValue = try scope.toCBORValue()
-            map = map.adding(key: "scope", value: scopeValue)
+            map.append(key: "scope", value: scopeValue)
             let valueValue = try value.toCBORValue()
-            map = map.adding(key: "value", value: valueValue)
+            map.append(key: "value", value: valueValue)
             if let value = description {
                 let descriptionValue = try value.toCBORValue()
-                map = map.adding(key: "description", value: descriptionValue)
+                map.append(key: "description", value: descriptionValue)
             }
             if let value = managerRole {
                 let managerRoleValue = try value.toCBORValue()
-                map = map.adding(key: "managerRole", value: managerRoleValue)
+                map.append(key: "managerRole", value: managerRoleValue)
             }
             return map
         }
@@ -76,7 +103,7 @@ public enum ToolsOzoneSettingUpsertOption {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let option: ToolsOzoneSettingDefs.Option
 
         public init(
@@ -86,19 +113,43 @@ public enum ToolsOzoneSettingUpsertOption {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            option = try container.decode(ToolsOzoneSettingDefs.Option.self, forKey: .option)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            option = try container.decode(ToolsOzoneSettingDefs.Option.self, forKey: "option")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(option, forKey: .option)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let optionValue = try option.toCBORValue()
-            map = map.adding(key: "option", value: optionValue)
+            map.append(key: "option", value: optionValue)
             return map
         }
 

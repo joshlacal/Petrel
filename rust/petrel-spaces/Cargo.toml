@@ -1,11 +1,14 @@
 [package]
 name = "petrel-spaces"
-description = "AT Protocol Permissioned Spaces (Nov 24 alpha at:space/ URIs, delegation/credential JWTs, RFC 9421 signatures, HPKE MACs, BLAKE3 SpaceSetHash, STAR archives, host & sync engine) for Petrel."
+description = "AT Protocol Permissioned Spaces for Petrel: at:space/ URIs, delegation and credential JWTs, RFC 9421 signatures, HPKE MACs, STAR archives, host, and sync engine."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+keywords = ["atproto", "bluesky", "spaces", "hpke", "cryptography"]
+categories = ["cryptography", "authentication", "network-programming"]
 
 [features]
 default = ["native"]

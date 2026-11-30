@@ -32,50 +32,26 @@ object AppBskyGraphGetRelationshipsOutputRelationshipsUnionSerializer : kotlinx.
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyGraphGetRelationshipsOutputRelationshipsUnion")
 
-    private val TYPE_Relationship = kotlinx.serialization.json.JsonPrimitive("app.bsky.graph.defs#relationship")
-    private val TYPE_NotFoundActor = kotlinx.serialization.json.JsonPrimitive("app.bsky.graph.defs#notFoundActor")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyGraphGetRelationshipsOutputRelationshipsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyGraphGetRelationshipsOutputRelationshipsUnion.Relationship -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyGraphGetRelationshipsOutputRelationshipsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyGraphGetRelationshipsOutputRelationshipsUnion.Relationship ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.graph.defs#relationship",
                     blue.catbird.petrel.generated.AppBskyGraphDefsRelationship.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Relationship
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Relationship)
-                }
-                obj
-            }
-            is AppBskyGraphGetRelationshipsOutputRelationshipsUnion.NotFoundActor -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyGraphGetRelationshipsOutputRelationshipsUnion.NotFoundActor ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.graph.defs#notFoundActor",
                     blue.catbird.petrel.generated.AppBskyGraphDefsNotFoundActor.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_NotFoundActor
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_NotFoundActor)
-                }
-                obj
-            }
-            is AppBskyGraphGetRelationshipsOutputRelationshipsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyGraphGetRelationshipsOutputRelationshipsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyGraphGetRelationshipsOutputRelationshipsUnion {
@@ -88,12 +64,14 @@ object AppBskyGraphGetRelationshipsOutputRelationshipsUnionSerializer : kotlinx.
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyGraphGetRelationshipsOutputRelationshipsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.graph.defs#relationship" -> AppBskyGraphGetRelationshipsOutputRelationshipsUnion.Relationship(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyGraphDefsRelationship.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyGraphDefsRelationship.serializer(), payload)
             )
             "app.bsky.graph.defs#notFoundActor" -> AppBskyGraphGetRelationshipsOutputRelationshipsUnion.NotFoundActor(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyGraphDefsNotFoundActor.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyGraphDefsNotFoundActor.serializer(), payload)
             )
             else -> AppBskyGraphGetRelationshipsOutputRelationshipsUnion.Unexpected(element)
         }

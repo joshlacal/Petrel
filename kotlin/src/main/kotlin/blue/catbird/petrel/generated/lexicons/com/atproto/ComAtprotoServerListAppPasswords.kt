@@ -23,7 +23,7 @@ object ComAtprotoServerListAppPasswordsDefs {
         val createdAt: ATProtocolDate,        @SerialName("privileged")
         val privileged: Boolean? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoServerListAppPasswordsAppPassword"
+            const val TYPE_IDENTIFIER = "com.atproto.server.listAppPasswords#appPassword"
         }
     }
 

@@ -195,9 +195,71 @@ impl petrel_core::ToValue for QueueView {
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &self.to_value().map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 7usize + usize::from(self.subject_types.is_some()) + usize::from(self.collection.is_some()) + usize::from(self.report_types.is_some()) + usize::from(self.reporter_tags.is_some()) + usize::from(self.account_tags.is_some()) + usize::from(self.description.is_some()) + usize::from(self.recommended_policies.is_some()) + usize::from(self.recommended_labels.is_some()) + usize::from(self.deleted_at.is_some()) + usize::from(self.strict_access.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() || self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 8 + usize::from(self.subject_types.is_some()) + usize::from(self.collection.is_some()) + usize::from(self.report_types.is_some()) + usize::from(self.reporter_tags.is_some()) + usize::from(self.account_tags.is_some()) + usize::from(self.description.is_some()) + usize::from(self.recommended_policies.is_some()) + usize::from(self.recommended_labels.is_some()) + usize::from(self.deleted_at.is_some()) + usize::from(self.strict_access.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
 }
 
 impl QueueView {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_optional(map, "accountTags", &self.account_tags)?;
+        petrel_core::serde_bridge::ser_optional(map, "collection", &self.collection)?;
+        petrel_core::serde_bridge::ser_field(map, "createdAt", &self.created_at)?;
+        petrel_core::serde_bridge::ser_field(map, "createdBy", &self.created_by)?;
+        petrel_core::serde_bridge::ser_optional(map, "deletedAt", &self.deleted_at)?;
+        petrel_core::serde_bridge::ser_optional(map, "description", &self.description)?;
+        petrel_core::serde_bridge::ser_field(map, "enabled", &self.enabled)?;
+        petrel_core::serde_bridge::ser_field(map, "id", &self.id)?;
+        petrel_core::serde_bridge::ser_field(map, "name", &self.name)?;
+        petrel_core::serde_bridge::ser_optional(map, "recommendedLabels", &self.recommended_labels)?;
+        petrel_core::serde_bridge::ser_optional(map, "recommendedPolicies", &self.recommended_policies)?;
+        petrel_core::serde_bridge::ser_optional(map, "reportTypes", &self.report_types)?;
+        petrel_core::serde_bridge::ser_optional(map, "reporterTags", &self.reporter_tags)?;
+        petrel_core::serde_bridge::ser_field(map, "stats", &self.stats)?;
+        petrel_core::serde_bridge::ser_optional(map, "strictAccess", &self.strict_access)?;
+        petrel_core::serde_bridge::ser_optional(map, "subjectTypes", &self.subject_types)?;
+        petrel_core::serde_bridge::ser_field(map, "updatedAt", &self.updated_at)?;
+        Ok(())
+    }
+
     /// Reads the fields. The reader decides whether a malformed optional
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
@@ -224,13 +286,247 @@ impl QueueView {
     }
 }
 
+impl petrel_core::serde_bridge::StreamLenientMap for QueueView {
+    const HAS_EXTRA: bool = true;
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+        let mut seen_mask: u64 = 0;
+        let mut f_0 = None;
+        let mut f_1 = None;
+        let mut f_2 = None;
+        let mut f_3 = None;
+        let mut f_4 = None;
+        let mut f_5 = None;
+        let mut f_6 = None;
+        let mut f_7 = None;
+        let mut f_8 = None;
+        let mut f_9 = None;
+        let mut f_10 = None;
+        let mut f_11 = None;
+        let mut f_12 = None;
+        let mut f_13 = None;
+        let mut f_14 = None;
+        let mut f_15 = None;
+        let mut f_16 = None;
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
+                "id" => {
+                    if (seen_mask & (1_u64 << 0)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 0;
+                    f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "id", &mut state)?;
+                }
+                "name" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "name", &mut state)?;
+                }
+                "subjectTypes" => {
+                    if (seen_mask & (1_u64 << 2)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 2;
+                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "subjectTypes", 2, &mut state)?;
+                }
+                "collection" => {
+                    if (seen_mask & (1_u64 << 3)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 3;
+                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "collection", 3, &mut state)?;
+                }
+                "reportTypes" => {
+                    if (seen_mask & (1_u64 << 4)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 4;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "reportTypes", 4, &mut state)?;
+                }
+                "reporterTags" => {
+                    if (seen_mask & (1_u64 << 5)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 5;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "reporterTags", 5, &mut state)?;
+                }
+                "accountTags" => {
+                    if (seen_mask & (1_u64 << 6)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 6;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "accountTags", 6, &mut state)?;
+                }
+                "description" => {
+                    if (seen_mask & (1_u64 << 7)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 7;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "description", 7, &mut state)?;
+                }
+                "recommendedPolicies" => {
+                    if (seen_mask & (1_u64 << 8)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 8;
+                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "recommendedPolicies", 8, &mut state)?;
+                }
+                "recommendedLabels" => {
+                    if (seen_mask & (1_u64 << 9)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 9;
+                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "recommendedLabels", 9, &mut state)?;
+                }
+                "createdBy" => {
+                    if (seen_mask & (1_u64 << 10)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 10;
+                    f_10 = petrel_core::serde_bridge::de_required_field(&mut access, "createdBy", &mut state)?;
+                }
+                "createdAt" => {
+                    if (seen_mask & (1_u64 << 11)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 11;
+                    f_11 = petrel_core::serde_bridge::de_required_field(&mut access, "createdAt", &mut state)?;
+                }
+                "updatedAt" => {
+                    if (seen_mask & (1_u64 << 12)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 12;
+                    f_12 = petrel_core::serde_bridge::de_required_field(&mut access, "updatedAt", &mut state)?;
+                }
+                "enabled" => {
+                    if (seen_mask & (1_u64 << 13)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 13;
+                    f_13 = petrel_core::serde_bridge::de_required_field(&mut access, "enabled", &mut state)?;
+                }
+                "deletedAt" => {
+                    if (seen_mask & (1_u64 << 14)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 14;
+                    f_14 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "deletedAt", 14, &mut state)?;
+                }
+                "stats" => {
+                    if (seen_mask & (1_u64 << 15)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 15;
+                    f_15 = petrel_core::serde_bridge::de_required_field(&mut access, "stats", &mut state)?;
+                }
+                "strictAccess" => {
+                    if (seen_mask & (1_u64 << 16)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 16;
+                    f_16 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "strictAccess", 16, &mut state)?;
+                }
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+        if state.is_recovering()
+            && ((seen_mask & 48131_u64) != 48131_u64
+                || state.has_failed_required())
+        {
+            let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
+            petrel_core::serde_bridge::recover_field(&mut map, "id", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "name", f_1.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "subjectTypes", f_2.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "collection", f_3.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "reportTypes", f_4.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "reporterTags", f_5.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "accountTags", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "description", f_7.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "recommendedPolicies", f_8.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "recommendedLabels", f_9.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "createdBy", f_10.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_11.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "updatedAt", f_12.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "enabled", f_13.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "deletedAt", f_14.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "stats", f_15.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "strictAccess", f_16.as_ref());
+            return Ok(Err(petrel_core::Value::Object(map)));
+        }
+        Ok(Ok(Self {
+            id: f_0.ok_or_else(|| serde::de::Error::missing_field("id"))?,
+            name: f_1.ok_or_else(|| serde::de::Error::missing_field("name"))?,
+            subject_types: f_2,
+            collection: f_3,
+            report_types: f_4,
+            reporter_tags: f_5,
+            account_tags: f_6,
+            description: f_7,
+            recommended_policies: f_8,
+            recommended_labels: f_9,
+            created_by: f_10.ok_or_else(|| serde::de::Error::missing_field("createdBy"))?,
+            created_at: f_11.ok_or_else(|| serde::de::Error::missing_field("createdAt"))?,
+            updated_at: f_12.ok_or_else(|| serde::de::Error::missing_field("updatedAt"))?,
+            enabled: f_13.ok_or_else(|| serde::de::Error::missing_field("enabled"))?,
+            deleted_at: f_14,
+            stats: f_15.ok_or_else(|| serde::de::Error::missing_field("stats"))?,
+            strict_access: f_16,
+            extra_data: state.finish_extra(),
+        }))
+    }
+}
+
 impl petrel_core::FromValue for QueueView {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
     fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new(value)?)
     }
 
     fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
     }
 }
 
@@ -559,9 +855,75 @@ impl petrel_core::ToValue for QueueStats {
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &self.to_value().map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = usize::from(self.pending_count.is_some()) + usize::from(self.closure_target_overdue_count.is_some()) + usize::from(self.closure_target_met_count.is_some()) + usize::from(self.closure_target_missed_count.is_some()) + usize::from(self.closure_target_met_rate.is_some()) + usize::from(self.closed_count.is_some()) + usize::from(self.actioned_count.is_some()) + usize::from(self.acknowledged_count.is_some()) + usize::from(self.escalated_count.is_some()) + usize::from(self.inbound_count.is_some()) + usize::from(self.label_action_count.is_some()) + usize::from(self.tag_action_count.is_some()) + usize::from(self.takedown_action_count.is_some()) + usize::from(self.aht_duration_sec.is_some()) + usize::from(self.aht_sample_count.is_some()) + usize::from(self.resolution_duration_sec.is_some()) + usize::from(self.resolution_sample_count.is_some()) + usize::from(self.action_rate.is_some()) + usize::from(self.avg_handling_time_sec.is_some()) + usize::from(self.avg_resolution_time_sec.is_some()) + usize::from(self.last_updated.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() || self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 1 + usize::from(self.pending_count.is_some()) + usize::from(self.closure_target_overdue_count.is_some()) + usize::from(self.closure_target_met_count.is_some()) + usize::from(self.closure_target_missed_count.is_some()) + usize::from(self.closure_target_met_rate.is_some()) + usize::from(self.closed_count.is_some()) + usize::from(self.actioned_count.is_some()) + usize::from(self.acknowledged_count.is_some()) + usize::from(self.escalated_count.is_some()) + usize::from(self.inbound_count.is_some()) + usize::from(self.label_action_count.is_some()) + usize::from(self.tag_action_count.is_some()) + usize::from(self.takedown_action_count.is_some()) + usize::from(self.aht_duration_sec.is_some()) + usize::from(self.aht_sample_count.is_some()) + usize::from(self.resolution_duration_sec.is_some()) + usize::from(self.resolution_sample_count.is_some()) + usize::from(self.action_rate.is_some()) + usize::from(self.avg_handling_time_sec.is_some()) + usize::from(self.avg_resolution_time_sec.is_some()) + usize::from(self.last_updated.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
 }
 
 impl QueueStats {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_optional(map, "acknowledgedCount", &self.acknowledged_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "actionRate", &self.action_rate)?;
+        petrel_core::serde_bridge::ser_optional(map, "actionedCount", &self.actioned_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "ahtDurationSec", &self.aht_duration_sec)?;
+        petrel_core::serde_bridge::ser_optional(map, "ahtSampleCount", &self.aht_sample_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "avgHandlingTimeSec", &self.avg_handling_time_sec)?;
+        petrel_core::serde_bridge::ser_optional(map, "avgResolutionTimeSec", &self.avg_resolution_time_sec)?;
+        petrel_core::serde_bridge::ser_optional(map, "closedCount", &self.closed_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "closureTargetMetCount", &self.closure_target_met_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "closureTargetMetRate", &self.closure_target_met_rate)?;
+        petrel_core::serde_bridge::ser_optional(map, "closureTargetMissedCount", &self.closure_target_missed_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "closureTargetOverdueCount", &self.closure_target_overdue_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "escalatedCount", &self.escalated_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "inboundCount", &self.inbound_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "labelActionCount", &self.label_action_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "lastUpdated", &self.last_updated)?;
+        petrel_core::serde_bridge::ser_optional(map, "pendingCount", &self.pending_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "resolutionDurationSec", &self.resolution_duration_sec)?;
+        petrel_core::serde_bridge::ser_optional(map, "resolutionSampleCount", &self.resolution_sample_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "tagActionCount", &self.tag_action_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "takedownActionCount", &self.takedown_action_count)?;
+        Ok(())
+    }
+
     /// Reads the fields. The reader decides whether a malformed optional
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
@@ -592,13 +954,266 @@ impl QueueStats {
     }
 }
 
+impl petrel_core::serde_bridge::StreamLenientMap for QueueStats {
+    const HAS_EXTRA: bool = true;
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+        let mut seen_mask: u64 = 0;
+        let mut f_0 = None;
+        let mut f_1 = None;
+        let mut f_2 = None;
+        let mut f_3 = None;
+        let mut f_4 = None;
+        let mut f_5 = None;
+        let mut f_6 = None;
+        let mut f_7 = None;
+        let mut f_8 = None;
+        let mut f_9 = None;
+        let mut f_10 = None;
+        let mut f_11 = None;
+        let mut f_12 = None;
+        let mut f_13 = None;
+        let mut f_14 = None;
+        let mut f_15 = None;
+        let mut f_16 = None;
+        let mut f_17 = None;
+        let mut f_18 = None;
+        let mut f_19 = None;
+        let mut f_20 = None;
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
+                "pendingCount" => {
+                    if (seen_mask & (1_u64 << 0)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 0;
+                    f_0 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "pendingCount", 0, &mut state)?;
+                }
+                "closureTargetOverdueCount" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "closureTargetOverdueCount", 1, &mut state)?;
+                }
+                "closureTargetMetCount" => {
+                    if (seen_mask & (1_u64 << 2)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 2;
+                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "closureTargetMetCount", 2, &mut state)?;
+                }
+                "closureTargetMissedCount" => {
+                    if (seen_mask & (1_u64 << 3)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 3;
+                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "closureTargetMissedCount", 3, &mut state)?;
+                }
+                "closureTargetMetRate" => {
+                    if (seen_mask & (1_u64 << 4)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 4;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "closureTargetMetRate", 4, &mut state)?;
+                }
+                "closedCount" => {
+                    if (seen_mask & (1_u64 << 5)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 5;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "closedCount", 5, &mut state)?;
+                }
+                "actionedCount" => {
+                    if (seen_mask & (1_u64 << 6)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 6;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "actionedCount", 6, &mut state)?;
+                }
+                "acknowledgedCount" => {
+                    if (seen_mask & (1_u64 << 7)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 7;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "acknowledgedCount", 7, &mut state)?;
+                }
+                "escalatedCount" => {
+                    if (seen_mask & (1_u64 << 8)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 8;
+                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "escalatedCount", 8, &mut state)?;
+                }
+                "inboundCount" => {
+                    if (seen_mask & (1_u64 << 9)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 9;
+                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "inboundCount", 9, &mut state)?;
+                }
+                "labelActionCount" => {
+                    if (seen_mask & (1_u64 << 10)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 10;
+                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labelActionCount", 10, &mut state)?;
+                }
+                "tagActionCount" => {
+                    if (seen_mask & (1_u64 << 11)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 11;
+                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "tagActionCount", 11, &mut state)?;
+                }
+                "takedownActionCount" => {
+                    if (seen_mask & (1_u64 << 12)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 12;
+                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "takedownActionCount", 12, &mut state)?;
+                }
+                "ahtDurationSec" => {
+                    if (seen_mask & (1_u64 << 13)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 13;
+                    f_13 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "ahtDurationSec", 13, &mut state)?;
+                }
+                "ahtSampleCount" => {
+                    if (seen_mask & (1_u64 << 14)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 14;
+                    f_14 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "ahtSampleCount", 14, &mut state)?;
+                }
+                "resolutionDurationSec" => {
+                    if (seen_mask & (1_u64 << 15)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 15;
+                    f_15 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "resolutionDurationSec", 15, &mut state)?;
+                }
+                "resolutionSampleCount" => {
+                    if (seen_mask & (1_u64 << 16)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 16;
+                    f_16 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "resolutionSampleCount", 16, &mut state)?;
+                }
+                "actionRate" => {
+                    if (seen_mask & (1_u64 << 17)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 17;
+                    f_17 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "actionRate", 17, &mut state)?;
+                }
+                "avgHandlingTimeSec" => {
+                    if (seen_mask & (1_u64 << 18)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 18;
+                    f_18 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "avgHandlingTimeSec", 18, &mut state)?;
+                }
+                "avgResolutionTimeSec" => {
+                    if (seen_mask & (1_u64 << 19)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 19;
+                    f_19 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "avgResolutionTimeSec", 19, &mut state)?;
+                }
+                "lastUpdated" => {
+                    if (seen_mask & (1_u64 << 20)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 20;
+                    f_20 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "lastUpdated", 20, &mut state)?;
+                }
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+        Ok(Ok(Self {
+            pending_count: f_0,
+            closure_target_overdue_count: f_1,
+            closure_target_met_count: f_2,
+            closure_target_missed_count: f_3,
+            closure_target_met_rate: f_4,
+            closed_count: f_5,
+            actioned_count: f_6,
+            acknowledged_count: f_7,
+            escalated_count: f_8,
+            inbound_count: f_9,
+            label_action_count: f_10,
+            tag_action_count: f_11,
+            takedown_action_count: f_12,
+            aht_duration_sec: f_13,
+            aht_sample_count: f_14,
+            resolution_duration_sec: f_15,
+            resolution_sample_count: f_16,
+            action_rate: f_17,
+            avg_handling_time_sec: f_18,
+            avg_resolution_time_sec: f_19,
+            last_updated: f_20,
+            extra_data: state.finish_extra(),
+        }))
+    }
+}
+
 impl petrel_core::FromValue for QueueStats {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
     fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new(value)?)
     }
 
     fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn try_from_value(
+        value: petrel_core::Value,
+    ) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {
+        let reader = petrel_core::ObjectReader::try_new(value)?;
+        Ok(Self::decode_fields(reader).expect("lenient all-optional struct cannot fail"))
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
     }
 }
 
@@ -708,9 +1323,60 @@ impl petrel_core::ToValue for AssignmentView {
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &self.to_value().map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 4usize + usize::from(self.moderator.is_some()) + usize::from(self.end_at.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() || self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 5 + usize::from(self.moderator.is_some()) + usize::from(self.end_at.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
 }
 
 impl AssignmentView {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_field(map, "did", &self.did)?;
+        petrel_core::serde_bridge::ser_optional(map, "endAt", &self.end_at)?;
+        petrel_core::serde_bridge::ser_field(map, "id", &self.id)?;
+        petrel_core::serde_bridge::ser_optional(map, "moderator", &self.moderator)?;
+        petrel_core::serde_bridge::ser_field(map, "queue", &self.queue)?;
+        petrel_core::serde_bridge::ser_field(map, "startAt", &self.start_at)?;
+        Ok(())
+    }
+
     /// Reads the fields. The reader decides whether a malformed optional
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
@@ -726,13 +1392,137 @@ impl AssignmentView {
     }
 }
 
+impl petrel_core::serde_bridge::StreamLenientMap for AssignmentView {
+    const HAS_EXTRA: bool = true;
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+        let mut seen_mask: u64 = 0;
+        let mut f_0 = None;
+        let mut f_1 = None;
+        let mut f_2 = None;
+        let mut f_3 = None;
+        let mut f_4 = None;
+        let mut f_5 = None;
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
+                "id" => {
+                    if (seen_mask & (1_u64 << 0)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 0;
+                    f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "id", &mut state)?;
+                }
+                "did" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "did", &mut state)?;
+                }
+                "moderator" => {
+                    if (seen_mask & (1_u64 << 2)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 2;
+                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "moderator", 2, &mut state)?;
+                }
+                "queue" => {
+                    if (seen_mask & (1_u64 << 3)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 3;
+                    f_3 = petrel_core::serde_bridge::de_required_field(&mut access, "queue", &mut state)?;
+                }
+                "startAt" => {
+                    if (seen_mask & (1_u64 << 4)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 4;
+                    f_4 = petrel_core::serde_bridge::de_required_field(&mut access, "startAt", &mut state)?;
+                }
+                "endAt" => {
+                    if (seen_mask & (1_u64 << 5)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 5;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "endAt", 5, &mut state)?;
+                }
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+        if state.is_recovering()
+            && ((seen_mask & 27_u64) != 27_u64
+                || state.has_failed_required())
+        {
+            let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
+            petrel_core::serde_bridge::recover_field(&mut map, "id", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "did", f_1.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "moderator", f_2.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "queue", f_3.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "startAt", f_4.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "endAt", f_5.as_ref());
+            return Ok(Err(petrel_core::Value::Object(map)));
+        }
+        Ok(Ok(Self {
+            id: f_0.ok_or_else(|| serde::de::Error::missing_field("id"))?,
+            did: f_1.ok_or_else(|| serde::de::Error::missing_field("did"))?,
+            moderator: f_2,
+            queue: f_3.ok_or_else(|| serde::de::Error::missing_field("queue"))?,
+            start_at: f_4.ok_or_else(|| serde::de::Error::missing_field("startAt"))?,
+            end_at: f_5,
+            extra_data: state.finish_extra(),
+        }))
+    }
+}
+
 impl petrel_core::FromValue for AssignmentView {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
     fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new(value)?)
     }
 
     fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
     }
 }
 

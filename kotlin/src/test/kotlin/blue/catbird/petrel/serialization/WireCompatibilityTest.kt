@@ -1,6 +1,7 @@
 package blue.catbird.petrel.serialization
 
 import blue.catbird.petrel.generated.AppBskyLabelerDefsLabelerPolicies
+import blue.catbird.petrel.generated.AppBskyNotificationGetUnreadCountOutput
 import blue.catbird.petrel.generated.AppBskyRichtextFacetByteSlice
 import blue.catbird.petrel.generated.ComAtprotoLabelDefsLabelValue
 import blue.catbird.petrel.generated.ComAtprotoModerationDefsReasonType
@@ -25,6 +26,17 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 class WireCompatibilityTest {
     private val kinds = ListSerializer(NetworkBskyJetstreamPlanSnapshotInputKindsSerializer)
+
+    @Test
+    fun unboundedLexiconIntegersRoundTripTheSigned64BitRange() {
+        val serializer = AppBskyNotificationGetUnreadCountOutput.serializer()
+        for (count in listOf(Long.MIN_VALUE, -2_147_483_649L, 9_007_199_254_740_993L, Long.MAX_VALUE)) {
+            val wire = """{"count":$count}"""
+            val decoded = DEFAULT_JSON.decodeFromString(serializer, wire)
+            assertEquals(count, decoded.count)
+            assertEquals(wire, DEFAULT_JSON.encodeToString(serializer, decoded))
+        }
+    }
 
     @Test
     fun anEnumValueANewerPeerAddedDecodesAndIsWrittenBackUnchanged() {

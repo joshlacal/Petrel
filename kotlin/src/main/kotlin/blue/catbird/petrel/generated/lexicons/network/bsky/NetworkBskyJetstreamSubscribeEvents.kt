@@ -41,95 +41,56 @@ object NetworkBskyJetstreamSubscribeEventsMessageUnionSerializer : kotlinx.seria
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("NetworkBskyJetstreamSubscribeEventsMessageUnion")
 
-    private val TYPE_Commit = kotlinx.serialization.json.JsonPrimitive("network.bsky.jetstream.subscribeEvents#commit")
-    private val TYPE_Identity = kotlinx.serialization.json.JsonPrimitive("network.bsky.jetstream.subscribeEvents#identity")
-    private val TYPE_Account = kotlinx.serialization.json.JsonPrimitive("network.bsky.jetstream.subscribeEvents#account")
-    private val TYPE_Sync = kotlinx.serialization.json.JsonPrimitive("network.bsky.jetstream.subscribeEvents#sync")
-    private val TYPE_Info = kotlinx.serialization.json.JsonPrimitive("network.bsky.jetstream.subscribeEvents#info")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: NetworkBskyJetstreamSubscribeEventsMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Commit -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("NetworkBskyJetstreamSubscribeEventsMessageUnion can only be serialized to JSON")
+        when (value) {
+            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Commit ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "network.bsky.jetstream.subscribeEvents#commit",
                     blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsCommit.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Commit
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Commit)
-                }
-                obj
-            }
-            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Identity -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Identity ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "network.bsky.jetstream.subscribeEvents#identity",
                     blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsIdentity.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Identity
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Identity)
-                }
-                obj
-            }
-            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Account -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Account ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "network.bsky.jetstream.subscribeEvents#account",
                     blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsAccount.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Account
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Account)
-                }
-                obj
-            }
-            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Sync -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Sync ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "network.bsky.jetstream.subscribeEvents#sync",
                     blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsSync.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Sync
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Sync)
-                }
-                obj
-            }
-            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Info -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Info ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "network.bsky.jetstream.subscribeEvents#info",
                     blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsInfo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Info
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Info)
-                }
-                obj
-            }
-            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Unexpected -> value.value
+                )
+            is NetworkBskyJetstreamSubscribeEventsMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
             // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
             // subscription codegen) are runtime-only sentinels; JSON round-trip
             // serialises them as an empty object tagged with the variant class
             // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+            is NetworkBskyJetstreamSubscribeEventsMessageUnionError, is NetworkBskyJetstreamSubscribeEventsMessageUnionUnexpected -> jsonEncoder.encodeJsonElement(
+                kotlinx.serialization.json.buildJsonObject {
+                    put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
+                }
+            )
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): NetworkBskyJetstreamSubscribeEventsMessageUnion {
@@ -142,21 +103,23 @@ object NetworkBskyJetstreamSubscribeEventsMessageUnionSerializer : kotlinx.seria
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return NetworkBskyJetstreamSubscribeEventsMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "network.bsky.jetstream.subscribeEvents#commit" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Commit(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsCommit.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsCommit.serializer(), payload)
             )
             "network.bsky.jetstream.subscribeEvents#identity" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Identity(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsIdentity.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsIdentity.serializer(), payload)
             )
             "network.bsky.jetstream.subscribeEvents#account" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Account(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsAccount.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsAccount.serializer(), payload)
             )
             "network.bsky.jetstream.subscribeEvents#sync" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Sync(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsSync.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsSync.serializer(), payload)
             )
             "network.bsky.jetstream.subscribeEvents#info" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Info(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsInfo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsInfo.serializer(), payload)
             )
             else -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Unexpected(element)
         }
@@ -229,7 +192,7 @@ object NetworkBskyJetstreamSubscribeEventsParametersKindsSerializer : kotlinx.se
         val record: JsonElement? = null,/** CID of the record. Absent for deletes. */        @SerialName("cid")
         val cid: CID? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#networkBskyJetstreamSubscribeEventsCommit"
+            const val TYPE_IDENTIFIER = "network.bsky.jetstream.subscribeEvents#commit"
         }
     }
 
@@ -244,7 +207,7 @@ object NetworkBskyJetstreamSubscribeEventsParametersKindsSerializer : kotlinx.se
         val time: ATProtocolDate,/** The upstream event; its seq and time are the upstream relay's, not Jetstream's. */        @SerialName("identity")
         val identity: ComAtprotoSyncSubscribeReposIdentity    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#networkBskyJetstreamSubscribeEventsIdentity"
+            const val TYPE_IDENTIFIER = "network.bsky.jetstream.subscribeEvents#identity"
         }
     }
 
@@ -259,7 +222,7 @@ object NetworkBskyJetstreamSubscribeEventsParametersKindsSerializer : kotlinx.se
         val time: ATProtocolDate,/** The upstream event; its seq and time are the upstream relay's, not Jetstream's. */        @SerialName("account")
         val account: ComAtprotoSyncSubscribeReposAccount    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#networkBskyJetstreamSubscribeEventsAccount"
+            const val TYPE_IDENTIFIER = "network.bsky.jetstream.subscribeEvents#account"
         }
     }
 
@@ -274,7 +237,7 @@ object NetworkBskyJetstreamSubscribeEventsParametersKindsSerializer : kotlinx.se
         val time: ATProtocolDate,/** The upstream event; its seq and time are the upstream relay's, not Jetstream's. */        @SerialName("sync")
         val sync: ComAtprotoSyncSubscribeReposSync    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#networkBskyJetstreamSubscribeEventsSync"
+            const val TYPE_IDENTIFIER = "network.bsky.jetstream.subscribeEvents#sync"
         }
     }
 
@@ -287,7 +250,7 @@ object NetworkBskyJetstreamSubscribeEventsParametersKindsSerializer : kotlinx.se
         val name: String,        @SerialName("message")
         val message: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#networkBskyJetstreamSubscribeEventsInfo"
+            const val TYPE_IDENTIFIER = "network.bsky.jetstream.subscribeEvents#info"
         }
     }
 
@@ -299,7 +262,7 @@ object NetworkBskyJetstreamSubscribeEventsParametersKindsSerializer : kotlinx.se
         val dids: List<DID>? = null,// Collection NSIDs or '<prefix>.*' patterns; constrains which commit events are delivered. Non-commit kinds are unaffected — combine with kinds=commit for a commits-only collection stream. Rejected pre-upgrade with HTTP 400 (InvalidRequest) when kinds is set and excludes commit, since the filter could never apply. Omitted or empty: all collections.        @SerialName("collections")
         val collections: List<String>? = null,// Skip events whose uncompressed frame (envelope included) exceeds this many bytes. 0 (default) means no limit.        @SerialName("maxMessageSizeBytes")
         val maxMessageSizeBytes: Long? = null,// Jetstream extension: opt into dict-zstd frame compression with the given zstd dictionary ID (obtained via network.bsky.jetstream.getZstdDictionary). Frames then arrive as binary websocket messages, each one zstd frame whose decompressed bytes are exactly the xrpc.v1.json text frame. An unknown or retired ID is rejected pre-upgrade with HTTP 400 carrying the current ID.        @SerialName("zstdDictionary")
-        val zstdDictionary: Int? = null    )
+        val zstdDictionary: Long? = null    )
 
     @Serializable
     class NetworkBskyJetstreamSubscribeEventsMessage
@@ -345,44 +308,42 @@ hostOverride: String? = null,
             is blue.catbird.petrel.runtime.subscription.CborFrame.Error ->
                 NetworkBskyJetstreamSubscribeEventsMessageUnionError(frame.name, frame.message)
             is blue.catbird.petrel.runtime.subscription.CborFrame.Message -> {
-                val json = kotlinx.serialization.json.Json {
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                }
                 try {
                     when (frame.header.t) {
                         "#commit" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Commit(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsCommit.serializer(),
                                 frame.payload
                             )
                         )
                         "#identity" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Identity(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsIdentity.serializer(),
                                 frame.payload
                             )
                         )
                         "#account" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Account(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsAccount.serializer(),
                                 frame.payload
                             )
                         )
                         "#sync" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Sync(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsSync.serializer(),
                                 frame.payload
                             )
                         )
                         "#info" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Info(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsInfo.serializer(),
                                 frame.payload
                             )
                         )
                         else -> NetworkBskyJetstreamSubscribeEventsMessageUnionUnexpected(frame.header.t, frame.payload)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     NetworkBskyJetstreamSubscribeEventsMessageUnionUnexpected(frame.header.t, frame.payload)
                 }

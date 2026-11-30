@@ -30,16 +30,17 @@ class RequiredNullableGenerationTests(unittest.TestCase):
             "public let nullableCID: CIDString?",
             "public let requiredCount: Int",
             "public let optionalNote: String?",
-            "guard container.contains(.nullableScalar) else {",
-            "guard container.contains(.nullableCID) else {",
-            "self.nullableScalar = try container.decodeIfPresent(String.self, forKey: .nullableScalar)",
-            "self.nullableCID = try container.decodeIfPresent(CIDString.self, forKey: .nullableCID)",
-            "self.requiredCount = try container.decode(Int.self, forKey: .requiredCount)",
-            "self.optionalNote = try container.decodeIfPresent(String.self, forKey: .optionalNote, rejectingNull: strict)",
+            'guard container.contains("nullableScalar") else {',
+            'guard container.contains("nullableCID") else {',
+            'self.nullableScalar = try container.decodeIfPresent(String.self, forKey: "nullableScalar")',
+            'self.nullableCID = try container.decodeIfPresent(CIDString.self, forKey: "nullableCID")',
+            'self.requiredCount = try container.decode(Int.self, forKey: "requiredCount")',
+            'self.optionalNote = try container.decodeIfPresent(String.self, forKey: "optionalNote", rejectingNull: strict)',
             "try container.encode(self.nullableScalar, forKey: .nullableScalar)",
             "try container.encode(self.nullableCID, forKey: .nullableCID)",
             "try container.encode(self.requiredCount, forKey: .requiredCount)",
-            "try container.encodeIfPresent(self.optionalNote, forKey: .optionalNote)",
+            "if let value = self.optionalNote {",
+            "try container.encode(value, forKey: .optionalNote)",
             # A required-nullable property has no default; an optional one does.
             "nullableScalar: String?,",
             "nullableCID: CIDString?,",
@@ -68,7 +69,7 @@ class RequiredNullableGenerationTests(unittest.TestCase):
         for fragment in (
             "val nullableScalar: String?",
             "val nullableCID: CID?",
-            "val requiredCount: Int",
+            "val requiredCount: Long",
             "val optionalNote: String? = null",
         ):
             with self.subTest(fragment=fragment):

@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: site.standard.theme.basic
 
 /// A simplified theme definition for publications, providing basic color customization for content display across different platforms and applications.
-public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
+public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "site.standard.theme.basic"
 
     /// The record key type this collection declares (`key` in the Lexicon).
@@ -37,22 +37,48 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        accent = try container.decode(SiteStandardThemeBasicAccentUnion.self, forKey: .accent)
-        accentForeground = try container.decode(SiteStandardThemeBasicAccentForegroundUnion.self, forKey: .accentForeground)
-        background = try container.decode(SiteStandardThemeBasicBackgroundUnion.self, forKey: .background)
-        foreground = try container.decode(SiteStandardThemeBasicForegroundUnion.self, forKey: .foreground)
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
+        let strict = decoder.isATProtoStrictDecoding
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict _: Bool,
+        hidingTypeTag _: Bool
+    ) throws {
+        accent = try container.decode(SiteStandardThemeBasicAccentUnion.self, forKey: "accent")
+        accentForeground = try container.decode(SiteStandardThemeBasicAccentForegroundUnion.self, forKey: "accentForeground")
+        background = try container.decode(SiteStandardThemeBasicBackgroundUnion.self, forKey: "background")
+        foreground = try container.decode(SiteStandardThemeBasicForegroundUnion.self, forKey: "foreground")
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
         try container.encode(accent, forKey: .accent)
         try container.encode(accentForeground, forKey: .accentForeground)
         try container.encode(background, forKey: .background)
         try container.encode(foreground, forKey: .foreground)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -65,36 +91,39 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if accent != other.accent {
-            return false
-        }
-        if accentForeground != other.accentForeground {
-            return false
-        }
-        if background != other.background {
-            return false
-        }
-        if foreground != other.foreground {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.accent != rhs.accent {
+            return false
+        }
+        if lhs.accentForeground != rhs.accentForeground {
+            return false
+        }
+        if lhs.background != rhs.background {
+            return false
+        }
+        if lhs.foreground != rhs.foreground {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
-        map = map.adding(key: "$type", value: Self.typeIdentifier)
+        var map = OrderedCBORMap(minimumCapacity: 5)
+        map.append(key: "$type", value: Self.typeIdentifier)
         let accentValue = try accent.toCBORValue()
-        map = map.adding(key: "accent", value: accentValue)
+        map.append(key: "accent", value: accentValue)
         let accentForegroundValue = try accentForeground.toCBORValue()
-        map = map.adding(key: "accentForeground", value: accentForegroundValue)
+        map.append(key: "accentForeground", value: accentForegroundValue)
         let backgroundValue = try background.toCBORValue()
-        map = map.adding(key: "background", value: backgroundValue)
+        map.append(key: "background", value: backgroundValue)
         let foregroundValue = try foreground.toCBORValue()
-        map = map.adding(key: "foreground", value: foregroundValue)
+        map.append(key: "foreground", value: foregroundValue)
+        if extraFields.isEmpty {
+            return map
+        }
         return try ATProtocolValueContainer.addingExtraFields(extraFields, to: map)
     }
 
@@ -118,12 +147,12 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "site.standard.theme.color#rgb":
-                let value = try SiteStandardThemeColor.Rgb(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: container, decoder: decoder)
                 self = .siteStandardThemeColorRgb(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -132,12 +161,9 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .siteStandardThemeColorRgb(value):
-                try value.encode(to: encoder)
-                try container.encode("site.standard.theme.color#rgb", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "site.standard.theme.color#rgb", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -154,10 +180,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: SiteStandardThemeBasicAccentUnion, rhs: SiteStandardThemeBasicAccentUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -166,7 +188,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -177,29 +199,15 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .siteStandardThemeColorRgb(value):
-                map = map.adding(key: "$type", value: "site.standard.theme.color#rgb")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "site.standard.theme.color#rgb",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
@@ -216,12 +224,12 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "site.standard.theme.color#rgb":
-                let value = try SiteStandardThemeColor.Rgb(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: container, decoder: decoder)
                 self = .siteStandardThemeColorRgb(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -230,12 +238,9 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .siteStandardThemeColorRgb(value):
-                try value.encode(to: encoder)
-                try container.encode("site.standard.theme.color#rgb", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "site.standard.theme.color#rgb", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -252,10 +257,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: SiteStandardThemeBasicAccentForegroundUnion, rhs: SiteStandardThemeBasicAccentForegroundUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -264,7 +265,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -275,29 +276,15 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .siteStandardThemeColorRgb(value):
-                map = map.adding(key: "$type", value: "site.standard.theme.color#rgb")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "site.standard.theme.color#rgb",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
@@ -314,12 +301,12 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "site.standard.theme.color#rgb":
-                let value = try SiteStandardThemeColor.Rgb(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: container, decoder: decoder)
                 self = .siteStandardThemeColorRgb(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -328,12 +315,9 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .siteStandardThemeColorRgb(value):
-                try value.encode(to: encoder)
-                try container.encode("site.standard.theme.color#rgb", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "site.standard.theme.color#rgb", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -350,10 +334,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: SiteStandardThemeBasicBackgroundUnion, rhs: SiteStandardThemeBasicBackgroundUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -362,7 +342,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -373,29 +353,15 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .siteStandardThemeColorRgb(value):
-                map = map.adding(key: "$type", value: "site.standard.theme.color#rgb")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "site.standard.theme.color#rgb",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
@@ -412,12 +378,12 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "site.standard.theme.color#rgb":
-                let value = try SiteStandardThemeColor.Rgb(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: container, decoder: decoder)
                 self = .siteStandardThemeColorRgb(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -426,12 +392,9 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .siteStandardThemeColorRgb(value):
-                try value.encode(to: encoder)
-                try container.encode("site.standard.theme.color#rgb", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "site.standard.theme.color#rgb", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -448,10 +411,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: SiteStandardThemeBasicForegroundUnion, rhs: SiteStandardThemeBasicForegroundUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -460,7 +419,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -471,29 +430,15 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .siteStandardThemeColorRgb(value):
-                map = map.adding(key: "$type", value: "site.standard.theme.color#rgb")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "site.standard.theme.color#rgb",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

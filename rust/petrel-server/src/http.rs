@@ -343,7 +343,7 @@ impl OAuthHttpResponse {
     }
 }
 
-/// Route metadata exposed by [`crate::oauth::OAuthAuthorizationServer::routes`].
+/// Route metadata exposed by [`crate::oauth::OAuthAuthorizationServer::ROUTES`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct OAuthRoute {
     /// HTTP method (`GET`, `POST`, `OPTIONS`).

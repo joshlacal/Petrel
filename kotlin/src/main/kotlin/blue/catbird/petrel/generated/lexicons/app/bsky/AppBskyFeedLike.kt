@@ -19,13 +19,21 @@ object AppBskyFeedLikeDefs {
     /**
      * Record declaring a 'like' of a piece of subject content.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyFeedLikeSerializer::class)
     data class AppBskyFeedLike(
         @SerialName("subject")
         val subject: ComAtprotoRepoStrongRef,        @SerialName("createdAt")
         val createdAt: ATProtocolDate,        @SerialName("via")
         val via: ComAtprotoRepoStrongRef? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.feed.like"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyFeedLikeSerializer : RecordTaggedSerializer<AppBskyFeedLike>(
+        AppBskyFeedLike.TYPE_IDENTIFIER,
+        AppBskyFeedLike.generatedSerializer(),
+    )

@@ -19,13 +19,21 @@ object AppBskyGraphListitemDefs {
     /**
      * Record representing an account's inclusion on a specific list. The AppView will ignore duplicate listitem records.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyGraphListitemSerializer::class)
     data class AppBskyGraphListitem(
 /** The account which is included on the list. */        @SerialName("subject")
         val subject: DID,/** Reference (AT-URI) to the list record (app.bsky.graph.list). */        @SerialName("list")
         val list: ATProtocolURI,        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.graph.listitem"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyGraphListitemSerializer : RecordTaggedSerializer<AppBskyGraphListitem>(
+        AppBskyGraphListitem.TYPE_IDENTIFIER,
+        AppBskyGraphListitem.generatedSerializer(),
+    )

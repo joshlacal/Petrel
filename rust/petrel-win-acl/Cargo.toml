@@ -1,11 +1,14 @@
 [package]
 name = "petrel-win-acl"
-description = "Internal Win32 owner-SID/DACL enforcement and handle-relative directory primitives for Petrel's Windows FileSecretStore."
+description = "Win32 owner-SID/DACL enforcement and handle-relative directory primitives for Petrel's Windows FileSecretStore."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+keywords = ["atproto", "windows", "acl", "dacl", "security"]
+categories = ["os::windows-apis"]
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

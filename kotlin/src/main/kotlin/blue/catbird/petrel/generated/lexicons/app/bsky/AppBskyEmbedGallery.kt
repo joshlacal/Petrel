@@ -29,35 +29,19 @@ object AppBskyEmbedGalleryViewItemsUnionSerializer : kotlinx.serialization.KSeri
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyEmbedGalleryViewItemsUnion")
 
-    private val TYPE_ViewImage = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.gallery#viewImage")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyEmbedGalleryViewItemsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyEmbedGalleryViewItemsUnion.ViewImage -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyEmbedGalleryViewItemsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyEmbedGalleryViewItemsUnion.ViewImage ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.gallery#viewImage",
                     blue.catbird.petrel.generated.AppBskyEmbedGalleryViewImage.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ViewImage
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ViewImage)
-                }
-                obj
-            }
-            is AppBskyEmbedGalleryViewItemsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyEmbedGalleryViewItemsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyEmbedGalleryViewItemsUnion {
@@ -70,9 +54,11 @@ object AppBskyEmbedGalleryViewItemsUnionSerializer : kotlinx.serialization.KSeri
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyEmbedGalleryViewItemsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.embed.gallery#viewImage" -> AppBskyEmbedGalleryViewItemsUnion.ViewImage(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedGalleryViewImage.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedGalleryViewImage.serializer(), payload)
             )
             else -> AppBskyEmbedGalleryViewItemsUnion.Unexpected(element)
         }
@@ -92,35 +78,19 @@ object AppBskyEmbedGalleryItemsUnionSerializer : kotlinx.serialization.KSerializ
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyEmbedGalleryItemsUnion")
 
-    private val TYPE_Image = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.gallery#image")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyEmbedGalleryItemsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyEmbedGalleryItemsUnion.Image -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyEmbedGalleryItemsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyEmbedGalleryItemsUnion.Image ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.gallery#image",
                     blue.catbird.petrel.generated.AppBskyEmbedGalleryImage.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Image
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Image)
-                }
-                obj
-            }
-            is AppBskyEmbedGalleryItemsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyEmbedGalleryItemsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyEmbedGalleryItemsUnion {
@@ -133,9 +103,11 @@ object AppBskyEmbedGalleryItemsUnionSerializer : kotlinx.serialization.KSerializ
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyEmbedGalleryItemsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.embed.gallery#image" -> AppBskyEmbedGalleryItemsUnion.Image(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedGalleryImage.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedGalleryImage.serializer(), payload)
             )
             else -> AppBskyEmbedGalleryItemsUnion.Unexpected(element)
         }
@@ -149,7 +121,7 @@ object AppBskyEmbedGalleryItemsUnionSerializer : kotlinx.serialization.KSerializ
         val alt: String,        @SerialName("aspectRatio")
         val aspectRatio: AppBskyEmbedDefsAspectRatio    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedGalleryImage"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.gallery#image"
         }
     }
 
@@ -158,7 +130,7 @@ object AppBskyEmbedGalleryItemsUnionSerializer : kotlinx.serialization.KSerializ
         @SerialName("items")
         val items: List<AppBskyEmbedGalleryViewItemsUnion>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedGalleryView"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.gallery#view"
         }
     }
 
@@ -170,7 +142,7 @@ object AppBskyEmbedGalleryItemsUnionSerializer : kotlinx.serialization.KSerializ
         val alt: String,        @SerialName("aspectRatio")
         val aspectRatio: AppBskyEmbedDefsAspectRatio    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedGalleryViewImage"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.gallery#viewImage"
         }
     }
 

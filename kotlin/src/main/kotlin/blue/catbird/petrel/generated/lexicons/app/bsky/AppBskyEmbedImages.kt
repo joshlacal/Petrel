@@ -23,7 +23,7 @@ object AppBskyEmbedImagesDefs {
         val alt: String,        @SerialName("aspectRatio")
         val aspectRatio: AppBskyEmbedDefsAspectRatio? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedImagesImage"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.images#image"
         }
     }
 
@@ -32,7 +32,7 @@ object AppBskyEmbedImagesDefs {
         @SerialName("images")
         val images: List<AppBskyEmbedImagesViewImage>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedImagesView"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.images#view"
         }
     }
 
@@ -44,7 +44,7 @@ object AppBskyEmbedImagesDefs {
         val alt: String,        @SerialName("aspectRatio")
         val aspectRatio: AppBskyEmbedDefsAspectRatio? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedImagesViewImage"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.images#viewImage"
         }
     }
 

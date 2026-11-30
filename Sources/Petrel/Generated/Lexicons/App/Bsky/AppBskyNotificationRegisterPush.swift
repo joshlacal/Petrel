@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyNotificationRegisterPush {
     public static let typeIdentifier = "app.bsky.notification.registerPush"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let serviceDid: DID
         public let token: String
         public let platform: String
@@ -30,37 +30,62 @@ public enum AppBskyNotificationRegisterPush {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            serviceDid = try container.decode(DID.self, forKey: .serviceDid)
-            token = try container.decode(String.self, forKey: .token)
-            platform = try container.decode(String.self, forKey: .platform)
-            appId = try container.decode(String.self, forKey: .appId)
-            ageRestricted = try container.decodeIfPresent(Bool.self, forKey: .ageRestricted, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            serviceDid = try container.decode(DID.self, forKey: "serviceDid")
+            token = try container.decode(String.self, forKey: "token")
+            platform = try container.decode(String.self, forKey: "platform")
+            appId = try container.decode(String.self, forKey: "appId")
+            ageRestricted = try container.decodeIfPresent(Bool.self, forKey: "ageRestricted", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(serviceDid, forKey: .serviceDid)
             try container.encode(token, forKey: .token)
             try container.encode(platform, forKey: .platform)
             try container.encode(appId, forKey: .appId)
-            try container.encodeIfPresent(ageRestricted, forKey: .ageRestricted)
+            if let value = ageRestricted {
+                try container.encode(value, forKey: .ageRestricted)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let serviceDidValue = try serviceDid.toCBORValue()
-            map = map.adding(key: "serviceDid", value: serviceDidValue)
+            map.append(key: "serviceDid", value: serviceDidValue)
             let tokenValue = try token.toCBORValue()
-            map = map.adding(key: "token", value: tokenValue)
+            map.append(key: "token", value: tokenValue)
             let platformValue = try platform.toCBORValue()
-            map = map.adding(key: "platform", value: platformValue)
+            map.append(key: "platform", value: platformValue)
             let appIdValue = try appId.toCBORValue()
-            map = map.adding(key: "appId", value: appIdValue)
+            map.append(key: "appId", value: appIdValue)
             if let value = ageRestricted {
                 let ageRestrictedValue = try value.toCBORValue()
-                map = map.adding(key: "ageRestricted", value: ageRestrictedValue)
+                map.append(key: "ageRestricted", value: ageRestrictedValue)
             }
             return map
         }

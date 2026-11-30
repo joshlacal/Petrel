@@ -22,7 +22,7 @@ object ChatBskyNotificationDefsDefs {
         val chat: ChatBskyNotificationDefsChatPreference,        @SerialName("chatRequest")
         val chatRequest: ChatBskyNotificationDefsChatPreference    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyNotificationDefsPreferences"
+            const val TYPE_IDENTIFIER = "chat.bsky.notification.defs#preferences"
         }
     }
 
@@ -32,6 +32,6 @@ object ChatBskyNotificationDefsDefs {
         val include: String,        @SerialName("push")
         val push: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyNotificationDefsChatPreference"
+            const val TYPE_IDENTIFIER = "chat.bsky.notification.defs#chatPreference"
         }
     }

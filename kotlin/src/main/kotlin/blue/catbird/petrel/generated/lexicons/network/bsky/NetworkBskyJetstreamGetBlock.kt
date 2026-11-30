@@ -20,7 +20,7 @@ object NetworkBskyJetstreamGetBlockDefs {
     data class NetworkBskyJetstreamGetBlockParameters(
 // The sealed segment filename, e.g. seg_000000002a.jss.        @SerialName("segment")
         val segment: String,// Zero-based block index within the segment. Must be < the segment's block_count.        @SerialName("blockIndex")
-        val blockIndex: Int    )
+        val blockIndex: Long    )
 
     @Serializable
     data class NetworkBskyJetstreamGetBlockOutput(

@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyVideoFinishUpload {
     public static let typeIdentifier = "app.bsky.video.finishUpload"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let jobId: String
 
         public init(
@@ -17,19 +17,43 @@ public enum AppBskyVideoFinishUpload {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            jobId = try container.decode(String.self, forKey: .jobId)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            jobId = try container.decode(String.self, forKey: "jobId")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(jobId, forKey: .jobId)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let jobIdValue = try jobId.toCBORValue()
-            map = map.adding(key: "jobId", value: jobIdValue)
+            map.append(key: "jobId", value: jobIdValue)
             return map
         }
 
@@ -38,7 +62,7 @@ public enum AppBskyVideoFinishUpload {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// The processing job to poll with getJobStatus; on deduplication this may differ from the input jobId.
         public let completedJobId: String
         public let jobStatus: AppBskyVideoDefs.JobStatus
@@ -52,23 +76,47 @@ public enum AppBskyVideoFinishUpload {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            completedJobId = try container.decode(String.self, forKey: .completedJobId)
-            jobStatus = try container.decode(AppBskyVideoDefs.JobStatus.self, forKey: .jobStatus)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            completedJobId = try container.decode(String.self, forKey: "completedJobId")
+            jobStatus = try container.decode(AppBskyVideoDefs.JobStatus.self, forKey: "jobStatus")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(completedJobId, forKey: .completedJobId)
             try container.encode(jobStatus, forKey: .jobStatus)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let completedJobIdValue = try completedJobId.toCBORValue()
-            map = map.adding(key: "completedJobId", value: completedJobIdValue)
+            map.append(key: "completedJobId", value: completedJobIdValue)
             let jobStatusValue = try jobStatus.toCBORValue()
-            map = map.adding(key: "jobStatus", value: jobStatusValue)
+            map.append(key: "jobStatus", value: jobStatusValue)
             return map
         }
 

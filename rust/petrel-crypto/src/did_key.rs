@@ -11,8 +11,6 @@ use crate::error::PetrelCryptoError;
 use crate::jwt_key::ATProtoJWTVerificationKey;
 use crate::keys::{PublicKey, decode_base58_multibase};
 
-const DID_KEY_PREFIX: &str = "did:key:";
-
 /// Curve selector for legacy W3C verification methods without multicodec prefixes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LegacyVerificationKeyCurve {
@@ -95,12 +93,12 @@ impl PLCDIDVerificationKey {
 
     /// The canonical multikey string (`z...`).
     pub fn multikey(&self) -> String {
-        format!("z{}", Base58BTC::encode(&self.did_key_bytes()))
+        Base58BTC::encode_with_prefix("z", &self.did_key_bytes())
     }
 
     /// The canonical `did:key` string (`did:key:z...`).
     pub fn did_key(&self) -> String {
-        format!("{DID_KEY_PREFIX}{}", self.multikey())
+        Base58BTC::encode_with_prefix("did:key:z", &self.did_key_bytes())
     }
 
     /// Strict low-S verification of a compact signature under `algorithm`.
@@ -150,12 +148,9 @@ impl PLCDIDKeyCodec {
         encoded: &str,
         context: &str,
     ) -> Result<PLCDIDVerificationKey, PetrelCryptoError> {
-        let decoded = Base58BTC::decode(encoded)
+        let decoded = Base58BTC::decode_canonical_fixed::<35>(encoded)
             .map_err(|_| PetrelCryptoError::InvalidIdentifier(context.into()))?;
-        if Base58BTC::encode(&decoded) != encoded {
-            return Err(PetrelCryptoError::InvalidIdentifier(context.into()));
-        }
-        if decoded.len() == 35 && decoded[..2] == [0x80, 0x24] {
+        if decoded[..2] == [0x80, 0x24] {
             let point = &decoded[2..];
             let key = PublicKey::from_sec1(ATProtoKeyCurve::P256, point)
                 .map_err(|_| PetrelCryptoError::InvalidIdentifier(format!("P-256 {context}")))?;
@@ -168,7 +163,7 @@ impl PLCDIDKeyCodec {
                 *key.compressed_representation(),
             ));
         }
-        if decoded.len() == 35 && decoded[..2] == [0xe7, 0x01] {
+        if decoded[..2] == [0xe7, 0x01] {
             let point = &decoded[2..];
             let key = PublicKey::from_sec1(ATProtoKeyCurve::Secp256k1, point).map_err(|_| {
                 PetrelCryptoError::InvalidIdentifier(format!("secp256k1 {context}"))
@@ -273,12 +268,9 @@ impl P256DIDKey {
             .strip_prefix("did:key:z")
             .filter(|_| value.len() <= 256)
             .ok_or_else(|| PetrelCryptoError::InvalidIdentifier("P-256 did:key".into()))?;
-        let decoded = Base58BTC::decode(encoded)
+        let decoded = Base58BTC::decode_canonical_fixed::<35>(encoded)
             .map_err(|_| PetrelCryptoError::InvalidIdentifier("P-256 did:key".into()))?;
-        if Base58BTC::encode(&decoded) != encoded
-            || decoded.len() != 35
-            || decoded[..2] != [0x80, 0x24]
-        {
+        if decoded[..2] != [0x80, 0x24] {
             return Err(PetrelCryptoError::InvalidIdentifier("P-256 did:key".into()));
         }
         let key = PublicKey::from_sec1(ATProtoKeyCurve::P256, &decoded[2..])

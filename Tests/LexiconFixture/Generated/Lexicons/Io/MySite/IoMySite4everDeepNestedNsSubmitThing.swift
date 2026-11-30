@@ -8,7 +8,7 @@ import Petrel
 public enum IoMySite4everDeepNestedNsSubmitThing {
     public static let typeIdentifier = "io.my-site.4ever.deep.nested.ns.submitThing"
 
-    public struct Thing: ATProtocolCodable, ATProtocolValue {
+    public struct Thing: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "io.my-site.4ever.deep.nested.ns.submitThing#thing"
 
         public let name: String
@@ -30,32 +30,57 @@ public enum IoMySite4everDeepNestedNsSubmitThing {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            name = try container.decode(String.self, forKey: .name)
+            name = try container.decode(String.self, forKey: "name")
             do {
-                count = try container.decodeIfPresent(Int.self, forKey: .count, rejectingNull: strict)
+                count = try container.decodeIfPresent(Int.self, forKey: "count", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'count' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("count", error)
                 count = nil
                 malformedFields.insert("count")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(name, forKey: .name)
-            try container.encodeIfPresent(count, forKey: .count)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = count {
+                try container.encode(value, forKey: .count)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -70,26 +95,29 @@ public enum IoMySite4everDeepNestedNsSubmitThing {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if name != other.name {
-                return false
-            }
-            if count != other.count {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.name != rhs.name {
+                return false
+            }
+            if lhs.count != rhs.count {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let nameValue = try name.toCBORValue()
-            map = map.adding(key: "name", value: nameValue)
+            map.append(key: "name", value: nameValue)
             if let value = count {
                 let countValue = try value.toCBORValue()
-                map = map.adding(key: "count", value: countValue)
+                map.append(key: "count", value: countValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -107,6 +135,7 @@ public enum IoMySite4everDeepNestedNsSubmitThing {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case name
             case count
         }
@@ -131,15 +160,15 @@ public enum IoMySite4everDeepNestedNsSubmitThing {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "io.my-site.4ever.deep.nested.ns.submitThing#thing":
-                let value = try IoMySite4everDeepNestedNsSubmitThing.Thing(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(IoMySite4everDeepNestedNsSubmitThing.Thing.self, from: container, decoder: decoder)
                 self = .ioMySite4everDeepNestedNsSubmitThingThing(value)
             case "com.example.widget.defs#gadget":
-                let value = try ComExampleWidgetDefs.Gadget(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: container, decoder: decoder)
                 self = .comExampleWidgetDefsGadget(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -148,15 +177,11 @@ public enum IoMySite4everDeepNestedNsSubmitThing {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .ioMySite4everDeepNestedNsSubmitThingThing(value):
-                try value.encode(to: encoder)
-                try container.encode("io.my-site.4ever.deep.nested.ns.submitThing#thing", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "io.my-site.4ever.deep.nested.ns.submitThing#thing", to: encoder)
             case let .comExampleWidgetDefsGadget(value):
-                try value.encode(to: encoder)
-                try container.encode("com.example.widget.defs#gadget", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -176,10 +201,6 @@ public enum IoMySite4everDeepNestedNsSubmitThing {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: OutputUnion, rhs: OutputUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -193,7 +214,7 @@ public enum IoMySite4everDeepNestedNsSubmitThing {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -204,46 +225,20 @@ public enum IoMySite4everDeepNestedNsSubmitThing {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .ioMySite4everDeepNestedNsSubmitThingThing(value):
-                map = map.adding(key: "$type", value: "io.my-site.4ever.deep.nested.ns.submitThing#thing")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "io.my-site.4ever.deep.nested.ns.submitThing#thing",
+                    payload: value.toCBORValue()
+                )
             case let .comExampleWidgetDefsGadget(value):
-                map = map.adding(key: "$type", value: "com.example.widget.defs#gadget")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.example.widget.defs#gadget",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

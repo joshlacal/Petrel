@@ -7,7 +7,7 @@ import Foundation
 public enum ChatBskyNotificationPutPreferences {
     public static let typeIdentifier = "chat.bsky.notification.putPreferences"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let chat: ChatBskyNotificationDefs.ChatPreference?
         public let chatRequest: ChatBskyNotificationDefs.ChatPreference?
 
@@ -20,27 +20,54 @@ public enum ChatBskyNotificationPutPreferences {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            chat = try container.decodeIfPresent(ChatBskyNotificationDefs.ChatPreference.self, forKey: .chat, rejectingNull: strict)
-            chatRequest = try container.decodeIfPresent(ChatBskyNotificationDefs.ChatPreference.self, forKey: .chatRequest, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            chat = try container.decodeIfPresent(ChatBskyNotificationDefs.ChatPreference.self, forKey: "chat", rejectingNull: strict)
+            chatRequest = try container.decodeIfPresent(ChatBskyNotificationDefs.ChatPreference.self, forKey: "chatRequest", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(chat, forKey: .chat)
-            try container.encodeIfPresent(chatRequest, forKey: .chatRequest)
+            if let value = chat {
+                try container.encode(value, forKey: .chat)
+            }
+            if let value = chatRequest {
+                try container.encode(value, forKey: .chatRequest)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = chat {
                 let chatValue = try value.toCBORValue()
-                map = map.adding(key: "chat", value: chatValue)
+                map.append(key: "chat", value: chatValue)
             }
             if let value = chatRequest {
                 let chatRequestValue = try value.toCBORValue()
-                map = map.adding(key: "chatRequest", value: chatRequestValue)
+                map.append(key: "chatRequest", value: chatRequestValue)
             }
             return map
         }
@@ -51,7 +78,7 @@ public enum ChatBskyNotificationPutPreferences {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: ChatBskyNotificationDefs.Preferences
 
         public init(
@@ -61,19 +88,43 @@ public enum ChatBskyNotificationPutPreferences {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            preferences = try container.decode(ChatBskyNotificationDefs.Preferences.self, forKey: .preferences)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            preferences = try container.decode(ChatBskyNotificationDefs.Preferences.self, forKey: "preferences")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(preferences, forKey: .preferences)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let preferencesValue = try preferences.toCBORValue()
-            map = map.adding(key: "preferences", value: preferencesValue)
+            map.append(key: "preferences", value: preferencesValue)
             return map
         }
 

@@ -23,7 +23,7 @@ object ComAtprotoRepoListRecordsDefs {
         val cid: CID,        @SerialName("value")
         val value: JsonElement    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoRepoListRecordsRecord"
+            const val TYPE_IDENTIFIER = "com.atproto.repo.listRecords#record"
         }
     }
 

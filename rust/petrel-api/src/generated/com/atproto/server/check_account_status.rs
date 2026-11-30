@@ -49,9 +49,57 @@ impl petrel_core::ToValue for Output {
         writer.field("importedBlobs", &self.imported_blobs)?;
         Ok(writer.finish())
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let len = 9usize;
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 10;
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
 }
 
 impl Output {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_field(map, "activated", &self.activated)?;
+        petrel_core::serde_bridge::ser_field(map, "expectedBlobs", &self.expected_blobs)?;
+        petrel_core::serde_bridge::ser_field(map, "importedBlobs", &self.imported_blobs)?;
+        petrel_core::serde_bridge::ser_field(map, "indexedRecords", &self.indexed_records)?;
+        petrel_core::serde_bridge::ser_field(map, "privateStateValues", &self.private_state_values)?;
+        petrel_core::serde_bridge::ser_field(map, "repoBlocks", &self.repo_blocks)?;
+        petrel_core::serde_bridge::ser_field(map, "repoCommit", &self.repo_commit)?;
+        petrel_core::serde_bridge::ser_field(map, "repoRev", &self.repo_rev)?;
+        petrel_core::serde_bridge::ser_field(map, "validDid", &self.valid_did)?;
+        Ok(())
+    }
+
     /// Reads the fields. The reader decides whether a malformed optional
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
@@ -69,13 +117,166 @@ impl Output {
     }
 }
 
+impl petrel_core::serde_bridge::StreamLenientMap for Output {
+    const HAS_EXTRA: bool = false;
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+        let mut seen_mask: u64 = 0;
+        let mut f_0 = None;
+        let mut f_1 = None;
+        let mut f_2 = None;
+        let mut f_3 = None;
+        let mut f_4 = None;
+        let mut f_5 = None;
+        let mut f_6 = None;
+        let mut f_7 = None;
+        let mut f_8 = None;
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, None)?,
+                "activated" => {
+                    if (seen_mask & (1_u64 << 0)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 0;
+                    f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "activated", &mut state)?;
+                }
+                "validDid" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "validDid", &mut state)?;
+                }
+                "repoCommit" => {
+                    if (seen_mask & (1_u64 << 2)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 2;
+                    f_2 = petrel_core::serde_bridge::de_required_field(&mut access, "repoCommit", &mut state)?;
+                }
+                "repoRev" => {
+                    if (seen_mask & (1_u64 << 3)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 3;
+                    f_3 = petrel_core::serde_bridge::de_required_field(&mut access, "repoRev", &mut state)?;
+                }
+                "repoBlocks" => {
+                    if (seen_mask & (1_u64 << 4)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 4;
+                    f_4 = petrel_core::serde_bridge::de_required_field(&mut access, "repoBlocks", &mut state)?;
+                }
+                "indexedRecords" => {
+                    if (seen_mask & (1_u64 << 5)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 5;
+                    f_5 = petrel_core::serde_bridge::de_required_field(&mut access, "indexedRecords", &mut state)?;
+                }
+                "privateStateValues" => {
+                    if (seen_mask & (1_u64 << 6)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 6;
+                    f_6 = petrel_core::serde_bridge::de_required_field(&mut access, "privateStateValues", &mut state)?;
+                }
+                "expectedBlobs" => {
+                    if (seen_mask & (1_u64 << 7)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 7;
+                    f_7 = petrel_core::serde_bridge::de_required_field(&mut access, "expectedBlobs", &mut state)?;
+                }
+                "importedBlobs" => {
+                    if (seen_mask & (1_u64 << 8)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 8;
+                    f_8 = petrel_core::serde_bridge::de_required_field(&mut access, "importedBlobs", &mut state)?;
+                }
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+        if state.is_recovering()
+            && ((seen_mask & 511_u64) != 511_u64
+                || state.has_failed_required())
+        {
+            let mut map = state.into_degraded_map(&["activated", "validDid", "repoCommit", "repoRev", "repoBlocks", "indexedRecords", "privateStateValues", "expectedBlobs", "importedBlobs"]);
+            petrel_core::serde_bridge::recover_field(&mut map, "activated", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "validDid", f_1.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "repoCommit", f_2.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "repoRev", f_3.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "repoBlocks", f_4.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "indexedRecords", f_5.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "privateStateValues", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "expectedBlobs", f_7.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "importedBlobs", f_8.as_ref());
+            return Ok(Err(petrel_core::Value::Object(map)));
+        }
+        Ok(Ok(Self {
+            activated: f_0.ok_or_else(|| serde::de::Error::missing_field("activated"))?,
+            valid_did: f_1.ok_or_else(|| serde::de::Error::missing_field("validDid"))?,
+            repo_commit: f_2.ok_or_else(|| serde::de::Error::missing_field("repoCommit"))?,
+            repo_rev: f_3.ok_or_else(|| serde::de::Error::missing_field("repoRev"))?,
+            repo_blocks: f_4.ok_or_else(|| serde::de::Error::missing_field("repoBlocks"))?,
+            indexed_records: f_5.ok_or_else(|| serde::de::Error::missing_field("indexedRecords"))?,
+            private_state_values: f_6.ok_or_else(|| serde::de::Error::missing_field("privateStateValues"))?,
+            expected_blobs: f_7.ok_or_else(|| serde::de::Error::missing_field("expectedBlobs"))?,
+            imported_blobs: f_8.ok_or_else(|| serde::de::Error::missing_field("importedBlobs"))?,
+        }))
+    }
+}
+
 impl petrel_core::FromValue for Output {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
     fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new(value)?)
     }
 
     fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
     }
 }
 

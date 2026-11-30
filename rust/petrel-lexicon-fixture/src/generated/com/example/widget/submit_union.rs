@@ -35,6 +35,14 @@ impl petrel_core::ToValue for InputUnion {
             Self::Unknown(raw) => Ok(raw.clone()),
         }
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Gadget(member) => petrel_core::ToValue::serialize_tagged_value(member, "com.example.widget.defs#gadget", serializer),
+            Self::Note(member) => petrel_core::ToValue::serialize_tagged_value(member, "com.example.widget.note", serializer),
+            Self::Unknown(raw) => serde::Serialize::serialize(raw, serializer),
+        }
+    }
 }
 
 impl InputUnion {

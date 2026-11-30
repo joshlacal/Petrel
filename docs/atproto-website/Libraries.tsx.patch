@@ -1,8 +1,40 @@
 diff --git a/src/components/Libraries.tsx b/src/components/Libraries.tsx
-index 0c5cae6..72b69a5 100644
+index 0c5cae6..02d1b8f 100644
 --- a/src/components/Libraries.tsx
 +++ b/src/components/Libraries.tsx
-@@ -255,7 +255,24 @@ const community: LibraryGroupProp[] = [
+@@ -13,6 +13,7 @@ import logoElixir from '@/images/logos/elixir.svg'
+ import logoCsharp from '@/images/logos/csharp.svg'
+ import logoRust from '@/images/logos/rust.svg'
+ import logoSwift from '@/images/logos/swift.svg'
++import logoKotlin from '@/images/logos/kotlin.svg'
+
+ type Status = 'full' | 'partial' | 'none' | 'unknown'
+
+@@ -170,6 +171,23 @@ const community: LibraryGroupProp[] = [
+           oauthServer: 'full',
+         },
+       },
++      {
++        href: 'https://github.com/joshlacal/Petrel/tree/main/rust',
++        sdkName: 'Petrel',
++        maintainer: { handle: 'josh.uno' },
++        status: {
++          identifiers: 'full',
++          bskyHelpers: 'full',
++          lexicon: 'full',
++          identity: 'full',
++          streaming: 'full',
++          serviceAuth: 'full',
++          crypto: 'full',
++          repo: 'full',
++          plc: 'full',
++          oauthServer: 'full',
++        },
++      },
+     ],
+   },
+   {
+@@ -255,7 +273,47 @@ const community: LibraryGroupProp[] = [
            plc: 'none',
            oauthServer: 'none',
          },
@@ -25,6 +57,67 @@ index 0c5cae6..72b69a5 100644
 +          oauthServer: 'full',
 +        },
 +      },
++    ],
++  },
++  {
++    name: 'Kotlin',
++    logo: logoKotlin,
++    sdks: [
++      {
++        href: 'https://github.com/joshlacal/Petrel/tree/main/kotlin',
++        sdkName: 'Petrel',
++        maintainer: { handle: 'josh.uno' },
++        status: {
++          identifiers: 'full',
++          bskyHelpers: 'full',
++          lexicon: 'full',
++          identity: 'full',
++          streaming: 'full',
++          serviceAuth: 'full',
++          crypto: 'full',
++          repo: 'full',
++          plc: 'full',
++          oauthServer: 'full',
++        },
++      },
      ],
    },
    {
+diff --git a/src/images/logos/kotlin.svg b/src/images/logos/kotlin.svg
+new file mode 100644
+index 0000000..cb8738d
+--- /dev/null
++++ b/src/images/logos/kotlin.svg
+@@ -0,0 +1,32 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 128 128">
++<!-- Kotlin logo adapted from Devicon, icons/kotlin/kotlin-original.svg.
++The MIT License (MIT)
++
++Copyright (c) 2015 konpa
++
++Permission is hereby granted, free of charge, to any person obtaining a copy of
++this software and associated documentation files (the "Software"), to deal in
++the Software without restriction, including without limitation the rights to
++use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
++the Software, and to permit persons to whom the Software is furnished to do so,
++subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
++FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
++COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
++IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
++CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
++-->
++  <defs>
++    <linearGradient id="kotlin-grad" x1="500.003" x2="-.097" y1="579.106" y2="1079.206" gradientTransform="translate(15.534 -96.774) scale(.1939)" gradientUnits="userSpaceOnUse">
++      <stop offset=".003" stop-color="#e44857"/>
++      <stop offset=".469" stop-color="#c711e1"/>
++      <stop offset="1" stop-color="#7f52ff"/>
++    </linearGradient>
++  </defs>
++  <path fill="url(#kotlin-grad)" d="M112.484 112.484H15.516V15.516h96.968L64 64Zm0 0"/>
++</svg>

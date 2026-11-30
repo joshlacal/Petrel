@@ -67,6 +67,14 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Lint all targets
         run: cargo clippy --locked --workspace --all-features --all-targets -- -D warnings
+      - name: Check API documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --locked --all-features --no-deps
+      - name: Build release archives from their packaged sources
+        run: >-
+          cargo package --workspace --locked
+          --exclude petrel --exclude petrel-e2e --exclude petrel-lexicon-fixture --exclude petrel-load
       - name: Run unit and integration tests
         run: cargo test --locked --workspace --all-features --exclude petrel-e2e
       - name: Check the minimum supported Rust version
@@ -86,11 +94,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Lint Windows ACL and file-store targets
-        run: cargo clippy --locked -p petrel-win-acl -p petrel --features file-store --all-targets -- -D warnings
+        run: cargo clippy --locked -p petrel-win-acl -p petrel -p petrel-atproto --features file-store --all-targets -- -D warnings
       - name: Run petrel-win-acl tests
         run: cargo test --locked -p petrel-win-acl
       - name: Run FileSecretStore Windows tests
-        run: cargo test --locked -p petrel --features file-store -- storage::file
+        run: cargo test --locked -p petrel-atproto --features file-store -- storage::file
 
   wasm32:
     name: Browser-target SDK build and Node tests
@@ -111,17 +119,17 @@ jobs:
       - name: Build the SDK crates for wasm32
         run: |
           cargo build --locked --target wasm32-unknown-unknown --no-default-features --features wasm \
-            -p petrel-core -p petrel-crypto -p petrel-oauth-scopes -p petrel-api -p petrel-ozone -p petrel-lexicon -p petrel -p petrel-bsky -p petrel-load -p petrel-repo -p petrel-server -p petrel-plc -p petrel-spaces -p petrel-firehose -p petrel-jetstream
+            -p petrel-core -p petrel-crypto -p petrel-oauth-scopes -p petrel-api -p petrel-ozone -p petrel-lexicon -p petrel -p petrel-atproto -p petrel-bsky -p petrel-load -p petrel-repo -p petrel-server -p petrel-plc -p petrel-spaces -p petrel-firehose -p petrel-jetstream
       - name: Check wasm32 with the minimum supported Rust version
         run: |
           rustup toolchain install 1.88.0 --profile minimal --target wasm32-unknown-unknown
           cargo +1.88.0 check --locked --target wasm32-unknown-unknown --no-default-features --features wasm \
-            -p petrel-core -p petrel-crypto -p petrel-oauth-scopes -p petrel-api -p petrel-ozone -p petrel-lexicon -p petrel -p petrel-bsky -p petrel-load -p petrel-repo -p petrel-server -p petrel-plc -p petrel-spaces -p petrel-firehose -p petrel-jetstream
+            -p petrel-core -p petrel-crypto -p petrel-oauth-scopes -p petrel-api -p petrel-ozone -p petrel-lexicon -p petrel -p petrel-atproto -p petrel-bsky -p petrel-load -p petrel-repo -p petrel-server -p petrel-plc -p petrel-spaces -p petrel-firehose -p petrel-jetstream
       - name: Keep native-only dependencies out of the wasm SDK
         run: |
           set -euo pipefail
           tree=$(cargo tree --locked --target wasm32-unknown-unknown --no-default-features --features wasm \
-            -p petrel-core -p petrel-crypto -p petrel-oauth-scopes -p petrel-api -p petrel-ozone -p petrel-lexicon -p petrel -p petrel-bsky -p petrel-repo -p petrel-server -p petrel-plc -p petrel-spaces -p petrel-firehose -p petrel-jetstream --edges normal --prefix none)
+            -p petrel-core -p petrel-crypto -p petrel-oauth-scopes -p petrel-api -p petrel-ozone -p petrel-lexicon -p petrel -p petrel-atproto -p petrel-bsky -p petrel-repo -p petrel-server -p petrel-plc -p petrel-spaces -p petrel-firehose -p petrel-jetstream --edges normal --prefix none)
           if grep -E '^(tokio|mio|socket2|hickory-[^ ]+|aws-lc[^ ]*|axum[^ ]*|reqwest[^ ]*|rusqlite[^ ]*|petrel-win-acl|windows-sys) v' <<< "$tree"; then
             echo 'Native-only dependencies found in the wasm SDK' >&2
             exit 1
@@ -148,7 +156,7 @@ jobs:
         run: |
           test "$(node --version)" = "$NODE_VERSION"
           cargo test --locked --target wasm32-unknown-unknown --no-default-features --features wasm \
-            -p petrel-core -p petrel-crypto -p petrel-oauth-scopes -p petrel-ozone -p petrel-lexicon -p petrel -p petrel-bsky -p petrel-repo -p petrel-server -p petrel-plc -p petrel-spaces -p petrel-firehose -p petrel-jetstream
+            -p petrel-core -p petrel-crypto -p petrel-oauth-scopes -p petrel-ozone -p petrel-lexicon -p petrel -p petrel-atproto -p petrel-bsky -p petrel-repo -p petrel-server -p petrel-plc -p petrel-spaces -p petrel-firehose -p petrel-jetstream
 
   e2e:
     name: Rust client against the Swift OAuth and CAB servers

@@ -22,6 +22,6 @@ object ComAtprotoRepoDefsDefs {
         val cid: CID,        @SerialName("rev")
         val rev: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoRepoDefsCommitMeta"
+            const val TYPE_IDENTIFIER = "com.atproto.repo.defs#commitMeta"
         }
     }

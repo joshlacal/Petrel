@@ -150,7 +150,7 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
             'expectedTypeIdentifier: "blue.catbird.test.record"', swift
         )
         self.assertIn("if nestedContainer.contains(discriminatorKey)", swift)
-        self.assertIn('setOf("value", "\\$type")', kotlin)
+        self.assertIn('allowedKeys: Set<String> = hashSetOf("value", "\\$type")', kotlin)
         self.assertIn(
             'expectedTypeIdentifier = "blue.catbird.test.record"', kotlin
         )
@@ -199,7 +199,7 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
         self.assertIn(
             'expectedTypeIdentifier: "blue.catbird.test.receipt"', swift
         )
-        self.assertIn('setOf("sequence", "signature", "\\$type")', kotlin)
+        self.assertIn('allowedKeys: Set<String> = hashSetOf("sequence", "signature", "\\$type")', kotlin)
         self.assertIn(
             'expectedTypeIdentifier = "blue.catbird.test.receipt"', kotlin
         )
@@ -454,8 +454,8 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
                     val strictRoundTripDecoded = json.decodeFromString<BlueCatbirdTestStrictRefUnknownKeysInput>(
                         json.encodeToString(strictRoundTrip)
                     )
-                    assertEquals(1, strictRoundTripDecoded.requiredStrict.sequence)
-                    assertEquals(1, strictRoundTripDecoded.optionalStrict?.sequence)
+                    assertEquals(1L, strictRoundTripDecoded.requiredStrict.sequence)
+                    assertEquals(1L, strictRoundTripDecoded.optionalStrict?.sequence)
 
                     val boxedRoundTrip = BlueCatbirdTestStrictRefUnknownKeysEnvelope(
                         requiredStrict = receipt,
@@ -464,17 +464,17 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
                     val boxedRoundTripDecoded = json.decodeFromString<BlueCatbirdTestStrictRefUnknownKeysEnvelope>(
                         json.encodeToString(boxedRoundTrip)
                     )
-                    assertEquals(1, boxedRoundTripDecoded.optionalStrict?.sequence)
+                    assertEquals(1L, boxedRoundTripDecoded.optionalStrict?.sequence)
 
                     val clean = json.decodeFromString<BlueCatbirdTestStrictRefUnknownKeysInput>(
                         """{{"requiredStrict":{{"sequence":1,"note":null}}}}"""
                     )
-                    assertEquals(1, clean.requiredStrict.sequence)
+                    assertEquals(1L, clean.requiredStrict.sequence)
 
                     val exactDiscriminator = json.decodeFromString<BlueCatbirdTestStrictRefUnknownKeysInput>(
                         """{{"requiredStrict":{{"${{'$'}}type":"blue.catbird.test.strictRefUnknownKeys#receipt","sequence":1}}}}"""
                     )
-                    assertEquals(1, exactDiscriminator.requiredStrict.sequence)
+                    assertEquals(1L, exactDiscriminator.requiredStrict.sequence)
 
                     assertFailsWith<SerializationException> {{
                         json.decodeFromString<BlueCatbirdTestStrictRefUnknownKeysInput>(
@@ -495,7 +495,7 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
                     val ordinaryWrongDiscriminator = json.decodeFromString<BlueCatbirdTestStrictRefUnknownKeysInput>(
                         """{{"requiredStrict":{{"sequence":1}},"ordinary":{{"${{'$'}}type":"blue.catbird.test.attacker#receipt","sequence":3}}}}"""
                     )
-                    assertEquals(3, ordinaryWrongDiscriminator.ordinary?.sequence)
+                    assertEquals(3L, ordinaryWrongDiscriminator.ordinary?.sequence)
 
                     assertFailsWith<SerializationException> {{
                         json.decodeFromString<BlueCatbirdTestStrictRefUnknownKeysInput>(
@@ -521,7 +521,7 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
                     val ordinary = json.decodeFromString<BlueCatbirdTestStrictRefUnknownKeysInput>(
                         """{{"requiredStrict":{{"sequence":1}},"ordinary":{{"sequence":3,"extension":"compatible"}}}}"""
                     )
-                    assertEquals(3, ordinary.ordinary?.sequence)
+                    assertEquals(3L, ordinary.ordinary?.sequence)
 
                     assertFailsWith<SerializationException> {{
                         json.decodeFromString<BlueCatbirdTestStrictRefUnknownKeysEnvelope>(
@@ -531,7 +531,7 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
                     val envelope = json.decodeFromString<BlueCatbirdTestStrictRefUnknownKeysEnvelope>(
                         """{{"requiredStrict":{{"sequence":1}},"ordinary":{{"sequence":3,"extension":"compatible"}}}}"""
                     )
-                    assertEquals(3, envelope.ordinary?.sequence)
+                    assertEquals(3L, envelope.ordinary?.sequence)
                 }}
             }}
             '''

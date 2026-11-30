@@ -296,6 +296,19 @@ class RustEnumGenerator:
             lines.append("            Self::Unknown(raw) => Ok(raw.clone()),")
         lines.append("        }")
         lines.append("    }")
+        lines.append("")
+        lines.append(
+            "    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {"
+        )
+        lines.append("        match self {")
+        for variant in variants:
+            lines.append(
+                f"            Self::{variant['name']}(member) => petrel_core::ToValue::serialize_tagged_value(member, {variant['wire_tag_literal']}, serializer),"
+            )
+        if not closed:
+            lines.append("            Self::Unknown(raw) => serde::Serialize::serialize(raw, serializer),")
+        lines.append("        }")
+        lines.append("    }")
         lines.append("}")
         lines.append("")
         if variants:
@@ -321,9 +334,66 @@ class RustEnumGenerator:
             lines.append("    }")
             lines.append("}")
             lines.append("")
+        if variants and not xrpc_input:
+            lines.append(f"impl petrel_core::serde_bridge::StreamLenientUnion for {union_name} {{")
+            lines.append(
+                "    fn decode_stream_variant<'de, A: serde::de::MapAccess<'de>>("
+            )
+            lines.append("        tag: std::borrow::Cow<'de, str>,")
+            lines.append("        access: A,")
+            lines.append("    ) -> Result<Self, A::Error> {")
+            lines.append("        match &*tag {")
+            for variant in variants:
+                lines.append(
+                    f"            {variant['wire_tag_literal']} => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::{variant['name']}),"
+                )
+            if not closed:
+                lines.append(
+                    "            _ => petrel_core::serde_bridge::finish_union_unknown_map(access, tag.into_owned()).map(Self::Unknown),"
+                )
+            else:
+                lines.append(
+                    "            _ => Err(serde::de::Error::custom(petrel_core::DecodeError::UnknownType(tag.into_owned()))),"
+                )
+            lines.append("        }")
+            lines.append("    }")
+            lines.append("")
+            lines.append(
+                "    fn decode_stream_variant_opt<'de, A: serde::de::MapAccess<'de>>("
+            )
+            lines.append("        tag: std::borrow::Cow<'de, str>,")
+            lines.append("        access: A,")
+            lines.append("    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, A::Error> {")
+            lines.append("        match &*tag {")
+            for variant in variants:
+                lines.append(
+                    f"            {variant['wire_tag_literal']} => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {{"
+                )
+                lines.append(
+                    f"                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::{variant['name']}(member)),"
+                )
+                lines.append(
+                    "                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),"
+                )
+                lines.append("            }),")
+            if not closed:
+                lines.append(
+                    "            _ => petrel_core::serde_bridge::finish_union_unknown_map(access, tag.into_owned()).map(|raw| petrel_core::serde_bridge::LenientOpt::Some(Self::Unknown(raw))),"
+                )
+            else:
+                lines.append(
+                    "            _ => petrel_core::serde_bridge::finish_union_unknown_map(access, tag.into_owned()).map(petrel_core::serde_bridge::LenientOpt::Degraded),"
+                )
+            lines.append("        }")
+            lines.append("    }")
+            lines.append("}")
+            lines.append("")
         lines.append(f"impl petrel_core::FromValue for {union_name} {{")
         if xrpc_input:
             lines.append("    // An XRPC input: strict however it is reached.")
+        else:
+            lines.append("    const SUPPORTS_RAW_RECOVERY: bool = true;")
+            lines.append("")
         lines.append(
             "    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {"
         )
@@ -335,9 +405,83 @@ class RustEnumGenerator:
                 "    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {"
             )
             lines.append("        Self::decode_member(value, true)")
+            if not xrpc_input:
+                lines.append("    }")
+                lines.append("")
+                lines.append(
+                    "    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {"
+                )
+                lines.append("        petrel_core::ToValue::to_value(&self).ok()")
+                lines.append("    }")
+                lines.append("")
+                lines.append(
+                    "    fn try_from_value(value: petrel_core::Value) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {"
+                )
+                lines.append("        let tag = match petrel_core::unknown::type_of(&value) {")
+                lines.append("            Ok(tag) => tag,")
+                lines.append("            Err(err) => return Err((err, value)),")
+                lines.append("        };")
+                lines.append("        match tag {")
+                for variant in variants:
+                    lines.append(
+                        f"            {variant['wire_tag_literal']} => {{"
+                    )
+                    lines.append(
+                        "                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);"
+                    )
+                    lines.append(
+                        "                match petrel_core::FromValue::try_from_value(untagged) {"
+                    )
+                    lines.append(
+                        f"                    Ok(member) => Ok(Self::{variant['name']}(member)),"
+                    )
+                    lines.append(
+                        "                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),"
+                    )
+                    lines.append("                }")
+                    lines.append("            }")
+                if not closed:
+                    lines.append("            _ => Ok(Self::Unknown(value)),")
+                else:
+                    lines.append(
+                        "            other => Err((petrel_core::DecodeError::UnknownType(other.to_owned()), value)),"
+                    )
+                lines.append("        }")
+                lines.append("    }")
+                lines.append("")
+                lines.append(
+                    "    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {"
+                )
+                lines.append(
+                    "        petrel_core::serde_bridge::deserialize_union::<Self, D>(deserializer)"
+                )
+                lines.append("    }")
+                lines.append("")
+                lines.append(
+                    "    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {"
+                )
+                lines.append(
+                    "        petrel_core::serde_bridge::deserialize_union_opt::<Self, D>(deserializer)"
+                )
         else:
             lines.append("        let _ = petrel_core::unknown::type_of(&value)?;")
             lines.append("        Ok(Self::Unknown(value))")
+            if not xrpc_input:
+                lines.append("    }")
+                lines.append("")
+                lines.append(
+                    "    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {"
+                )
+                lines.append("        petrel_core::ToValue::to_value(&self).ok()")
+                lines.append("    }")
+                lines.append("")
+                lines.append(
+                    "    fn try_from_value(value: petrel_core::Value) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {"
+                )
+                lines.append("        match petrel_core::unknown::type_of(&value) {")
+                lines.append("            Ok(_) => Ok(Self::Unknown(value)),")
+                lines.append("            Err(err) => Err((err, value)),")
+                lines.append("        }")
         lines.append("    }")
         lines.append("}")
         lines.append("")
@@ -478,13 +622,47 @@ class RustEnumGenerator:
         )
         lines.append("        Ok(petrel_core::Value::String(self.as_str().to_owned()))")
         lines.append("    }")
+        lines.append("")
+        lines.append(
+            "    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {"
+        )
+        lines.append("        serializer.serialize_str(self.as_str())")
+        lines.append("    }")
         lines.append("}")
         lines.append("")
         lines.append(f"impl petrel_core::FromValue for {enum_name} {{")
+        lines.append("    const IS_LOSSLESS_FROM_VALUE: bool = true;")
+        lines.append("")
         lines.append(
             "    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {"
         )
         lines.append("        Ok(Self::from(String::from_value(value)?))")
+        lines.append("    }")
+        lines.append("")
+        lines.append(
+            "    fn try_from_value(value: petrel_core::Value) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {"
+        )
+        lines.append("        String::try_from_value(value).map(Self::from)")
+        lines.append("    }")
+        lines.append("")
+        lines.append("    fn into_lossless_value(self) -> Option<petrel_core::Value> {")
+        lines.append("        Some(match self {")
+        lines.append("            Self::Other(s) => petrel_core::Value::String(s),")
+        if entries:
+            lines.append("            other => petrel_core::Value::String(other.as_str().to_owned()),")
+        lines.append("        })")
+        lines.append("    }")
+        lines.append("")
+        lines.append(
+            "    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {"
+        )
+        lines.append("        petrel_core::serde_bridge::deserialize_infallible_str(deserializer)")
+        lines.append("    }")
+        lines.append("")
+        lines.append(
+            "    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {"
+        )
+        lines.append("        petrel_core::serde_bridge::deserialize_infallible_str_opt(deserializer)")
         lines.append("    }")
         lines.append("}")
         lines.append("")
@@ -636,9 +814,17 @@ class RustEnumGenerator:
         )
         lines.append("        Ok(petrel_core::Value::String(self.as_str().to_owned()))")
         lines.append("    }")
+        lines.append("")
+        lines.append(
+            "    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {"
+        )
+        lines.append("        serializer.serialize_str(self.as_str())")
+        lines.append("    }")
         lines.append("}")
         lines.append("")
         lines.append(f"impl petrel_core::FromValue for {enum_name} {{")
+        lines.append("    const IS_LOSSLESS_FROM_VALUE: bool = true;")
+        lines.append("")
         lines.append(
             "    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {"
         )
@@ -661,6 +847,37 @@ class RustEnumGenerator:
             f'            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{{raw}}` for {enum_name}"))),'
         )
         lines.append("        }")
+        lines.append("    }")
+        lines.append("")
+        lines.append(
+            "    fn try_from_value(value: petrel_core::Value) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {"
+        )
+        lines.append("        let raw = String::try_from_value(value)?;")
+        lines.append("        Ok(match raw.as_str() {")
+        for entry in entries:
+            lines.append(f"            {entry['wire_literal']} => Self::{entry['name']},")
+        lines.append("            _ => Self::Unknown(raw),")
+        lines.append("        })")
+        lines.append("    }")
+        lines.append("")
+        lines.append("    fn into_lossless_value(self) -> Option<petrel_core::Value> {")
+        lines.append("        Some(match self {")
+        lines.append("            Self::Unknown(s) => petrel_core::Value::String(s),")
+        if entries:
+            lines.append("            other => petrel_core::Value::String(other.as_str().to_owned()),")
+        lines.append("        })")
+        lines.append("    }")
+        lines.append("")
+        lines.append(
+            "    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {"
+        )
+        lines.append("        petrel_core::serde_bridge::deserialize_infallible_str(deserializer)")
+        lines.append("    }")
+        lines.append("")
+        lines.append(
+            "    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {"
+        )
+        lines.append("        petrel_core::serde_bridge::deserialize_infallible_str_opt(deserializer)")
         lines.append("    }")
         lines.append("}")
         lines.append("")

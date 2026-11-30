@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.cbor.Cbor
 import kotlinx.serialization.encodeToString
@@ -407,6 +408,7 @@ class PolymorphicUnionAdversarialTest {
     // =========================================================================
 
     @Test
+    @OptIn(ExperimentalSerializationApi::class)
     fun `non-JsonDecoder cleanly throws SerializationException`() {
         val dummyCborBytes = byteArrayOf(0xa1.toByte(), 0x61.toByte(), 0x61.toByte(), 0x01.toByte())
         val ex = assertFailsWith<SerializationException> {
@@ -416,12 +418,13 @@ class PolymorphicUnionAdversarialTest {
     }
 
     @Test
-    fun `non-JsonEncoder throws ClassCastException due to direct cast in serialize`() {
+    @OptIn(ExperimentalSerializationApi::class)
+    fun `non-JsonEncoder cleanly throws SerializationException`() {
         val pin = AppBskyFeedDefsFeedViewPostReasonUnion.ReasonPin(AppBskyFeedDefsReasonPin())
-        // Serializing with Cbor encoder uses CborEncoder, triggering `encoder as JsonEncoder`
-        assertFailsWith<ClassCastException> {
+        val ex = assertFailsWith<SerializationException> {
             Cbor.encodeToByteArray(AppBskyFeedDefsFeedViewPostReasonUnionSerializer, pin)
         }
+        assertTrue(ex.message!!.contains("can only be serialized to JSON"), "Should state JSON only")
     }
 
     // =========================================================================

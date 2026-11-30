@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The Kotlin 2.1.0 SDK uses `Long` for Lexicon integers whose allowed values can exceed a
+  signed 32-bit range, including counts, byte offsets and array items. A schema with both
+  bounds inside that range still generates `Int`. Recompile Kotlin and Java callers of
+  affected models. Pass an existing `Int` value with `.toLong()` and retain `Long` for
+  received values. An array index needs a range check against its actual backing array
+  before conversion to `Int`.
+
 - Spaces URIs follow the November 24 alpha (`bluesky-social/atproto` `permissioned-data-alpha`
   at `1f510f8e`): a space is `at:space/{spaceDid}/{spaceType}/{skey}` and a record in it
   `at:space/{spaceDid}/{spaceType}/{skey}/{authorDid}/{collection}/{rkey}`. `SpaceRef` and

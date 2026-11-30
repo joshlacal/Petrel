@@ -40,16 +40,12 @@ fun {{ receiver_type }}.{{ function_name }}(
             is blue.catbird.petrel.runtime.subscription.CborFrame.Error ->
                 {{ message_union }}Error(frame.name, frame.message)
             is blue.catbird.petrel.runtime.subscription.CborFrame.Message -> {
-                val json = kotlinx.serialization.json.Json {
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                }
                 try {
                     when (frame.header.t) {
                         {% for variant in variants %}
                         {% if variant.decodable %}
                         "{{ variant.header_tag | escapeStringLiteral }}" -> {{ message_union }}.{{ variant.short_name }}(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.{{ variant.payload_type }}.serializer(),
                                 frame.payload
                             )
@@ -62,6 +58,8 @@ fun {{ receiver_type }}.{{ function_name }}(
                         {% endfor %}
                         else -> {{ message_union }}Unexpected(frame.header.t, frame.payload)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     {{ message_union }}Unexpected(frame.header.t, frame.payload)
                 }

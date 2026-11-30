@@ -29,35 +29,19 @@ object SiteStandardPublicationLabelsUnionSerializer : kotlinx.serialization.KSer
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("SiteStandardPublicationLabelsUnion")
 
-    private val TYPE_SelfLabels = kotlinx.serialization.json.JsonPrimitive("com.atproto.label.defs#selfLabels")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: SiteStandardPublicationLabelsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is SiteStandardPublicationLabelsUnion.SelfLabels -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("SiteStandardPublicationLabelsUnion can only be serialized to JSON")
+        when (value) {
+            is SiteStandardPublicationLabelsUnion.SelfLabels ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.label.defs#selfLabels",
                     blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SelfLabels
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SelfLabels)
-                }
-                obj
-            }
-            is SiteStandardPublicationLabelsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is SiteStandardPublicationLabelsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): SiteStandardPublicationLabelsUnion {
@@ -70,9 +54,11 @@ object SiteStandardPublicationLabelsUnionSerializer : kotlinx.serialization.KSer
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return SiteStandardPublicationLabelsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.label.defs#selfLabels" -> SiteStandardPublicationLabelsUnion.SelfLabels(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), payload)
             )
             else -> SiteStandardPublicationLabelsUnion.Unexpected(element)
         }
@@ -84,14 +70,16 @@ object SiteStandardPublicationLabelsUnionSerializer : kotlinx.serialization.KSer
 /** Boolean which decides whether the publication should appear in discovery feeds. */        @SerialName("showInDiscover")
         val showInDiscover: Boolean? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#siteStandardPublicationPreferences"
+            const val TYPE_IDENTIFIER = "site.standard.publication#preferences"
         }
     }
 
     /**
      * A publication record representing a blog, website, or content platform. Publications serve as containers for documents and define the overall branding and settings.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = SiteStandardPublicationSerializer::class)
     data class SiteStandardPublication(
 /** Simplified publication theme for tools and apps to utilize when displaying content. */        @SerialName("basicTheme")
         val basicTheme: SiteStandardThemeBasic? = null,/** Brief description of the publication. */        @SerialName("description")
@@ -102,6 +90,12 @@ object SiteStandardPublicationLabelsUnionSerializer : kotlinx.serialization.KSer
         val preferences: SiteStandardPublicationPreferences? = null,/** Base publication url (ex: https://standard.site). The canonical document URL is formed by combining this value with the document path. */        @SerialName("url")
         val url: URI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "site.standard.publication"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object SiteStandardPublicationSerializer : RecordTaggedSerializer<SiteStandardPublication>(
+        SiteStandardPublication.TYPE_IDENTIFIER,
+        SiteStandardPublication.generatedSerializer(),
+    )

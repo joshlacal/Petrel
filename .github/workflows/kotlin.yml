@@ -3,20 +3,24 @@ name: Kotlin
 'on':
   push:
     branches: [main, restructure]
-    paths: ['kotlin/**', '.github/workflows/kotlin.yml']
+    paths: ['kotlin/**', 'Tests/**', 'Server/Scripts/ts-client-interop/**', '.github/workflows/kotlin.yml']
   pull_request:
-    paths: ['kotlin/**', '.github/workflows/kotlin.yml']
+    paths: ['kotlin/**', 'Tests/**', 'Server/Scripts/ts-client-interop/**', '.github/workflows/kotlin.yml']
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: kotlin-${{ github.ref }}
+  group: kotlin-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build & test
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -28,6 +32,55 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
-      - name: Build
+      - name: Test & package JAR
         working-directory: kotlin
-        run: ./gradlew build
+        run: ./gradlew test jar
+
+  ts-client-interop:
+    name: TypeScript @atproto/oauth-client-node against Kotlin OAuth server
+    runs-on: ubuntu-24.04
+    env:
+      NODE_VERSION: v22.23.5
+      NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: Install Node.js (checksum-pinned)
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="node-${NODE_VERSION}-linux-x64.tar.xz"
+          curl -fsSLo "/tmp/${archive}" "https://nodejs.org/dist/${NODE_VERSION}/${archive}"
+          echo "${NODE_SHA256}  /tmp/${archive}" | sha256sum -c -
+          node_dir=$(mktemp -d "${RUNNER_TEMP}/petrel-node.XXXXXX")
+          tar -xJf "/tmp/${archive}" -C "$node_dir"
+          echo "$node_dir/node-${NODE_VERSION}-linux-x64/bin" >> "$GITHUB_PATH"
+      - name: Install reference TypeScript OAuth client
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/kt-ts-interop
+          cp Server/Scripts/ts-client-interop/package{,-lock}.json Server/Scripts/ts-client-interop/run.mjs /tmp/kt-ts-interop/
+          npm ci --ignore-scripts --prefix /tmp/kt-ts-interop --no-audit --no-fund
+      - name: Run live TypeScript client interop against Kotlin OAuth server
+        working-directory: kotlin
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PETREL_TS_INTEROP_DIR=/tmp/kt-ts-interop
+          export PETREL_TS_INTEROP_TRANSCRIPT="$GITHUB_WORKSPACE/kotlin-ts-interop-transcript-${GITHUB_SHA}.log"
+          ./gradlew test --tests "blue.catbird.petrel.oauth.server.OAuthAuthorizationServerTest.referenceTypeScriptAtprotoOAuthClientNodeLiveInterop"
+      - name: Upload interop transcript
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kotlin-ts-interop-transcript-${{ github.sha }}
+          path: kotlin-ts-interop-transcript-${{ github.sha }}.log
+          if-no-files-found: error
+          retention-days: 90

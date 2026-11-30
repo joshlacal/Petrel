@@ -11,6 +11,10 @@ _UNION_MEMBER_DECODER_SOURCE = (
     pathlib.Path(__file__).resolve().parents[2]
     / "Sources/Petrel/Core/Types/ATProtoUnionMemberDecoder.swift"
 )
+_LEXICON_DECODING_SOURCE = (
+    pathlib.Path(__file__).resolve().parents[2]
+    / "Sources/Petrel/Core/Types/LexiconDecoding.swift"
+)
 
 # Requires the prelude to declare `OrderedCBORMap` with `adding(key:value:)`.
 CONTAINER_STUB = """
@@ -161,6 +165,25 @@ extension KeyedDecodingContainer {
 # decodeTypeTag / encodeTypeTag / addingTypeTag helpers), spliced in verbatim so the
 # compiled tests exercise the same tag handling Petrel ships.
 CONTAINER_STUB += """
+public enum _PetrelPureDecodeScope {
+    @inline(__always)
+    public static func markImpure() {}
+}
+
+extension OrderedCBORMap {
+    public init(minimumCapacity _: Int) {
+        self.init()
+    }
+
+    public mutating func append(key: String, value: Any) {
+        self = adding(key: key, value: value)
+    }
+
+    public static func unionVariant(typeIdentifier: String, payload _: Any) -> OrderedCBORMap {
+        OrderedCBORMap().adding(key: "$type", value: typeIdentifier)
+    }
+}
+
 struct UndeclaredFieldKey: CodingKey {
     let stringValue: String
     let intValue: Int? = nil
@@ -168,4 +191,4 @@ struct UndeclaredFieldKey: CodingKey {
     init?(stringValue: String) { self.stringValue = stringValue }
     init?(intValue _: Int) { nil }
 }
-""" + _UNION_MEMBER_DECODER_SOURCE.read_text().replace("import Foundation\n", "")
+""" + _UNION_MEMBER_DECODER_SOURCE.read_text().replace("import Foundation\n", "") + "\n" + _LEXICON_DECODING_SOURCE.read_text().replace("import Foundation\n", "").replace("import PetrelCore\n", "")

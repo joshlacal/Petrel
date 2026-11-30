@@ -231,21 +231,96 @@ impl Repository<InMemoryBlockStore> {
         policy: RepositoryReadPolicy,
         verifies_tree: bool,
     ) -> Result<Self, RepositoryError> {
-        let store = Arc::new(InMemoryBlockStore::with_limits(
-            limits.max_block_count,
-            limits.max_single_block_bytes,
-        ));
-        let parsed = PublicRepositoryCAR::load(car_bytes, store.as_ref(), &limits, &policy).await?;
-        Self::open_store(
-            parsed.root_cid,
-            store,
-            verification,
+        let (parsed, blocks_map, total_block_bytes) =
+            PublicRepositoryCAR::import_bytes_raw(car_bytes, &limits, policy)?;
+        limits.validate()?;
+        let resolver = verification.as_resolver();
+        let commit_bytes = blocks_map
+            .get(&parsed.root_cid)
+            .ok_or_else(|| crate::error::CommitError::MissingBlock(parsed.root_cid.clone()))?;
+        if commit_bytes.len() > limits.max_single_block_bytes {
+            return Err(RepositoryError::Limit(crate::error::LimitError::Exceeded {
+                kind: crate::error::LimitKind::SingleBlockBytes,
+                observed: commit_bytes.len(),
+                limit: limits.max_single_block_bytes,
+            }));
+        }
+        let commit = CommitCodec::verify(
+            commit_bytes,
+            Some(&parsed.root_cid),
             expected_did,
+            resolver.as_ref(),
+            &policy,
+        )
+        .await?;
+
+        let statistics = if verifies_tree {
+            let mst_options = MstOptions {
+                key_syntax: MstKeySyntax::StrictAtProto,
+                policy,
+                require_canonical_prefix: true,
+                max_depth: limits.max_mst_depth,
+                max_node_count: limits.max_mst_node_count,
+                max_single_block_bytes: limits.max_single_block_bytes,
+            };
+            let (stats, entries) = MstValidation::validate_full_preverified_map(
+                &commit.data_cid,
+                &blocks_map,
+                &mst_options,
+                limits.max_record_count,
+                true,
+            )?;
+            let total_reachable_blocks = 1_usize.saturating_add(stats.unique_block_count);
+            if total_reachable_blocks > limits.max_block_count {
+                return Err(RepositoryError::Limit(crate::error::LimitError::Exceeded {
+                    kind: crate::error::LimitKind::BlockCount,
+                    observed: total_reachable_blocks,
+                    limit: limits.max_block_count,
+                }));
+            }
+            for entry in &entries {
+                if entry.value.blessed_kind() != Some(petrel_core::cid::BlessedKind::DagCbor) {
+                    if policy.requires_blessed_record_links_in_mst {
+                        return Err(RepositoryError::Mst(crate::error::MstError::UnblessedLink(
+                            entry.value.to_string(),
+                        )));
+                    }
+                    continue;
+                }
+                let collection_str = RepositoryPath::validate_mst_key_fast(&entry.key)?;
+                let bytes = blocks_map
+                    .get(&entry.value)
+                    .ok_or_else(|| RepositoryError::MissingBlock(entry.value.clone()))?;
+                RecordCodec::validate_record_bytes_fast(bytes, Some(collection_str), policy)?;
+            }
+            Some(RepositoryStatistics {
+                record_count: stats.record_count,
+                unverifiable_record_count: stats.unverifiable_record_count,
+                mst_node_count: stats.node_count,
+                tree_depth: stats.tree_depth,
+                total_mst_block_bytes: stats.total_mst_block_bytes,
+                total_record_block_bytes: stats.total_record_block_bytes,
+            })
+        } else {
+            None
+        };
+
+        let store = Arc::new(InMemoryBlockStore::from_verified_map(
+            blocks_map,
+            total_block_bytes,
+            Some(limits.max_block_count),
+            Some(limits.max_single_block_bytes),
+        ));
+
+        Ok(Self {
+            commit,
+            store,
             limits,
             policy,
             verifies_tree,
-        )
-        .await
+            statistics,
+            signing_key_generation: 1,
+        })
     }
 
     /// Verifies an inclusion or exclusion proof CAR for `(collection, record_key)`.

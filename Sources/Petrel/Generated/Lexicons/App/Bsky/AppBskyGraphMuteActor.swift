@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyGraphMuteActor {
     public static let typeIdentifier = "app.bsky.graph.muteActor"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let actor: ATIdentifier
         /// Restrict the mute to the account's reposts. When any 'only' scope is set, just the scoped content is muted; when none are set, the account is fully muted. Repeat calls replace the stored scope rather than adding to it.
         public let onlyReposts: Bool?
@@ -25,31 +25,58 @@ public enum AppBskyGraphMuteActor {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            actor = try container.decode(ATIdentifier.self, forKey: .actor)
-            onlyReposts = try container.decodeIfPresent(Bool.self, forKey: .onlyReposts, rejectingNull: strict)
-            onlyQuoteposts = try container.decodeIfPresent(Bool.self, forKey: .onlyQuoteposts, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            actor = try container.decode(ATIdentifier.self, forKey: "actor")
+            onlyReposts = try container.decodeIfPresent(Bool.self, forKey: "onlyReposts", rejectingNull: strict)
+            onlyQuoteposts = try container.decodeIfPresent(Bool.self, forKey: "onlyQuoteposts", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actor, forKey: .actor)
-            try container.encodeIfPresent(onlyReposts, forKey: .onlyReposts)
-            try container.encodeIfPresent(onlyQuoteposts, forKey: .onlyQuoteposts)
+            if let value = onlyReposts {
+                try container.encode(value, forKey: .onlyReposts)
+            }
+            if let value = onlyQuoteposts {
+                try container.encode(value, forKey: .onlyQuoteposts)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let actorValue = try actor.toCBORValue()
-            map = map.adding(key: "actor", value: actorValue)
+            map.append(key: "actor", value: actorValue)
             if let value = onlyReposts {
                 let onlyRepostsValue = try value.toCBORValue()
-                map = map.adding(key: "onlyReposts", value: onlyRepostsValue)
+                map.append(key: "onlyReposts", value: onlyRepostsValue)
             }
             if let value = onlyQuoteposts {
                 let onlyQuotepostsValue = try value.toCBORValue()
-                map = map.adding(key: "onlyQuoteposts", value: onlyQuotepostsValue)
+                map.append(key: "onlyQuoteposts", value: onlyQuotepostsValue)
             }
             return map
         }

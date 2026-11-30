@@ -29,35 +29,19 @@ object AppBskyFeedGeneratorLabelsUnionSerializer : kotlinx.serialization.KSerial
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyFeedGeneratorLabelsUnion")
 
-    private val TYPE_SelfLabels = kotlinx.serialization.json.JsonPrimitive("com.atproto.label.defs#selfLabels")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyFeedGeneratorLabelsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyFeedGeneratorLabelsUnion.SelfLabels -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyFeedGeneratorLabelsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyFeedGeneratorLabelsUnion.SelfLabels ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.label.defs#selfLabels",
                     blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SelfLabels
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SelfLabels)
-                }
-                obj
-            }
-            is AppBskyFeedGeneratorLabelsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyFeedGeneratorLabelsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyFeedGeneratorLabelsUnion {
@@ -70,9 +54,11 @@ object AppBskyFeedGeneratorLabelsUnionSerializer : kotlinx.serialization.KSerial
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyFeedGeneratorLabelsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.label.defs#selfLabels" -> AppBskyFeedGeneratorLabelsUnion.SelfLabels(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), payload)
             )
             else -> AppBskyFeedGeneratorLabelsUnion.Unexpected(element)
         }
@@ -82,7 +68,9 @@ object AppBskyFeedGeneratorLabelsUnionSerializer : kotlinx.serialization.KSerial
     /**
      * Record declaring of the existence of a feed generator, and containing metadata about it. The record can exist in any repository.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyFeedGeneratorSerializer::class)
     data class AppBskyFeedGenerator(
         @SerialName("did")
         val did: DID,        @SerialName("displayName")
@@ -95,6 +83,12 @@ object AppBskyFeedGeneratorLabelsUnionSerializer : kotlinx.serialization.KSerial
         val contentMode: String? = null,        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.feed.generator"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyFeedGeneratorSerializer : RecordTaggedSerializer<AppBskyFeedGenerator>(
+        AppBskyFeedGenerator.TYPE_IDENTIFIER,
+        AppBskyFeedGenerator.generatedSerializer(),
+    )

@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneSafelinkSyncSource {
     public static let typeIdentifier = "tools.ozone.safelink.syncSource"
 
-    public struct SourceRule: ATProtocolCodable, ATProtocolValue {
+    public struct SourceRule: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.safelink.syncSource#sourceRule"
 
         public let url: String
@@ -36,23 +36,51 @@ public enum ToolsOzoneSafelinkSyncSource {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            url = try container.decode(String.self, forKey: .url)
-            pattern = try container.decode(ToolsOzoneSafelinkDefs.PatternType.self, forKey: .pattern)
-            action = try container.decode(ToolsOzoneSafelinkDefs.ActionType.self, forKey: .action)
-            reason = try container.decode(ToolsOzoneSafelinkDefs.ReasonType.self, forKey: .reason)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            url = try container.decode(String.self, forKey: "url")
+            pattern = try container.decode(ToolsOzoneSafelinkDefs.PatternType.self, forKey: "pattern")
+            action = try container.decode(ToolsOzoneSafelinkDefs.ActionType.self, forKey: "action")
+            reason = try container.decode(ToolsOzoneSafelinkDefs.ReasonType.self, forKey: "reason")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(url, forKey: .url)
             try container.encode(pattern, forKey: .pattern)
             try container.encode(action, forKey: .action)
             try container.encode(reason, forKey: .reason)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -65,41 +93,45 @@ public enum ToolsOzoneSafelinkSyncSource {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if url != other.url {
-                return false
-            }
-            if pattern != other.pattern {
-                return false
-            }
-            if action != other.action {
-                return false
-            }
-            if reason != other.reason {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.url != rhs.url {
+                return false
+            }
+            if lhs.pattern != rhs.pattern {
+                return false
+            }
+            if lhs.action != rhs.action {
+                return false
+            }
+            if lhs.reason != rhs.reason {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let urlValue = try url.toCBORValue()
-            map = map.adding(key: "url", value: urlValue)
+            map.append(key: "url", value: urlValue)
             let patternValue = try pattern.toCBORValue()
-            map = map.adding(key: "pattern", value: patternValue)
+            map.append(key: "pattern", value: patternValue)
             let actionValue = try action.toCBORValue()
-            map = map.adding(key: "action", value: actionValue)
+            map.append(key: "action", value: actionValue)
             let reasonValue = try reason.toCBORValue()
-            map = map.adding(key: "reason", value: reasonValue)
+            map.append(key: "reason", value: reasonValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "url", "pattern", "action", "reason"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case url
             case pattern
             case action
@@ -107,7 +139,7 @@ public enum ToolsOzoneSafelinkSyncSource {
         }
     }
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Source whose rules are being synchronized
         public let source: String
         public let rules: [SourceRule]
@@ -121,23 +153,47 @@ public enum ToolsOzoneSafelinkSyncSource {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            source = try container.decode(String.self, forKey: .source)
-            rules = try container.decode([SourceRule].self, forKey: .rules)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            source = try container.decode(String.self, forKey: "source")
+            rules = try container.decode([SourceRule].self, forKey: "rules")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(source, forKey: .source)
             try container.encode(rules, forKey: .rules)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let sourceValue = try source.toCBORValue()
-            map = map.adding(key: "source", value: sourceValue)
+            map.append(key: "source", value: sourceValue)
             let rulesValue = try rules.toCBORValue()
-            map = map.adding(key: "rules", value: rulesValue)
+            map.append(key: "rules", value: rulesValue)
             return map
         }
 
@@ -147,7 +203,7 @@ public enum ToolsOzoneSafelinkSyncSource {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let added: Int
         public let updated: Int
         public let removed: Int
@@ -166,14 +222,38 @@ public enum ToolsOzoneSafelinkSyncSource {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            added = try container.decode(Int.self, forKey: .added)
-            updated = try container.decode(Int.self, forKey: .updated)
-            removed = try container.decode(Int.self, forKey: .removed)
-            events = try container.decode(Int.self, forKey: .events)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            added = try container.decode(Int.self, forKey: "added")
+            updated = try container.decode(Int.self, forKey: "updated")
+            removed = try container.decode(Int.self, forKey: "removed")
+            events = try container.decode(Int.self, forKey: "events")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(added, forKey: .added)
             try container.encode(updated, forKey: .updated)
@@ -182,15 +262,15 @@ public enum ToolsOzoneSafelinkSyncSource {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let addedValue = try added.toCBORValue()
-            map = map.adding(key: "added", value: addedValue)
+            map.append(key: "added", value: addedValue)
             let updatedValue = try updated.toCBORValue()
-            map = map.adding(key: "updated", value: updatedValue)
+            map.append(key: "updated", value: updatedValue)
             let removedValue = try removed.toCBORValue()
-            map = map.adding(key: "removed", value: removedValue)
+            map.append(key: "removed", value: removedValue)
             let eventsValue = try events.toCBORValue()
-            map = map.adding(key: "events", value: eventsValue)
+            map.append(key: "events", value: eventsValue)
             return map
         }
 

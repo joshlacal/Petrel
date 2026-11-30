@@ -118,23 +118,38 @@ impl ATProtoSignature {
     }
 
     /// Returns the compact candidate encodings denoted by `signature` under `options`,
-    /// reading DER first (matching `@atproto/crypto`).
+    /// reading DER first (matching `@atproto/crypto`) without heap allocation.
     pub(crate) fn compact_candidates(
         signature: &[u8],
         curve: ATProtoKeyCurve,
         options: ATProtoSignatureVerificationOptions,
-    ) -> Vec<[u8; 64]> {
-        let mut candidates = Vec::new();
+    ) -> CompactCandidates {
+        let mut slots = [[0_u8; 64]; 2];
+        let mut len = 0;
         if options.allow_der
             && signature.first() == Some(&0x30)
             && let Ok(from_der) = Self::compact_from_der(signature, curve)
         {
-            candidates.push(from_der);
+            slots[len] = from_der;
+            len += 1;
         }
         if let Ok(compact) = <[u8; 64]>::try_from(signature) {
-            candidates.push(compact);
+            slots[len] = compact;
+            len += 1;
         }
-        candidates
+        CompactCandidates { slots, len }
+    }
+}
+
+pub(crate) struct CompactCandidates {
+    slots: [[u8; 64]; 2],
+    len: usize,
+}
+
+impl CompactCandidates {
+    #[inline]
+    pub(crate) fn as_slice(&self) -> &[[u8; 64]] {
+        &self.slots[..self.len]
     }
 }
 

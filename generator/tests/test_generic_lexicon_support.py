@@ -161,7 +161,7 @@ class IdentifierTests(unittest.TestCase):
         )
         self.assertIn("public let createdAt: String", generated)
         self.assertIn('case createdAt = "created-at"', generated)
-        self.assertIn('map = map.adding(key: "created-at", value: createdAtValue)', generated)
+        self.assertIn('map.append(key: "created-at", value: createdAtValue)', generated)
         self.assertIn('["$type", "created-at", "default"]', generated)
         self.assertIn("public let `default`: Bool?", generated)
         self.assertRegex(generated, r"case `default`\n")
@@ -306,16 +306,16 @@ class ObjectShapeTests(unittest.TestCase):
         )
         self.assertIn("public let meta: ViewMeta", generated)
         self.assertIn("public let parts: [ViewParts]?", generated)
-        self.assertIn("public struct ViewMeta: ATProtocolCodable, ATProtocolValue {", generated)
+        self.assertIn("public struct ViewMeta: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {", generated)
         self.assertIn("public let origin: ViewMetaOrigin?", generated)
-        self.assertIn("public struct ViewMetaOrigin: ATProtocolCodable, ATProtocolValue {", generated)
-        self.assertIn("public struct ViewParts: ATProtocolCodable, ATProtocolValue {", generated)
+        self.assertIn("public struct ViewMetaOrigin: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {", generated)
+        self.assertIn("public struct ViewParts: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {", generated)
         # No declared properties: an open dictionary, not an empty struct.
         self.assertIn("public let bag: [String: ATProtocolValueContainer]?", generated)
-        # An inline object has no name, so it has no `$type`.
+        # An inline object has no name, so it has no static `typeIdentifier` constant.
         meta = generated[generated.index("public struct ViewMeta:"):]
         meta = meta[: meta.index("private enum CodingKeys")]
-        self.assertNotIn("typeIdentifier", meta)
+        self.assertNotIn("static let typeIdentifier", meta)
 
     def test_objects_and_records_keep_undeclared_fields(self):
         """lex-15."""
@@ -329,15 +329,15 @@ class ObjectShapeTests(unittest.TestCase):
         self.assertEqual(generated.count("public let extraFields: [String: ATProtocolValueContainer]"), 2)
         # The record has no optional field; `detail` has one, so it also keeps a malformed
         # value of it (r-5) and lets a set property win over an extra field of its name.
-        self.assertEqual(generated.count("ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)"), 1)
-        self.assertEqual(generated.count("ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)"), 1)
+        self.assertEqual(generated.count("ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)"), 1)
+        self.assertEqual(generated.count("ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)"), 1)
         self.assertEqual(generated.count("ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)"), 1)
         self.assertEqual(generated.count("ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))"), 1)
         self.assertEqual(generated.count("ATProtocolValueContainer.addingExtraFields(extraFields, to: map)"), 1)
         self.assertEqual(generated.count("ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))"), 1)
         self.assertIn('private static let knownFieldKeys: Swift.Set<String> = ["$type", "text"]', generated)
         self.assertIn("hasher.combine(extraFields)", generated)
-        self.assertIn("return self.extraFields == other.extraFields", generated)
+        self.assertIn("return lhs.extraFields == rhs.extraFields", generated)
 
     def test_xrpc_bodies_do_not_carry_undeclared_fields(self):
         generated = render(
@@ -366,8 +366,8 @@ class ObjectShapeTests(unittest.TestCase):
         )
         record, detail = generated.split("public struct Detail:", 1)
         self.assertIn("try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)", record)
-        self.assertIn('map = map.adding(key: "$type", value: Self.typeIdentifier)', record)
-        self.assertNotIn("forKey: .typeIdentifier", detail)
+        self.assertIn('map.append(key: "$type", value: Self.typeIdentifier)', record)
+        self.assertNotIn("encode(Self.typeIdentifier", detail)
         self.assertNotIn('key: "$type"', detail)
         self.assertIn('public static let typeIdentifier = "com.example.note#detail"', detail)
         self.assertIn('LexiconRecordKeyType(lexiconValue: "literal:self")', record)
@@ -383,13 +383,14 @@ class ObjectShapeTests(unittest.TestCase):
         )
         self.assertIn("public let swap: ATProtoNullable<CIDString>?", generated)
         self.assertIn("swap: ATProtoNullable<CIDString>? = nil,", generated)
-        self.assertIn("if try container.decodeNil(forKey: .swap) {", generated)
-        self.assertIn("try container.encodeIfPresent(self.swap, forKey: .swap)", generated)
+        self.assertIn('if try container.decodeNil(forKey: "swap") {', generated)
+        self.assertIn("if let value = self.swap {", generated)
+        self.assertIn("try container.encode(value, forKey: .swap)", generated)
         # Required and nullable stays a plain optional whose key must be present.
         self.assertIn("public let must: String?", generated)
-        self.assertIn("guard container.contains(.must) else {", generated)
+        self.assertIn('guard container.contains("must") else {', generated)
         # Optional and not nullable: null is rejected in strict mode.
-        self.assertIn("try container.decodeIfPresent(String.self, forKey: .may, rejectingNull: strict)", generated)
+        self.assertIn('try container.decodeIfPresent(String.self, forKey: "may", rejectingNull: strict)', generated)
 
     def test_cid_link_is_a_link_and_a_cid_format_string_is_a_string(self):
         """lex-4: a cid-link is a data-model link; a `format: cid` string stays a string,
@@ -455,7 +456,7 @@ class NonObjectDefinitionTests(unittest.TestCase):
         ):
             with self.subTest(main=main["type"]):
                 generated = render("com.example.kind", {"main": main, "detail": object_def({"note": {"type": "string"}})})
-                self.assertIn("public struct Detail: ATProtocolCodable, ATProtocolValue {", generated)
+                self.assertIn("public struct Detail: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {", generated)
 
     def test_scalar_and_array_definitions_have_a_type_refs_can_name(self):
         generated = render(

@@ -19,12 +19,20 @@ object ComAtprotoMemberspaceMemberDefs {
     /**
      * A published entry in a space's member list, keyed by the member's DID. Only authoritative in the space authority's repo.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = ComAtprotoMemberspaceMemberSerializer::class)
     data class ComAtprotoMemberspaceMember(
         @SerialName("read")
         val read: Boolean,        @SerialName("write")
         val write: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "com.atproto.memberspace.member"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object ComAtprotoMemberspaceMemberSerializer : RecordTaggedSerializer<ComAtprotoMemberspaceMember>(
+        ComAtprotoMemberspaceMember.TYPE_IDENTIFIER,
+        ComAtprotoMemberspaceMember.generatedSerializer(),
+    )

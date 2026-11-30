@@ -19,12 +19,20 @@ object AppBskyGraphListblockDefs {
     /**
      * Record representing a block relationship against an entire an entire list of accounts (actors).
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyGraphListblockSerializer::class)
     data class AppBskyGraphListblock(
 /** Reference (AT-URI) to the mod list record. */        @SerialName("subject")
         val subject: ATProtocolURI,        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.graph.listblock"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyGraphListblockSerializer : RecordTaggedSerializer<AppBskyGraphListblock>(
+        AppBskyGraphListblock.TYPE_IDENTIFIER,
+        AppBskyGraphListblock.generatedSerializer(),
+    )

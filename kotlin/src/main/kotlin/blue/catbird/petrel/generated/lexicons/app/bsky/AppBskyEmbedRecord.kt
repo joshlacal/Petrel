@@ -50,140 +50,68 @@ object AppBskyEmbedRecordViewRecordUnionSerializer : kotlinx.serialization.KSeri
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyEmbedRecordViewRecordUnion")
 
-    private val TYPE_ViewRecord = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.record#viewRecord")
-    private val TYPE_ViewNotFound = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.record#viewNotFound")
-    private val TYPE_ViewBlocked = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.record#viewBlocked")
-    private val TYPE_ViewDetached = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.record#viewDetached")
-    private val TYPE_GeneratorView = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.defs#generatorView")
-    private val TYPE_ListView = kotlinx.serialization.json.JsonPrimitive("app.bsky.graph.defs#listView")
-    private val TYPE_LabelerView = kotlinx.serialization.json.JsonPrimitive("app.bsky.labeler.defs#labelerView")
-    private val TYPE_StarterPackViewBasic = kotlinx.serialization.json.JsonPrimitive("app.bsky.graph.defs#starterPackViewBasic")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyEmbedRecordViewRecordUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyEmbedRecordViewRecordUnion.ViewRecord -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyEmbedRecordViewRecordUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyEmbedRecordViewRecordUnion.ViewRecord ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.record#viewRecord",
                     blue.catbird.petrel.generated.AppBskyEmbedRecordViewRecord.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ViewRecord
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ViewRecord)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordUnion.ViewNotFound -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordUnion.ViewNotFound ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.record#viewNotFound",
                     blue.catbird.petrel.generated.AppBskyEmbedRecordViewNotFound.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ViewNotFound
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ViewNotFound)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordUnion.ViewBlocked -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordUnion.ViewBlocked ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.record#viewBlocked",
                     blue.catbird.petrel.generated.AppBskyEmbedRecordViewBlocked.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ViewBlocked
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ViewBlocked)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordUnion.ViewDetached -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordUnion.ViewDetached ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.record#viewDetached",
                     blue.catbird.petrel.generated.AppBskyEmbedRecordViewDetached.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ViewDetached
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ViewDetached)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordUnion.GeneratorView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordUnion.GeneratorView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.defs#generatorView",
                     blue.catbird.petrel.generated.AppBskyFeedDefsGeneratorView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_GeneratorView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_GeneratorView)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordUnion.ListView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordUnion.ListView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.graph.defs#listView",
                     blue.catbird.petrel.generated.AppBskyGraphDefsListView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ListView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ListView)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordUnion.LabelerView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordUnion.LabelerView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.labeler.defs#labelerView",
                     blue.catbird.petrel.generated.AppBskyLabelerDefsLabelerView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LabelerView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LabelerView)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordUnion.StarterPackViewBasic -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordUnion.StarterPackViewBasic ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.graph.defs#starterPackViewBasic",
                     blue.catbird.petrel.generated.AppBskyGraphDefsStarterPackViewBasic.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_StarterPackViewBasic
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_StarterPackViewBasic)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyEmbedRecordViewRecordUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyEmbedRecordViewRecordUnion {
@@ -196,30 +124,32 @@ object AppBskyEmbedRecordViewRecordUnionSerializer : kotlinx.serialization.KSeri
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyEmbedRecordViewRecordUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.embed.record#viewRecord" -> AppBskyEmbedRecordViewRecordUnion.ViewRecord(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordViewRecord.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordViewRecord.serializer(), payload)
             )
             "app.bsky.embed.record#viewNotFound" -> AppBskyEmbedRecordViewRecordUnion.ViewNotFound(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordViewNotFound.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordViewNotFound.serializer(), payload)
             )
             "app.bsky.embed.record#viewBlocked" -> AppBskyEmbedRecordViewRecordUnion.ViewBlocked(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordViewBlocked.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordViewBlocked.serializer(), payload)
             )
             "app.bsky.embed.record#viewDetached" -> AppBskyEmbedRecordViewRecordUnion.ViewDetached(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordViewDetached.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordViewDetached.serializer(), payload)
             )
             "app.bsky.feed.defs#generatorView" -> AppBskyEmbedRecordViewRecordUnion.GeneratorView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsGeneratorView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsGeneratorView.serializer(), payload)
             )
             "app.bsky.graph.defs#listView" -> AppBskyEmbedRecordViewRecordUnion.ListView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyGraphDefsListView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyGraphDefsListView.serializer(), payload)
             )
             "app.bsky.labeler.defs#labelerView" -> AppBskyEmbedRecordViewRecordUnion.LabelerView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyLabelerDefsLabelerView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyLabelerDefsLabelerView.serializer(), payload)
             )
             "app.bsky.graph.defs#starterPackViewBasic" -> AppBskyEmbedRecordViewRecordUnion.StarterPackViewBasic(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyGraphDefsStarterPackViewBasic.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyGraphDefsStarterPackViewBasic.serializer(), payload)
             )
             else -> AppBskyEmbedRecordViewRecordUnion.Unexpected(element)
         }
@@ -254,110 +184,54 @@ object AppBskyEmbedRecordViewRecordEmbedsUnionSerializer : kotlinx.serialization
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyEmbedRecordViewRecordEmbedsUnion")
 
-    private val TYPE_View = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.images#view")
-    private val TYPE_AppBskyEmbedVideoView = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.video#view")
-    private val TYPE_AppBskyEmbedGalleryView = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.gallery#view")
-    private val TYPE_AppBskyEmbedExternalView = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.external#view")
-    private val TYPE_AppBskyEmbedRecordView = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.record#view")
-    private val TYPE_AppBskyEmbedRecordWithMediaView = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.recordWithMedia#view")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyEmbedRecordViewRecordEmbedsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyEmbedRecordViewRecordEmbedsUnion.View -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyEmbedRecordViewRecordEmbedsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyEmbedRecordViewRecordEmbedsUnion.View ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.images#view",
                     blue.catbird.petrel.generated.AppBskyEmbedImagesView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_View
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_View)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedVideoView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedVideoView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.video#view",
                     blue.catbird.petrel.generated.AppBskyEmbedVideoView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_AppBskyEmbedVideoView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_AppBskyEmbedVideoView)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedGalleryView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedGalleryView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.gallery#view",
                     blue.catbird.petrel.generated.AppBskyEmbedGalleryView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_AppBskyEmbedGalleryView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_AppBskyEmbedGalleryView)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedExternalView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedExternalView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#view",
                     blue.catbird.petrel.generated.AppBskyEmbedExternalView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_AppBskyEmbedExternalView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_AppBskyEmbedExternalView)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedRecordView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedRecordView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.record#view",
                     blue.catbird.petrel.generated.AppBskyEmbedRecordView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_AppBskyEmbedRecordView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_AppBskyEmbedRecordView)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedRecordWithMediaView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedRecordWithMediaView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.recordWithMedia#view",
                     blue.catbird.petrel.generated.AppBskyEmbedRecordWithMediaView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_AppBskyEmbedRecordWithMediaView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_AppBskyEmbedRecordWithMediaView)
-                }
-                obj
-            }
-            is AppBskyEmbedRecordViewRecordEmbedsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyEmbedRecordViewRecordEmbedsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyEmbedRecordViewRecordEmbedsUnion {
@@ -370,24 +244,26 @@ object AppBskyEmbedRecordViewRecordEmbedsUnionSerializer : kotlinx.serialization
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyEmbedRecordViewRecordEmbedsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.embed.images#view" -> AppBskyEmbedRecordViewRecordEmbedsUnion.View(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedImagesView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedImagesView.serializer(), payload)
             )
             "app.bsky.embed.video#view" -> AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedVideoView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedVideoView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedVideoView.serializer(), payload)
             )
             "app.bsky.embed.gallery#view" -> AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedGalleryView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedGalleryView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedGalleryView.serializer(), payload)
             )
             "app.bsky.embed.external#view" -> AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedExternalView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalView.serializer(), payload)
             )
             "app.bsky.embed.record#view" -> AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedRecordView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordView.serializer(), payload)
             )
             "app.bsky.embed.recordWithMedia#view" -> AppBskyEmbedRecordViewRecordEmbedsUnion.AppBskyEmbedRecordWithMediaView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordWithMediaView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordWithMediaView.serializer(), payload)
             )
             else -> AppBskyEmbedRecordViewRecordEmbedsUnion.Unexpected(element)
         }
@@ -399,7 +275,7 @@ object AppBskyEmbedRecordViewRecordEmbedsUnionSerializer : kotlinx.serialization
         @SerialName("record")
         val record: AppBskyEmbedRecordViewRecordUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedRecordView"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.record#view"
         }
     }
 
@@ -411,16 +287,16 @@ object AppBskyEmbedRecordViewRecordEmbedsUnionSerializer : kotlinx.serialization
         val author: AppBskyActorDefsProfileViewBasic,/** The record data itself. */        @SerialName("value")
         val value: JsonElement,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null,        @SerialName("replyCount")
-        val replyCount: Int? = null,        @SerialName("repostCount")
-        val repostCount: Int? = null,        @SerialName("likeCount")
-        val likeCount: Int? = null,        @SerialName("quoteCount")
-        val quoteCount: Int? = null,/** The 1-indexed position of this post within the contiguous OP thread. Only present when this post is part of the OP thread. */        @SerialName("opThreadPostIndex")
-        val opThreadPostIndex: Int? = null,/** The total number of posts in the contiguous OP thread that this post belongs to. Only present when this post is part of the OP thread. */        @SerialName("opThreadPostCount")
-        val opThreadPostCount: Int? = null,        @SerialName("embeds")
+        val replyCount: Long? = null,        @SerialName("repostCount")
+        val repostCount: Long? = null,        @SerialName("likeCount")
+        val likeCount: Long? = null,        @SerialName("quoteCount")
+        val quoteCount: Long? = null,/** The 1-indexed position of this post within the contiguous OP thread. Only present when this post is part of the OP thread. */        @SerialName("opThreadPostIndex")
+        val opThreadPostIndex: Long? = null,/** The total number of posts in the contiguous OP thread that this post belongs to. Only present when this post is part of the OP thread. */        @SerialName("opThreadPostCount")
+        val opThreadPostCount: Long? = null,        @SerialName("embeds")
         val embeds: List<AppBskyEmbedRecordViewRecordEmbedsUnion>? = null,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedRecordViewRecord"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.record#viewRecord"
         }
     }
 
@@ -430,7 +306,7 @@ object AppBskyEmbedRecordViewRecordEmbedsUnionSerializer : kotlinx.serialization
         val uri: ATProtocolURI,        @SerialName("notFound")
         val notFound: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedRecordViewNotFound"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.record#viewNotFound"
         }
     }
 
@@ -441,7 +317,7 @@ object AppBskyEmbedRecordViewRecordEmbedsUnionSerializer : kotlinx.serialization
         val blocked: Boolean,        @SerialName("author")
         val author: AppBskyFeedDefsBlockedAuthor    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedRecordViewBlocked"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.record#viewBlocked"
         }
     }
 
@@ -451,7 +327,7 @@ object AppBskyEmbedRecordViewRecordEmbedsUnionSerializer : kotlinx.serialization
         val uri: ATProtocolURI,        @SerialName("detached")
         val detached: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedRecordViewDetached"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.record#viewDetached"
         }
     }
 

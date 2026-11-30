@@ -29,35 +29,19 @@ object AppBskyLabelerServiceLabelsUnionSerializer : kotlinx.serialization.KSeria
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyLabelerServiceLabelsUnion")
 
-    private val TYPE_SelfLabels = kotlinx.serialization.json.JsonPrimitive("com.atproto.label.defs#selfLabels")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyLabelerServiceLabelsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyLabelerServiceLabelsUnion.SelfLabels -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyLabelerServiceLabelsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyLabelerServiceLabelsUnion.SelfLabels ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.label.defs#selfLabels",
                     blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SelfLabels
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SelfLabels)
-                }
-                obj
-            }
-            is AppBskyLabelerServiceLabelsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyLabelerServiceLabelsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyLabelerServiceLabelsUnion {
@@ -70,9 +54,11 @@ object AppBskyLabelerServiceLabelsUnionSerializer : kotlinx.serialization.KSeria
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyLabelerServiceLabelsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.label.defs#selfLabels" -> AppBskyLabelerServiceLabelsUnion.SelfLabels(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), payload)
             )
             else -> AppBskyLabelerServiceLabelsUnion.Unexpected(element)
         }
@@ -82,7 +68,9 @@ object AppBskyLabelerServiceLabelsUnionSerializer : kotlinx.serialization.KSeria
     /**
      * A declaration of the existence of labeler service.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyLabelerServiceSerializer::class)
     data class AppBskyLabelerService(
         @SerialName("policies")
         val policies: AppBskyLabelerDefsLabelerPolicies,        @SerialName("labels")
@@ -92,6 +80,12 @@ object AppBskyLabelerServiceLabelsUnionSerializer : kotlinx.serialization.KSeria
         val subjectTypes: List<ComAtprotoModerationDefsSubjectType>? = null,/** Set of record types (collection NSIDs) which can be reported to this service. If not defined (distinct from empty array), default is any record type. */        @SerialName("subjectCollections")
         val subjectCollections: List<NSID>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.labeler.service"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyLabelerServiceSerializer : RecordTaggedSerializer<AppBskyLabelerService>(
+        AppBskyLabelerService.TYPE_IDENTIFIER,
+        AppBskyLabelerService.generatedSerializer(),
+    )

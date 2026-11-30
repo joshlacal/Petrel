@@ -18,7 +18,7 @@ public enum ToolsOzoneModerationGetRecords {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let records: [OutputRecordsUnion]
 
         public init(
@@ -28,19 +28,43 @@ public enum ToolsOzoneModerationGetRecords {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            records = try container.decode([OutputRecordsUnion].self, forKey: .records)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            records = try container.decode([OutputRecordsUnion].self, forKey: "records")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(records, forKey: .records)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let recordsValue = try records.toCBORValue()
-            map = map.adding(key: "records", value: recordsValue)
+            map.append(key: "records", value: recordsValue)
             return map
         }
 
@@ -64,15 +88,15 @@ public enum ToolsOzoneModerationGetRecords {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "tools.ozone.moderation.defs#recordViewDetail":
-                let value = try ToolsOzoneModerationDefs.RecordViewDetail(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RecordViewDetail.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsRecordViewDetail(value)
             case "tools.ozone.moderation.defs#recordViewNotFound":
-                let value = try ToolsOzoneModerationDefs.RecordViewNotFound(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RecordViewNotFound.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsRecordViewNotFound(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -81,15 +105,11 @@ public enum ToolsOzoneModerationGetRecords {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .toolsOzoneModerationDefsRecordViewDetail(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#recordViewDetail", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordViewDetail", to: encoder)
             case let .toolsOzoneModerationDefsRecordViewNotFound(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#recordViewNotFound", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordViewNotFound", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -109,10 +129,6 @@ public enum ToolsOzoneModerationGetRecords {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: OutputRecordsUnion, rhs: OutputRecordsUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -126,7 +142,7 @@ public enum ToolsOzoneModerationGetRecords {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -137,46 +153,20 @@ public enum ToolsOzoneModerationGetRecords {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .toolsOzoneModerationDefsRecordViewDetail(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#recordViewDetail")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#recordViewDetail",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsRecordViewNotFound(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#recordViewNotFound")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#recordViewNotFound",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

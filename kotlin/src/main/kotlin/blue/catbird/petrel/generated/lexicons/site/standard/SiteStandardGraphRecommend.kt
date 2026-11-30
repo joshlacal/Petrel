@@ -19,12 +19,20 @@ object SiteStandardGraphRecommendDefs {
     /**
      * Record declaring a recommendation of a document.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = SiteStandardGraphRecommendSerializer::class)
     data class SiteStandardGraphRecommend(
         @SerialName("createdAt")
         val createdAt: ATProtocolDate,/** AT-URI reference to the document record being recommended (ex: at://did:plc:abc123/site.standard.document/xyz789). */        @SerialName("document")
         val document: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "site.standard.graph.recommend"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object SiteStandardGraphRecommendSerializer : RecordTaggedSerializer<SiteStandardGraphRecommend>(
+        SiteStandardGraphRecommend.TYPE_IDENTIFIER,
+        SiteStandardGraphRecommend.generatedSerializer(),
+    )

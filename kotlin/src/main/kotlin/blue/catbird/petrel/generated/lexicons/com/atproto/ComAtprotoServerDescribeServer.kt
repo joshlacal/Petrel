@@ -22,7 +22,7 @@ object ComAtprotoServerDescribeServerDefs {
         val privacyPolicy: URI? = null,        @SerialName("termsOfService")
         val termsOfService: URI? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoServerDescribeServerLinks"
+            const val TYPE_IDENTIFIER = "com.atproto.server.describeServer#links"
         }
     }
 
@@ -31,7 +31,7 @@ object ComAtprotoServerDescribeServerDefs {
         @SerialName("email")
         val email: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoServerDescribeServerContact"
+            const val TYPE_IDENTIFIER = "com.atproto.server.describeServer#contact"
         }
     }
 

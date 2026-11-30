@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: site.standard.document
 
 /// A document record representing a published article, blog post, or other content. Documents can belong to a publication or exist independently.
-public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
+public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "site.standard.document"
 
     /// The record key type this collection declares (`key` in the Lexicon).
@@ -76,165 +76,168 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
         let strict = decoder.isATProtoStrictDecoding
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict: Bool,
+        hidingTypeTag _: Bool
+    ) throws {
         var malformedFields: Swift.Set<String> = []
         do {
-            bskyPostRef = try container.decodeIfPresent(ComAtprotoRepoStrongRef.self, forKey: .bskyPostRef, rejectingNull: strict)
+            bskyPostRef = try container.decodeIfPresent(ComAtprotoRepoStrongRef.self, forKey: "bskyPostRef", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'bskyPostRef' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("bskyPostRef", error)
             bskyPostRef = nil
             malformedFields.insert("bskyPostRef")
         }
         do {
-            content = try container.decodeIfPresent(SiteStandardDocumentContentUnion.self, forKey: .content, rejectingNull: strict)
+            content = try container.decodeIfPresent(SiteStandardDocumentContentUnion.self, forKey: "content", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'content' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("content", error)
             content = nil
             malformedFields.insert("content")
         }
         do {
-            contributors = try container.decodeIfPresent([Contributor].self, forKey: .contributors, rejectingNull: strict)
+            contributors = try container.decodeIfPresent([Contributor].self, forKey: "contributors", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'contributors' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("contributors", error)
             contributors = nil
             malformedFields.insert("contributors")
         }
         do {
-            coverImage = try container.decodeIfPresent(Blob.self, forKey: .coverImage, rejectingNull: strict)
+            coverImage = try container.decodeIfPresent(Blob.self, forKey: "coverImage", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'coverImage' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("coverImage", error)
             coverImage = nil
             malformedFields.insert("coverImage")
         }
         do {
-            description = try container.decodeIfPresent(String.self, forKey: .description, rejectingNull: strict)
+            description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'description' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", error)
             description = nil
             malformedFields.insert("description")
         }
         do {
-            labels = try container.decodeIfPresent(SiteStandardDocumentLabelsUnion.self, forKey: .labels, rejectingNull: strict)
+            labels = try container.decodeIfPresent(SiteStandardDocumentLabelsUnion.self, forKey: "labels", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'labels' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("labels", error)
             labels = nil
             malformedFields.insert("labels")
         }
         do {
-            links = try container.decodeIfPresent(SiteStandardDocumentLinksUnion.self, forKey: .links, rejectingNull: strict)
+            links = try container.decodeIfPresent(SiteStandardDocumentLinksUnion.self, forKey: "links", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'links' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("links", error)
             links = nil
             malformedFields.insert("links")
         }
         do {
-            path = try container.decodeIfPresent(String.self, forKey: .path, rejectingNull: strict)
+            path = try container.decodeIfPresent(String.self, forKey: "path", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'path' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("path", error)
             path = nil
             malformedFields.insert("path")
         }
-        publishedAt = try container.decode(ATProtocolDate.self, forKey: .publishedAt)
-        site = try container.decode(URI.self, forKey: .site)
+        publishedAt = try container.decode(ATProtocolDate.self, forKey: "publishedAt")
+        site = try container.decode(URI.self, forKey: "site")
         do {
-            tags = try container.decodeIfPresent([String].self, forKey: .tags, rejectingNull: strict)
+            tags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "tags", rejectingNull: strict)?.values
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'tags' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("tags", error)
             tags = nil
             malformedFields.insert("tags")
         }
         do {
-            textContent = try container.decodeIfPresent(String.self, forKey: .textContent, rejectingNull: strict)
+            textContent = try container.decodeIfPresent(String.self, forKey: "textContent", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'textContent' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("textContent", error)
             textContent = nil
             malformedFields.insert("textContent")
         }
-        title = try container.decode(String.self, forKey: .title)
+        title = try container.decode(String.self, forKey: "title")
         do {
-            updatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .updatedAt, rejectingNull: strict)
+            updatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "updatedAt", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'updatedAt' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("updatedAt", error)
             updatedAt = nil
             malformedFields.insert("updatedAt")
         }
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
-        try container.encodeIfPresent(bskyPostRef, forKey: .bskyPostRef)
-        try container.encodeIfPresent(content, forKey: .content)
-        try container.encodeIfPresent(contributors, forKey: .contributors)
-        try container.encodeIfPresent(coverImage, forKey: .coverImage)
-        try container.encodeIfPresent(description, forKey: .description)
-        try container.encodeIfPresent(labels, forKey: .labels)
-        try container.encodeIfPresent(links, forKey: .links)
-        try container.encodeIfPresent(path, forKey: .path)
+        if let value = bskyPostRef {
+            try container.encode(value, forKey: .bskyPostRef)
+        }
+        if let value = content {
+            try container.encode(value, forKey: .content)
+        }
+        if let value = contributors {
+            try container.encode(value, forKey: .contributors)
+        }
+        if let value = coverImage {
+            try container.encode(value, forKey: .coverImage)
+        }
+        if let value = description {
+            try container.encode(value, forKey: .description)
+        }
+        if let value = labels {
+            try container.encode(value, forKey: .labels)
+        }
+        if let value = links {
+            try container.encode(value, forKey: .links)
+        }
+        if let value = path {
+            try container.encode(value, forKey: .path)
+        }
         try container.encode(publishedAt, forKey: .publishedAt)
         try container.encode(site, forKey: .site)
-        try container.encodeIfPresent(tags, forKey: .tags)
-        try container.encodeIfPresent(textContent, forKey: .textContent)
+        if let value = tags {
+            try container.encode(value, forKey: .tags)
+        }
+        if let value = textContent {
+            try container.encode(value, forKey: .textContent)
+        }
         try container.encode(title, forKey: .title)
-        try container.encodeIfPresent(updatedAt, forKey: .updatedAt)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        if let value = updatedAt {
+            try container.encode(value, forKey: .updatedAt)
+        }
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -301,107 +304,110 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if bskyPostRef != other.bskyPostRef {
-            return false
-        }
-        if content != other.content {
-            return false
-        }
-        if contributors != other.contributors {
-            return false
-        }
-        if coverImage != other.coverImage {
-            return false
-        }
-        if description != other.description {
-            return false
-        }
-        if labels != other.labels {
-            return false
-        }
-        if links != other.links {
-            return false
-        }
-        if path != other.path {
-            return false
-        }
-        if publishedAt != other.publishedAt {
-            return false
-        }
-        if site != other.site {
-            return false
-        }
-        if tags != other.tags {
-            return false
-        }
-        if textContent != other.textContent {
-            return false
-        }
-        if title != other.title {
-            return false
-        }
-        if updatedAt != other.updatedAt {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.bskyPostRef != rhs.bskyPostRef {
+            return false
+        }
+        if lhs.content != rhs.content {
+            return false
+        }
+        if lhs.contributors != rhs.contributors {
+            return false
+        }
+        if lhs.coverImage != rhs.coverImage {
+            return false
+        }
+        if lhs.description != rhs.description {
+            return false
+        }
+        if lhs.labels != rhs.labels {
+            return false
+        }
+        if lhs.links != rhs.links {
+            return false
+        }
+        if lhs.path != rhs.path {
+            return false
+        }
+        if lhs.publishedAt != rhs.publishedAt {
+            return false
+        }
+        if lhs.site != rhs.site {
+            return false
+        }
+        if lhs.tags != rhs.tags {
+            return false
+        }
+        if lhs.textContent != rhs.textContent {
+            return false
+        }
+        if lhs.title != rhs.title {
+            return false
+        }
+        if lhs.updatedAt != rhs.updatedAt {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
-        map = map.adding(key: "$type", value: Self.typeIdentifier)
+        var map = OrderedCBORMap(minimumCapacity: 15)
+        map.append(key: "$type", value: Self.typeIdentifier)
         if let value = bskyPostRef {
             let bskyPostRefValue = try value.toCBORValue()
-            map = map.adding(key: "bskyPostRef", value: bskyPostRefValue)
+            map.append(key: "bskyPostRef", value: bskyPostRefValue)
         }
         if let value = content {
             let contentValue = try value.toCBORValue()
-            map = map.adding(key: "content", value: contentValue)
+            map.append(key: "content", value: contentValue)
         }
         if let value = contributors {
             let contributorsValue = try value.toCBORValue()
-            map = map.adding(key: "contributors", value: contributorsValue)
+            map.append(key: "contributors", value: contributorsValue)
         }
         if let value = coverImage {
             let coverImageValue = try value.toCBORValue()
-            map = map.adding(key: "coverImage", value: coverImageValue)
+            map.append(key: "coverImage", value: coverImageValue)
         }
         if let value = description {
             let descriptionValue = try value.toCBORValue()
-            map = map.adding(key: "description", value: descriptionValue)
+            map.append(key: "description", value: descriptionValue)
         }
         if let value = labels {
             let labelsValue = try value.toCBORValue()
-            map = map.adding(key: "labels", value: labelsValue)
+            map.append(key: "labels", value: labelsValue)
         }
         if let value = links {
             let linksValue = try value.toCBORValue()
-            map = map.adding(key: "links", value: linksValue)
+            map.append(key: "links", value: linksValue)
         }
         if let value = path {
             let pathValue = try value.toCBORValue()
-            map = map.adding(key: "path", value: pathValue)
+            map.append(key: "path", value: pathValue)
         }
         let publishedAtValue = try publishedAt.toCBORValue()
-        map = map.adding(key: "publishedAt", value: publishedAtValue)
+        map.append(key: "publishedAt", value: publishedAtValue)
         let siteValue = try site.toCBORValue()
-        map = map.adding(key: "site", value: siteValue)
+        map.append(key: "site", value: siteValue)
         if let value = tags {
             let tagsValue = try value.toCBORValue()
-            map = map.adding(key: "tags", value: tagsValue)
+            map.append(key: "tags", value: tagsValue)
         }
         if let value = textContent {
             let textContentValue = try value.toCBORValue()
-            map = map.adding(key: "textContent", value: textContentValue)
+            map.append(key: "textContent", value: textContentValue)
         }
         let titleValue = try title.toCBORValue()
-        map = map.adding(key: "title", value: titleValue)
+        map.append(key: "title", value: titleValue)
         if let value = updatedAt {
             let updatedAtValue = try value.toCBORValue()
-            map = map.adding(key: "updatedAt", value: updatedAtValue)
+            map.append(key: "updatedAt", value: updatedAtValue)
+        }
+        if extraFields.isEmpty {
+            return map
         }
         return try ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))
     }
@@ -449,7 +455,7 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
         case updatedAt
     }
 
-    public struct Contributor: ATProtocolCodable, ATProtocolValue {
+    public struct Contributor: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "site.standard.document#contributor"
 
         public let did: DID
@@ -474,45 +480,68 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            did = try container.decode(DID.self, forKey: .did)
+            did = try container.decode(DID.self, forKey: "did")
             do {
-                displayName = try container.decodeIfPresent(String.self, forKey: .displayName, rejectingNull: strict)
+                displayName = try container.decodeIfPresent(String.self, forKey: "displayName", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'displayName' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("displayName", error)
                 displayName = nil
                 malformedFields.insert("displayName")
             }
             do {
-                role = try container.decodeIfPresent(String.self, forKey: .role, rejectingNull: strict)
+                role = try container.decodeIfPresent(String.self, forKey: "role", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'role' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("role", error)
                 role = nil
                 malformedFields.insert("role")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(did, forKey: .did)
-            try container.encodeIfPresent(displayName, forKey: .displayName)
-            try container.encodeIfPresent(role, forKey: .role)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = displayName {
+                try container.encode(value, forKey: .displayName)
+            }
+            if let value = role {
+                try container.encode(value, forKey: .role)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -532,33 +561,36 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if did != other.did {
-                return false
-            }
-            if displayName != other.displayName {
-                return false
-            }
-            if role != other.role {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.did != rhs.did {
+                return false
+            }
+            if lhs.displayName != rhs.displayName {
+                return false
+            }
+            if lhs.role != rhs.role {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             if let value = displayName {
                 let displayNameValue = try value.toCBORValue()
-                map = map.adding(key: "displayName", value: displayNameValue)
+                map.append(key: "displayName", value: displayNameValue)
             }
             if let value = role {
                 let roleValue = try value.toCBORValue()
-                map = map.adding(key: "role", value: roleValue)
+                map.append(key: "role", value: roleValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -577,6 +609,7 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case did
             case displayName
             case role
@@ -589,8 +622,8 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
         case unexpected(ATProtocolValueContainer)
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             default:
@@ -614,14 +647,10 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: SiteStandardDocumentContentUnion, rhs: SiteStandardDocumentContentUnion) -> Bool {
             switch (lhs, rhs) {
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             }
         }
 
@@ -630,7 +659,8 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
             switch self {
             case let .unexpected(container):
@@ -649,12 +679,12 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "com.atproto.label.defs#selfLabels":
-                let value = try ComAtprotoLabelDefs.SelfLabels(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoLabelDefs.SelfLabels.self, from: container, decoder: decoder)
                 self = .comAtprotoLabelDefsSelfLabels(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -663,12 +693,9 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .comAtprotoLabelDefsSelfLabels(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.label.defs#selfLabels", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.label.defs#selfLabels", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -685,10 +712,6 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: SiteStandardDocumentLabelsUnion, rhs: SiteStandardDocumentLabelsUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -697,7 +720,7 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -708,29 +731,15 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .comAtprotoLabelDefsSelfLabels(value):
-                map = map.adding(key: "$type", value: "com.atproto.label.defs#selfLabels")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.label.defs#selfLabels",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
@@ -743,8 +752,8 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
         case unexpected(ATProtocolValueContainer)
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             default:
@@ -768,14 +777,10 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: SiteStandardDocumentLinksUnion, rhs: SiteStandardDocumentLinksUnion) -> Bool {
             switch (lhs, rhs) {
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             }
         }
 
@@ -784,7 +789,8 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
             switch self {
             case let .unexpected(container):

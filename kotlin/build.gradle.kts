@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "blue.catbird"
-version = providers.gradleProperty("version").orNull?.takeIf { it != "unspecified" } ?: "2.0.0"
+version = providers.gradleProperty("version").orNull?.takeIf { it != "unspecified" } ?: "2.1.0"
 
 // JMH requires classes annotated with @State to be non-final
 allOpen {
@@ -45,6 +45,7 @@ dependencies {
     // Ktor client for HTTP networking
     implementation("io.ktor:ktor-client-core:3.6.1")
     implementation("io.ktor:ktor-client-cio:3.6.1") // CIO engine
+    implementation("io.ktor:ktor-client-okhttp:3.6.1") // Bind public-network requests to vetted DNS answers.
     implementation("io.ktor:ktor-client-content-negotiation:3.6.1")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.1")
     implementation("io.ktor:ktor-client-logging:3.6.1")
@@ -81,6 +82,12 @@ java {
 
 tasks.test {
     useJUnitPlatform()
+    val liveInterop = providers.environmentVariable("PETREL_TS_INTEROP_DIR").isPresent
+    inputs.property("liveNodeInterop", liveInterop)
+    if (liveInterop) {
+        outputs.upToDateWhen { false }
+        outputs.doNotCacheIf("Live interop must run against the requested reference client") { true }
+    }
 }
 
 publishing {

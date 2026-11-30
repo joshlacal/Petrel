@@ -1,11 +1,14 @@
 [package]
 name = "petrel-crypto"
-description = "AT Protocol cryptography, did:key/multikey codecs, BLAKE3 SpaceSetHash, HPKE SpaceMAC, StrictJSON, and Service Auth JWTs for Petrel."
+description = "AT Protocol cryptography: P-256 and secp256k1 low-S ECDSA, did:key/multikey codecs, BLAKE3 SpaceSetHash, HPKE SpaceMAC, StrictJSON, and service-auth JWTs."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+keywords = ["atproto", "bluesky", "cryptography", "ecdsa", "jwt"]
+categories = ["cryptography", "authentication"]
 
 [features]
 default = ["std"]
@@ -24,6 +27,7 @@ hmac = { workspace = true }
 blake3 = { workspace = true }
 p256 = { workspace = true, features = ["ecdh"] }
 k256 = { workspace = true }
+primeorder = { workspace = true }
 getrandom = { workspace = true }
 subtle = { workspace = true }
 zeroize = { workspace = true }

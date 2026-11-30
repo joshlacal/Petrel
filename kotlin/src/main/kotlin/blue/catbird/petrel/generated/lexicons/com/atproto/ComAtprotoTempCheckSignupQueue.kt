@@ -20,7 +20,7 @@ object ComAtprotoTempCheckSignupQueueDefs {
     data class ComAtprotoTempCheckSignupQueueOutput(
         @SerialName("activated")
         val activated: Boolean,        @SerialName("placeInQueue")
-        val placeInQueue: Int? = null,        @SerialName("estimatedTimeMs")
+        val placeInQueue: Long? = null,        @SerialName("estimatedTimeMs")
         val estimatedTimeMs: Long? = null    )
 
 /**

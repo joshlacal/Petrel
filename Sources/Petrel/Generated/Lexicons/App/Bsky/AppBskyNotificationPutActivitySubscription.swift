@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyNotificationPutActivitySubscription {
     public static let typeIdentifier = "app.bsky.notification.putActivitySubscription"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let subject: DID
         public let activitySubscription: AppBskyNotificationDefs.ActivitySubscription
 
@@ -20,23 +20,47 @@ public enum AppBskyNotificationPutActivitySubscription {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            subject = try container.decode(DID.self, forKey: .subject)
-            activitySubscription = try container.decode(AppBskyNotificationDefs.ActivitySubscription.self, forKey: .activitySubscription)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            subject = try container.decode(DID.self, forKey: "subject")
+            activitySubscription = try container.decode(AppBskyNotificationDefs.ActivitySubscription.self, forKey: "activitySubscription")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(subject, forKey: .subject)
             try container.encode(activitySubscription, forKey: .activitySubscription)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
             let activitySubscriptionValue = try activitySubscription.toCBORValue()
-            map = map.adding(key: "activitySubscription", value: activitySubscriptionValue)
+            map.append(key: "activitySubscription", value: activitySubscriptionValue)
             return map
         }
 
@@ -46,7 +70,7 @@ public enum AppBskyNotificationPutActivitySubscription {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let subject: DID
         public let activitySubscription: AppBskyNotificationDefs.ActivitySubscription?
 
@@ -59,34 +83,56 @@ public enum AppBskyNotificationPutActivitySubscription {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            subject = try container.decode(DID.self, forKey: .subject)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            subject = try container.decode(DID.self, forKey: "subject")
             do {
-                activitySubscription = try container.decodeIfPresent(AppBskyNotificationDefs.ActivitySubscription.self, forKey: .activitySubscription, rejectingNull: strict)
+                activitySubscription = try container.decodeIfPresent(AppBskyNotificationDefs.ActivitySubscription.self, forKey: "activitySubscription", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'activitySubscription' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("activitySubscription", error)
                 activitySubscription = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(subject, forKey: .subject)
-            try container.encodeIfPresent(activitySubscription, forKey: .activitySubscription)
+            if let value = activitySubscription {
+                try container.encode(value, forKey: .activitySubscription)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
             if let value = activitySubscription {
                 let activitySubscriptionValue = try value.toCBORValue()
-                map = map.adding(key: "activitySubscription", value: activitySubscriptionValue)
+                map.append(key: "activitySubscription", value: activitySubscriptionValue)
             }
             return map
         }

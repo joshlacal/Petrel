@@ -19,7 +19,7 @@ object ComAtprotoTempFetchLabelsDefs {
 @Serializable
     data class ComAtprotoTempFetchLabelsParameters(
         @SerialName("since")
-        val since: Int? = null,        @SerialName("limit")
+        val since: Long? = null,        @SerialName("limit")
         val limit: Int? = null    )
 
     @Serializable

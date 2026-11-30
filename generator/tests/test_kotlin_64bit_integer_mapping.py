@@ -1,11 +1,4 @@
-"""Kotlin width for lexicon integers that carry 64-bit values.
-
-An integer with no maximum above Int.MAX_VALUE is widened to Kotlin Long by its
-field name. A field whose whole name is one of the 64-bit suffix words
-(`sequencerTerm` for `SequencerTerm`) and an integer field ending in `At`
-(a timestamp, such as unix microseconds) must both decode as Long, while
-ordinary unbounded integers such as counts stay Int.
-"""
+"""Kotlin wire widths follow the integer range declared in a Lexicon."""
 import pathlib
 import re
 import sys
@@ -74,30 +67,27 @@ class Kotlin64BitIntegerMappingTests(unittest.TestCase):
         self.assertEqual(property_type(self.source, "minWitnessedAt"), "Long")
         self.assertEqual(property_type(self.source, "maxWitnessedAt"), "Long")
 
-    def test_unbounded_counts_stay_int(self):
-        self.assertIn(property_type(self.source, "eventCount"), {"Int", "Int?"})
+    def test_unbounded_counts_are_long(self):
+        self.assertIn(property_type(self.source, "eventCount"), {"Long", "Long?"})
 
-    def test_bare_suffix_words_match_exactly_not_by_case_folding(self):
-        # Lowercasing a short suffix such as `Ms` would capture `items`; only a
-        # name equal to the whole suffix word with a lowercase first letter matches.
-        self.assertTrue(KotlinTypeConverter._is_64bit_integer({}, "sequencerTerm"))
-        self.assertTrue(KotlinTypeConverter._is_64bit_integer({}, "epochNumber"))
-        self.assertFalse(KotlinTypeConverter._is_64bit_integer({}, "items"))
-        self.assertFalse(KotlinTypeConverter._is_64bit_integer({}, "limit"))
+    def test_width_uses_the_complete_range_of_the_schema(self):
+        for schema in ({}, {"minimum": 0}, {"maximum": 42}, {"minimum": -(2**31)-1, "maximum": 0},
+                       {"minimum": 0, "maximum": 2**31}, {"enum": [0, 2**31]}, {"default": 1}):
+            with self.subTest(schema=schema):
+                self.assertEqual(KotlinTypeConverter._integer_type(schema), "Long")
+        for schema in ({"minimum": -(2**31), "maximum": 2**31-1}, {"const": 42}, {"enum": [-1, 0, 1]}):
+            with self.subTest(schema=schema):
+                self.assertEqual(KotlinTypeConverter._integer_type(schema), "Int")
 
-    def test_at_suffix_requires_a_lowercase_letter_before_it(self):
-        self.assertTrue(KotlinTypeConverter._is_64bit_integer({}, "witnessedAt"))
-        self.assertFalse(KotlinTypeConverter._is_64bit_integer({}, "at"))
-        self.assertFalse(KotlinTypeConverter._is_64bit_integer({}, "seat"))
-
-    def test_name_based_widening_yields_to_an_explicit_int32_maximum(self):
-        # A declared maximum that fits in Int keeps the field Int, even when its
-        # name looks like a timestamp or a bare 64-bit suffix word.
-        bounded = {"type": "integer", "maximum": 86400}
-        self.assertFalse(KotlinTypeConverter._is_64bit_integer(bounded, "expiresAt"))
-        self.assertFalse(KotlinTypeConverter._is_64bit_integer(bounded, "sequencerTerm"))
-        self.assertTrue(KotlinTypeConverter._is_64bit_integer({"type": "integer"}, "expiresAt"))
-
+    def test_named_definitions_arrays_and_main_integer(self):
+        lexicon = segment_lexicon()
+        lexicon["defs"]["counter"] = {"type": "integer"}
+        lexicon["defs"]["counters"] = {"type": "array", "items": {"type": "integer"}}
+        source = KotlinCodeGenerator(lexicon).convert()
+        self.assertIn("typealias BlueCatbirdTestListSegmentsCounter = Long", source)
+        self.assertIn("typealias BlueCatbirdTestListSegmentsCounters = List<Long>", source)
+        lexicon["defs"] = {"main": {"type": "integer"}}
+        self.assertIn("typealias BlueCatbirdTestListSegments = Long", KotlinCodeGenerator(lexicon).convert())
 
 if __name__ == "__main__":
     unittest.main()

@@ -23,7 +23,7 @@ public enum AppBskyFeedGetFeedSkeleton {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let cursor: String?
         public let feed: [AppBskyFeedDefs.SkeletonFeedPost]
         /// Unique identifier per request that may be passed back alongside interactions.
@@ -40,49 +40,70 @@ public enum AppBskyFeedGetFeedSkeleton {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: .cursor, rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'cursor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
                 cursor = nil
             }
-            feed = try container.decode([AppBskyFeedDefs.SkeletonFeedPost].self, forKey: .feed)
+            feed = try container.decode([AppBskyFeedDefs.SkeletonFeedPost].self, forKey: "feed")
             do {
-                reqId = try container.decodeIfPresent(String.self, forKey: .reqId, rejectingNull: strict)
+                reqId = try container.decodeIfPresent(String.self, forKey: "reqId", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'reqId' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reqId", error)
                 reqId = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(cursor, forKey: .cursor)
+            if let value = cursor {
+                try container.encode(value, forKey: .cursor)
+            }
             try container.encode(feed, forKey: .feed)
-            try container.encodeIfPresent(reqId, forKey: .reqId)
+            if let value = reqId {
+                try container.encode(value, forKey: .reqId)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             if let value = cursor {
                 let cursorValue = try value.toCBORValue()
-                map = map.adding(key: "cursor", value: cursorValue)
+                map.append(key: "cursor", value: cursorValue)
             }
             let feedValue = try feed.toCBORValue()
-            map = map.adding(key: "feed", value: feedValue)
+            map.append(key: "feed", value: feedValue)
             if let value = reqId {
                 let reqIdValue = try value.toCBORValue()
-                map = map.adding(key: "reqId", value: reqIdValue)
+                map.append(key: "reqId", value: reqIdValue)
             }
             return map
         }

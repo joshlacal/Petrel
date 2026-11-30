@@ -22,7 +22,7 @@ object AppBskyEmbedVideoDefs {
         val lang: Language,        @SerialName("file")
         val `file`: Blob    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedVideoCaption"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.video#caption"
         }
     }
 
@@ -36,7 +36,7 @@ object AppBskyEmbedVideoDefs {
         val aspectRatio: AppBskyEmbedDefsAspectRatio? = null,/** A hint to the client about how to present the video. */        @SerialName("presentation")
         val presentation: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedVideoView"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.video#view"
         }
     }
 

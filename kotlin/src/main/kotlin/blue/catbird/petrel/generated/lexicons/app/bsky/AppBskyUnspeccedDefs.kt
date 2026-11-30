@@ -21,7 +21,7 @@ object AppBskyUnspeccedDefsDefs {
         @SerialName("uri")
         val uri: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsSkeletonSearchPost"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#skeletonSearchPost"
         }
     }
 
@@ -30,7 +30,7 @@ object AppBskyUnspeccedDefsDefs {
         @SerialName("did")
         val did: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsSkeletonSearchActor"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#skeletonSearchActor"
         }
     }
 
@@ -39,7 +39,7 @@ object AppBskyUnspeccedDefsDefs {
         @SerialName("uri")
         val uri: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsSkeletonSearchStarterPack"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#skeletonSearchStarterPack"
         }
     }
 
@@ -51,7 +51,7 @@ object AppBskyUnspeccedDefsDefs {
         val description: String? = null,        @SerialName("link")
         val link: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsTrendingTopic"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#trendingTopic"
         }
     }
 
@@ -63,12 +63,12 @@ object AppBskyUnspeccedDefsDefs {
         val description: String? = null,        @SerialName("link")
         val link: String,        @SerialName("startedAt")
         val startedAt: ATProtocolDate,        @SerialName("postCount")
-        val postCount: Int,        @SerialName("status")
+        val postCount: Long,        @SerialName("status")
         val status: String? = null,        @SerialName("category")
         val category: String? = null,        @SerialName("dids")
         val dids: List<DID>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsSkeletonTrend"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#skeletonTrend"
         }
     }
 
@@ -80,12 +80,12 @@ object AppBskyUnspeccedDefsDefs {
         val description: String? = null,        @SerialName("link")
         val link: String,        @SerialName("startedAt")
         val startedAt: ATProtocolDate,        @SerialName("postCount")
-        val postCount: Int,        @SerialName("status")
+        val postCount: Long,        @SerialName("status")
         val status: String? = null,        @SerialName("category")
         val category: String? = null,        @SerialName("actors")
         val actors: List<AppBskyActorDefsProfileViewBasic>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsTrendView"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#trendView"
         }
     }
 
@@ -94,28 +94,28 @@ object AppBskyUnspeccedDefsDefs {
         @SerialName("post")
         val post: AppBskyFeedDefsPostView,/** This post has more parents that were not present in the response. This is just a boolean, without the number of parents. */        @SerialName("moreParents")
         val moreParents: Boolean,/** This post has more replies that were not present in the response. This is a numeric value, which is best-effort and might not be accurate. */        @SerialName("moreReplies")
-        val moreReplies: Int,/** This post is part of a contiguous thread by the OP from the thread root. Sub-threads by OP deeper in the tree are not considered an OP thread. */        @SerialName("opThread")
+        val moreReplies: Long,/** This post is part of a contiguous thread by the OP from the thread root. Sub-threads by OP deeper in the tree are not considered an OP thread. */        @SerialName("opThread")
         val opThread: Boolean,/** The 1-indexed position of this post within the contiguous OP thread. Only present when this post is part of the OP thread (see `opThread`). */        @SerialName("opThreadPostIndex")
-        val opThreadPostIndex: Int? = null,/** The total number of posts in the contiguous OP thread that this post belongs to. Only present when this post is part of the OP thread (see `opThread`). */        @SerialName("opThreadPostCount")
-        val opThreadPostCount: Int? = null,/** The threadgate created by the author indicates this post as a reply to be hidden for everyone consuming the thread. */        @SerialName("hiddenByThreadgate")
+        val opThreadPostIndex: Long? = null,/** The total number of posts in the contiguous OP thread that this post belongs to. Only present when this post is part of the OP thread (see `opThread`). */        @SerialName("opThreadPostCount")
+        val opThreadPostCount: Long? = null,/** The threadgate created by the author indicates this post as a reply to be hidden for everyone consuming the thread. */        @SerialName("hiddenByThreadgate")
         val hiddenByThreadgate: Boolean,/** This is by an account muted by the viewer requesting it. */        @SerialName("mutedByViewer")
         val mutedByViewer: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsThreadItemPost"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#threadItemPost"
         }
     }
 
     @Serializable
     class AppBskyUnspeccedDefsThreadItemNoUnauthenticated {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsThreadItemNoUnauthenticated"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#threadItemNoUnauthenticated"
         }
     }
 
     @Serializable
     class AppBskyUnspeccedDefsThreadItemNotFound {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsThreadItemNotFound"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#threadItemNotFound"
         }
     }
 
@@ -124,7 +124,7 @@ object AppBskyUnspeccedDefsDefs {
         @SerialName("author")
         val author: AppBskyFeedDefsBlockedAuthor    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsThreadItemBlocked"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#threadItemBlocked"
         }
     }
 
@@ -137,7 +137,7 @@ object AppBskyUnspeccedDefsDefs {
         val lastInitiatedAt: ATProtocolDate? = null,/** The status of the age assurance process. */        @SerialName("status")
         val status: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsAgeAssuranceState"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#ageAssuranceState"
         }
     }
 
@@ -156,6 +156,6 @@ object AppBskyUnspeccedDefsDefs {
         val completeIp: String? = null,/** The user agent used when completing the AA flow. */        @SerialName("completeUa")
         val completeUa: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedDefsAgeAssuranceEvent"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.defs#ageAssuranceEvent"
         }
     }

@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyUnspeccedGetTaggedSuggestions {
     public static let typeIdentifier = "app.bsky.unspecced.getTaggedSuggestions"
 
-    public struct Suggestion: ATProtocolCodable, ATProtocolValue {
+    public struct Suggestion: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getTaggedSuggestions#suggestion"
 
         public let tag: String
@@ -32,21 +32,49 @@ public enum AppBskyUnspeccedGetTaggedSuggestions {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            tag = try container.decode(String.self, forKey: .tag)
-            subjectType = try container.decode(String.self, forKey: .subjectType)
-            subject = try container.decode(URI.self, forKey: .subject)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            tag = try container.decode(String.self, forKey: "tag")
+            subjectType = try container.decode(String.self, forKey: "subjectType")
+            subject = try container.decode(URI.self, forKey: "subject")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(tag, forKey: .tag)
             try container.encode(subjectType, forKey: .subjectType)
             try container.encode(subject, forKey: .subject)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -58,36 +86,40 @@ public enum AppBskyUnspeccedGetTaggedSuggestions {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if tag != other.tag {
-                return false
-            }
-            if subjectType != other.subjectType {
-                return false
-            }
-            if subject != other.subject {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.tag != rhs.tag {
+                return false
+            }
+            if lhs.subjectType != rhs.subjectType {
+                return false
+            }
+            if lhs.subject != rhs.subject {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let tagValue = try tag.toCBORValue()
-            map = map.adding(key: "tag", value: tagValue)
+            map.append(key: "tag", value: tagValue)
             let subjectTypeValue = try subjectType.toCBORValue()
-            map = map.adding(key: "subjectType", value: subjectTypeValue)
+            map.append(key: "subjectType", value: subjectTypeValue)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "tag", "subjectType", "subject"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case tag
             case subjectType
             case subject
@@ -98,7 +130,7 @@ public enum AppBskyUnspeccedGetTaggedSuggestions {
         public init() {}
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let suggestions: [Suggestion]
 
         public init(
@@ -108,19 +140,43 @@ public enum AppBskyUnspeccedGetTaggedSuggestions {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            suggestions = try container.decode([Suggestion].self, forKey: .suggestions)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            suggestions = try container.decode([Suggestion].self, forKey: "suggestions")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(suggestions, forKey: .suggestions)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let suggestionsValue = try suggestions.toCBORValue()
-            map = map.adding(key: "suggestions", value: suggestionsValue)
+            map.append(key: "suggestions", value: suggestionsValue)
             return map
         }
 

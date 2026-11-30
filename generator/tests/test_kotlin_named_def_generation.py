@@ -231,9 +231,17 @@ class KotlinRefTypedSubscriptionMessageTests(unittest.TestCase):
             self.source,
         )
 
+    def test_referenced_message_union_encodes_its_synthetic_cases(self):
+        registry = CycleDetector()
+        for lexicon in (subscription_defs_lexicon(), subscription_lexicon()):
+            for name, schema in lexicon["defs"].items():
+                registry.add_type(lexicon["id"], name, schema)
+        source = KotlinCodeGenerator(subscription_defs_lexicon(), cycle_detector=registry).convert()
+        self.assertIn("is BlueCatbirdTestDefsSubscriptionMessageError, is BlueCatbirdTestDefsSubscriptionMessageUnexpected ->", source)
+
 
 class Kotlin64BitIntegerConversionTests(unittest.TestCase):
-    def test_bounds_and_protocol_counters_map_to_long_while_ui_counts_stay_int(self):
+    def test_only_schema_bounded_integers_remain_int(self):
         lexicon = {
             "lexicon": 1,
             "id": "blue.catbird.test.intWidths",

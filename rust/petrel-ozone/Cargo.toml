@@ -1,11 +1,14 @@
 [package]
 name = "petrel-ozone"
-description = "GENERATED tools.ozone moderation overlay types for Petrel (from generator/manifests/petrel-ozone.json). Do not hand-edit src/generated."
+description = "Generated tools.ozone moderation overlay Lexicon types and XRPC endpoints for Petrel."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+keywords = ["atproto", "bluesky", "ozone", "moderation", "lexicon"]
+categories = ["api-bindings", "web-programming"]
 
 [lib]
 doctest = false

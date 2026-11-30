@@ -4,6 +4,7 @@ import os
 import re
 import pathlib
 import sys
+import tomllib
 import unittest
 
 GENERATOR_DIR = pathlib.Path(__file__).resolve().parents[1]
@@ -413,9 +414,11 @@ class RustCodeGenerationTests(unittest.TestCase):
                 cd.add_type(lid, dn, ds)
         features = compute_rust_namespace_features(lexicons, cd.schemas_by_ref)
         cargo_toml = (REPO_ROOT / "rust" / "petrel-api" / "Cargo.toml").read_text(encoding="utf-8")
+        manifest_features = tomllib.loads(cargo_toml)["features"]
         for feat, deps in features.items():
-            deps_str = ", ".join(f'"{dep}"' for dep in deps)
-            self.assertIn(f"{feat} = [{deps_str}]", cargo_toml)
+            # Cargo's dep: entries enable runtime crates, not other namespaces.
+            namespace_edges = [edge for edge in manifest_features[feat] if not edge.startswith("dep:")]
+            self.assertEqual(namespace_edges, deps)
 
     def test_ordinary_shapes_sha256_pins_are_deterministic(self):
         # Also verify knownValues golden behavior

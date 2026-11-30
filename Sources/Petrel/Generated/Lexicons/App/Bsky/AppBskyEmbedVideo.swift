@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: app.bsky.embed.video
 
 /// A video embedded in a Bluesky record (eg, a post).
-public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue {
+public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.embed.video"
 
     /// The mp4 video file. May be up to 300mb, formerly limited to 100mb.
@@ -38,26 +38,61 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue {
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
         let strict = decoder.isATProtoStrictDecoding
-        video = try container.decode(Blob.self, forKey: .video)
-        captions = try container.decodeIfPresent([Caption].self, forKey: .captions, rejectingNull: strict)
-        alt = try container.decodeIfPresent(String.self, forKey: .alt, rejectingNull: strict)
-        aspectRatio = try container.decodeIfPresent(AppBskyEmbedDefs.AspectRatio.self, forKey: .aspectRatio, rejectingNull: strict)
-        presentation = try container.decodeIfPresent(String.self, forKey: .presentation, rejectingNull: strict)
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-        wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict: Bool,
+        hidingTypeTag: Bool
+    ) throws {
+        video = try container.decode(Blob.self, forKey: "video")
+        captions = try container.decodeIfPresent([Caption].self, forKey: "captions", rejectingNull: strict)
+        alt = try container.decodeIfPresent(String.self, forKey: "alt", rejectingNull: strict)
+        aspectRatio = try container.decodeIfPresent(AppBskyEmbedDefs.AspectRatio.self, forKey: "aspectRatio", rejectingNull: strict)
+        presentation = try container.decodeIfPresent(String.self, forKey: "presentation", rejectingNull: strict)
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+        wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(video, forKey: .video)
-        try container.encodeIfPresent(captions, forKey: .captions)
-        try container.encodeIfPresent(alt, forKey: .alt)
-        try container.encodeIfPresent(aspectRatio, forKey: .aspectRatio)
-        try container.encodeIfPresent(presentation, forKey: .presentation)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-        try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+        if let value = captions {
+            try container.encode(value, forKey: .captions)
+        }
+        if let value = alt {
+            try container.encode(value, forKey: .alt)
+        }
+        if let value = aspectRatio {
+            try container.encode(value, forKey: .aspectRatio)
+        }
+        if let value = presentation {
+            try container.encode(value, forKey: .presentation)
+        }
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+        }
+        if let tag = typeTag ?? wireTypeTag {
+            try container.encode(tag, forKey: .typeIdentifier)
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -87,47 +122,50 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue {
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if video != other.video {
-            return false
-        }
-        if captions != other.captions {
-            return false
-        }
-        if alt != other.alt {
-            return false
-        }
-        if aspectRatio != other.aspectRatio {
-            return false
-        }
-        if presentation != other.presentation {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.video != rhs.video {
+            return false
+        }
+        if lhs.captions != rhs.captions {
+            return false
+        }
+        if lhs.alt != rhs.alt {
+            return false
+        }
+        if lhs.aspectRatio != rhs.aspectRatio {
+            return false
+        }
+        if lhs.presentation != rhs.presentation {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
+        var map = OrderedCBORMap(minimumCapacity: 5)
         let videoValue = try video.toCBORValue()
-        map = map.adding(key: "video", value: videoValue)
+        map.append(key: "video", value: videoValue)
         if let value = captions {
             let captionsValue = try value.toCBORValue()
-            map = map.adding(key: "captions", value: captionsValue)
+            map.append(key: "captions", value: captionsValue)
         }
         if let value = alt {
             let altValue = try value.toCBORValue()
-            map = map.adding(key: "alt", value: altValue)
+            map.append(key: "alt", value: altValue)
         }
         if let value = aspectRatio {
             let aspectRatioValue = try value.toCBORValue()
-            map = map.adding(key: "aspectRatio", value: aspectRatioValue)
+            map.append(key: "aspectRatio", value: aspectRatioValue)
         }
         if let value = presentation {
             let presentationValue = try value.toCBORValue()
-            map = map.adding(key: "presentation", value: presentationValue)
+            map.append(key: "presentation", value: presentationValue)
+        }
+        if extraFields.isEmpty, wireTypeTag == nil {
+            return map
         }
         return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
     }
@@ -135,6 +173,7 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue {
     private static let knownFieldKeys: Swift.Set<String> = ["$type", "video", "captions", "alt", "aspectRatio", "presentation"]
 
     private enum CodingKeys: String, CodingKey {
+        case typeIdentifier = "$type"
         case video
         case captions
         case alt
@@ -142,7 +181,7 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue {
         case presentation
     }
 
-    public struct Caption: ATProtocolCodable, ATProtocolValue {
+    public struct Caption: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.embed.video#caption"
 
         public let lang: LanguageCodeContainer
@@ -164,19 +203,47 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            lang = try container.decode(LanguageCodeContainer.self, forKey: .lang)
-            file = try container.decode(Blob.self, forKey: .file)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            lang = try container.decode(LanguageCodeContainer.self, forKey: "lang")
+            file = try container.decode(Blob.self, forKey: "file")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(lang, forKey: .lang)
             try container.encode(file, forKey: .file)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -187,37 +254,41 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if lang != other.lang {
-                return false
-            }
-            if file != other.file {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.lang != rhs.lang {
+                return false
+            }
+            if lhs.file != rhs.file {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let langValue = try lang.toCBORValue()
-            map = map.adding(key: "lang", value: langValue)
+            map.append(key: "lang", value: langValue)
             let fileValue = try file.toCBORValue()
-            map = map.adding(key: "file", value: fileValue)
+            map.append(key: "file", value: fileValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "lang", "file"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case lang
             case file
         }
     }
 
-    public struct View: ATProtocolCodable, ATProtocolValue {
+    public struct View: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.embed.video#view"
 
         public let cid: CIDString
@@ -252,73 +323,92 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            cid = try container.decode(CIDString.self, forKey: .cid)
-            playlist = try container.decode(URI.self, forKey: .playlist)
+            cid = try container.decode(CIDString.self, forKey: "cid")
+            playlist = try container.decode(URI.self, forKey: "playlist")
             do {
-                thumbnail = try container.decodeIfPresent(URI.self, forKey: .thumbnail, rejectingNull: strict)
+                thumbnail = try container.decodeIfPresent(URI.self, forKey: "thumbnail", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'thumbnail' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("thumbnail", error)
                 thumbnail = nil
                 malformedFields.insert("thumbnail")
             }
             do {
-                alt = try container.decodeIfPresent(String.self, forKey: .alt, rejectingNull: strict)
+                alt = try container.decodeIfPresent(String.self, forKey: "alt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'alt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("alt", error)
                 alt = nil
                 malformedFields.insert("alt")
             }
             do {
-                aspectRatio = try container.decodeIfPresent(AppBskyEmbedDefs.AspectRatio.self, forKey: .aspectRatio, rejectingNull: strict)
+                aspectRatio = try container.decodeIfPresent(AppBskyEmbedDefs.AspectRatio.self, forKey: "aspectRatio", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'aspectRatio' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("aspectRatio", error)
                 aspectRatio = nil
                 malformedFields.insert("aspectRatio")
             }
             do {
-                presentation = try container.decodeIfPresent(String.self, forKey: .presentation, rejectingNull: strict)
+                presentation = try container.decodeIfPresent(String.self, forKey: "presentation", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'presentation' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("presentation", error)
                 presentation = nil
                 malformedFields.insert("presentation")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(cid, forKey: .cid)
             try container.encode(playlist, forKey: .playlist)
-            try container.encodeIfPresent(thumbnail, forKey: .thumbnail)
-            try container.encodeIfPresent(alt, forKey: .alt)
-            try container.encodeIfPresent(aspectRatio, forKey: .aspectRatio)
-            try container.encodeIfPresent(presentation, forKey: .presentation)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = thumbnail {
+                try container.encode(value, forKey: .thumbnail)
+            }
+            if let value = alt {
+                try container.encode(value, forKey: .alt)
+            }
+            if let value = aspectRatio {
+                try container.encode(value, forKey: .aspectRatio)
+            }
+            if let value = presentation {
+                try container.encode(value, forKey: .presentation)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -349,52 +439,55 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if cid != other.cid {
-                return false
-            }
-            if playlist != other.playlist {
-                return false
-            }
-            if thumbnail != other.thumbnail {
-                return false
-            }
-            if alt != other.alt {
-                return false
-            }
-            if aspectRatio != other.aspectRatio {
-                return false
-            }
-            if presentation != other.presentation {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.cid != rhs.cid {
+                return false
+            }
+            if lhs.playlist != rhs.playlist {
+                return false
+            }
+            if lhs.thumbnail != rhs.thumbnail {
+                return false
+            }
+            if lhs.alt != rhs.alt {
+                return false
+            }
+            if lhs.aspectRatio != rhs.aspectRatio {
+                return false
+            }
+            if lhs.presentation != rhs.presentation {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             let cidValue = try cid.toCBORValue()
-            map = map.adding(key: "cid", value: cidValue)
+            map.append(key: "cid", value: cidValue)
             let playlistValue = try playlist.toCBORValue()
-            map = map.adding(key: "playlist", value: playlistValue)
+            map.append(key: "playlist", value: playlistValue)
             if let value = thumbnail {
                 let thumbnailValue = try value.toCBORValue()
-                map = map.adding(key: "thumbnail", value: thumbnailValue)
+                map.append(key: "thumbnail", value: thumbnailValue)
             }
             if let value = alt {
                 let altValue = try value.toCBORValue()
-                map = map.adding(key: "alt", value: altValue)
+                map.append(key: "alt", value: altValue)
             }
             if let value = aspectRatio {
                 let aspectRatioValue = try value.toCBORValue()
-                map = map.adding(key: "aspectRatio", value: aspectRatioValue)
+                map.append(key: "aspectRatio", value: aspectRatioValue)
             }
             if let value = presentation {
                 let presentationValue = try value.toCBORValue()
-                map = map.adding(key: "presentation", value: presentationValue)
+                map.append(key: "presentation", value: presentationValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -416,6 +509,7 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case cid
             case playlist
             case thumbnail

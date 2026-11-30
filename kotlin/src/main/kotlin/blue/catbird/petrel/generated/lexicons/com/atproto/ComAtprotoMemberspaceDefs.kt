@@ -23,6 +23,6 @@ object ComAtprotoMemberspaceDefsDefs {
         val read: Boolean,        @SerialName("write")
         val write: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoMemberspaceDefsMember"
+            const val TYPE_IDENTIFIER = "com.atproto.memberspace.defs#member"
         }
     }

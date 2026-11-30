@@ -4,6 +4,7 @@
 // MIT OR Apache-2.0 notice policy recorded in THIRD_PARTY_NOTICES.md.
 // Strict canonical parsing and hostile-input limits are additions.
 
+import Crypto
 import Foundation
 import Petrel
 
@@ -450,6 +451,152 @@ public enum PublicRepositoryCAR {
             additionalRootCIDs: roots.additional,
             ignoredFrameCount: ignoredCount
         )
+    }
+
+    /// Synchronous in-memory CARv1 parser with identical framing, byte-budget, and
+    /// SHA-256 verification semantics to ``parseIncrementally``, avoiding per-byte
+    /// and per-block async actor hops when the archive is already in memory.
+    static func parseInMemory(
+        _ car: Data,
+        limits: PublicRepositoryLimits,
+        policy: RepositoryReadPolicy
+    ) throws -> (rootCID: CID, blocks: [PublicRepositoryBlock]) {
+        let totalCount = car.count
+        let maxBytes = limits.maximumCARBytes
+        var offset = 0
+
+        func readByteOrEOF(_ base: UnsafePointer<UInt8>) throws -> UInt8? {
+            if offset >= maxBytes {
+                if offset < totalCount {
+                    throw PublicRepositoryCARError.byteLimitExceeded
+                }
+                return nil
+            }
+            guard offset < totalCount else { return nil }
+            let b = base[offset]
+            offset += 1
+            return b
+        }
+
+        func readCanonicalVarintOrEOF(_ base: UnsafePointer<UInt8>) throws -> UInt64? {
+            guard let first = try readByteOrEOF(base) else { return nil }
+            var value = UInt64(first & 0x7f)
+            var shift: UInt64 = 7
+            var byte = first
+            var bytesRead = 1
+            while byte & 0x80 != 0 {
+                guard bytesRead < 10, shift < 64 else {
+                    throw PublicRepositoryCARError.malformedVarint
+                }
+                guard let next = try readByteOrEOF(base) else {
+                    throw PublicRepositoryCARError.malformedVarint
+                }
+                byte = next
+                bytesRead += 1
+                let portion = UInt64(byte & 0x7f)
+                guard shift < 63 || portion <= 1 else {
+                    throw PublicRepositoryCARError.malformedVarint
+                }
+                value |= portion << shift
+                shift += 7
+            }
+            if bytesRead > 1 && byte == 0x00 {
+                throw PublicRepositoryCARError.nonCanonicalVarint
+            }
+            return value
+        }
+
+        func consumeSpan(_ count: Int) throws -> Range<Int> {
+            guard count >= 0 else {
+                throw PublicRepositoryCARError.malformedFrame
+            }
+            let (end, overflow) = offset.addingReportingOverflow(count)
+            if overflow || (end > maxBytes && totalCount > maxBytes) {
+                throw PublicRepositoryCARError.byteLimitExceeded
+            }
+            guard end <= totalCount else {
+                throw PublicRepositoryCARError.malformedFrame
+            }
+            let span = offset ..< end
+            offset = end
+            return span
+        }
+
+        return try car.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
+                throw PublicRepositoryCARError.malformedVarint
+            }
+            guard let headerLength = try readCanonicalVarintOrEOF(base) else {
+                throw PublicRepositoryCARError.malformedVarint
+            }
+            guard headerLength <= UInt64(StreamingCARInput.maximumHeaderBytes) else {
+                throw PublicRepositoryCARError.malformedHeader
+            }
+            let headerSpan = try consumeSpan(Int(headerLength))
+            let headerData = Data(bytes: base + headerSpan.lowerBound, count: headerSpan.count)
+            let roots = try parseHeader(headerData, policy: policy)
+            let root = roots.commit
+
+            var blocks: [PublicRepositoryBlock] = []
+            blocks.reserveCapacity(min(limits.maximumCARBlocks, max(16, totalCount / 360)))
+            var blockCount = 0
+            var ignoredCount = 0
+            let maximumFrameBytes = UInt64(limits.maximumRecordBlockBytes)
+                + (policy.rejectsForeignCARBlocks ? 36 : 1_100)
+
+            while let frameLength = try readCanonicalVarintOrEOF(base) {
+                try Task.checkCancellation()
+                guard blockCount + ignoredCount < limits.maximumCARBlocks else {
+                    throw PublicRepositoryCARError.blockLimitExceeded
+                }
+                guard frameLength >= 2, frameLength <= maximumFrameBytes else {
+                    throw PublicRepositoryCARError.blockBodyLimitExceeded
+                }
+                let frameSpan = try consumeSpan(Int(frameLength))
+                let fPtr = base + frameSpan.lowerBound
+                let fLen = frameSpan.count
+                let isRepositoryBlock = fLen > 36
+                    && fPtr[0] == 0x01 && fPtr[1] == 0x71 && fPtr[2] == 0x12 && fPtr[3] == 0x20
+                guard isRepositoryBlock else {
+                    guard !policy.rejectsForeignCARBlocks else {
+                        throw fLen > 36
+                            ? PublicRepositoryCARError.invalidBlockCID
+                            : PublicRepositoryCARError.blockBodyLimitExceeded
+                    }
+                    let frameCopy = Data(bytes: fPtr, count: min(fLen, 1_100))
+                    guard fLen >= (RepositoryRecordBlockValidator.cidPrefixLength(in: frameCopy) ?? Int.max) else {
+                        throw PublicRepositoryCARError.invalidBlockCID
+                    }
+                    ignoredCount += 1
+                    continue
+                }
+
+                let bodyLen = fLen - 36
+                guard bodyLen <= limits.maximumRecordBlockBytes else {
+                    throw PublicRepositoryCARError.blockBodyLimitExceeded
+                }
+                let bodyPtr = fPtr + 36
+                let computedDigest = SHA256.hash(data: UnsafeRawBufferPointer(start: bodyPtr, count: bodyLen))
+                let matches = computedDigest.withUnsafeBytes { digestBuf in
+                    guard let dPtr = digestBuf.baseAddress else { return false }
+                    return memcmp(dPtr, fPtr + 4, 32) == 0
+                }
+                guard matches else {
+                    throw PublicRepositoryCARError.blockCIDMismatch
+                }
+
+                let digestData = Data(bytes: fPtr + 4, count: 32)
+                let cid = CID(
+                    codec: .dagCBOR,
+                    multihash: Multihash(algorithm: 0x12, length: 0x20, digest: digestData)
+                )
+                let bodyData = bodyLen == 0 ? Data() : Data(bytes: bodyPtr, count: bodyLen)
+                blockCount += 1
+                blocks.append(PublicRepositoryBlock(cid: cid, bytes: bodyData))
+            }
+
+            return (root, blocks)
+        }
     }
 
     /// Reads a CAR archive into a block store, one block at a time.

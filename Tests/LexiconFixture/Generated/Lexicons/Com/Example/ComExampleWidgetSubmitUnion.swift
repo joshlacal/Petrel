@@ -25,15 +25,15 @@ public enum ComExampleWidgetSubmitUnion {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "com.example.widget.defs#gadget":
-                let value = try ComExampleWidgetDefs.Gadget(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: container, decoder: decoder)
                 self = .comExampleWidgetDefsGadget(value)
             case "com.example.widget.note":
-                let value = try ComExampleWidgetNote(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComExampleWidgetNote.self, from: container, decoder: decoder)
                 self = .comExampleWidgetNote(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -42,15 +42,11 @@ public enum ComExampleWidgetSubmitUnion {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .comExampleWidgetDefsGadget(value):
-                try value.encode(to: encoder)
-                try container.encode("com.example.widget.defs#gadget", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: encoder)
             case let .comExampleWidgetNote(value):
-                try value.encode(to: encoder)
-                try container.encode("com.example.widget.note", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.example.widget.note", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -70,10 +66,6 @@ public enum ComExampleWidgetSubmitUnion {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: InputUnion, rhs: InputUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -87,7 +79,7 @@ public enum ComExampleWidgetSubmitUnion {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -98,46 +90,20 @@ public enum ComExampleWidgetSubmitUnion {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .comExampleWidgetDefsGadget(value):
-                map = map.adding(key: "$type", value: "com.example.widget.defs#gadget")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.example.widget.defs#gadget",
+                    payload: value.toCBORValue()
+                )
             case let .comExampleWidgetNote(value):
-                map = map.adding(key: "$type", value: "com.example.widget.note")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.example.widget.note",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

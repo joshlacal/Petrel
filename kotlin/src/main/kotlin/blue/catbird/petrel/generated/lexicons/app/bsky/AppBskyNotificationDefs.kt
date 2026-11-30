@@ -19,7 +19,7 @@ object AppBskyNotificationDefsDefs {
     @Serializable
     class AppBskyNotificationDefsRecordDeleted {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationDefsRecordDeleted"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.defs#recordDeleted"
         }
     }
 
@@ -32,7 +32,7 @@ object AppBskyNotificationDefsDefs {
         val include: String,        @SerialName("push")
         val push: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationDefsChatPreference"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.defs#chatPreference"
         }
     }
 
@@ -43,7 +43,7 @@ object AppBskyNotificationDefsDefs {
         val list: Boolean,        @SerialName("push")
         val push: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationDefsFilterablePreference"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.defs#filterablePreference"
         }
     }
 
@@ -53,7 +53,7 @@ object AppBskyNotificationDefsDefs {
         val list: Boolean,        @SerialName("push")
         val push: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationDefsPreference"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.defs#preference"
         }
     }
 
@@ -74,7 +74,7 @@ object AppBskyNotificationDefsDefs {
         val unverified: AppBskyNotificationDefsPreference,        @SerialName("verified")
         val verified: AppBskyNotificationDefsPreference    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationDefsPreferences"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.defs#preferences"
         }
     }
 
@@ -84,7 +84,7 @@ object AppBskyNotificationDefsDefs {
         val post: Boolean,        @SerialName("reply")
         val reply: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationDefsActivitySubscription"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.defs#activitySubscription"
         }
     }
 
@@ -97,6 +97,6 @@ object AppBskyNotificationDefsDefs {
         val subject: DID,        @SerialName("activitySubscription")
         val activitySubscription: AppBskyNotificationDefsActivitySubscription    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationDefsSubjectActivitySubscription"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.defs#subjectActivitySubscription"
         }
     }

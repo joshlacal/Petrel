@@ -282,6 +282,10 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         """Rendering switches for templates/objectMembers.jinja (documented there)."""
         taken = {prop['ident_bare'] for prop in properties}
         extra_name = next(name for name in EXTRA_FIELDS_NAMES if name not in taken)
+        type_tag_key = next(
+            name for name in ("typeIdentifier", "_wireTypeTag", "__wireTypeTag")
+            if name not in taken
+        )
         # Strict mode matters for an optional property in two places: the lenient
         # catch block, and the null check of a property that is not nullable.
         uses_strict_flag = any(
@@ -301,6 +305,8 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             'extra_fields': extra_fields,
             'extra_name': extra_name,
             'server_input': server_input,
+            'type_tag_key': type_tag_key,
+            'cbor_capacity': len(properties) + (1 if encodes_type else 0),
         }
 
     def generate_inline_object(self, current_struct_name, name, schema, context_identity=None) -> str:
@@ -667,7 +673,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                     'wire_fragment': name,
                     'description': def_schema.get('description', ''),
                     'properties': properties,
-                    'conformance': ": ATProtocolCodable, ATProtocolValue",
+                    'conformance': ": ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable",
                     # A named object does not write `$type` itself. The Lexicon
                     # specification says data reached through a plain `ref` should
                     # not carry it; where it is required (a union variant, a value in
@@ -850,10 +856,10 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                     properties, encodes_type=False, value_semantics=True, lenient=False, extra_fields=True,
                 ),
             )
-            conformance = ": ATProtocolCodable, ATProtocolValue"
+            conformance = ": ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable"
         elif main_def_type == 'record':
             record_struct = self.generate_record_struct()
-            conformance = ": ATProtocolCodable, ATProtocolValue"
+            conformance = ": ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable"
         elif main_def_type == 'space':
             space_declaration = self.generate_space_declaration(self.main_def)
         elif main_def_type == 'permission-set':

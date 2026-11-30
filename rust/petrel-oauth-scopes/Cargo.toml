@@ -1,11 +1,14 @@
 [package]
 name = "petrel-oauth-scopes"
-description = "AT Protocol OAuth scope grammar for Petrel. Mirror of the Swift PetrelOAuthScopes module. No dependencies on the other Petrel crates."
+description = "AT Protocol OAuth permission scope grammar, include-set expansion, and admission policy for Petrel."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+keywords = ["atproto", "bluesky", "oauth", "permissions", "scopes"]
+categories = ["authentication", "parser-implementations"]
 
 [features]
 default = []

@@ -19,11 +19,19 @@ object AppBskyActorContentVisibilityDeclarationDefs {
     /**
      * A declaration of an account's preferences for appearing in content discovery surfaces.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyActorContentVisibilityDeclarationSerializer::class)
     data class AppBskyActorContentVisibilityDeclaration(
 /** Whether the account requests that its posts be hidden from algorithmic recommendations. Consumers must treat a missing record as false. */        @SerialName("hideFromAlgorithmicRecommendations")
         val hideFromAlgorithmicRecommendations: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.actor.contentVisibilityDeclaration"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyActorContentVisibilityDeclarationSerializer : RecordTaggedSerializer<AppBskyActorContentVisibilityDeclaration>(
+        AppBskyActorContentVisibilityDeclaration.TYPE_IDENTIFIER,
+        AppBskyActorContentVisibilityDeclaration.generatedSerializer(),
+    )

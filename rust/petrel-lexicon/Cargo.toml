@@ -1,11 +1,14 @@
 [package]
 name = "petrel-lexicon"
-description = "Runtime AT Protocol Lexicon parsing, catalog, schema & data validation, and NSID resolution for Petrel."
+description = "Runtime AT Protocol Lexicon parsing, catalog, schema and data validation, and DNS/repository NSID resolution for Petrel."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+keywords = ["atproto", "bluesky", "lexicon", "schema", "validation"]
+categories = ["parser-implementations", "api-bindings"]
 
 [features]
 default = ["native"]

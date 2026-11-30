@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyVideoStartUpload {
     public static let typeIdentifier = "app.bsky.video.startUpload"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Exact byte size of the complete upload-ready video file before it is split into parts.
         public let sizeBytes: Int
         /// Declared MIME type of the video.
@@ -38,47 +38,78 @@ public enum AppBskyVideoStartUpload {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            sizeBytes = try container.decode(Int.self, forKey: .sizeBytes)
-            mimeType = try container.decode(String.self, forKey: .mimeType)
-            name = try container.decodeIfPresent(String.self, forKey: .name, rejectingNull: strict)
-            durationMs = try container.decodeIfPresent(Int.self, forKey: .durationMs, rejectingNull: strict)
-            width = try container.decodeIfPresent(Int.self, forKey: .width, rejectingNull: strict)
-            height = try container.decodeIfPresent(Int.self, forKey: .height, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            sizeBytes = try container.decode(Int.self, forKey: "sizeBytes")
+            mimeType = try container.decode(String.self, forKey: "mimeType")
+            name = try container.decodeIfPresent(String.self, forKey: "name", rejectingNull: strict)
+            durationMs = try container.decodeIfPresent(Int.self, forKey: "durationMs", rejectingNull: strict)
+            width = try container.decodeIfPresent(Int.self, forKey: "width", rejectingNull: strict)
+            height = try container.decodeIfPresent(Int.self, forKey: "height", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(sizeBytes, forKey: .sizeBytes)
             try container.encode(mimeType, forKey: .mimeType)
-            try container.encodeIfPresent(name, forKey: .name)
-            try container.encodeIfPresent(durationMs, forKey: .durationMs)
-            try container.encodeIfPresent(width, forKey: .width)
-            try container.encodeIfPresent(height, forKey: .height)
+            if let value = name {
+                try container.encode(value, forKey: .name)
+            }
+            if let value = durationMs {
+                try container.encode(value, forKey: .durationMs)
+            }
+            if let value = width {
+                try container.encode(value, forKey: .width)
+            }
+            if let value = height {
+                try container.encode(value, forKey: .height)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             let sizeBytesValue = try sizeBytes.toCBORValue()
-            map = map.adding(key: "sizeBytes", value: sizeBytesValue)
+            map.append(key: "sizeBytes", value: sizeBytesValue)
             let mimeTypeValue = try mimeType.toCBORValue()
-            map = map.adding(key: "mimeType", value: mimeTypeValue)
+            map.append(key: "mimeType", value: mimeTypeValue)
             if let value = name {
                 let nameValue = try value.toCBORValue()
-                map = map.adding(key: "name", value: nameValue)
+                map.append(key: "name", value: nameValue)
             }
             if let value = durationMs {
                 let durationMsValue = try value.toCBORValue()
-                map = map.adding(key: "durationMs", value: durationMsValue)
+                map.append(key: "durationMs", value: durationMsValue)
             }
             if let value = width {
                 let widthValue = try value.toCBORValue()
-                map = map.adding(key: "width", value: widthValue)
+                map.append(key: "width", value: widthValue)
             }
             if let value = height {
                 let heightValue = try value.toCBORValue()
-                map = map.adding(key: "height", value: heightValue)
+                map.append(key: "height", value: heightValue)
             }
             return map
         }
@@ -93,7 +124,7 @@ public enum AppBskyVideoStartUpload {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let jobId: String
         public let partSizeBytes: Int
         public let partCount: Int
@@ -112,14 +143,38 @@ public enum AppBskyVideoStartUpload {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            jobId = try container.decode(String.self, forKey: .jobId)
-            partSizeBytes = try container.decode(Int.self, forKey: .partSizeBytes)
-            partCount = try container.decode(Int.self, forKey: .partCount)
-            expiresAt = try container.decode(ATProtocolDate.self, forKey: .expiresAt)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            jobId = try container.decode(String.self, forKey: "jobId")
+            partSizeBytes = try container.decode(Int.self, forKey: "partSizeBytes")
+            partCount = try container.decode(Int.self, forKey: "partCount")
+            expiresAt = try container.decode(ATProtocolDate.self, forKey: "expiresAt")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(jobId, forKey: .jobId)
             try container.encode(partSizeBytes, forKey: .partSizeBytes)
@@ -128,15 +183,15 @@ public enum AppBskyVideoStartUpload {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let jobIdValue = try jobId.toCBORValue()
-            map = map.adding(key: "jobId", value: jobIdValue)
+            map.append(key: "jobId", value: jobIdValue)
             let partSizeBytesValue = try partSizeBytes.toCBORValue()
-            map = map.adding(key: "partSizeBytes", value: partSizeBytesValue)
+            map.append(key: "partSizeBytes", value: partSizeBytesValue)
             let partCountValue = try partCount.toCBORValue()
-            map = map.adding(key: "partCount", value: partCountValue)
+            map.append(key: "partCount", value: partCountValue)
             let expiresAtValue = try expiresAt.toCBORValue()
-            map = map.adding(key: "expiresAt", value: expiresAtValue)
+            map.append(key: "expiresAt", value: expiresAtValue)
             return map
         }
 

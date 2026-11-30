@@ -8,7 +8,7 @@ public enum ToolsOzoneVerificationDefs {
     public static let typeIdentifier = "tools.ozone.verification.defs"
 
     /// Verification data for the associated subject.
-    public struct VerificationView: ATProtocolCodable, ATProtocolValue {
+    public struct VerificationView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.verification.defs#verificationView"
 
         /// The user who issued this verification.
@@ -72,104 +72,99 @@ public enum ToolsOzoneVerificationDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            issuer = try container.decode(DID.self, forKey: .issuer)
-            uri = try container.decode(ATProtocolURI.self, forKey: .uri)
-            subject = try container.decode(DID.self, forKey: .subject)
-            handle = try container.decode(Handle.self, forKey: .handle)
-            displayName = try container.decode(String.self, forKey: .displayName)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
+            issuer = try container.decode(DID.self, forKey: "issuer")
+            uri = try container.decode(ATProtocolURI.self, forKey: "uri")
+            subject = try container.decode(DID.self, forKey: "subject")
+            handle = try container.decode(Handle.self, forKey: "handle")
+            displayName = try container.decode(String.self, forKey: "displayName")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
             do {
-                revokeReason = try container.decodeIfPresent(String.self, forKey: .revokeReason, rejectingNull: strict)
+                revokeReason = try container.decodeIfPresent(String.self, forKey: "revokeReason", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'revokeReason' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("revokeReason", error)
                 revokeReason = nil
                 malformedFields.insert("revokeReason")
             }
             do {
-                revokedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .revokedAt, rejectingNull: strict)
+                revokedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "revokedAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'revokedAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("revokedAt", error)
                 revokedAt = nil
                 malformedFields.insert("revokedAt")
             }
             do {
-                revokedBy = try container.decodeIfPresent(DID.self, forKey: .revokedBy, rejectingNull: strict)
+                revokedBy = try container.decodeIfPresent(DID.self, forKey: "revokedBy", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'revokedBy' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("revokedBy", error)
                 revokedBy = nil
                 malformedFields.insert("revokedBy")
             }
             do {
-                subjectProfile = try container.decodeIfPresent(VerificationViewSubjectProfileUnion.self, forKey: .subjectProfile, rejectingNull: strict)
+                subjectProfile = try container.decodeIfPresent(VerificationViewSubjectProfileUnion.self, forKey: "subjectProfile", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'subjectProfile' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectProfile", error)
                 subjectProfile = nil
                 malformedFields.insert("subjectProfile")
             }
             do {
-                issuerProfile = try container.decodeIfPresent(VerificationViewIssuerProfileUnion.self, forKey: .issuerProfile, rejectingNull: strict)
+                issuerProfile = try container.decodeIfPresent(VerificationViewIssuerProfileUnion.self, forKey: "issuerProfile", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'issuerProfile' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("issuerProfile", error)
                 issuerProfile = nil
                 malformedFields.insert("issuerProfile")
             }
             do {
-                subjectRepo = try container.decodeIfPresent(VerificationViewSubjectRepoUnion.self, forKey: .subjectRepo, rejectingNull: strict)
+                subjectRepo = try container.decodeIfPresent(VerificationViewSubjectRepoUnion.self, forKey: "subjectRepo", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'subjectRepo' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectRepo", error)
                 subjectRepo = nil
                 malformedFields.insert("subjectRepo")
             }
             do {
-                issuerRepo = try container.decodeIfPresent(VerificationViewIssuerRepoUnion.self, forKey: .issuerRepo, rejectingNull: strict)
+                issuerRepo = try container.decodeIfPresent(VerificationViewIssuerRepoUnion.self, forKey: "issuerRepo", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'issuerRepo' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("issuerRepo", error)
                 issuerRepo = nil
                 malformedFields.insert("issuerRepo")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(issuer, forKey: .issuer)
             try container.encode(uri, forKey: .uri)
@@ -177,15 +172,33 @@ public enum ToolsOzoneVerificationDefs {
             try container.encode(handle, forKey: .handle)
             try container.encode(displayName, forKey: .displayName)
             try container.encode(createdAt, forKey: .createdAt)
-            try container.encodeIfPresent(revokeReason, forKey: .revokeReason)
-            try container.encodeIfPresent(revokedAt, forKey: .revokedAt)
-            try container.encodeIfPresent(revokedBy, forKey: .revokedBy)
-            try container.encodeIfPresent(subjectProfile, forKey: .subjectProfile)
-            try container.encodeIfPresent(issuerProfile, forKey: .issuerProfile)
-            try container.encodeIfPresent(subjectRepo, forKey: .subjectRepo)
-            try container.encodeIfPresent(issuerRepo, forKey: .issuerRepo)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = revokeReason {
+                try container.encode(value, forKey: .revokeReason)
+            }
+            if let value = revokedAt {
+                try container.encode(value, forKey: .revokedAt)
+            }
+            if let value = revokedBy {
+                try container.encode(value, forKey: .revokedBy)
+            }
+            if let value = subjectProfile {
+                try container.encode(value, forKey: .subjectProfile)
+            }
+            if let value = issuerProfile {
+                try container.encode(value, forKey: .issuerProfile)
+            }
+            if let value = subjectRepo {
+                try container.encode(value, forKey: .subjectRepo)
+            }
+            if let value = issuerRepo {
+                try container.encode(value, forKey: .issuerRepo)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -235,93 +248,96 @@ public enum ToolsOzoneVerificationDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if issuer != other.issuer {
-                return false
-            }
-            if uri != other.uri {
-                return false
-            }
-            if subject != other.subject {
-                return false
-            }
-            if handle != other.handle {
-                return false
-            }
-            if displayName != other.displayName {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if revokeReason != other.revokeReason {
-                return false
-            }
-            if revokedAt != other.revokedAt {
-                return false
-            }
-            if revokedBy != other.revokedBy {
-                return false
-            }
-            if subjectProfile != other.subjectProfile {
-                return false
-            }
-            if issuerProfile != other.issuerProfile {
-                return false
-            }
-            if subjectRepo != other.subjectRepo {
-                return false
-            }
-            if issuerRepo != other.issuerRepo {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.issuer != rhs.issuer {
+                return false
+            }
+            if lhs.uri != rhs.uri {
+                return false
+            }
+            if lhs.subject != rhs.subject {
+                return false
+            }
+            if lhs.handle != rhs.handle {
+                return false
+            }
+            if lhs.displayName != rhs.displayName {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.revokeReason != rhs.revokeReason {
+                return false
+            }
+            if lhs.revokedAt != rhs.revokedAt {
+                return false
+            }
+            if lhs.revokedBy != rhs.revokedBy {
+                return false
+            }
+            if lhs.subjectProfile != rhs.subjectProfile {
+                return false
+            }
+            if lhs.issuerProfile != rhs.issuerProfile {
+                return false
+            }
+            if lhs.subjectRepo != rhs.subjectRepo {
+                return false
+            }
+            if lhs.issuerRepo != rhs.issuerRepo {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 13)
             let issuerValue = try issuer.toCBORValue()
-            map = map.adding(key: "issuer", value: issuerValue)
+            map.append(key: "issuer", value: issuerValue)
             let uriValue = try uri.toCBORValue()
-            map = map.adding(key: "uri", value: uriValue)
+            map.append(key: "uri", value: uriValue)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
             let handleValue = try handle.toCBORValue()
-            map = map.adding(key: "handle", value: handleValue)
+            map.append(key: "handle", value: handleValue)
             let displayNameValue = try displayName.toCBORValue()
-            map = map.adding(key: "displayName", value: displayNameValue)
+            map.append(key: "displayName", value: displayNameValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             if let value = revokeReason {
                 let revokeReasonValue = try value.toCBORValue()
-                map = map.adding(key: "revokeReason", value: revokeReasonValue)
+                map.append(key: "revokeReason", value: revokeReasonValue)
             }
             if let value = revokedAt {
                 let revokedAtValue = try value.toCBORValue()
-                map = map.adding(key: "revokedAt", value: revokedAtValue)
+                map.append(key: "revokedAt", value: revokedAtValue)
             }
             if let value = revokedBy {
                 let revokedByValue = try value.toCBORValue()
-                map = map.adding(key: "revokedBy", value: revokedByValue)
+                map.append(key: "revokedBy", value: revokedByValue)
             }
             if let value = subjectProfile {
                 let subjectProfileValue = try value.toCBORValue()
-                map = map.adding(key: "subjectProfile", value: subjectProfileValue)
+                map.append(key: "subjectProfile", value: subjectProfileValue)
             }
             if let value = issuerProfile {
                 let issuerProfileValue = try value.toCBORValue()
-                map = map.adding(key: "issuerProfile", value: issuerProfileValue)
+                map.append(key: "issuerProfile", value: issuerProfileValue)
             }
             if let value = subjectRepo {
                 let subjectRepoValue = try value.toCBORValue()
-                map = map.adding(key: "subjectRepo", value: subjectRepoValue)
+                map.append(key: "subjectRepo", value: subjectRepoValue)
             }
             if let value = issuerRepo {
                 let issuerRepoValue = try value.toCBORValue()
-                map = map.adding(key: "issuerRepo", value: issuerRepoValue)
+                map.append(key: "issuerRepo", value: issuerRepoValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -350,6 +366,7 @@ public enum ToolsOzoneVerificationDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case issuer
             case uri
             case subject
@@ -372,8 +389,8 @@ public enum ToolsOzoneVerificationDefs {
         case unexpected(ATProtocolValueContainer)
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             default:
@@ -397,14 +414,10 @@ public enum ToolsOzoneVerificationDefs {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: VerificationViewSubjectProfileUnion, rhs: VerificationViewSubjectProfileUnion) -> Bool {
             switch (lhs, rhs) {
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             }
         }
 
@@ -413,7 +426,8 @@ public enum ToolsOzoneVerificationDefs {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
             switch self {
             case let .unexpected(container):
@@ -428,8 +442,8 @@ public enum ToolsOzoneVerificationDefs {
         case unexpected(ATProtocolValueContainer)
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             default:
@@ -453,14 +467,10 @@ public enum ToolsOzoneVerificationDefs {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: VerificationViewIssuerProfileUnion, rhs: VerificationViewIssuerProfileUnion) -> Bool {
             switch (lhs, rhs) {
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             }
         }
 
@@ -469,7 +479,8 @@ public enum ToolsOzoneVerificationDefs {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
             switch self {
             case let .unexpected(container):
@@ -493,15 +504,15 @@ public enum ToolsOzoneVerificationDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "tools.ozone.moderation.defs#repoViewDetail":
-                let value = try ToolsOzoneModerationDefs.RepoViewDetail(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewDetail.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsRepoViewDetail(value)
             case "tools.ozone.moderation.defs#repoViewNotFound":
-                let value = try ToolsOzoneModerationDefs.RepoViewNotFound(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewNotFound.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsRepoViewNotFound(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -510,15 +521,11 @@ public enum ToolsOzoneVerificationDefs {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .toolsOzoneModerationDefsRepoViewDetail(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#repoViewDetail", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewDetail", to: encoder)
             case let .toolsOzoneModerationDefsRepoViewNotFound(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#repoViewNotFound", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewNotFound", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -538,10 +545,6 @@ public enum ToolsOzoneVerificationDefs {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: VerificationViewSubjectRepoUnion, rhs: VerificationViewSubjectRepoUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -555,7 +558,7 @@ public enum ToolsOzoneVerificationDefs {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -566,46 +569,20 @@ public enum ToolsOzoneVerificationDefs {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .toolsOzoneModerationDefsRepoViewDetail(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#repoViewDetail")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#repoViewDetail",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsRepoViewNotFound(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#repoViewNotFound")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#repoViewNotFound",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
@@ -627,15 +604,15 @@ public enum ToolsOzoneVerificationDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "tools.ozone.moderation.defs#repoViewDetail":
-                let value = try ToolsOzoneModerationDefs.RepoViewDetail(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewDetail.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsRepoViewDetail(value)
             case "tools.ozone.moderation.defs#repoViewNotFound":
-                let value = try ToolsOzoneModerationDefs.RepoViewNotFound(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewNotFound.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsRepoViewNotFound(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -644,15 +621,11 @@ public enum ToolsOzoneVerificationDefs {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .toolsOzoneModerationDefsRepoViewDetail(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#repoViewDetail", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewDetail", to: encoder)
             case let .toolsOzoneModerationDefsRepoViewNotFound(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#repoViewNotFound", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewNotFound", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -672,10 +645,6 @@ public enum ToolsOzoneVerificationDefs {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: VerificationViewIssuerRepoUnion, rhs: VerificationViewIssuerRepoUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -689,7 +658,7 @@ public enum ToolsOzoneVerificationDefs {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -700,46 +669,20 @@ public enum ToolsOzoneVerificationDefs {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .toolsOzoneModerationDefsRepoViewDetail(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#repoViewDetail")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#repoViewDetail",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsRepoViewNotFound(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#repoViewNotFound")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#repoViewNotFound",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

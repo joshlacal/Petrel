@@ -119,9 +119,84 @@ impl petrel_core::ToValue for {{ name }} {
 {% endif %}
         Ok(writer.finish())
     }
+{% if can_stream_serialize %}
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+{% if has_extra %}
+        if self.{{ extra_name }}.is_some() {
+            return serde::Serialize::serialize(
+                &self.to_value().map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+{% endif %}
+{% set fixed_untagged_len = (1 if encodes_type else 0) + base_untagged_len %}
+{% if fixed_untagged_len == 0 and optional_props %}
+        let len = {% for prop in optional_props %}{% if not loop.first %} + {% endif %}usize::from(self.{{ prop.ident }}.is_some()){% endfor %};
+{% else %}
+        let len = {{ fixed_untagged_len }}usize{% for prop in optional_props %} + usize::from(self.{{ prop.ident }}.is_some()){% endfor %};
+{% endif %}
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, {% if encodes_type %}Some({{ lexicon_id | escape_str_literal }}){% else %}None{% endif %})?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty(){% if has_extra %} || self.{{ extra_name }}.is_some(){% endif %} {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+{% if encodes_type %}
+        if type_id != {{ lexicon_id | escape_str_literal }} {
+            return Err(serde::ser::Error::custom(format!(
+                "union member carries a different $type from `{type_id}`"
+            )));
+        }
+        self.serialize_value(serializer)
+{% else %}
+        let len = {{ 1 + base_untagged_len }}{% for prop in optional_props %} + usize::from(self.{{ prop.ident }}.is_some()){% endfor %};
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+{% endif %}
+    }
+{% endif %}
 }
 
 impl {{ name }} {
+{% if can_stream_serialize %}
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+{% for item in stream_items_tagged %}
+{% if item.is_type_tag %}
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+{% elif item.required_nullable %}
+        petrel_core::serde_bridge::ser_required_nullable(map, {{ item.wire_literal }}, &self.{{ item.ident }})?;
+{% elif item.wire_optional %}
+        petrel_core::serde_bridge::ser_optional(map, {{ item.wire_literal }}, &self.{{ item.ident }})?;
+{% else %}
+        petrel_core::serde_bridge::ser_field(map, {{ item.wire_literal }}, &self.{{ item.ident }})?;
+{% endif %}
+{% endfor %}
+        Ok(())
+    }
+
+{% endif %}
     /// Reads the fields. The reader decides whether a malformed optional
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields({% if properties %}mut {% elif not has_extra %}_{% endif %}reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
@@ -181,8 +256,85 @@ impl {{ name }} {
     }
 }
 
+{% if can_stream_deserialize %}
+impl petrel_core::serde_bridge::StreamLenientMap for {{ name }} {
+    const HAS_EXTRA: bool = {{ 'true' if has_extra else 'false' }};
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+{% if properties %}
+        let mut seen_mask: u64 = 0;
+{% for prop in properties %}
+        let mut f_{{ loop.index0 }} = None;
+{% endfor %}
+{% endif %}
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, {% if has_extra and not encodes_type %}Some(Self::TYPE_IDENTIFIER){% else %}None{% endif %})?,
+{% for prop in properties %}
+                {{ prop.wire_literal }} => {
+                    if (seen_mask & (1_u64 << {{ loop.index0 }})) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << {{ loop.index0 }};
+{% if prop.required_nullable %}
+                    f_{{ loop.index0 }} = petrel_core::serde_bridge::de_required_nullable_field(&mut access, {{ prop.wire_literal }}, &mut state)?;
+{% elif prop.tri_state %}
+                    f_{{ loop.index0 }} = petrel_core::serde_bridge::de_optional_nullable(&mut access, {{ prop.wire_literal }}, &mut state)?;
+{% elif prop.wire_optional %}
+                    f_{{ loop.index0 }} = petrel_core::serde_bridge::de_optional_indexed(&mut access, {{ prop.wire_literal }}, {{ loop.index0 }}, &mut state)?;
+{% else %}
+                    f_{{ loop.index0 }} = petrel_core::serde_bridge::de_required_field(&mut access, {{ prop.wire_literal }}, &mut state)?;
+{% endif %}
+                }
+{% endfor %}
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+{% if required_mask != 0 %}
+        if state.is_recovering()
+            && ((seen_mask & {{ required_mask }}_u64) != {{ required_mask }}_u64
+                || state.has_failed_required())
+        {
+            let mut map = state.into_degraded_map({% if has_extra %}Self::DECLARED_FIELDS{% else %}&[{% for prop in properties %}{{ prop.wire_literal }}{% if not loop.last %}, {% endif %}{% endfor %}]{% endif %});
+{% for prop in properties %}
+{% if prop.required_nullable %}
+            petrel_core::serde_bridge::recover_req_nullable(&mut map, {{ prop.wire_literal }}, f_{{ loop.index0 }}.as_ref());
+{% else %}
+            petrel_core::serde_bridge::recover_field(&mut map, {{ prop.wire_literal }}, f_{{ loop.index0 }}.as_ref());
+{% endif %}
+{% endfor %}
+            return Ok(Err(petrel_core::Value::Object(map)));
+        }
+{% endif %}
+        Ok(Ok(Self {
+{% for prop in properties %}
+{% if prop.required_nullable or not prop.wire_optional %}
+            {{ prop.ident }}: f_{{ loop.index0 }}.ok_or_else(|| serde::de::Error::missing_field({{ prop.wire_literal }}))?,
+{% else %}
+            {{ prop.ident }}: f_{{ loop.index0 }},
+{% endif %}
+{% endfor %}
+{% if has_extra %}
+            {{ extra_name }}: state.finish_extra(),
+{% endif %}
+        }))
+    }
+}
+
+{% endif %}
 impl petrel_core::FromValue for {{ name }} {
 {% if lenient %}
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
     fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new(value)?)
     }
@@ -190,6 +342,46 @@ impl petrel_core::FromValue for {{ name }} {
     fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
     }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+{% if can_infallible_try_from %}
+
+    fn try_from_value(
+        value: petrel_core::Value,
+    ) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {
+        let reader = petrel_core::ObjectReader::try_new(value)?;
+        Ok(Self::decode_fields(reader).expect("lenient all-optional struct cannot fail"))
+    }
+{% endif %}
+{% if can_stream_deserialize %}
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
+    }
+{% endif %}
 {% else %}
     // An XRPC input: strict however it is reached.
     fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {

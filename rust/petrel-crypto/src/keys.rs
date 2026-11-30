@@ -21,57 +21,127 @@ const DID_KEY_PREFIX: &str = "did:key:";
 /// Type alias matching Swift's `ATProtoPublicKey`.
 pub type ATProtoPublicKey = PublicKey;
 
+#[derive(Clone)]
+enum CachedVerifyingKey {
+    P256(p256::ecdsa::VerifyingKey),
+    Secp256k1(k256::ecdsa::VerifyingKey),
+}
+
 /// A validated AT Protocol public key on either supported curve (`P256` or `Secp256k1`).
 ///
-/// Stores the 33-byte compressed SEC1 point, proven on-curve at construction.
-#[derive(Clone, PartialEq, Eq, Hash)]
+/// Stores the 33-byte compressed SEC1 point and pre-decompressed curve point,
+/// proven on-curve at construction.
+#[derive(Clone)]
 pub struct PublicKey {
     curve: ATProtoKeyCurve,
     compressed: [u8; 33],
+    verifying_key: CachedVerifyingKey,
+}
+
+impl PartialEq for PublicKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.curve == other.curve && self.compressed == other.compressed
+    }
+}
+
+impl Eq for PublicKey {}
+
+impl std::hash::Hash for PublicKey {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.curve.hash(state);
+        self.compressed.hash(state);
+    }
 }
 
 impl PublicKey {
+    fn from_p256_verifying_key(vk: p256::ecdsa::VerifyingKey) -> Result<Self, PetrelCryptoError> {
+        let compressed: [u8; 33] = p256::PublicKey::from(&vk)
+            .to_sec1_point(true)
+            .as_bytes()
+            .try_into()
+            .map_err(|_| {
+                PetrelCryptoError::Malformed("P-256 public key could not be serialized".into())
+            })?;
+        Ok(Self {
+            curve: ATProtoKeyCurve::P256,
+            compressed,
+            verifying_key: CachedVerifyingKey::P256(vk),
+        })
+    }
+
+    fn from_k256_verifying_key(vk: k256::ecdsa::VerifyingKey) -> Result<Self, PetrelCryptoError> {
+        let compressed: [u8; 33] = k256::PublicKey::from(&vk)
+            .to_sec1_point(true)
+            .as_bytes()
+            .try_into()
+            .map_err(|_| {
+                PetrelCryptoError::Malformed("K-256 public key could not be serialized".into())
+            })?;
+        Ok(Self {
+            curve: ATProtoKeyCurve::Secp256k1,
+            compressed,
+            verifying_key: CachedVerifyingKey::Secp256k1(vk),
+        })
+    }
+
     /// Creates a key from a SEC1 point: 33 bytes compressed or 65 bytes uncompressed (`0x04 || X || Y`).
     pub fn from_sec1(curve: ATProtoKeyCurve, bytes: &[u8]) -> Result<Self, PetrelCryptoError> {
-        let compressed: [u8; 33] = match curve {
-            ATProtoKeyCurve::P256 => {
-                if !matches!(
-                    (bytes.len(), bytes.first().copied()),
-                    (33, Some(0x02 | 0x03)) | (65, Some(0x04))
-                ) {
-                    return Err(PetrelCryptoError::Malformed(
-                        "P-256 public key must be a 33- or 65-byte SEC1 point".into(),
-                    ));
+        match curve {
+            ATProtoKeyCurve::P256 => match (bytes.len(), bytes.first().copied()) {
+                (33, Some(0x02 | 0x03)) => {
+                    let vk = p256::ecdsa::VerifyingKey::from_sec1_bytes(bytes).map_err(|_| {
+                        PetrelCryptoError::Malformed(
+                            "P-256 public key is not a point on the curve".into(),
+                        )
+                    })?;
+                    let mut compressed = [0_u8; 33];
+                    compressed.copy_from_slice(bytes);
+                    Ok(Self {
+                        curve: ATProtoKeyCurve::P256,
+                        compressed,
+                        verifying_key: CachedVerifyingKey::P256(vk),
+                    })
                 }
-                let key = p256::PublicKey::from_sec1_bytes(bytes).map_err(|_| {
-                    PetrelCryptoError::Malformed(
-                        "P-256 public key is not a point on the curve".into(),
-                    )
-                })?;
-                key.to_sec1_point(true).as_bytes().try_into().map_err(|_| {
-                    PetrelCryptoError::Malformed("P-256 public key could not be serialized".into())
-                })?
-            }
-            ATProtoKeyCurve::Secp256k1 => {
-                if !matches!(
-                    (bytes.len(), bytes.first().copied()),
-                    (33, Some(0x02 | 0x03)) | (65, Some(0x04))
-                ) {
-                    return Err(PetrelCryptoError::Malformed(
-                        "K-256 public key must be a 33- or 65-byte SEC1 point".into(),
-                    ));
+                (65, Some(0x04)) => {
+                    let vk = p256::ecdsa::VerifyingKey::from_sec1_bytes(bytes).map_err(|_| {
+                        PetrelCryptoError::Malformed(
+                            "P-256 public key is not a point on the curve".into(),
+                        )
+                    })?;
+                    Self::from_p256_verifying_key(vk)
                 }
-                let key = k256::PublicKey::from_sec1_bytes(bytes).map_err(|_| {
-                    PetrelCryptoError::Malformed(
-                        "K-256 public key is not a point on the curve".into(),
-                    )
-                })?;
-                key.to_sec1_point(true).as_bytes().try_into().map_err(|_| {
-                    PetrelCryptoError::Malformed("K-256 public key could not be serialized".into())
-                })?
-            }
-        };
-        Ok(Self { curve, compressed })
+                _ => Err(PetrelCryptoError::Malformed(
+                    "P-256 public key must be a 33- or 65-byte SEC1 point".into(),
+                )),
+            },
+            ATProtoKeyCurve::Secp256k1 => match (bytes.len(), bytes.first().copied()) {
+                (33, Some(0x02 | 0x03)) => {
+                    let vk = k256::ecdsa::VerifyingKey::from_sec1_bytes(bytes).map_err(|_| {
+                        PetrelCryptoError::Malformed(
+                            "K-256 public key is not a point on the curve".into(),
+                        )
+                    })?;
+                    let mut compressed = [0_u8; 33];
+                    compressed.copy_from_slice(bytes);
+                    Ok(Self {
+                        curve: ATProtoKeyCurve::Secp256k1,
+                        compressed,
+                        verifying_key: CachedVerifyingKey::Secp256k1(vk),
+                    })
+                }
+                (65, Some(0x04)) => {
+                    let vk = k256::ecdsa::VerifyingKey::from_sec1_bytes(bytes).map_err(|_| {
+                        PetrelCryptoError::Malformed(
+                            "K-256 public key is not a point on the curve".into(),
+                        )
+                    })?;
+                    Self::from_k256_verifying_key(vk)
+                }
+                _ => Err(PetrelCryptoError::Malformed(
+                    "K-256 public key must be a 33- or 65-byte SEC1 point".into(),
+                )),
+            },
+        }
     }
 
     /// Parses a `did:key` identifier (`did:key:z...`) for P-256 or K-256.
@@ -84,12 +154,19 @@ impl PublicKey {
 
     /// Parses a canonical multikey (`z` + base58btc(multicodec varint + 33-byte compressed point)).
     pub fn from_multikey(multikey: &str) -> Result<Self, PetrelCryptoError> {
-        let decoded = decode_base58_multibase(multikey, "multikey")?;
-        if decoded.len() != 35 {
-            return Err(PetrelCryptoError::InvalidIdentifier(
+        let encoded = multikey
+            .strip_prefix('z')
+            .filter(|_| multikey.len() <= 256)
+            .ok_or_else(|| {
+                PetrelCryptoError::InvalidIdentifier(
+                    "multikey must be base58btc with a z prefix".into(),
+                )
+            })?;
+        let decoded = Base58BTC::decode_canonical_fixed::<35>(encoded).map_err(|_| {
+            PetrelCryptoError::InvalidIdentifier(
                 "multikey is not a compressed P-256 or K-256 public key".into(),
-            ));
-        }
+            )
+        })?;
         let curve = ATProtoKeyCurve::ALL
             .into_iter()
             .find(|c| decoded[..2] == c.public_key_multicodec_prefix())
@@ -162,27 +239,20 @@ impl PublicKey {
     ///
     /// # Panics
     ///
-    /// Never panics for a constructed [`PublicKey`], whose compressed point was
+    /// Never panics for a constructed [`PublicKey`], whose point was
     /// validated on the curve at construction.
     pub fn uncompressed_representation(&self) -> [u8; 65] {
-        match self.curve {
-            ATProtoKeyCurve::P256 => {
-                // `compressed` was validated as a P-256 point at construction.
-                let key = p256::PublicKey::from_sec1_bytes(&self.compressed)
-                    .expect("validated P-256 compressed point");
-                key.to_sec1_point(false)
-                    .as_bytes()
-                    .try_into()
-                    .expect("uncompressed P-256 point is 65 bytes")
-            }
-            ATProtoKeyCurve::Secp256k1 => {
-                let key = k256::PublicKey::from_sec1_bytes(&self.compressed)
-                    .expect("validated K-256 compressed point");
-                key.to_sec1_point(false)
-                    .as_bytes()
-                    .try_into()
-                    .expect("uncompressed K-256 point is 65 bytes")
-            }
+        match &self.verifying_key {
+            CachedVerifyingKey::P256(vk) => p256::PublicKey::from(vk)
+                .to_sec1_point(false)
+                .as_bytes()
+                .try_into()
+                .expect("uncompressed P-256 point is 65 bytes"),
+            CachedVerifyingKey::Secp256k1(vk) => k256::PublicKey::from(vk)
+                .to_sec1_point(false)
+                .as_bytes()
+                .try_into()
+                .expect("uncompressed K-256 point is 65 bytes"),
         }
     }
 
@@ -196,29 +266,28 @@ impl PublicKey {
 
     /// The canonical multikey string (`z...`).
     pub fn multikey(&self) -> String {
-        format!("z{}", Base58BTC::encode(&self.multikey_bytes()))
+        Base58BTC::encode_with_prefix("z", &self.multikey_bytes())
     }
 
     /// The `did:key` identifier (`did:key:z...`).
     pub fn did_key(&self) -> String {
-        format!("{DID_KEY_PREFIX}{}", self.multikey())
+        Base58BTC::encode_with_prefix("did:key:z", &self.multikey_bytes())
     }
 
     /// The deprecated legacy multibase encoding (`z` + base58btc of the uncompressed point).
     pub fn legacy_multibase(&self) -> String {
-        format!(
-            "z{}",
-            Base58BTC::encode(&self.uncompressed_representation())
-        )
+        Base58BTC::encode_with_prefix("z", &self.uncompressed_representation())
     }
 
     /// Verifies `signature` over `SHA-256(message)` under `ATProtoSignatureVerificationOptions::STRICT`.
+    #[inline]
     pub fn verify_strict(&self, signature: &[u8], message: &[u8]) -> bool {
-        self.is_valid_signature(
-            signature,
-            message,
-            ATProtoSignatureVerificationOptions::STRICT,
-        )
+        let Ok(compact) = <&[u8; 64]>::try_from(signature) else {
+            return false;
+        };
+        scalar::is_structurally_valid(compact, self.curve)
+            && scalar::is_low(&compact[SCALAR_BYTE_COUNT..], self.curve)
+            && self.verifies_low_s_compact(compact, message)
     }
 
     /// Verifies an ECDSA signature over `SHA-256(message)` under the given `options`.
@@ -228,36 +297,53 @@ impl PublicKey {
         message: &[u8],
         options: ATProtoSignatureVerificationOptions,
     ) -> bool {
-        for compact in ATProtoSignature::compact_candidates(signature, self.curve, options) {
-            if !scalar::is_structurally_valid(&compact, self.curve) {
+        let candidates = ATProtoSignature::compact_candidates(signature, self.curve, options);
+        for compact in candidates.as_slice() {
+            if !scalar::is_structurally_valid(compact, self.curve) {
                 continue;
             }
             let is_low = scalar::is_low(&compact[SCALAR_BYTE_COUNT..], self.curve);
             if !(is_low || options.allow_high_s) {
                 continue;
             }
-            if self.verifies_structurally_valid_compact(&compact, message) {
+            if is_low {
+                if self.verifies_low_s_compact(compact, message) {
+                    return true;
+                }
+            } else if self.verifies_structurally_valid_compact(compact, message) {
                 return true;
             }
         }
         false
     }
 
-    fn verifies_structurally_valid_compact(&self, compact: &[u8; 64], message: &[u8]) -> bool {
-        match self.curve {
-            ATProtoKeyCurve::P256 => {
-                let Ok(vk) = p256::ecdsa::VerifyingKey::from_sec1_bytes(&self.compressed) else {
-                    return false;
-                };
+    #[inline]
+    fn verifies_low_s_compact(&self, compact: &[u8; 64], message: &[u8]) -> bool {
+        match &self.verifying_key {
+            CachedVerifyingKey::P256(vk) => {
                 let Ok(sig) = p256::ecdsa::Signature::from_bytes(compact.into()) else {
                     return false;
                 };
                 vk.verify(message, &sig).is_ok()
             }
-            ATProtoKeyCurve::Secp256k1 => {
-                let Ok(vk) = k256::ecdsa::VerifyingKey::from_sec1_bytes(&self.compressed) else {
+            CachedVerifyingKey::Secp256k1(vk) => {
+                let Ok(sig) = k256::ecdsa::Signature::from_bytes(compact.into()) else {
                     return false;
                 };
+                vk.verify(message, &sig).is_ok()
+            }
+        }
+    }
+
+    fn verifies_structurally_valid_compact(&self, compact: &[u8; 64], message: &[u8]) -> bool {
+        match &self.verifying_key {
+            CachedVerifyingKey::P256(vk) => {
+                let Ok(sig) = p256::ecdsa::Signature::from_bytes(compact.into()) else {
+                    return false;
+                };
+                vk.verify(message, &sig).is_ok()
+            }
+            CachedVerifyingKey::Secp256k1(vk) => {
                 // Normalize high-S to low-S after the caller's policy check above.
                 let low_s = scalar::low_s_form(compact, ATProtoKeyCurve::Secp256k1);
                 let Ok(sig) = k256::ecdsa::Signature::from_bytes((&low_s).into()) else {
@@ -304,7 +390,7 @@ pub(crate) fn decode_base58_multibase(
     let decoded = Base58BTC::decode(encoded).map_err(|_| {
         PetrelCryptoError::InvalidIdentifier(format!("{context} is not canonical base58btc"))
     })?;
-    if Base58BTC::encode(&decoded) != encoded {
+    if !Base58BTC::is_canonical(encoded, &decoded) {
         return Err(PetrelCryptoError::InvalidIdentifier(format!(
             "{context} is not canonical base58btc"
         )));
@@ -399,11 +485,25 @@ impl ATProtoVerifier for PublicKey {
     }
 }
 
+#[derive(Clone)]
+enum CachedSigningKey {
+    P256(p256::ecdsa::SigningKey),
+    Secp256k1(k256::ecdsa::SigningKey),
+}
+
 /// Curve-tagged in-memory ECDSA private key with zeroized scalar storage.
 #[derive(Clone)]
 pub struct PrivateKey {
     public_key: PublicKey,
     raw: Zeroizing<[u8; 32]>,
+    signing_key: CachedSigningKey,
+}
+
+impl Drop for PrivateKey {
+    fn drop(&mut self) {
+        use zeroize::Zeroize as _;
+        self.raw.zeroize();
+    }
 }
 
 impl PrivateKey {
@@ -433,7 +533,7 @@ impl PrivateKey {
         }
         let mut bytes = Zeroizing::new([0_u8; 32]);
         bytes.copy_from_slice(raw);
-        let public_key = match curve {
+        let (public_key, signing_key) = match curve {
             ATProtoKeyCurve::P256 => {
                 let signing =
                     p256::ecdsa::SigningKey::from_bytes((&*bytes).into()).map_err(|_| {
@@ -441,8 +541,8 @@ impl PrivateKey {
                             "P-256 private key must be a 32-byte scalar in 1 ..< n".into(),
                         )
                     })?;
-                let compressed = signing.verifying_key().to_sec1_point(true);
-                PublicKey::from_sec1(ATProtoKeyCurve::P256, compressed.as_bytes())?
+                let public_key = PublicKey::from_p256_verifying_key(*signing.verifying_key())?;
+                (public_key, CachedSigningKey::P256(signing))
             }
             ATProtoKeyCurve::Secp256k1 => {
                 let signing =
@@ -451,13 +551,14 @@ impl PrivateKey {
                             "K-256 private key is not a valid scalar".into(),
                         )
                     })?;
-                let compressed = signing.verifying_key().to_sec1_point(true);
-                PublicKey::from_sec1(ATProtoKeyCurve::Secp256k1, compressed.as_bytes())?
+                let public_key = PublicKey::from_k256_verifying_key(*signing.verifying_key())?;
+                (public_key, CachedSigningKey::Secp256k1(signing))
             }
         };
         Ok(Self {
             public_key,
             raw: bytes,
+            signing_key,
         })
     }
 
@@ -490,25 +591,15 @@ impl PrivateKey {
 
     /// Signs `SHA-256(message)` synchronously, always returning 64-byte compact low-S `r || s`.
     pub fn sign_sync(&self, message: &[u8]) -> Result<[u8; 64], PetrelCryptoError> {
-        match self.curve() {
-            ATProtoKeyCurve::P256 => {
-                let signing =
-                    p256::ecdsa::SigningKey::from_bytes((&*self.raw).into()).map_err(|_| {
-                        PetrelCryptoError::Malformed("P-256 private key is invalid".into())
-                    })?;
+        match &self.signing_key {
+            CachedSigningKey::P256(signing) => {
                 let sig: p256::ecdsa::Signature = signing
                     .try_sign(message)
                     .map_err(|_| PetrelCryptoError::Malformed("P-256 signing failed".into()))?;
                 let raw: [u8; 64] = sig.normalize_s().to_bytes().into();
                 Ok(scalar::low_s_form(&raw, ATProtoKeyCurve::P256))
             }
-            ATProtoKeyCurve::Secp256k1 => {
-                let signing =
-                    k256::ecdsa::SigningKey::from_bytes((&*self.raw).into()).map_err(|_| {
-                        PetrelCryptoError::Malformed(
-                            "K-256 private key is not a valid scalar".into(),
-                        )
-                    })?;
+            CachedSigningKey::Secp256k1(signing) => {
                 let sig: k256::ecdsa::Signature = signing
                     .try_sign(message)
                     .map_err(|_| PetrelCryptoError::Malformed("K-256 signing failed".into()))?;
@@ -962,8 +1053,7 @@ fn decode_private_multibase(
     let decoded = Zeroizing::new(Base58BTC::decode(encoded).map_err(|_| {
         PetrelCryptoError::Malformed("private key multibase is not canonical base58btc".into())
     })?);
-    let reencoded = Zeroizing::new(Base58BTC::encode(&decoded));
-    if reencoded.as_str() != encoded {
+    if !Base58BTC::is_canonical(encoded, &decoded) {
         return Err(PetrelCryptoError::Malformed(
             "private key multibase is not canonical base58btc".into(),
         ));

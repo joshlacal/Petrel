@@ -29,7 +29,7 @@ object AppBskyUnspeccedSearchActorsSkeletonDefs {
     data class AppBskyUnspeccedSearchActorsSkeletonOutput(
         @SerialName("cursor")
         val cursor: String? = null,// Count of search hits. Optional, may be rounded/truncated, and may not be possible to paginate through all hits.        @SerialName("hitsTotal")
-        val hitsTotal: Int? = null,        @SerialName("actors")
+        val hitsTotal: Long? = null,        @SerialName("actors")
         val actors: List<AppBskyUnspeccedDefsSkeletonSearchActor>    )
 
 sealed class AppBskyUnspeccedSearchActorsSkeletonError(val name: String, val description: String?) {

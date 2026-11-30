@@ -24,7 +24,7 @@ object ComAtprotoSpaceListSpacesDefs {
         val `data`: Bytes? = null,/** The current revision of the space. Only included if the account is the space's authority. */        @SerialName("spaceRev")
         val spaceRev: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSpaceListSpacesSpaceView"
+            const val TYPE_IDENTIFIER = "com.atproto.space.listSpaces#spaceView"
         }
     }
 

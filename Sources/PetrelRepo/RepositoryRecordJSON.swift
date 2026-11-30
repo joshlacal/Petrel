@@ -78,10 +78,9 @@ public extension PublicRecordValue {
         policy: RepositoryReadPolicy = .dataModel,
         maximumDepth: Int = 64
     ) throws {
-        let container = try RepositoryRecordBlockValidator.decodeObject(
+        self = try RepositoryRecordBlockValidator.decodePublicRecordObject(
             dagCBOR, maximumDepth: maximumDepth, policy: policy
         )
-        self = try PublicRecordValue(dataModel: container)
     }
 
     /// Converts the plain data-model cases of Petrel's generic value

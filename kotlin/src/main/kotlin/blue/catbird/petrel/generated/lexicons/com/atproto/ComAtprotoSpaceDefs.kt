@@ -22,13 +22,13 @@ object ComAtprotoSpaceDefsDefs {
     @Serializable
     data class ComAtprotoSpaceDefsCommit(
 /** Commit format version, currently 1. */        @SerialName("ver")
-        val ver: Int,        @SerialName("repo")
+        val ver: Long,        @SerialName("repo")
         val repo: DID,        @SerialName("space")
         val space: SpaceRef,        @SerialName("rev")
         val rev: String,/** SHA-256 digest of the repo's LtHash state. */        @SerialName("data")
         val `data`: Bytes    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSpaceDefsCommit"
+            const val TYPE_IDENTIFIER = "com.atproto.space.defs#commit"
         }
     }
 
@@ -44,7 +44,7 @@ object ComAtprotoSpaceDefsDefs {
         val spaceRev: String,/** The space revision before this update, if any. Set in notifySpaceUpdate, where a gap indicates missed notifications, which can be recovered with listWriters. */        @SerialName("prevSpaceRev")
         val prevSpaceRev: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSpaceDefsRepoWrite"
+            const val TYPE_IDENTIFIER = "com.atproto.space.defs#repoWrite"
         }
     }
 
@@ -58,6 +58,6 @@ object ComAtprotoSpaceDefsDefs {
         val spaceRev: String,/** The space revision before this update, if any. Set in notifySpaceUpdate, where a gap indicates missed notifications, which can be recovered with listWriters. */        @SerialName("prevSpaceRev")
         val prevSpaceRev: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSpaceDefsRepoRemoved"
+            const val TYPE_IDENTIFIER = "com.atproto.space.defs#repoRemoved"
         }
     }

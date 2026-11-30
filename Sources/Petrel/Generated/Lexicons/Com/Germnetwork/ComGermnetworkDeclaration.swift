@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: com.germnetwork.declaration
 
 /// A declaration of a Germ Network account
-public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue {
+public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.germnetwork.declaration"
 
     /// The record key type this collection declares (`key` in the Lexicon).
@@ -41,59 +41,78 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue {
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
         let strict = decoder.isATProtoStrictDecoding
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict: Bool,
+        hidingTypeTag _: Bool
+    ) throws {
         var malformedFields: Swift.Set<String> = []
-        version = try container.decode(String.self, forKey: .version)
-        currentKey = try container.decode(Bytes.self, forKey: .currentKey)
+        version = try container.decode(String.self, forKey: "version")
+        currentKey = try container.decode(Bytes.self, forKey: "currentKey")
         do {
-            messageMe = try container.decodeIfPresent(MessageMe.self, forKey: .messageMe, rejectingNull: strict)
+            messageMe = try container.decodeIfPresent(MessageMe.self, forKey: "messageMe", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'messageMe' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("messageMe", error)
             messageMe = nil
             malformedFields.insert("messageMe")
         }
         do {
-            keyPackage = try container.decodeIfPresent(Bytes.self, forKey: .keyPackage, rejectingNull: strict)
+            keyPackage = try container.decodeIfPresent(Bytes.self, forKey: "keyPackage", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'keyPackage' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("keyPackage", error)
             keyPackage = nil
             malformedFields.insert("keyPackage")
         }
         do {
-            continuityProofs = try container.decodeIfPresent([Bytes].self, forKey: .continuityProofs, rejectingNull: strict)
+            continuityProofs = try container.decodeIfPresent([Bytes].self, forKey: "continuityProofs", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'continuityProofs' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("continuityProofs", error)
             continuityProofs = nil
             malformedFields.insert("continuityProofs")
         }
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
         try container.encode(version, forKey: .version)
         try container.encode(currentKey, forKey: .currentKey)
-        try container.encodeIfPresent(messageMe, forKey: .messageMe)
-        try container.encodeIfPresent(keyPackage, forKey: .keyPackage)
-        try container.encodeIfPresent(continuityProofs, forKey: .continuityProofs)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        if let value = messageMe {
+            try container.encode(value, forKey: .messageMe)
+        }
+        if let value = keyPackage {
+            try container.encode(value, forKey: .keyPackage)
+        }
+        if let value = continuityProofs {
+            try container.encode(value, forKey: .continuityProofs)
+        }
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -119,46 +138,49 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue {
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if version != other.version {
-            return false
-        }
-        if currentKey != other.currentKey {
-            return false
-        }
-        if messageMe != other.messageMe {
-            return false
-        }
-        if keyPackage != other.keyPackage {
-            return false
-        }
-        if continuityProofs != other.continuityProofs {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.version != rhs.version {
+            return false
+        }
+        if lhs.currentKey != rhs.currentKey {
+            return false
+        }
+        if lhs.messageMe != rhs.messageMe {
+            return false
+        }
+        if lhs.keyPackage != rhs.keyPackage {
+            return false
+        }
+        if lhs.continuityProofs != rhs.continuityProofs {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
-        map = map.adding(key: "$type", value: Self.typeIdentifier)
+        var map = OrderedCBORMap(minimumCapacity: 6)
+        map.append(key: "$type", value: Self.typeIdentifier)
         let versionValue = try version.toCBORValue()
-        map = map.adding(key: "version", value: versionValue)
+        map.append(key: "version", value: versionValue)
         let currentKeyValue = try currentKey.toCBORValue()
-        map = map.adding(key: "currentKey", value: currentKeyValue)
+        map.append(key: "currentKey", value: currentKeyValue)
         if let value = messageMe {
             let messageMeValue = try value.toCBORValue()
-            map = map.adding(key: "messageMe", value: messageMeValue)
+            map.append(key: "messageMe", value: messageMeValue)
         }
         if let value = keyPackage {
             let keyPackageValue = try value.toCBORValue()
-            map = map.adding(key: "keyPackage", value: keyPackageValue)
+            map.append(key: "keyPackage", value: keyPackageValue)
         }
         if let value = continuityProofs {
             let continuityProofsValue = try value.toCBORValue()
-            map = map.adding(key: "continuityProofs", value: continuityProofsValue)
+            map.append(key: "continuityProofs", value: continuityProofsValue)
+        }
+        if extraFields.isEmpty {
+            return map
         }
         return try ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))
     }
@@ -188,7 +210,7 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue {
         case continuityProofs
     }
 
-    public struct MessageMe: ATProtocolCodable, ATProtocolValue {
+    public struct MessageMe: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.germnetwork.declaration#messageMe"
 
         /// A URL to present to an account that does not have its own com.germnetwork.declaration record, must have an empty fragment component, where the app should fill in the fragment component with the DIDs of the two accounts who wish to message each other
@@ -212,19 +234,47 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            messageMeUrl = try container.decode(URI.self, forKey: .messageMeUrl)
-            showButtonTo = try container.decode(String.self, forKey: .showButtonTo)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            messageMeUrl = try container.decode(URI.self, forKey: "messageMeUrl")
+            showButtonTo = try container.decode(String.self, forKey: "showButtonTo")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(messageMeUrl, forKey: .messageMeUrl)
             try container.encode(showButtonTo, forKey: .showButtonTo)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -235,31 +285,35 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if messageMeUrl != other.messageMeUrl {
-                return false
-            }
-            if showButtonTo != other.showButtonTo {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.messageMeUrl != rhs.messageMeUrl {
+                return false
+            }
+            if lhs.showButtonTo != rhs.showButtonTo {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let messageMeUrlValue = try messageMeUrl.toCBORValue()
-            map = map.adding(key: "messageMeUrl", value: messageMeUrlValue)
+            map.append(key: "messageMeUrl", value: messageMeUrlValue)
             let showButtonToValue = try showButtonTo.toCBORValue()
-            map = map.adding(key: "showButtonTo", value: showButtonToValue)
+            map.append(key: "showButtonTo", value: showButtonToValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "messageMeUrl", "showButtonTo"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case messageMeUrl
             case showButtonTo
         }

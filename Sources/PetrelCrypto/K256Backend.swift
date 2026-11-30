@@ -10,9 +10,12 @@ enum K256Backend {
     static let compressedPublicKeyByteCount = 33
     static let uncompressedPublicKeyByteCount = 65
 
-    /// Validates a 32-byte private scalar (`0 < d < n`) and returns the
-    /// compressed public point.
-    static func compressedPublicKey(forPrivateKey rawRepresentation: Data) throws -> Data {
+    typealias CachedPrivateKey = P256K.Signing.PrivateKey
+    typealias CachedPublicKey = P256K.Signing.PublicKey
+
+    /// Validates a 32-byte private scalar (`0 < d < n`) and returns the parsed key
+    /// together with its compressed public point.
+    static func parsePrivateKey(_ rawRepresentation: Data) throws -> (key: CachedPrivateKey, compressedPublicKey: Data) {
         guard rawRepresentation.count == privateKeyByteCount else {
             throw PetrelCryptoError.malformed("K-256 private key must be 32 bytes")
         }
@@ -21,28 +24,43 @@ enum K256Backend {
                 dataRepresentation: rawRepresentation,
                 format: .compressed
             )
-            return key.publicKey.dataRepresentation
+            return (key, key.publicKey.dataRepresentation)
         } catch {
             throw PetrelCryptoError.malformed("K-256 private key is not a valid scalar")
+        }
+    }
+
+    /// Validates a 32-byte private scalar (`0 < d < n`) and returns the
+    /// compressed public point.
+    static func compressedPublicKey(forPrivateKey rawRepresentation: Data) throws -> Data {
+        try parsePrivateKey(rawRepresentation).compressedPublicKey
+    }
+
+    /// Parses a SEC1 point (33-byte compressed or 65-byte uncompressed),
+    /// proves it is on the curve, and returns both the compressed bytes and a
+    /// compressed `P256K.Signing.PublicKey` handle for fast repeated verification.
+    static func parsePublicKey(fromSEC1 encoded: Data) throws -> (compressed: Data, key: CachedPublicKey) {
+        let key = try parse(encoded)
+        switch key.format {
+        case .compressed:
+            return (key.dataRepresentation, key)
+        case .uncompressed:
+            let point = key.dataRepresentation
+            guard point.count == uncompressedPublicKeyByteCount, let lastByteOfY = point.last else {
+                throw PetrelCryptoError.malformed("K-256 public key could not be serialized")
+            }
+            var compressed = Data(capacity: compressedPublicKeyByteCount)
+            compressed.append(0x02 | (lastByteOfY & 1))
+            compressed.append(point.dropFirst().prefix(32))
+            let compressedKey = try parse(compressed)
+            return (compressed, compressedKey)
         }
     }
 
     /// Parses a SEC1 point (33-byte compressed or 65-byte uncompressed),
     /// proves it is on the curve, and returns the compressed form.
     static func compressedPublicKey(fromSEC1 encoded: Data) throws -> Data {
-        let key = try parse(encoded)
-        switch key.format {
-        case .compressed:
-            return key.dataRepresentation
-        case .uncompressed:
-            // libsecp256k1 has checked (X, Y) against the curve equation, so
-            // the compressed form is the parity of Y followed by X.
-            let point = key.dataRepresentation
-            guard point.count == uncompressedPublicKeyByteCount, let lastByteOfY = point.last else {
-                throw PetrelCryptoError.malformed("K-256 public key could not be serialized")
-            }
-            return Data([0x02 | (lastByteOfY & 1)]) + point.dropFirst().prefix(32)
-        }
+        try parsePublicKey(fromSEC1: encoded).compressed
     }
 
     /// Returns the 65-byte uncompressed form of a SEC1 point.
@@ -55,23 +73,35 @@ enum K256Backend {
     }
 
     /// SHA-256 hashes `message` and signs the digest with deterministic
-    /// (RFC 6979) ECDSA. libsecp256k1 only ever produces low-S signatures;
-    /// the result is checked anyway so the contract does not rest on that.
-    static func sign(message: Data, privateKey rawRepresentation: Data) throws -> Data {
-        let key: P256K.Signing.PrivateKey
-        do {
-            key = try P256K.Signing.PrivateKey(
-                dataRepresentation: rawRepresentation,
-                format: .compressed
-            )
-        } catch {
-            throw PetrelCryptoError.malformed("K-256 private key is not a valid scalar")
-        }
+    /// (RFC 6979) ECDSA using an already-validated private key.
+    static func sign(message: Data, using key: CachedPrivateKey) throws -> Data {
         let compact = key.signature(for: message).compactRepresentation
         guard ECDSAScalar.isStructurallyValid(compact: compact, curve: .k256) else {
             throw PetrelCryptoError.malformed("K-256 signer produced an invalid signature")
         }
         return ECDSAScalar.lowSForm(ofStructurallyValid: compact, curve: .k256)
+    }
+
+    /// SHA-256 hashes `message` and signs the digest with deterministic
+    /// (RFC 6979) ECDSA. libsecp256k1 only ever produces low-S signatures;
+    /// the result is checked anyway so the contract does not rest on that.
+    static func sign(message: Data, privateKey rawRepresentation: Data) throws -> Data {
+        let parsed = try parsePrivateKey(rawRepresentation)
+        return try sign(message: message, using: parsed.key)
+    }
+
+    /// Verifies a low-S compact signature over `SHA-256(message)` using a cached public key.
+    static func isValidSignature(
+        lowSCompact compact: Data,
+        message: Data,
+        publicKey key: CachedPublicKey
+    ) -> Bool {
+        do {
+            let signature = try P256K.Signing.ECDSASignature(compactRepresentation: compact)
+            return key.isValidSignature(signature, for: message)
+        } catch {
+            return false
+        }
     }
 
     /// Verifies a low-S compact signature over `SHA-256(message)`.
@@ -87,8 +117,7 @@ enum K256Backend {
                 dataRepresentation: compressedPublicKey,
                 format: .compressed
             )
-            let signature = try P256K.Signing.ECDSASignature(compactRepresentation: compact)
-            return key.isValidSignature(signature, for: message)
+            return isValidSignature(lowSCompact: compact, message: message, publicKey: key)
         } catch {
             return false
         }

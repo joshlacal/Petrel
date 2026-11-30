@@ -3,7 +3,9 @@
      * {{ description | escapeComment }}
      */
 {% endif %}
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = {{ class_name }}Serializer::class)
     {% if properties %}
     data class {{ class_name }}(
         {% for prop in properties %}
@@ -28,3 +30,9 @@
         }
     }
     {% endif %}
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object {{ class_name }}Serializer : RecordTaggedSerializer<{{ class_name }}>(
+        {{ class_name }}.TYPE_IDENTIFIER,
+        {{ class_name }}.generatedSerializer(),
+    )

@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoServerUpdateEmail {
     public static let typeIdentifier = "com.atproto.server.updateEmail"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let email: String
         public let emailAuthFactor: Bool?
         /// Requires a token from com.atproto.sever.requestEmailUpdate if the account's email has been confirmed.
@@ -24,31 +24,58 @@ public enum ComAtprotoServerUpdateEmail {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            email = try container.decode(String.self, forKey: .email)
-            emailAuthFactor = try container.decodeIfPresent(Bool.self, forKey: .emailAuthFactor, rejectingNull: strict)
-            token = try container.decodeIfPresent(String.self, forKey: .token, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            email = try container.decode(String.self, forKey: "email")
+            emailAuthFactor = try container.decodeIfPresent(Bool.self, forKey: "emailAuthFactor", rejectingNull: strict)
+            token = try container.decodeIfPresent(String.self, forKey: "token", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(email, forKey: .email)
-            try container.encodeIfPresent(emailAuthFactor, forKey: .emailAuthFactor)
-            try container.encodeIfPresent(token, forKey: .token)
+            if let value = emailAuthFactor {
+                try container.encode(value, forKey: .emailAuthFactor)
+            }
+            if let value = token {
+                try container.encode(value, forKey: .token)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let emailValue = try email.toCBORValue()
-            map = map.adding(key: "email", value: emailValue)
+            map.append(key: "email", value: emailValue)
             if let value = emailAuthFactor {
                 let emailAuthFactorValue = try value.toCBORValue()
-                map = map.adding(key: "emailAuthFactor", value: emailAuthFactorValue)
+                map.append(key: "emailAuthFactor", value: emailAuthFactorValue)
             }
             if let value = token {
                 let tokenValue = try value.toCBORValue()
-                map = map.adding(key: "token", value: tokenValue)
+                map.append(key: "token", value: tokenValue)
             }
             return map
         }

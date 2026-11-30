@@ -114,6 +114,22 @@ impl InMemoryBlockStore {
         }
     }
 
+    pub(crate) fn from_verified_map(
+        blocks: HashMap<Cid, Vec<u8>>,
+        total_bytes: usize,
+        max_block_count: Option<usize>,
+        max_single_block_bytes: Option<usize>,
+    ) -> Self {
+        Self {
+            inner: Arc::new(RwLock::new(InMemoryState {
+                blocks,
+                total_bytes,
+            })),
+            max_block_count,
+            max_single_block_bytes,
+        }
+    }
+
     pub fn from_blocks<I>(blocks: I) -> Result<Self, BlockStoreError>
     where
         I: IntoIterator<Item = (Cid, Vec<u8>)>,

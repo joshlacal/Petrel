@@ -70,9 +70,50 @@ impl petrel_core::ToValue for Output {
         writer.field("logs", &self.logs)?;
         Ok(writer.finish())
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let len = 1usize + usize::from(self.cursor.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 2 + usize::from(self.cursor.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
 }
 
 impl Output {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_optional(map, "cursor", &self.cursor)?;
+        petrel_core::serde_bridge::ser_field(map, "logs", &self.logs)?;
+        Ok(())
+    }
+
     /// Reads the fields. The reader decides whether a malformed optional
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
@@ -83,13 +124,96 @@ impl Output {
     }
 }
 
+impl petrel_core::serde_bridge::StreamLenientMap for Output {
+    const HAS_EXTRA: bool = false;
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+        let mut seen_mask: u64 = 0;
+        let mut f_0 = None;
+        let mut f_1 = None;
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, None)?,
+                "cursor" => {
+                    if (seen_mask & (1_u64 << 0)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 0;
+                    f_0 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "cursor", 0, &mut state)?;
+                }
+                "logs" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "logs", &mut state)?;
+                }
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+        if state.is_recovering()
+            && ((seen_mask & 2_u64) != 2_u64
+                || state.has_failed_required())
+        {
+            let mut map = state.into_degraded_map(&["cursor", "logs"]);
+            petrel_core::serde_bridge::recover_field(&mut map, "cursor", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "logs", f_1.as_ref());
+            return Ok(Err(petrel_core::Value::Object(map)));
+        }
+        Ok(Ok(Self {
+            cursor: f_0,
+            logs: f_1.ok_or_else(|| serde::de::Error::missing_field("logs"))?,
+        }))
+    }
+}
+
 impl petrel_core::FromValue for Output {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
     fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new(value)?)
     }
 
     fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
     }
 }
 
@@ -212,6 +336,42 @@ impl petrel_core::ToValue for OutputLogs {
             Self::Unknown(raw) => Ok(raw.clone()),
         }
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::LogBeginConvo(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logBeginConvo", serializer),
+            Self::LogAcceptConvo(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logAcceptConvo", serializer),
+            Self::LogLeaveConvo(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logLeaveConvo", serializer),
+            Self::LogMuteConvo(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logMuteConvo", serializer),
+            Self::LogUnmuteConvo(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logUnmuteConvo", serializer),
+            Self::LogCreateMessage(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logCreateMessage", serializer),
+            Self::LogDeleteMessage(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logDeleteMessage", serializer),
+            Self::LogReadMessage(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logReadMessage", serializer),
+            Self::LogAddReaction(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logAddReaction", serializer),
+            Self::LogRemoveReaction(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logRemoveReaction", serializer),
+            Self::LogReadConvo(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logReadConvo", serializer),
+            Self::LogAddMember(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logAddMember", serializer),
+            Self::LogRemoveMember(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logRemoveMember", serializer),
+            Self::LogMemberJoin(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logMemberJoin", serializer),
+            Self::LogMemberLeave(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logMemberLeave", serializer),
+            Self::LogLockConvo(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logLockConvo", serializer),
+            Self::LogUnlockConvo(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logUnlockConvo", serializer),
+            Self::LogLockConvoPermanently(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logLockConvoPermanently", serializer),
+            Self::LogEditGroup(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logEditGroup", serializer),
+            Self::LogCreateJoinLink(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logCreateJoinLink", serializer),
+            Self::LogEditJoinLink(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logEditJoinLink", serializer),
+            Self::LogEnableJoinLink(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logEnableJoinLink", serializer),
+            Self::LogDisableJoinLink(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logDisableJoinLink", serializer),
+            Self::LogIncomingJoinRequest(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logIncomingJoinRequest", serializer),
+            Self::LogApproveJoinRequest(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logApproveJoinRequest", serializer),
+            Self::LogRejectJoinRequest(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logRejectJoinRequest", serializer),
+            Self::LogOutgoingJoinRequest(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logOutgoingJoinRequest", serializer),
+            Self::LogWithdrawIncomingJoinRequest(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest", serializer),
+            Self::LogWithdrawOutgoingJoinRequest(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest", serializer),
+            Self::LogReadJoinRequests(member) => petrel_core::ToValue::serialize_tagged_value(member, "chat.bsky.convo.defs#logReadJoinRequests", serializer),
+            Self::Unknown(raw) => serde::Serialize::serialize(raw, serializer),
+        }
+    }
 }
 
 impl OutputLogs {
@@ -252,13 +412,417 @@ impl OutputLogs {
     }
 }
 
+impl petrel_core::serde_bridge::StreamLenientUnion for OutputLogs {
+    fn decode_stream_variant<'de, A: serde::de::MapAccess<'de>>(
+        tag: std::borrow::Cow<'de, str>,
+        access: A,
+    ) -> Result<Self, A::Error> {
+        match &*tag {
+            "chat.bsky.convo.defs#logBeginConvo" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogBeginConvo),
+            "chat.bsky.convo.defs#logAcceptConvo" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogAcceptConvo),
+            "chat.bsky.convo.defs#logLeaveConvo" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogLeaveConvo),
+            "chat.bsky.convo.defs#logMuteConvo" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogMuteConvo),
+            "chat.bsky.convo.defs#logUnmuteConvo" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogUnmuteConvo),
+            "chat.bsky.convo.defs#logCreateMessage" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogCreateMessage),
+            "chat.bsky.convo.defs#logDeleteMessage" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogDeleteMessage),
+            "chat.bsky.convo.defs#logReadMessage" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogReadMessage),
+            "chat.bsky.convo.defs#logAddReaction" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogAddReaction),
+            "chat.bsky.convo.defs#logRemoveReaction" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogRemoveReaction),
+            "chat.bsky.convo.defs#logReadConvo" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogReadConvo),
+            "chat.bsky.convo.defs#logAddMember" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogAddMember),
+            "chat.bsky.convo.defs#logRemoveMember" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogRemoveMember),
+            "chat.bsky.convo.defs#logMemberJoin" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogMemberJoin),
+            "chat.bsky.convo.defs#logMemberLeave" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogMemberLeave),
+            "chat.bsky.convo.defs#logLockConvo" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogLockConvo),
+            "chat.bsky.convo.defs#logUnlockConvo" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogUnlockConvo),
+            "chat.bsky.convo.defs#logLockConvoPermanently" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogLockConvoPermanently),
+            "chat.bsky.convo.defs#logEditGroup" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogEditGroup),
+            "chat.bsky.convo.defs#logCreateJoinLink" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogCreateJoinLink),
+            "chat.bsky.convo.defs#logEditJoinLink" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogEditJoinLink),
+            "chat.bsky.convo.defs#logEnableJoinLink" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogEnableJoinLink),
+            "chat.bsky.convo.defs#logDisableJoinLink" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogDisableJoinLink),
+            "chat.bsky.convo.defs#logIncomingJoinRequest" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogIncomingJoinRequest),
+            "chat.bsky.convo.defs#logApproveJoinRequest" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogApproveJoinRequest),
+            "chat.bsky.convo.defs#logRejectJoinRequest" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogRejectJoinRequest),
+            "chat.bsky.convo.defs#logOutgoingJoinRequest" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogOutgoingJoinRequest),
+            "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogWithdrawIncomingJoinRequest),
+            "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogWithdrawOutgoingJoinRequest),
+            "chat.bsky.convo.defs#logReadJoinRequests" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::LogReadJoinRequests),
+            _ => petrel_core::serde_bridge::finish_union_unknown_map(access, tag.into_owned()).map(Self::Unknown),
+        }
+    }
+
+    fn decode_stream_variant_opt<'de, A: serde::de::MapAccess<'de>>(
+        tag: std::borrow::Cow<'de, str>,
+        access: A,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, A::Error> {
+        match &*tag {
+            "chat.bsky.convo.defs#logBeginConvo" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogBeginConvo(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logAcceptConvo" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogAcceptConvo(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logLeaveConvo" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogLeaveConvo(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logMuteConvo" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogMuteConvo(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logUnmuteConvo" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogUnmuteConvo(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logCreateMessage" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogCreateMessage(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logDeleteMessage" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogDeleteMessage(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logReadMessage" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogReadMessage(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logAddReaction" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogAddReaction(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logRemoveReaction" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogRemoveReaction(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logReadConvo" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogReadConvo(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logAddMember" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogAddMember(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logRemoveMember" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogRemoveMember(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logMemberJoin" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogMemberJoin(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logMemberLeave" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogMemberLeave(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logLockConvo" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogLockConvo(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logUnlockConvo" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogUnlockConvo(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logLockConvoPermanently" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogLockConvoPermanently(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logEditGroup" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogEditGroup(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logCreateJoinLink" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogCreateJoinLink(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logEditJoinLink" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogEditJoinLink(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logEnableJoinLink" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogEnableJoinLink(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logDisableJoinLink" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogDisableJoinLink(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logIncomingJoinRequest" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogIncomingJoinRequest(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logApproveJoinRequest" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogApproveJoinRequest(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logRejectJoinRequest" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogRejectJoinRequest(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logOutgoingJoinRequest" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogOutgoingJoinRequest(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogWithdrawIncomingJoinRequest(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogWithdrawOutgoingJoinRequest(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "chat.bsky.convo.defs#logReadJoinRequests" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::LogReadJoinRequests(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            _ => petrel_core::serde_bridge::finish_union_unknown_map(access, tag.into_owned()).map(|raw| petrel_core::serde_bridge::LenientOpt::Some(Self::Unknown(raw))),
+        }
+    }
+}
+
 impl petrel_core::FromValue for OutputLogs {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
     fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_member(value, false)
     }
 
     fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
         Self::decode_member(value, true)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn try_from_value(value: petrel_core::Value) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {
+        let tag = match petrel_core::unknown::type_of(&value) {
+            Ok(tag) => tag,
+            Err(err) => return Err((err, value)),
+        };
+        match tag {
+            "chat.bsky.convo.defs#logBeginConvo" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogBeginConvo(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logAcceptConvo" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogAcceptConvo(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logLeaveConvo" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogLeaveConvo(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logMuteConvo" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogMuteConvo(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logUnmuteConvo" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogUnmuteConvo(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logCreateMessage" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogCreateMessage(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logDeleteMessage" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogDeleteMessage(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logReadMessage" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogReadMessage(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logAddReaction" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogAddReaction(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logRemoveReaction" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogRemoveReaction(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logReadConvo" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogReadConvo(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logAddMember" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogAddMember(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logRemoveMember" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogRemoveMember(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logMemberJoin" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogMemberJoin(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logMemberLeave" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogMemberLeave(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logLockConvo" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogLockConvo(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logUnlockConvo" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogUnlockConvo(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logLockConvoPermanently" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogLockConvoPermanently(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logEditGroup" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogEditGroup(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logCreateJoinLink" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogCreateJoinLink(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logEditJoinLink" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogEditJoinLink(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logEnableJoinLink" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogEnableJoinLink(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logDisableJoinLink" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogDisableJoinLink(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logIncomingJoinRequest" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogIncomingJoinRequest(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logApproveJoinRequest" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogApproveJoinRequest(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logRejectJoinRequest" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogRejectJoinRequest(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logOutgoingJoinRequest" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogOutgoingJoinRequest(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogWithdrawIncomingJoinRequest(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogWithdrawOutgoingJoinRequest(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "chat.bsky.convo.defs#logReadJoinRequests" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::LogReadJoinRequests(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            _ => Ok(Self::Unknown(value)),
+        }
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_union::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_union_opt::<Self, D>(deserializer)
     }
 }
 

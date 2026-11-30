@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoServerCreateInviteCodes {
     public static let typeIdentifier = "com.atproto.server.createInviteCodes"
 
-    public struct AccountCodes: ATProtocolCodable, ATProtocolValue {
+    public struct AccountCodes: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.server.createInviteCodes#accountCodes"
 
         public let account: String
@@ -29,19 +29,47 @@ public enum ComAtprotoServerCreateInviteCodes {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            account = try container.decode(String.self, forKey: .account)
-            codes = try container.decode([String].self, forKey: .codes)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            account = try container.decode(String.self, forKey: "account")
+            codes = try container.decode(_LexiconStringArray.self, forKey: "codes").values
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(account, forKey: .account)
             try container.encode(codes, forKey: .codes)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -52,37 +80,41 @@ public enum ComAtprotoServerCreateInviteCodes {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if account != other.account {
-                return false
-            }
-            if codes != other.codes {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.account != rhs.account {
+                return false
+            }
+            if lhs.codes != rhs.codes {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let accountValue = try account.toCBORValue()
-            map = map.adding(key: "account", value: accountValue)
+            map.append(key: "account", value: accountValue)
             let codesValue = try codes.toCBORValue()
-            map = map.adding(key: "codes", value: codesValue)
+            map.append(key: "codes", value: codesValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "account", "codes"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case account
             case codes
         }
     }
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let codeCount: Int
         public let useCount: Int
         public let forAccounts: [DID]?
@@ -98,29 +130,54 @@ public enum ComAtprotoServerCreateInviteCodes {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            codeCount = try container.decode(Int.self, forKey: .codeCount)
-            useCount = try container.decode(Int.self, forKey: .useCount)
-            forAccounts = try container.decodeIfPresent([DID].self, forKey: .forAccounts, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            codeCount = try container.decode(Int.self, forKey: "codeCount")
+            useCount = try container.decode(Int.self, forKey: "useCount")
+            forAccounts = try container.decodeIfPresent([DID].self, forKey: "forAccounts", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(codeCount, forKey: .codeCount)
             try container.encode(useCount, forKey: .useCount)
-            try container.encodeIfPresent(forAccounts, forKey: .forAccounts)
+            if let value = forAccounts {
+                try container.encode(value, forKey: .forAccounts)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let codeCountValue = try codeCount.toCBORValue()
-            map = map.adding(key: "codeCount", value: codeCountValue)
+            map.append(key: "codeCount", value: codeCountValue)
             let useCountValue = try useCount.toCBORValue()
-            map = map.adding(key: "useCount", value: useCountValue)
+            map.append(key: "useCount", value: useCountValue)
             if let value = forAccounts {
                 let forAccountsValue = try value.toCBORValue()
-                map = map.adding(key: "forAccounts", value: forAccountsValue)
+                map.append(key: "forAccounts", value: forAccountsValue)
             }
             return map
         }
@@ -132,7 +189,7 @@ public enum ComAtprotoServerCreateInviteCodes {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let codes: [AccountCodes]
 
         public init(
@@ -142,19 +199,43 @@ public enum ComAtprotoServerCreateInviteCodes {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            codes = try container.decode([AccountCodes].self, forKey: .codes)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            codes = try container.decode([AccountCodes].self, forKey: "codes")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(codes, forKey: .codes)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let codesValue = try codes.toCBORValue()
-            map = map.adding(key: "codes", value: codesValue)
+            map.append(key: "codes", value: codesValue)
             return map
         }
 

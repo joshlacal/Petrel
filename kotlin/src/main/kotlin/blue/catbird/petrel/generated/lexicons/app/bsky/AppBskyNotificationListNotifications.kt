@@ -30,7 +30,7 @@ object AppBskyNotificationListNotificationsDefs {
         val indexedAt: ATProtocolDate,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyNotificationListNotificationsNotification"
+            const val TYPE_IDENTIFIER = "app.bsky.notification.listNotifications#notification"
         }
     }
 

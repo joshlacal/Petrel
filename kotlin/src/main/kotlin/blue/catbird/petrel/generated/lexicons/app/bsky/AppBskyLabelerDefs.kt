@@ -22,12 +22,12 @@ object AppBskyLabelerDefsDefs {
         val uri: ATProtocolURI,        @SerialName("cid")
         val cid: CID,        @SerialName("creator")
         val creator: AppBskyActorDefsProfileView,        @SerialName("likeCount")
-        val likeCount: Int? = null,        @SerialName("viewer")
+        val likeCount: Long? = null,        @SerialName("viewer")
         val viewer: AppBskyLabelerDefsLabelerViewerState? = null,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyLabelerDefsLabelerView"
+            const val TYPE_IDENTIFIER = "app.bsky.labeler.defs#labelerView"
         }
     }
 
@@ -38,7 +38,7 @@ object AppBskyLabelerDefsDefs {
         val cid: CID,        @SerialName("creator")
         val creator: AppBskyActorDefsProfileView,        @SerialName("policies")
         val policies: AppBskyLabelerDefsLabelerPolicies,        @SerialName("likeCount")
-        val likeCount: Int? = null,        @SerialName("viewer")
+        val likeCount: Long? = null,        @SerialName("viewer")
         val viewer: AppBskyLabelerDefsLabelerViewerState? = null,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null,/** The set of report reason 'codes' which are in-scope for this service to review and action. These usually align to policy categories. If not defined (distinct from empty array), all reason types are allowed. */        @SerialName("reasonTypes")
@@ -46,7 +46,7 @@ object AppBskyLabelerDefsDefs {
         val subjectTypes: List<ComAtprotoModerationDefsSubjectType>? = null,/** Set of record types (collection NSIDs) which can be reported to this service. If not defined (distinct from empty array), default is any record type. */        @SerialName("subjectCollections")
         val subjectCollections: List<NSID>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyLabelerDefsLabelerViewDetailed"
+            const val TYPE_IDENTIFIER = "app.bsky.labeler.defs#labelerViewDetailed"
         }
     }
 
@@ -55,7 +55,7 @@ object AppBskyLabelerDefsDefs {
         @SerialName("like")
         val like: ATProtocolURI? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyLabelerDefsLabelerViewerState"
+            const val TYPE_IDENTIFIER = "app.bsky.labeler.defs#labelerViewerState"
         }
     }
 
@@ -65,6 +65,6 @@ object AppBskyLabelerDefsDefs {
         val labelValues: List<ComAtprotoLabelDefsLabelValue>,/** Label values created by this labeler and scoped exclusively to it. Labels defined here will override global label definitions for this labeler. */        @SerialName("labelValueDefinitions")
         val labelValueDefinitions: List<ComAtprotoLabelDefsLabelValueDefinition>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyLabelerDefsLabelerPolicies"
+            const val TYPE_IDENTIFIER = "app.bsky.labeler.defs#labelerPolicies"
         }
     }

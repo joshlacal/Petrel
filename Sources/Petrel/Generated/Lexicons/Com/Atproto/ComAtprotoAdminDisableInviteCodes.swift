@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoAdminDisableInviteCodes {
     public static let typeIdentifier = "com.atproto.admin.disableInviteCodes"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let codes: [String]?
         public let accounts: [String]?
 
@@ -20,27 +20,54 @@ public enum ComAtprotoAdminDisableInviteCodes {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            codes = try container.decodeIfPresent([String].self, forKey: .codes, rejectingNull: strict)
-            accounts = try container.decodeIfPresent([String].self, forKey: .accounts, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            codes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "codes", rejectingNull: strict)?.values
+            accounts = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "accounts", rejectingNull: strict)?.values
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(codes, forKey: .codes)
-            try container.encodeIfPresent(accounts, forKey: .accounts)
+            if let value = codes {
+                try container.encode(value, forKey: .codes)
+            }
+            if let value = accounts {
+                try container.encode(value, forKey: .accounts)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = codes {
                 let codesValue = try value.toCBORValue()
-                map = map.adding(key: "codes", value: codesValue)
+                map.append(key: "codes", value: codesValue)
             }
             if let value = accounts {
                 let accountsValue = try value.toCBORValue()
-                map = map.adding(key: "accounts", value: accountsValue)
+                map.append(key: "accounts", value: accountsValue)
             }
             return map
         }

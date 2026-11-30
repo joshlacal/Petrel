@@ -9,7 +9,7 @@ public enum ToolsOzoneModerationEmitEvent {
     public static let typeIdentifier = "tools.ozone.moderation.emitEvent"
 
     /// Target specific reports when emitting a moderation event
-    public struct ReportAction: ATProtocolCodable, ATProtocolValue {
+    public struct ReportAction: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.moderation.emitEvent#reportAction"
 
         /// Target specific report IDs
@@ -49,95 +49,110 @@ public enum ToolsOzoneModerationEmitEvent {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                ids = try container.decodeIfPresent([Int].self, forKey: .ids, rejectingNull: strict)
+                ids = try container.decodeIfPresent(_LexiconIntArray.self, forKey: "ids", rejectingNull: strict)?.values
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'ids' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("ids", error)
                 ids = nil
                 malformedFields.insert("ids")
             }
             do {
-                types = try container.decodeIfPresent([String].self, forKey: .types, rejectingNull: strict)
+                types = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "types", rejectingNull: strict)?.values
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'types' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("types", error)
                 types = nil
                 malformedFields.insert("types")
             }
             do {
-                all = try container.decodeIfPresent(Bool.self, forKey: .all, rejectingNull: strict)
+                all = try container.decodeIfPresent(Bool.self, forKey: "all", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'all' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("all", error)
                 all = nil
                 malformedFields.insert("all")
             }
             do {
-                allOwned = try container.decodeIfPresent(Bool.self, forKey: .allOwned, rejectingNull: strict)
+                allOwned = try container.decodeIfPresent(Bool.self, forKey: "allOwned", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'allOwned' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("allOwned", error)
                 allOwned = nil
                 malformedFields.insert("allOwned")
             }
             do {
-                note = try container.decodeIfPresent(String.self, forKey: .note, rejectingNull: strict)
+                note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'note' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", error)
                 note = nil
                 malformedFields.insert("note")
             }
             do {
-                isAutomated = try container.decodeIfPresent(Bool.self, forKey: .isAutomated, rejectingNull: strict)
+                isAutomated = try container.decodeIfPresent(Bool.self, forKey: "isAutomated", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'isAutomated' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("isAutomated", error)
                 isAutomated = nil
                 malformedFields.insert("isAutomated")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(ids, forKey: .ids)
-            try container.encodeIfPresent(types, forKey: .types)
-            try container.encodeIfPresent(all, forKey: .all)
-            try container.encodeIfPresent(allOwned, forKey: .allOwned)
-            try container.encodeIfPresent(note, forKey: .note)
-            try container.encodeIfPresent(isAutomated, forKey: .isAutomated)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = ids {
+                try container.encode(value, forKey: .ids)
+            }
+            if let value = types {
+                try container.encode(value, forKey: .types)
+            }
+            if let value = all {
+                try container.encode(value, forKey: .all)
+            }
+            if let value = allOwned {
+                try container.encode(value, forKey: .allOwned)
+            }
+            if let value = note {
+                try container.encode(value, forKey: .note)
+            }
+            if let value = isAutomated {
+                try container.encode(value, forKey: .isAutomated)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -176,56 +191,59 @@ public enum ToolsOzoneModerationEmitEvent {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if ids != other.ids {
-                return false
-            }
-            if types != other.types {
-                return false
-            }
-            if all != other.all {
-                return false
-            }
-            if allOwned != other.allOwned {
-                return false
-            }
-            if note != other.note {
-                return false
-            }
-            if isAutomated != other.isAutomated {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.ids != rhs.ids {
+                return false
+            }
+            if lhs.types != rhs.types {
+                return false
+            }
+            if lhs.all != rhs.all {
+                return false
+            }
+            if lhs.allOwned != rhs.allOwned {
+                return false
+            }
+            if lhs.note != rhs.note {
+                return false
+            }
+            if lhs.isAutomated != rhs.isAutomated {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             if let value = ids {
                 let idsValue = try value.toCBORValue()
-                map = map.adding(key: "ids", value: idsValue)
+                map.append(key: "ids", value: idsValue)
             }
             if let value = types {
                 let typesValue = try value.toCBORValue()
-                map = map.adding(key: "types", value: typesValue)
+                map.append(key: "types", value: typesValue)
             }
             if let value = all {
                 let allValue = try value.toCBORValue()
-                map = map.adding(key: "all", value: allValue)
+                map.append(key: "all", value: allValue)
             }
             if let value = allOwned {
                 let allOwnedValue = try value.toCBORValue()
-                map = map.adding(key: "allOwned", value: allOwnedValue)
+                map.append(key: "allOwned", value: allOwnedValue)
             }
             if let value = note {
                 let noteValue = try value.toCBORValue()
-                map = map.adding(key: "note", value: noteValue)
+                map.append(key: "note", value: noteValue)
             }
             if let value = isAutomated {
                 let isAutomatedValue = try value.toCBORValue()
-                map = map.adding(key: "isAutomated", value: isAutomatedValue)
+                map.append(key: "isAutomated", value: isAutomatedValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -247,6 +265,7 @@ public enum ToolsOzoneModerationEmitEvent {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case ids
             case types
             case all
@@ -256,7 +275,7 @@ public enum ToolsOzoneModerationEmitEvent {
         }
     }
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let event: InputEventUnion
         public let subject: InputSubjectUnion
         public let subjectBlobCids: [CIDString]?
@@ -286,51 +305,82 @@ public enum ToolsOzoneModerationEmitEvent {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            event = try container.decode(InputEventUnion.self, forKey: .event)
-            subject = try container.decode(InputSubjectUnion.self, forKey: .subject)
-            subjectBlobCids = try container.decodeIfPresent([CIDString].self, forKey: .subjectBlobCids, rejectingNull: strict)
-            createdBy = try container.decode(DID.self, forKey: .createdBy)
-            modTool = try container.decodeIfPresent(ToolsOzoneModerationDefs.ModTool.self, forKey: .modTool, rejectingNull: strict)
-            externalId = try container.decodeIfPresent(String.self, forKey: .externalId, rejectingNull: strict)
-            reportAction = try container.decodeIfPresent(ReportAction.self, forKey: .reportAction, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            event = try container.decode(InputEventUnion.self, forKey: "event")
+            subject = try container.decode(InputSubjectUnion.self, forKey: "subject")
+            subjectBlobCids = try container.decodeIfPresent([CIDString].self, forKey: "subjectBlobCids", rejectingNull: strict)
+            createdBy = try container.decode(DID.self, forKey: "createdBy")
+            modTool = try container.decodeIfPresent(ToolsOzoneModerationDefs.ModTool.self, forKey: "modTool", rejectingNull: strict)
+            externalId = try container.decodeIfPresent(String.self, forKey: "externalId", rejectingNull: strict)
+            reportAction = try container.decodeIfPresent(ReportAction.self, forKey: "reportAction", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(event, forKey: .event)
             try container.encode(subject, forKey: .subject)
-            try container.encodeIfPresent(subjectBlobCids, forKey: .subjectBlobCids)
+            if let value = subjectBlobCids {
+                try container.encode(value, forKey: .subjectBlobCids)
+            }
             try container.encode(createdBy, forKey: .createdBy)
-            try container.encodeIfPresent(modTool, forKey: .modTool)
-            try container.encodeIfPresent(externalId, forKey: .externalId)
-            try container.encodeIfPresent(reportAction, forKey: .reportAction)
+            if let value = modTool {
+                try container.encode(value, forKey: .modTool)
+            }
+            if let value = externalId {
+                try container.encode(value, forKey: .externalId)
+            }
+            if let value = reportAction {
+                try container.encode(value, forKey: .reportAction)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 7)
             let eventValue = try event.toCBORValue()
-            map = map.adding(key: "event", value: eventValue)
+            map.append(key: "event", value: eventValue)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
             if let value = subjectBlobCids {
                 let subjectBlobCidsValue = try value.toCBORValue()
-                map = map.adding(key: "subjectBlobCids", value: subjectBlobCidsValue)
+                map.append(key: "subjectBlobCids", value: subjectBlobCidsValue)
             }
             let createdByValue = try createdBy.toCBORValue()
-            map = map.adding(key: "createdBy", value: createdByValue)
+            map.append(key: "createdBy", value: createdByValue)
             if let value = modTool {
                 let modToolValue = try value.toCBORValue()
-                map = map.adding(key: "modTool", value: modToolValue)
+                map.append(key: "modTool", value: modToolValue)
             }
             if let value = externalId {
                 let externalIdValue = try value.toCBORValue()
-                map = map.adding(key: "externalId", value: externalIdValue)
+                map.append(key: "externalId", value: externalIdValue)
             }
             if let value = reportAction {
                 let reportActionValue = try value.toCBORValue()
-                map = map.adding(key: "reportAction", value: reportActionValue)
+                map.append(key: "reportAction", value: reportActionValue)
             }
             return map
         }
@@ -491,84 +541,84 @@ public enum ToolsOzoneModerationEmitEvent {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "tools.ozone.moderation.defs#modEventTakedown":
-                let value = try ToolsOzoneModerationDefs.ModEventTakedown(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventTakedown.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventTakedown(value)
             case "tools.ozone.moderation.defs#modEventAcknowledge":
-                let value = try ToolsOzoneModerationDefs.ModEventAcknowledge(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventAcknowledge.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventAcknowledge(value)
             case "tools.ozone.moderation.defs#modEventEscalate":
-                let value = try ToolsOzoneModerationDefs.ModEventEscalate(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventEscalate.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventEscalate(value)
             case "tools.ozone.moderation.defs#modEventComment":
-                let value = try ToolsOzoneModerationDefs.ModEventComment(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventComment.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventComment(value)
             case "tools.ozone.moderation.defs#modEventLabel":
-                let value = try ToolsOzoneModerationDefs.ModEventLabel(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventLabel.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventLabel(value)
             case "tools.ozone.moderation.defs#modEventReport":
-                let value = try ToolsOzoneModerationDefs.ModEventReport(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventReport.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventReport(value)
             case "tools.ozone.moderation.defs#modEventMute":
-                let value = try ToolsOzoneModerationDefs.ModEventMute(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventMute.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventMute(value)
             case "tools.ozone.moderation.defs#modEventUnmute":
-                let value = try ToolsOzoneModerationDefs.ModEventUnmute(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventUnmute.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventUnmute(value)
             case "tools.ozone.moderation.defs#modEventMuteReporter":
-                let value = try ToolsOzoneModerationDefs.ModEventMuteReporter(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventMuteReporter.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventMuteReporter(value)
             case "tools.ozone.moderation.defs#modEventUnmuteReporter":
-                let value = try ToolsOzoneModerationDefs.ModEventUnmuteReporter(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventUnmuteReporter.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventUnmuteReporter(value)
             case "tools.ozone.moderation.defs#modEventReverseTakedown":
-                let value = try ToolsOzoneModerationDefs.ModEventReverseTakedown(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventReverseTakedown.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventReverseTakedown(value)
             case "tools.ozone.moderation.defs#modEventResolveAppeal":
-                let value = try ToolsOzoneModerationDefs.ModEventResolveAppeal(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventResolveAppeal.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventResolveAppeal(value)
             case "tools.ozone.moderation.defs#modEventEmail":
-                let value = try ToolsOzoneModerationDefs.ModEventEmail(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventEmail.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventEmail(value)
             case "tools.ozone.moderation.defs#modEventDivert":
-                let value = try ToolsOzoneModerationDefs.ModEventDivert(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventDivert.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventDivert(value)
             case "tools.ozone.moderation.defs#modEventTag":
-                let value = try ToolsOzoneModerationDefs.ModEventTag(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventTag.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventTag(value)
             case "tools.ozone.moderation.defs#accountEvent":
-                let value = try ToolsOzoneModerationDefs.AccountEvent(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AccountEvent.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsAccountEvent(value)
             case "tools.ozone.moderation.defs#identityEvent":
-                let value = try ToolsOzoneModerationDefs.IdentityEvent(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.IdentityEvent.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsIdentityEvent(value)
             case "tools.ozone.moderation.defs#recordEvent":
-                let value = try ToolsOzoneModerationDefs.RecordEvent(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RecordEvent.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsRecordEvent(value)
             case "tools.ozone.moderation.defs#modEventPriorityScore":
-                let value = try ToolsOzoneModerationDefs.ModEventPriorityScore(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventPriorityScore.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsModEventPriorityScore(value)
             case "tools.ozone.moderation.defs#ageAssuranceEvent":
-                let value = try ToolsOzoneModerationDefs.AgeAssuranceEvent(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssuranceEvent.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsAgeAssuranceEvent(value)
             case "tools.ozone.moderation.defs#ageAssuranceOverrideEvent":
-                let value = try ToolsOzoneModerationDefs.AgeAssuranceOverrideEvent(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssuranceOverrideEvent.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(value)
             case "tools.ozone.moderation.defs#ageAssurancePurgeEvent":
-                let value = try ToolsOzoneModerationDefs.AgeAssurancePurgeEvent(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssurancePurgeEvent.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsAgeAssurancePurgeEvent(value)
             case "tools.ozone.moderation.defs#revokeAccountCredentialsEvent":
-                let value = try ToolsOzoneModerationDefs.RevokeAccountCredentialsEvent(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RevokeAccountCredentialsEvent.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(value)
             case "tools.ozone.moderation.defs#scheduleTakedownEvent":
-                let value = try ToolsOzoneModerationDefs.ScheduleTakedownEvent(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ScheduleTakedownEvent.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsScheduleTakedownEvent(value)
             case "tools.ozone.moderation.defs#cancelScheduledTakedownEvent":
-                let value = try ToolsOzoneModerationDefs.CancelScheduledTakedownEvent(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.CancelScheduledTakedownEvent.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsCancelScheduledTakedownEvent(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -577,84 +627,57 @@ public enum ToolsOzoneModerationEmitEvent {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .toolsOzoneModerationDefsModEventTakedown(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventTakedown", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventTakedown", to: encoder)
             case let .toolsOzoneModerationDefsModEventAcknowledge(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventAcknowledge", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventAcknowledge", to: encoder)
             case let .toolsOzoneModerationDefsModEventEscalate(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventEscalate", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventEscalate", to: encoder)
             case let .toolsOzoneModerationDefsModEventComment(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventComment", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventComment", to: encoder)
             case let .toolsOzoneModerationDefsModEventLabel(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventLabel", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventLabel", to: encoder)
             case let .toolsOzoneModerationDefsModEventReport(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventReport", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventReport", to: encoder)
             case let .toolsOzoneModerationDefsModEventMute(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventMute", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventMute", to: encoder)
             case let .toolsOzoneModerationDefsModEventUnmute(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventUnmute", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventUnmute", to: encoder)
             case let .toolsOzoneModerationDefsModEventMuteReporter(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventMuteReporter", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventMuteReporter", to: encoder)
             case let .toolsOzoneModerationDefsModEventUnmuteReporter(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventUnmuteReporter", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventUnmuteReporter", to: encoder)
             case let .toolsOzoneModerationDefsModEventReverseTakedown(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventReverseTakedown", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventReverseTakedown", to: encoder)
             case let .toolsOzoneModerationDefsModEventResolveAppeal(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventResolveAppeal", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventResolveAppeal", to: encoder)
             case let .toolsOzoneModerationDefsModEventEmail(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventEmail", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventEmail", to: encoder)
             case let .toolsOzoneModerationDefsModEventDivert(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventDivert", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventDivert", to: encoder)
             case let .toolsOzoneModerationDefsModEventTag(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventTag", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventTag", to: encoder)
             case let .toolsOzoneModerationDefsAccountEvent(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#accountEvent", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#accountEvent", to: encoder)
             case let .toolsOzoneModerationDefsIdentityEvent(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#identityEvent", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#identityEvent", to: encoder)
             case let .toolsOzoneModerationDefsRecordEvent(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#recordEvent", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordEvent", to: encoder)
             case let .toolsOzoneModerationDefsModEventPriorityScore(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#modEventPriorityScore", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventPriorityScore", to: encoder)
             case let .toolsOzoneModerationDefsAgeAssuranceEvent(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#ageAssuranceEvent", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssuranceEvent", to: encoder)
             case let .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#ageAssuranceOverrideEvent", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssuranceOverrideEvent", to: encoder)
             case let .toolsOzoneModerationDefsAgeAssurancePurgeEvent(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#ageAssurancePurgeEvent", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssurancePurgeEvent", to: encoder)
             case let .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#revokeAccountCredentialsEvent", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#revokeAccountCredentialsEvent", to: encoder)
             case let .toolsOzoneModerationDefsScheduleTakedownEvent(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#scheduleTakedownEvent", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#scheduleTakedownEvent", to: encoder)
             case let .toolsOzoneModerationDefsCancelScheduledTakedownEvent(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#cancelScheduledTakedownEvent", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#cancelScheduledTakedownEvent", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -741,10 +764,6 @@ public enum ToolsOzoneModerationEmitEvent {
                 hasher.combine("unexpected")
                 hasher.combine(container)
             }
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
         }
 
         public static func == (lhs: InputEventUnion, rhs: InputEventUnion) -> Bool {
@@ -875,7 +894,7 @@ public enum ToolsOzoneModerationEmitEvent {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -886,437 +905,135 @@ public enum ToolsOzoneModerationEmitEvent {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .toolsOzoneModerationDefsModEventTakedown(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventTakedown")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventTakedown",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventAcknowledge(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventAcknowledge")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventAcknowledge",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventEscalate(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventEscalate")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventEscalate",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventComment(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventComment")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventComment",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventLabel(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventLabel")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventLabel",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventReport(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventReport")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventReport",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventMute(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventMute")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventMute",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventUnmute(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventUnmute")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventUnmute",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventMuteReporter(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventMuteReporter")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventMuteReporter",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventUnmuteReporter(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventUnmuteReporter")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventUnmuteReporter",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventReverseTakedown(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventReverseTakedown")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventReverseTakedown",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventResolveAppeal(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventResolveAppeal")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventResolveAppeal",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventEmail(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventEmail")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventEmail",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventDivert(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventDivert")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventDivert",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventTag(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventTag")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventTag",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsAccountEvent(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#accountEvent")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#accountEvent",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsIdentityEvent(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#identityEvent")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#identityEvent",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsRecordEvent(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#recordEvent")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#recordEvent",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsModEventPriorityScore(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#modEventPriorityScore")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#modEventPriorityScore",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsAgeAssuranceEvent(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#ageAssuranceEvent")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#ageAssuranceEvent",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#ageAssuranceOverrideEvent")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#ageAssuranceOverrideEvent",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsAgeAssurancePurgeEvent(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#ageAssurancePurgeEvent")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#ageAssurancePurgeEvent",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#revokeAccountCredentialsEvent")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#revokeAccountCredentialsEvent",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsScheduleTakedownEvent(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#scheduleTakedownEvent")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#scheduleTakedownEvent",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsCancelScheduledTakedownEvent(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#cancelScheduledTakedownEvent")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#cancelScheduledTakedownEvent",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
@@ -1338,15 +1055,15 @@ public enum ToolsOzoneModerationEmitEvent {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "com.atproto.admin.defs#repoRef":
-                let value = try ComAtprotoAdminDefs.RepoRef(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoAdminDefs.RepoRef.self, from: container, decoder: decoder)
                 self = .comAtprotoAdminDefsRepoRef(value)
             case "com.atproto.repo.strongRef":
-                let value = try ComAtprotoRepoStrongRef(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: container, decoder: decoder)
                 self = .comAtprotoRepoStrongRef(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -1355,15 +1072,11 @@ public enum ToolsOzoneModerationEmitEvent {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .comAtprotoAdminDefsRepoRef(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.admin.defs#repoRef", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoRef", to: encoder)
             case let .comAtprotoRepoStrongRef(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.repo.strongRef", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.repo.strongRef", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -1383,10 +1096,6 @@ public enum ToolsOzoneModerationEmitEvent {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: InputSubjectUnion, rhs: InputSubjectUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -1400,7 +1109,7 @@ public enum ToolsOzoneModerationEmitEvent {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -1411,46 +1120,20 @@ public enum ToolsOzoneModerationEmitEvent {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .comAtprotoAdminDefsRepoRef(value):
-                map = map.adding(key: "$type", value: "com.atproto.admin.defs#repoRef")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.admin.defs#repoRef",
+                    payload: value.toCBORValue()
+                )
             case let .comAtprotoRepoStrongRef(value):
-                map = map.adding(key: "$type", value: "com.atproto.repo.strongRef")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.repo.strongRef",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

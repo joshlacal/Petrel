@@ -19,12 +19,20 @@ object ChatBskyActorDeclarationDefs {
     /**
      * A declaration of a Bluesky chat account.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = ChatBskyActorDeclarationSerializer::class)
     data class ChatBskyActorDeclaration(
         @SerialName("allowIncoming")
         val allowIncoming: String,/** Declaration about group chat invitation preferences for the record owner. */        @SerialName("allowGroupInvites")
         val allowGroupInvites: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "chat.bsky.actor.declaration"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object ChatBskyActorDeclarationSerializer : RecordTaggedSerializer<ChatBskyActorDeclaration>(
+        ChatBskyActorDeclaration.TYPE_IDENTIFIER,
+        ChatBskyActorDeclaration.generatedSerializer(),
+    )

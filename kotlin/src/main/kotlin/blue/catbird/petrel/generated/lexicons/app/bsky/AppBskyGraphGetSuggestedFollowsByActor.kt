@@ -27,7 +27,7 @@ object AppBskyGraphGetSuggestedFollowsByActorDefs {
         val suggestions: List<AppBskyActorDefsProfileView>,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
         val recIdStr: String? = null,// DEPRECATED, unused. Previously: if true, response has fallen-back to generic results, and is not scoped using relativeToDid        @SerialName("isFallback")
         val isFallback: Boolean? = null,// DEPRECATED: use recIdStr instead.        @SerialName("recId")
-        val recId: Int? = null    )
+        val recId: Long? = null    )
 
 /**
  * Enumerates follows similar to a given account (actor). Expected use is to recommend additional accounts immediately after following one account.

@@ -16,6 +16,7 @@ members = [
     "petrel-oauth-scopes",
     "petrel-win-acl",
     "petrel",
+    "petrel-atproto",
     "petrel-bsky",
     "petrel-load",
     "petrel-repo",
@@ -29,24 +30,26 @@ members = [
 ]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 repository = "https://github.com/joshlacal/Petrel"
+keywords = ["atproto", "bluesky", "xrpc", "oauth", "lexicon"]
+categories = ["api-bindings", "network-programming", "web-programming", "authentication"]
 
 [workspace.dependencies]
 # Workspace members
-petrel-core = { path = "petrel-core", version = "0.0.0" }
-petrel-crypto = { path = "petrel-crypto", version = "0.0.0", default-features = false }
-petrel-api = { path = "petrel-api", version = "0.0.0" }
-petrel-oauth-scopes = { path = "petrel-oauth-scopes", version = "0.0.0" }
-petrel-win-acl = { path = "petrel-win-acl", version = "0.0.0" }
-petrel = { path = "petrel", version = "0.0.0", default-features = false }
-petrel-repo = { path = "petrel-repo", version = "0.0.0", default-features = false }
-petrel-lexicon = { path = "petrel-lexicon", version = "0.0.0", default-features = false }
-petrel-server = { path = "petrel-server", version = "0.0.0", default-features = false }
-petrel-firehose = { path = "petrel-firehose", version = "0.0.0", default-features = false }
+petrel-core = { path = "petrel-core", version = "0.1.0" }
+petrel-crypto = { path = "petrel-crypto", version = "0.1.0", default-features = false }
+petrel-api = { path = "petrel-api", version = "0.1.0" }
+petrel-oauth-scopes = { path = "petrel-oauth-scopes", version = "0.1.0" }
+petrel-win-acl = { path = "petrel-win-acl", version = "0.1.0" }
+petrel = { package = "petrel-atproto", path = "petrel-atproto", version = "0.1.0", default-features = false }
+petrel-repo = { path = "petrel-repo", version = "0.1.0", default-features = false }
+petrel-lexicon = { path = "petrel-lexicon", version = "0.1.0", default-features = false }
+petrel-server = { path = "petrel-server", version = "0.1.0", default-features = false }
+petrel-firehose = { path = "petrel-firehose", version = "0.1.0", default-features = false }
 
 # Serialization & text
 serde = { version = "1", features = ["derive"] }
@@ -62,8 +65,9 @@ thiserror = "2"
 sha2 = { version = "0.10", default-features = false, features = ["std"] }
 hmac = { version = "0.12", default-features = false }
 blake3 = { version = "1.8", default-features = false, features = ["pure"] }
-p256 = { version = "0.14", default-features = false, features = ["ecdsa", "alloc"] }
-k256 = { version = "0.14", default-features = false, features = ["ecdsa", "alloc"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "alloc", "precomputed-tables"] }
+k256 = { version = "0.14", default-features = false, features = ["ecdsa", "alloc", "precomputed-tables"] }
+primeorder = { version = "0.14", default-features = false, features = ["std"] }
 getrandom = "0.2"
 aes-gcm = { version = "0.10", features = ["zeroize"] }
 bs58 = "0.5"

@@ -20,7 +20,7 @@ public enum AppBskyGraphGetRelationships {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let actor: DID?
         public let relationships: [OutputRelationshipsUnion]
 
@@ -33,35 +33,57 @@ public enum AppBskyGraphGetRelationships {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                actor = try container.decodeIfPresent(DID.self, forKey: .actor, rejectingNull: strict)
+                actor = try container.decodeIfPresent(DID.self, forKey: "actor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'actor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("actor", error)
                 actor = nil
             }
-            relationships = try container.decode([OutputRelationshipsUnion].self, forKey: .relationships)
+            relationships = try container.decode([OutputRelationshipsUnion].self, forKey: "relationships")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(actor, forKey: .actor)
+            if let value = actor {
+                try container.encode(value, forKey: .actor)
+            }
             try container.encode(relationships, forKey: .relationships)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = actor {
                 let actorValue = try value.toCBORValue()
-                map = map.adding(key: "actor", value: actorValue)
+                map.append(key: "actor", value: actorValue)
             }
             let relationshipsValue = try relationships.toCBORValue()
-            map = map.adding(key: "relationships", value: relationshipsValue)
+            map.append(key: "relationships", value: relationshipsValue)
             return map
         }
 
@@ -98,15 +120,15 @@ public enum AppBskyGraphGetRelationships {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "app.bsky.graph.defs#relationship":
-                let value = try AppBskyGraphDefs.Relationship(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyGraphDefs.Relationship.self, from: container, decoder: decoder)
                 self = .appBskyGraphDefsRelationship(value)
             case "app.bsky.graph.defs#notFoundActor":
-                let value = try AppBskyGraphDefs.NotFoundActor(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyGraphDefs.NotFoundActor.self, from: container, decoder: decoder)
                 self = .appBskyGraphDefsNotFoundActor(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -115,15 +137,11 @@ public enum AppBskyGraphGetRelationships {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .appBskyGraphDefsRelationship(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.graph.defs#relationship", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.graph.defs#relationship", to: encoder)
             case let .appBskyGraphDefsNotFoundActor(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.graph.defs#notFoundActor", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.graph.defs#notFoundActor", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -143,10 +161,6 @@ public enum AppBskyGraphGetRelationships {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: OutputRelationshipsUnion, rhs: OutputRelationshipsUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -160,7 +174,7 @@ public enum AppBskyGraphGetRelationships {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -171,46 +185,20 @@ public enum AppBskyGraphGetRelationships {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .appBskyGraphDefsRelationship(value):
-                map = map.adding(key: "$type", value: "app.bsky.graph.defs#relationship")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.graph.defs#relationship",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyGraphDefsNotFoundActor(value):
-                map = map.adding(key: "$type", value: "app.bsky.graph.defs#notFoundActor")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.graph.defs#notFoundActor",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

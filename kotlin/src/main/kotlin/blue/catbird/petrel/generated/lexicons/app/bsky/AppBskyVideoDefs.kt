@@ -28,6 +28,6 @@ object AppBskyVideoDefsDefs {
         val failureCode: String? = null,        @SerialName("message")
         val message: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyVideoDefsJobStatus"
+            const val TYPE_IDENTIFIER = "app.bsky.video.defs#jobStatus"
         }
     }

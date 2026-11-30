@@ -19,7 +19,9 @@ object AppBskyGraphVerificationDefs {
     /**
      * Record declaring a verification relationship between two accounts. Verifications are only considered valid by an app if issued by an account the app considers trusted.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyGraphVerificationSerializer::class)
     data class AppBskyGraphVerification(
 /** DID of the subject the verification applies to. */        @SerialName("subject")
         val subject: DID,/** Handle of the subject the verification applies to at the moment of verifying, which might not be the same at the time of viewing. The verification is only valid if the current handle matches the one at the time of verifying. */        @SerialName("handle")
@@ -27,6 +29,12 @@ object AppBskyGraphVerificationDefs {
         val displayName: String,/** Date of when the verification was created. */        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.graph.verification"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyGraphVerificationSerializer : RecordTaggedSerializer<AppBskyGraphVerification>(
+        AppBskyGraphVerification.TYPE_IDENTIFIER,
+        AppBskyGraphVerification.generatedSerializer(),
+    )

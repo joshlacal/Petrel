@@ -19,12 +19,20 @@ object AppBskyGraphReferencelistoptoutDefs {
     /**
      * Record requesting that its author be omitted from the public presentation of a reference list. This record is only enforced when the subject list's current purpose is app.bsky.graph.defs#referencelist. AppView indexes at most one record per actor and list pair, and ignores duplicate records.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyGraphReferencelistoptoutSerializer::class)
     data class AppBskyGraphReferencelistoptout(
 /** Canonical, DID-based AT URI of the app.bsky.graph.list record from which the author requests omission. */        @SerialName("subject")
         val subject: ATProtocolURI,        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.graph.referencelistoptout"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyGraphReferencelistoptoutSerializer : RecordTaggedSerializer<AppBskyGraphReferencelistoptout>(
+        AppBskyGraphReferencelistoptout.TYPE_IDENTIFIER,
+        AppBskyGraphReferencelistoptout.generatedSerializer(),
+    )

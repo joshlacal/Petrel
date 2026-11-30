@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyVideoGetUploadLimits {
     public static let typeIdentifier = "app.bsky.video.getUploadLimits"
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let canUpload: Bool
         public let remainingDailyVideos: Int?
         public let remainingDailyBytes: Int?
@@ -29,79 +29,98 @@ public enum AppBskyVideoGetUploadLimits {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            canUpload = try container.decode(Bool.self, forKey: .canUpload)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            canUpload = try container.decode(Bool.self, forKey: "canUpload")
             do {
-                remainingDailyVideos = try container.decodeIfPresent(Int.self, forKey: .remainingDailyVideos, rejectingNull: strict)
+                remainingDailyVideos = try container.decodeIfPresent(Int.self, forKey: "remainingDailyVideos", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'remainingDailyVideos' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("remainingDailyVideos", error)
                 remainingDailyVideos = nil
             }
             do {
-                remainingDailyBytes = try container.decodeIfPresent(Int.self, forKey: .remainingDailyBytes, rejectingNull: strict)
+                remainingDailyBytes = try container.decodeIfPresent(Int.self, forKey: "remainingDailyBytes", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'remainingDailyBytes' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("remainingDailyBytes", error)
                 remainingDailyBytes = nil
             }
             do {
-                message = try container.decodeIfPresent(String.self, forKey: .message, rejectingNull: strict)
+                message = try container.decodeIfPresent(String.self, forKey: "message", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'message' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("message", error)
                 message = nil
             }
             do {
-                error = try container.decodeIfPresent(String.self, forKey: .error, rejectingNull: strict)
+                error = try container.decodeIfPresent(String.self, forKey: "error", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'error' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("error", error)
                 self.error = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(canUpload, forKey: .canUpload)
-            try container.encodeIfPresent(remainingDailyVideos, forKey: .remainingDailyVideos)
-            try container.encodeIfPresent(remainingDailyBytes, forKey: .remainingDailyBytes)
-            try container.encodeIfPresent(message, forKey: .message)
-            try container.encodeIfPresent(error, forKey: .error)
+            if let value = remainingDailyVideos {
+                try container.encode(value, forKey: .remainingDailyVideos)
+            }
+            if let value = remainingDailyBytes {
+                try container.encode(value, forKey: .remainingDailyBytes)
+            }
+            if let value = message {
+                try container.encode(value, forKey: .message)
+            }
+            if let value = error {
+                try container.encode(value, forKey: .error)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let canUploadValue = try canUpload.toCBORValue()
-            map = map.adding(key: "canUpload", value: canUploadValue)
+            map.append(key: "canUpload", value: canUploadValue)
             if let value = remainingDailyVideos {
                 let remainingDailyVideosValue = try value.toCBORValue()
-                map = map.adding(key: "remainingDailyVideos", value: remainingDailyVideosValue)
+                map.append(key: "remainingDailyVideos", value: remainingDailyVideosValue)
             }
             if let value = remainingDailyBytes {
                 let remainingDailyBytesValue = try value.toCBORValue()
-                map = map.adding(key: "remainingDailyBytes", value: remainingDailyBytesValue)
+                map.append(key: "remainingDailyBytes", value: remainingDailyBytesValue)
             }
             if let value = message {
                 let messageValue = try value.toCBORValue()
-                map = map.adding(key: "message", value: messageValue)
+                map.append(key: "message", value: messageValue)
             }
             if let value = error {
                 let errorValue = try value.toCBORValue()
-                map = map.adding(key: "error", value: errorValue)
+                map.append(key: "error", value: errorValue)
             }
             return map
         }
