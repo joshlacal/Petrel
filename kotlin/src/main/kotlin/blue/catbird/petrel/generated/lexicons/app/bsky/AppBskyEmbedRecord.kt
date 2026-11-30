@@ -418,7 +418,8 @@ object AppBskyEmbedRecordViewRecordEmbedsUnionSerializer : kotlinx.serialization
         val opThreadPostIndex: Int? = null,/** The total number of posts in the contiguous OP thread that this post belongs to. Only present when this post is part of the OP thread. */        @SerialName("opThreadPostCount")
         val opThreadPostCount: Int? = null,        @SerialName("embeds")
         val embeds: List<AppBskyEmbedRecordViewRecordEmbedsUnion>? = null,        @SerialName("indexedAt")
-        val indexedAt: ATProtocolDate    ) {
+        val indexedAt: ATProtocolDate,/** Present if the record has been edited. Timestamp when the current version of the record was indexed. indexedAt is unchanged by edits. */        @SerialName("editedAt")
+        val editedAt: ATProtocolDate? = null    ) {
         companion object {
             const val TYPE_IDENTIFIER = "#appBskyEmbedRecordViewRecord"
         }
