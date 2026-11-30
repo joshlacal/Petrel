@@ -777,6 +777,7 @@ impl OAuthAuthorizationServer {
             redirect_uri: par.redirect_uri.clone(),
             scope: par.scope.clone(),
             expanded_scope: consent_expanded_scope,
+            scope_descriptions: scope_descriptions.clone(),
             permission_sets: consent_permission_sets.clone(),
             code_challenge: par.code_challenge,
             state: par.state,
@@ -877,7 +878,6 @@ impl OAuthAuthorizationServer {
             Ok(None) => {
                 return self
                     .handle_rejected_authorize_credentials(
-                        req,
                         &form,
                         flow,
                         &cookie_csrf,
@@ -1072,7 +1072,6 @@ impl OAuthAuthorizationServer {
 
     async fn handle_rejected_authorize_credentials(
         &self,
-        req: &OAuthHttpRequest,
         form: &HashMap<String, String>,
         flow: OAuthBrowserFlowRecord,
         cookie_csrf: &str,
@@ -1092,6 +1091,11 @@ impl OAuthAuthorizationServer {
         let redirect_uri = flow.redirect_uri.clone();
         let scope = flow.scope.clone();
         let permission_sets = flow.permission_sets.clone();
+        let scope_descriptions = if flow.scope_descriptions.is_empty() {
+            Self::fallback_scope_descriptions(&scope, &permission_sets)
+        } else {
+            flow.scope_descriptions.clone()
+        };
         let login_hint = form
             .get("identifier")
             .filter(|s| !s.is_empty())
@@ -1109,11 +1113,6 @@ impl OAuthAuthorizationServer {
         let Ok(resolved_client) = self.clients.resolve(&client_id).await else {
             return Self::html_error(401, "invalid account credentials");
         };
-        let langs = parse_accept_language(req.headers.get("Accept-Language"));
-        let lang_refs: Vec<&str> = langs.iter().map(String::as_str).collect();
-        let scope_descriptions = self
-            .describe_scopes(&scope, &resolved_client.metadata, &lang_refs)
-            .await;
         let issuer_base = self.config.issuer.trim_end_matches('/');
         let page_req = OAuthAuthorizationPageRequest {
             flow_id,
@@ -2053,16 +2052,7 @@ impl OAuthAuthorizationServer {
                 Err(_) => {}
             }
         }
-        let descriptions = requested
-            .raw_scopes()
-            .iter()
-            .map(|s| OAuthScopeDescription {
-                scope: s.clone(),
-                title: None,
-                detail: None,
-                source_nsid: None,
-            })
-            .collect();
+        let descriptions = Self::fallback_scope_descriptions(scope_str, &par_permission_sets);
         let fallback_expanded = par_expanded_scope.or_else(|| {
             if has_include_scope(scope_str) {
                 None
@@ -2073,35 +2063,24 @@ impl OAuthAuthorizationServer {
         Ok((descriptions, fallback_expanded, par_permission_sets))
     }
 
-    async fn describe_scopes(
-        &self,
+    fn fallback_scope_descriptions(
         scope_str: &str,
-        metadata: &crate::clients::OAuthClientMetadata,
-        languages: &[&str],
+        permission_sets: &[OAuthPinnedPermissionSet],
     ) -> Vec<OAuthScopeDescription> {
-        let requested = ScopeSet::from_scope_string(scope_str);
-        if let Some(ref resolver) = self.scope_resolver
-            && let Ok(declared) = metadata.declared_scopes()
-            && let Ok(expanded) = resolver
-                .resolve_scopes(
-                    &requested,
-                    &declared,
-                    self.config.unknown_scope_policy,
-                    OAuthScopeResolutionStage::Authorization,
-                    languages,
-                )
-                .await
-        {
-            return expanded.descriptions;
-        }
-        requested
+        ScopeSet::from_scope_string(scope_str)
             .raw_scopes()
             .iter()
-            .map(|s| OAuthScopeDescription {
-                scope: s.clone(),
-                title: None,
-                detail: None,
-                source_nsid: None,
+            .map(|s| {
+                let source_nsid = permission_sets
+                    .iter()
+                    .find(|ps| ps.scope == *s)
+                    .map(|ps| ps.nsid.clone());
+                OAuthScopeDescription {
+                    scope: s.clone(),
+                    title: None,
+                    detail: None,
+                    source_nsid,
+                }
             })
             .collect()
     }

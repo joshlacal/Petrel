@@ -4,10 +4,10 @@ use std::sync::Arc;
 use async_lock::Mutex;
 use petrel::rt::{BoxFuture, MaybeSend, MaybeSync};
 use petrel_oauth_scopes::{
-    AccountPermission, AtProtoScope, BlobPermission, IncludeScope, LexiconPermissionSet,
-    OAuthScopeAdmissionError, OAuthScopeAdmissionPolicy, OAuthScopeBudget, OAuthUnknownScopePolicy,
-    RepoPermission, RpcPermission, ScopeSet, SpaceManageOp, SpaceOperation, SpacePermission,
-    SpaceTarget,
+    AccountPermission, AtProtoScope, BlobPermission, IdentityPermission, IncludeScope,
+    LexiconPermissionSet, OAuthScopeAdmissionError, OAuthScopeAdmissionPolicy, OAuthScopeBudget,
+    OAuthUnknownScopePolicy, RepoPermission, RpcPermission, ScopeSet, SpaceManageOp,
+    SpaceOperation, SpacePermission, SpaceTarget,
 };
 use serde::{Deserialize, Serialize};
 
@@ -122,15 +122,18 @@ impl OAuthScopeResolutionError {
 }
 
 /// Human-readable description for a scope or permission-set presented during authorization consent.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OAuthScopeDescription {
     /// Scope string (`include:...`, `repo:...`, etc.).
     pub scope: String,
     /// Optional localized title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// Optional localized detail description.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
     /// Source permission-set NSID if expanded from `include:`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_nsid: Option<String>,
 }
 
@@ -746,16 +749,39 @@ fn decompose_atomic_scopes(set: &ScopeSet) -> BTreeSet<String> {
             AtProtoScope::Space(p) => {
                 let target = SpaceTarget::new(p.space_type(), p.authority(), p.skey());
                 let mut emitted = false;
+                let has_read_or_read_self = p
+                    .actions()
+                    .iter()
+                    .any(|act| act == "read" || act == "read_self");
+                let collections = p.collections();
+                let first_write_action = p
+                    .actions()
+                    .iter()
+                    .find(|act| matches!(act.as_str(), "create" | "update" | "delete"));
                 for verb in p.manage() {
-                    if let Some(op) = SpaceManageOp::parse(verb)
-                        && let Ok(wire) =
+                    if let Some(op) = SpaceManageOp::parse(verb) {
+                        let wire_res = if has_read_or_read_self {
                             SpacePermission::scope_needed(target, SpaceOperation::Manage(op))
-                    {
-                        atoms.insert(wire);
-                        emitted = true;
+                        } else if let Some(write_action) = first_write_action {
+                            let col = collections.first().map(String::as_str);
+                            SpacePermission::new(
+                                target.space_type,
+                                Some(target.authority),
+                                Some(target.skey),
+                                col.as_slice(),
+                                &[write_action.as_str()],
+                                &[verb.as_str()],
+                            )
+                            .and_then(|perm| perm.wire_scope_string())
+                        } else {
+                            scope.wire_scope_string()
+                        };
+                        if let Ok(wire) = wire_res {
+                            atoms.insert(wire);
+                            emitted = true;
+                        }
                     }
                 }
-                let collections = p.collections();
                 for action in p.actions() {
                     match action.as_str() {
                         "read" => {
@@ -819,6 +845,306 @@ fn scope_set_covers_token(set: &ScopeSet, token: &str) -> bool {
     }
 }
 
+fn intersect_wildcard<'a>(a: &'a str, b: &'a str) -> Option<&'a str> {
+    if a == "*" {
+        Some(b)
+    } else if b == "*" || a == b {
+        Some(a)
+    } else {
+        None
+    }
+}
+
+fn blob_accept_covers(grant: &str, need: &str) -> bool {
+    if grant == "*/*" || grant.eq_ignore_ascii_case(need) {
+        return true;
+    }
+    if let Some(grant_kind) = grant.strip_suffix("/*")
+        && let Some((need_kind, _)) = need.split_once('/')
+    {
+        return grant_kind.eq_ignore_ascii_case(need_kind);
+    }
+    false
+}
+
+fn intersect_blob_accept<'a>(a: &'a str, b: &'a str) -> Option<&'a str> {
+    if blob_accept_covers(a, b) {
+        Some(b)
+    } else if blob_accept_covers(b, a) {
+        Some(a)
+    } else {
+        None
+    }
+}
+
+fn space_write_operation<'a>(action: &str, collection: &'a str) -> Option<SpaceOperation<'a>> {
+    match action {
+        "create" => Some(SpaceOperation::Create { collection }),
+        "update" => Some(SpaceOperation::Update { collection }),
+        "delete" => Some(SpaceOperation::Delete { collection }),
+        _ => None,
+    }
+}
+
+fn find_shared_space_write_carrier<'a>(
+    target: SpaceTarget<'_>,
+    a: &'a SpacePermission,
+    b: &'a SpacePermission,
+    old_set: &ScopeSet,
+    new_set: &ScopeSet,
+) -> Option<(&'static str, Option<&'a str>)> {
+    for action in ["create", "update", "delete"] {
+        for col in a.collections().iter().chain(b.collections()) {
+            if let Some(op) = space_write_operation(action, col)
+                && old_set.allows_space(target, op)
+                && new_set.allows_space(target, op)
+            {
+                return Some((action, Some(col.as_str())));
+            }
+        }
+    }
+    None
+}
+
+#[allow(clippy::too_many_lines)]
+fn intersect_space_permissions(
+    a: &SpacePermission,
+    b: &SpacePermission,
+    old_set: &ScopeSet,
+    new_set: &ScopeSet,
+    out: &mut BTreeSet<String>,
+) {
+    let (Some(space_type), Some(authority), Some(skey)) = (
+        intersect_wildcard(a.space_type(), b.space_type()),
+        intersect_wildcard(a.authority(), b.authority()),
+        intersect_wildcard(a.skey(), b.skey()),
+    ) else {
+        return;
+    };
+    let target = SpaceTarget::new(space_type, authority, skey);
+    if !target.is_valid() {
+        return;
+    }
+
+    let a_read = a.actions().iter().any(|act| act == "read");
+    let b_read = b.actions().iter().any(|act| act == "read");
+    let a_read_self = a_read || a.actions().iter().any(|act| act == "read_self");
+    let b_read_self = b_read || b.actions().iter().any(|act| act == "read_self");
+    if a_read && b_read {
+        if let Ok(wire) = SpacePermission::scope_needed(target, SpaceOperation::Read) {
+            out.insert(wire);
+        }
+    } else if a_read_self
+        && b_read_self
+        && let Ok(wire) = SpacePermission::scope_needed(target, SpaceOperation::ReadSelf)
+    {
+        out.insert(wire);
+    }
+
+    let mut shared_write_carrier: Option<(&str, Option<&str>)> = None;
+    for action in ["create", "update", "delete"] {
+        let a_has = a.actions().iter().any(|act| act == action);
+        let b_has = b.actions().iter().any(|act| act == action);
+        if !(a_has && b_has) {
+            continue;
+        }
+        let a_cols = a.collections();
+        let b_cols = b.collections();
+        if !a_cols.is_empty() && !b_cols.is_empty() {
+            for ca in a_cols {
+                for cb in b_cols {
+                    if let Some(col) = intersect_wildcard(ca, cb)
+                        && let Some(op) = space_write_operation(action, col)
+                        && let Ok(wire) = SpacePermission::scope_needed(target, op)
+                    {
+                        if shared_write_carrier.is_none() {
+                            shared_write_carrier = Some((action, Some(col)));
+                        }
+                        out.insert(wire);
+                    }
+                }
+            }
+        } else {
+            let bare_covered_by_both =
+                (!a.has_collections() && !b.has_collections() && a.space_type() == b.space_type())
+                    || (!a.has_collections()
+                        && target.space_type == a.space_type()
+                        && b_cols.iter().any(|c| c == "*"))
+                    || (!b.has_collections()
+                        && target.space_type == b.space_type()
+                        && a_cols.iter().any(|c| c == "*"));
+            if bare_covered_by_both
+                && let Ok(perm) = SpacePermission::new(
+                    target.space_type,
+                    Some(target.authority),
+                    Some(target.skey),
+                    &[],
+                    &[action],
+                    &[],
+                )
+                && let Ok(wire) = perm.wire_scope_string()
+            {
+                if shared_write_carrier.is_none() {
+                    shared_write_carrier = Some((action, None));
+                }
+                out.insert(wire);
+            }
+        }
+    }
+
+    let sets_allow_read_self = old_set.allows_space(target, SpaceOperation::ReadSelf)
+        && new_set.allows_space(target, SpaceOperation::ReadSelf);
+    for verb in a.manage() {
+        if !b.manage().iter().any(|other| other == verb) {
+            continue;
+        }
+        let Some(op) = SpaceManageOp::parse(verb) else {
+            continue;
+        };
+        if sets_allow_read_self {
+            if let Ok(wire) = SpacePermission::scope_needed(target, SpaceOperation::Manage(op)) {
+                out.insert(wire);
+            }
+        } else if let Some((write_action, write_col)) = shared_write_carrier
+            .or_else(|| find_shared_space_write_carrier(target, a, b, old_set, new_set))
+            && let Ok(perm) = SpacePermission::new(
+                target.space_type,
+                Some(target.authority),
+                Some(target.skey),
+                write_col.as_slice(),
+                &[write_action],
+                &[verb.as_str()],
+            )
+            && let Ok(wire) = perm.wire_scope_string()
+        {
+            out.insert(wire);
+        }
+    }
+}
+
+#[allow(clippy::too_many_lines)]
+fn intersect_scope_pair(
+    a: &AtProtoScope,
+    b: &AtProtoScope,
+    old_set: &ScopeSet,
+    new_set: &ScopeSet,
+    out: &mut BTreeSet<String>,
+) {
+    match (a, b) {
+        (AtProtoScope::Space(sa), AtProtoScope::Space(sb)) => {
+            intersect_space_permissions(sa, sb, old_set, new_set, out);
+        }
+        (AtProtoScope::Rpc(ra), AtProtoScope::Rpc(rb)) => {
+            let aud_a = ra.parameters().single("aud").unwrap_or("*");
+            let aud_b = rb.parameters().single("aud").unwrap_or("*");
+            let Some(aud) = intersect_wildcard(aud_a, aud_b) else {
+                return;
+            };
+            for la in ra.parameters().multiple("lxm") {
+                for lb in rb.parameters().multiple("lxm") {
+                    if let Some(lxm) = intersect_wildcard(la, lb)
+                        && !(lxm == "*" && aud == "*")
+                        && let Ok(wire) = RpcPermission::scope_needed(lxm, aud)
+                    {
+                        out.insert(wire);
+                    }
+                }
+            }
+        }
+        (AtProtoScope::Repo(ra), AtProtoScope::Repo(rb)) => {
+            for act in ra.parameters().multiple("action") {
+                if !rb.parameters().multiple("action").iter().any(|x| x == act) {
+                    continue;
+                }
+                for ca in ra.parameters().multiple("collection") {
+                    for cb in rb.parameters().multiple("collection") {
+                        if let Some(col) = intersect_wildcard(ca, cb)
+                            && let Ok(wire) = RepoPermission::scope_needed(col, act)
+                        {
+                            out.insert(wire);
+                        }
+                    }
+                }
+            }
+        }
+        (AtProtoScope::Blob(ba), AtProtoScope::Blob(bb)) => {
+            for aa in ba.parameters().multiple("accept") {
+                for ab in bb.parameters().multiple("accept") {
+                    if let Some(accept) = intersect_blob_accept(aa, ab)
+                        && let Ok(wire) = BlobPermission::scope_needed(accept)
+                    {
+                        out.insert(wire);
+                    }
+                }
+            }
+        }
+        (AtProtoScope::Account(aa), AtProtoScope::Account(ab)) => {
+            let attr_a = aa.parameters().single("attr").unwrap_or("");
+            let attr_b = ab.parameters().single("attr").unwrap_or("");
+            if attr_a.is_empty() || attr_a != attr_b {
+                return;
+            }
+            let a_manage = aa
+                .parameters()
+                .multiple("action")
+                .iter()
+                .any(|x| x == "manage");
+            let b_manage = ab
+                .parameters()
+                .multiple("action")
+                .iter()
+                .any(|x| x == "manage");
+            let a_read = a_manage
+                || aa
+                    .parameters()
+                    .multiple("action")
+                    .iter()
+                    .any(|x| x == "read");
+            let b_read = b_manage
+                || ab
+                    .parameters()
+                    .multiple("action")
+                    .iter()
+                    .any(|x| x == "read");
+            if a_manage && b_manage {
+                if let Ok(wire) = AccountPermission::scope_needed(attr_a, "manage") {
+                    out.insert(wire);
+                }
+            } else if a_read
+                && b_read
+                && let Ok(wire) = AccountPermission::scope_needed(attr_a, "read")
+            {
+                out.insert(wire);
+            }
+        }
+        (AtProtoScope::TransitionEmail, AtProtoScope::Account(acc))
+        | (AtProtoScope::Account(acc), AtProtoScope::TransitionEmail) => {
+            if acc.parameters().single("attr") == Some("email")
+                && acc
+                    .parameters()
+                    .multiple("action")
+                    .iter()
+                    .any(|x| x == "read" || x == "manage")
+                && let Ok(wire) = AccountPermission::scope_needed("email", "read")
+            {
+                out.insert(wire);
+            }
+        }
+        (AtProtoScope::Identity(ia), AtProtoScope::Identity(ib)) => {
+            let attr_a = ia.parameters().single("attr").unwrap_or("");
+            let attr_b = ib.parameters().single("attr").unwrap_or("");
+            if !attr_a.is_empty()
+                && !attr_b.is_empty()
+                && let Some(attr) = intersect_wildcard(attr_a, attr_b)
+                && let Ok(wire) = IdentityPermission::scope_needed(attr)
+            {
+                out.insert(wire);
+            }
+        }
+        _ => {}
+    }
+}
+
 pub(crate) fn intersect_scope_sets(old_set: &ScopeSet, new_set: &ScopeSet) -> BTreeSet<String> {
     let old_atoms = decompose_atomic_scopes(old_set);
     let new_atoms = decompose_atomic_scopes(new_set);
@@ -831,6 +1157,19 @@ pub(crate) fn intersect_scope_sets(old_set: &ScopeSet, new_set: &ScopeSet) -> BT
     for atom in &new_atoms {
         if scope_set_covers_token(old_set, atom) {
             intersection.insert(atom.clone());
+        }
+    }
+    let mut dimensional = BTreeSet::new();
+    for old_scope in old_set.scopes() {
+        for new_scope in new_set.scopes() {
+            intersect_scope_pair(old_scope, new_scope, old_set, new_set, &mut dimensional);
+        }
+    }
+    for candidate in dimensional {
+        if scope_set_covers_token(old_set, &candidate)
+            && scope_set_covers_token(new_set, &candidate)
+        {
+            intersection.insert(candidate);
         }
     }
     intersection
@@ -895,5 +1234,135 @@ pub(crate) fn reconcile_refreshed_include_scopes(
             removed_scopes,
             pending_upgrade: None,
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[test]
+    fn intersect_scope_sets_preserves_partially_overlapping_space_wildcards() {
+        let authority = "did:plc:z72i7hdynmk6r22z27h6tvur";
+        let other_authority = "did:plc:ewvi7nxzyoun6zhxrhs64oiz";
+        let old = ScopeSet::from_scope_string(
+            "atproto space:app.example.room?authority=*&skey=room1&action=read",
+        );
+        let new = ScopeSet::from_scope_string(&format!(
+            "atproto space:app.example.room?authority={authority}&skey=*&action=read"
+        ));
+
+        let inter = ScopeSet::from_raw_scopes(intersect_scope_sets(&old, &new));
+        assert!(inter.includes_atproto());
+        assert!(inter.allows_space(
+            SpaceTarget::new("app.example.room", authority, "room1"),
+            SpaceOperation::Read
+        ));
+        assert!(!inter.allows_space(
+            SpaceTarget::new("app.example.room", other_authority, "room1"),
+            SpaceOperation::Read
+        ));
+        assert!(!inter.allows_space(
+            SpaceTarget::new("app.example.room", authority, "room2"),
+            SpaceOperation::Read
+        ));
+        assert!(old.covers(&inter));
+        assert!(new.covers(&inter));
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[test]
+    fn intersect_scope_sets_handles_space_write_read_self_and_manage_without_escalation() {
+        let authority = "did:plc:z72i7hdynmk6r22z27h6tvur";
+
+        // Cross-dimensional wildcard narrowing across spaceType, authority, skey, collection,
+        // and read -> read_self narrowing.
+        let old = ScopeSet::from_scope_string(
+            "space:*?authority=*&skey=room1&collection=*&action=read&action=create",
+        );
+        let new = ScopeSet::from_scope_string(&format!(
+            "space:app.example.room?authority={authority}&skey=*&collection=app.example.msg&action=read_self&action=create"
+        ));
+        let inter = ScopeSet::from_raw_scopes(intersect_scope_sets(&old, &new));
+        let target = SpaceTarget::new("app.example.room", authority, "room1");
+        assert!(inter.allows_space(target, SpaceOperation::ReadSelf));
+        assert!(!inter.allows_space(target, SpaceOperation::Read));
+        assert!(inter.allows_space(
+            target,
+            SpaceOperation::Create {
+                collection: "app.example.msg"
+            }
+        ));
+        assert!(!inter.allows_space(
+            target,
+            SpaceOperation::Create {
+                collection: "app.example.other"
+            }
+        ));
+        assert!(old.covers(&inter));
+        assert!(new.covers(&inter));
+
+        // Manage without read/read_self must keep manage using a shared write carrier and NEVER
+        // escalate to read_self.
+        let old_manage = ScopeSet::from_scope_string(
+            "space:app.example.room?authority=*&skey=room1&collection=app.example.msg&action=create&manage=update",
+        );
+        let new_manage = ScopeSet::from_scope_string(&format!(
+            "space:app.example.room?authority={authority}&skey=*&collection=*&action=create&manage=update"
+        ));
+        let inter_manage =
+            ScopeSet::from_raw_scopes(intersect_scope_sets(&old_manage, &new_manage));
+        assert!(inter_manage.allows_space(target, SpaceOperation::Manage(SpaceManageOp::Update)));
+        assert!(inter_manage.allows_space(
+            target,
+            SpaceOperation::Create {
+                collection: "app.example.msg"
+            }
+        ));
+        assert!(!inter_manage.allows_space(target, SpaceOperation::ReadSelf));
+        assert!(old_manage.covers(&inter_manage));
+        assert!(new_manage.covers(&inter_manage));
+
+        // Disjoint authority (`self` vs concrete DID) yields no space access.
+        let self_space = ScopeSet::from_scope_string(
+            "space:app.example.room?authority=self&skey=room1&action=read",
+        );
+        let inter_disjoint = ScopeSet::from_raw_scopes(intersect_scope_sets(&self_space, &new));
+        assert!(inter_disjoint.raw_scopes().is_empty());
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[test]
+    fn intersect_scope_sets_preserves_cross_dimensional_rpc_and_other_families() {
+        let aud = "did:web:api.bsky.app#bsky_appview";
+        let old_rpc = ScopeSet::from_scope_string(&format!("rpc:*?aud={aud}"));
+        let new_rpc = ScopeSet::from_scope_string("rpc:app.bsky.feed.getTimeline?aud=*");
+        let inter_rpc = ScopeSet::from_raw_scopes(intersect_scope_sets(&old_rpc, &new_rpc));
+        assert!(inter_rpc.allows_rpc("app.bsky.feed.getTimeline", aud));
+        assert!(!inter_rpc.allows_rpc("app.bsky.feed.getAuthorFeed", aud));
+        assert!(!inter_rpc.allows_rpc("app.bsky.feed.getTimeline", "did:web:other.example#svc"));
+        assert!(old_rpc.covers(&inter_rpc));
+        assert!(new_rpc.covers(&inter_rpc));
+
+        // Repo, Blob, Account, TransitionEmail, and Identity intersections.
+        let old = ScopeSet::from_scope_string(
+            "repo:*?action=create blob:image/* transition:email identity:*",
+        );
+        let new = ScopeSet::from_scope_string(
+            "repo:app.example.post?action=create&action=update blob:image/png account:email?action=manage identity:handle",
+        );
+        let inter = ScopeSet::from_raw_scopes(intersect_scope_sets(&old, &new));
+        assert!(inter.allows_repo("app.example.post", "create"));
+        assert!(!inter.allows_repo("app.example.post", "update"));
+        assert!(!inter.allows_repo("app.example.other", "create"));
+        assert!(inter.allows_blob("image/png"));
+        assert!(!inter.allows_blob("image/jpeg"));
+        assert!(inter.allows_account("email", "read"));
+        assert!(!inter.allows_account("email", "manage"));
+        assert!(inter.allows_identity("handle"));
+        assert!(!inter.allows_identity("*"));
+        assert!(old.covers(&inter));
+        assert!(new.covers(&inter));
     }
 }

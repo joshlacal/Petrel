@@ -9,7 +9,7 @@ use zeroize::Zeroize as _;
 
 use crate::dpop::OAuthDpopReplayChecker;
 use crate::error::OAuthServerError;
-use crate::lexicon::{OAuthPendingScopeUpgrade, OAuthPinnedPermissionSet};
+use crate::lexicon::{OAuthPendingScopeUpgrade, OAuthPinnedPermissionSet, OAuthScopeDescription};
 use crate::support::{ConstantTime, OAuthPkce};
 
 /// Whether a grant is bound directly to a DID or to an explicit device-scoped sub-account.
@@ -93,6 +93,8 @@ pub struct OAuthBrowserFlowRecord {
     pub scope: String,
     /// Concrete expanded scopes snapshotted at consent display time.
     pub expanded_scope: Option<String>,
+    /// Human-readable scope descriptions snapshotted at consent display time (reused on retry).
+    pub scope_descriptions: Vec<OAuthScopeDescription>,
     /// Pinned `include:` permission-set metadata (including Lexicon CIDs) shown at consent time.
     pub permission_sets: Vec<OAuthPinnedPermissionSet>,
     pub code_challenge: String,
@@ -1786,6 +1788,7 @@ mod tests {
             redirect_uri: "https://app.example/cb".into(),
             scope: "atproto".into(),
             expanded_scope: None,
+            scope_descriptions: Vec::new(),
             permission_sets: Vec::new(),
             code_challenge: OAuthPkce::s256_challenge(
                 "verifier-0123456789012345678901234567890123456789",

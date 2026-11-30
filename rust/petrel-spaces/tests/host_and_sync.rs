@@ -48,7 +48,10 @@ fn block_on<F: Future>(fut: F) -> F::Output {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 type RouteHandler = Box<dyn Fn(&Request<Bytes>) -> Option<Response<Bytes>> + Send + Sync>;
+#[cfg(target_arch = "wasm32")]
+type RouteHandler = Box<dyn Fn(&Request<Bytes>) -> Option<Response<Bytes>>>;
 
 #[derive(Default)]
 struct ScriptedTransport {
@@ -58,7 +61,10 @@ struct ScriptedTransport {
 impl ScriptedTransport {
     fn push<F>(&self, handler: F)
     where
-        F: Fn(&Request<Bytes>) -> Option<Response<Bytes>> + Send + Sync + 'static,
+        F: Fn(&Request<Bytes>) -> Option<Response<Bytes>>
+            + petrel::rt::MaybeSend
+            + petrel::rt::MaybeSync
+            + 'static,
     {
         self.routes.lock().unwrap().push(Box::new(handler));
     }
