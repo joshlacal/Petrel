@@ -154,8 +154,8 @@ The rows follow the capability columns of [atproto.com/sdks](https://atproto.com
 - [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [STRUCTURE.md](STRUCTURE.md),
   [KOTLIN_GENERATOR.md](KOTLIN_GENERATOR.md).
 
-Swift Package Manager resolves the published Swift release independently of the Rust and
-Kotlin packages. Their language guides describe how to use the candidate from source.
+Swift Package Manager resolves the published Swift release. Rust and Kotlin publication are
+outside the `2.0.0` SPM release gate. The Rust and Kotlin guides show how to use the candidate from source.
 
 Password sign-in (`AuthMode.legacy`, `loginWithPassword`) remains for existing app-password
 integrations. Use an app password, not the account password, and prefer OAuth.
