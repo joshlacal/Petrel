@@ -14,29 +14,48 @@ use thiserror::Error;
 pub struct ParseOptions {
     /// Maximum allowed nesting depth for arrays and objects (default `128`).
     pub maximum_depth: usize,
+    /// Maximum total number of decoded items (values and map keys, including containers and the
+    /// root; default `100_000`).
+    pub max_nodes: usize,
+    /// Maximum number of elements in a single array or entries in a single object/map (default
+    /// `65_536`).
+    pub max_container_elements: usize,
     /// When `true`, blobs (`{"$type":"blob",...}`) must reference a `raw` codec CID (`0x55`).
     pub require_raw_blob_cids: bool,
     /// When `true`, all CID links must be "blessed" ATProto CIDv1s (`sha2-256`, `raw` or `dag-cbor`).
     pub require_blessed_cids: bool,
+    /// When `true`, `$bytes` base64 payloads must have zero trailing bits (canonical unpadded
+    /// base64). Disabled in [`Self::standard()`] for compatibility with official ATProto interop
+    /// fixtures (`record-data-valid.json` `"$bytes": "123"`), enabled in [`Self::strict()`].
+    pub require_canonical_base64: bool,
 }
 
 impl ParseOptions {
     /// Standard AT Protocol Lexicon Data Model options (`maximum_depth: 128`,
-    /// `require_raw_blob_cids: false`, `require_blessed_cids: true`).
+    /// `max_nodes: 100_000`, `max_container_elements: 65_536`,
+    /// `require_raw_blob_cids: false`, `require_blessed_cids: true`,
+    /// `require_canonical_base64: false`).
     pub const fn standard() -> Self {
         Self {
             maximum_depth: 128,
+            max_nodes: 100_000,
+            max_container_elements: 65_536,
             require_raw_blob_cids: false,
             require_blessed_cids: true,
+            require_canonical_base64: false,
         }
     }
 
-    /// Strict options also requiring `raw` (`0x55`) codec CIDs on blob references.
+    /// Strict options requiring `raw` (`0x55`) codec CIDs on blob references and canonical
+    /// zero-trailing-bit base64 on `$bytes` payloads.
     pub const fn strict() -> Self {
         Self {
             maximum_depth: 128,
+            max_nodes: 100_000,
+            max_container_elements: 65_536,
             require_raw_blob_cids: true,
             require_blessed_cids: true,
+            require_canonical_base64: true,
         }
     }
 }
@@ -79,6 +98,24 @@ pub enum LexValueError {
     #[error("maximum nesting depth {limit} exceeded at {path}")]
     DepthExceeded {
         /// JSON-pointer path where depth overflowed.
+        path: String,
+        /// Configured limit.
+        limit: usize,
+    },
+
+    /// Total decoded node count exceeded `ParseOptions::max_nodes`.
+    #[error("maximum node count {limit} exceeded at {path}")]
+    NodeLimitExceeded {
+        /// JSON-pointer path where the node budget was exhausted.
+        path: String,
+        /// Configured limit.
+        limit: usize,
+    },
+
+    /// Container element or entry count exceeded `ParseOptions::max_container_elements`.
+    #[error("maximum container element count {limit} exceeded at {path}")]
+    ContainerLimitExceeded {
+        /// JSON-pointer path of the container.
         path: String,
         /// Configured limit.
         limit: usize,
@@ -157,15 +194,23 @@ impl LexBlobRef {
         options: &ParseOptions,
         path: &str,
     ) -> Result<Self, LexValueError> {
+        Self::from_object_at(object, options, PathRef::Formatted(path))
+    }
+
+    fn from_object_at(
+        object: &BTreeMap<String, Value>,
+        options: &ParseOptions,
+        path: PathRef<'_>,
+    ) -> Result<Self, LexValueError> {
         let Some(Value::String(kind)) = object.get("$type") else {
             return Err(LexValueError::InvalidObject {
-                path: path.to_owned(),
+                path: path.to_pointer(),
                 message: "blob object must have string $type".to_owned(),
             });
         };
         if kind != "blob" {
             return Err(LexValueError::InvalidObject {
-                path: path.to_owned(),
+                path: path.to_pointer(),
                 message: format!("expected $type == \"blob\", got {kind:?}"),
             });
         }
@@ -173,46 +218,52 @@ impl LexBlobRef {
             Some(Value::Link(cid)) => cid.clone(),
             Some(_) => {
                 return Err(LexValueError::InvalidObject {
-                    path: join_pointer(path, "ref"),
+                    path: path.child("ref"),
                     message: "blob 'ref' must be a CID link".to_owned(),
                 });
             }
             None => {
                 return Err(LexValueError::InvalidObject {
-                    path: path.to_owned(),
+                    path: path.to_pointer(),
                     message: "blob object is missing 'ref'".to_owned(),
                 });
             }
         };
         if options.require_blessed_cids && !cid.is_blessed() {
             return Err(LexValueError::InvalidLink {
-                path: join_pointer(path, "ref"),
+                path: path.child("ref"),
                 message: "blob CID is not a blessed ATProto CIDv1".to_owned(),
             });
         }
         if options.require_raw_blob_cids && cid.codec() != Cid::CODEC_RAW {
             return Err(LexValueError::InvalidLink {
-                path: join_pointer(path, "ref"),
+                path: path.child("ref"),
                 message: format!("blob CID codec must be raw (0x55), got 0x{:x}", cid.codec()),
             });
         }
         let mime_type = match object.get("mimeType") {
-            Some(Value::String(mime)) if !mime.is_empty() => mime.clone(),
-            Some(Value::String(_)) => {
+            Some(Value::String(mime)) if is_valid_mime_type(mime) => mime.clone(),
+            Some(Value::String(mime)) if mime.is_empty() => {
                 return Err(LexValueError::InvalidObject {
-                    path: join_pointer(path, "mimeType"),
+                    path: path.child("mimeType"),
                     message: "blob 'mimeType' must be non-empty".to_owned(),
+                });
+            }
+            Some(Value::String(mime)) => {
+                return Err(LexValueError::InvalidObject {
+                    path: path.child("mimeType"),
+                    message: format!("blob 'mimeType' {mime:?} is not a valid RFC 9110 media type"),
                 });
             }
             Some(_) => {
                 return Err(LexValueError::InvalidObject {
-                    path: join_pointer(path, "mimeType"),
+                    path: path.child("mimeType"),
                     message: "blob 'mimeType' must be a string".to_owned(),
                 });
             }
             None => {
                 return Err(LexValueError::InvalidObject {
-                    path: path.to_owned(),
+                    path: path.to_pointer(),
                     message: "blob object is missing 'mimeType'".to_owned(),
                 });
             }
@@ -221,19 +272,19 @@ impl LexBlobRef {
             Some(Value::Integer(n)) if *n >= 0 => *n,
             Some(Value::Integer(_)) => {
                 return Err(LexValueError::InvalidObject {
-                    path: join_pointer(path, "size"),
+                    path: path.child("size"),
                     message: "blob 'size' must be non-negative".to_owned(),
                 });
             }
             Some(_) => {
                 return Err(LexValueError::InvalidObject {
-                    path: join_pointer(path, "size"),
+                    path: path.child("size"),
                     message: "blob 'size' must be an integer".to_owned(),
                 });
             }
             None => {
                 return Err(LexValueError::InvalidObject {
-                    path: path.to_owned(),
+                    path: path.to_pointer(),
                     message: "blob object is missing 'size'".to_owned(),
                 });
             }
@@ -477,9 +528,41 @@ impl fmt::Display for LexValue {
     }
 }
 
-pub(crate) fn join_pointer(base: &str, segment: &str) -> String {
-    let mut out = String::with_capacity(base.len() + 1 + segment.len());
-    out.push_str(base);
+#[derive(Clone, Copy)]
+enum PathSeg<'a> {
+    Index(usize),
+    Key(&'a str),
+}
+
+#[derive(Clone, Copy)]
+struct PathNode<'a> {
+    parent: Option<&'a PathNode<'a>>,
+    seg: PathSeg<'a>,
+}
+
+#[derive(Clone, Copy)]
+enum PathRef<'a> {
+    Formatted(&'a str),
+    Stack(Option<&'a PathNode<'a>>),
+}
+
+impl PathRef<'_> {
+    fn to_pointer(self) -> String {
+        match self {
+            Self::Formatted(s) => s.to_owned(),
+            Self::Stack(node) => format_path(node),
+        }
+    }
+
+    fn child(self, key: &str) -> String {
+        match self {
+            Self::Formatted(s) => join_pointer(s, key),
+            Self::Stack(node) => format_path_child(node, key),
+        }
+    }
+}
+
+fn append_pointer_segment(out: &mut String, segment: &str) {
     out.push('/');
     for ch in segment.chars() {
         match ch {
@@ -488,46 +571,83 @@ pub(crate) fn join_pointer(base: &str, segment: &str) -> String {
             _ => out.push(ch),
         }
     }
+}
+
+fn format_path(path: Option<&PathNode<'_>>) -> String {
+    let mut segs = Vec::new();
+    let mut cur = path;
+    while let Some(node) = cur {
+        segs.push(node.seg);
+        cur = node.parent;
+    }
+    if segs.is_empty() {
+        return String::new();
+    }
+    segs.reverse();
+    let mut out = String::new();
+    for seg in segs {
+        match seg {
+            PathSeg::Index(idx) => {
+                use std::fmt::Write as _;
+                let _ = write!(out, "/{idx}");
+            }
+            PathSeg::Key(key) => append_pointer_segment(&mut out, key),
+        }
+    }
+    out
+}
+
+fn format_path_child(path: Option<&PathNode<'_>>, key: &str) -> String {
+    let child = PathNode {
+        parent: path,
+        seg: PathSeg::Key(key),
+    };
+    format_path(Some(&child))
+}
+
+pub(crate) fn join_pointer(base: &str, segment: &str) -> String {
+    let mut out = String::with_capacity(base.len() + 1 + segment.len());
+    out.push_str(base);
+    append_pointer_segment(&mut out, segment);
     out
 }
 
 fn validate_object_special_markers(
     map: &BTreeMap<String, Value>,
     options: &ParseOptions,
-    path: &str,
+    path: PathRef<'_>,
 ) -> Result<Option<Value>, LexValueError> {
     if let Some(raw_bytes) = map.get("$bytes") {
         if map.len() != 1 {
             return Err(LexValueError::InvalidBytesEncoding {
-                path: path.to_owned(),
+                path: path.to_pointer(),
                 message: "$bytes object must not contain additional keys".to_owned(),
             });
         }
         let Value::String(encoded) = raw_bytes else {
             return Err(LexValueError::InvalidBytesEncoding {
-                path: join_pointer(path, "$bytes"),
+                path: path.child("$bytes"),
                 message: "$bytes value must be a base64 string".to_owned(),
             });
         };
-        let decoded = decode_strict_unpadded_base64(encoded).map_err(|msg| {
-            LexValueError::InvalidBytesEncoding {
-                path: join_pointer(path, "$bytes"),
+        let decoded = decode_strict_unpadded_base64(encoded, options.require_canonical_base64)
+            .map_err(|msg| LexValueError::InvalidBytesEncoding {
+                path: path.child("$bytes"),
                 message: msg,
-            }
-        })?;
+            })?;
         return Ok(Some(Value::Bytes(decoded)));
     }
 
     if let Some(raw_link) = map.get("$link") {
         if map.len() != 1 {
             return Err(LexValueError::InvalidLink {
-                path: path.to_owned(),
+                path: path.to_pointer(),
                 message: "$link object must not contain additional keys".to_owned(),
             });
         }
         let Value::String(cid_str) = raw_link else {
             return Err(LexValueError::InvalidLink {
-                path: join_pointer(path, "$link"),
+                path: path.child("$link"),
                 message: "$link value must be a CID string".to_owned(),
             });
         };
@@ -537,7 +657,7 @@ fn validate_object_special_markers(
             Cid::parse(cid_str)
         }
         .map_err(|err| LexValueError::InvalidLink {
-            path: join_pointer(path, "$link"),
+            path: path.child("$link"),
             message: err.to_string(),
         })?;
         return Ok(Some(Value::Link(cid)));
@@ -550,23 +670,23 @@ fn validate_object_special_markers(
 fn validate_typed_object(
     map: &BTreeMap<String, Value>,
     options: &ParseOptions,
-    path: &str,
+    path: PathRef<'_>,
 ) -> Result<(), LexValueError> {
     if let Some(type_val) = map.get("$type") {
         let Value::String(kind) = type_val else {
             return Err(LexValueError::InvalidObject {
-                path: join_pointer(path, "$type"),
+                path: path.child("$type"),
                 message: "$type must be a non-empty string".to_owned(),
             });
         };
         if kind.is_empty() {
             return Err(LexValueError::InvalidObject {
-                path: join_pointer(path, "$type"),
+                path: path.child("$type"),
                 message: "$type must not be empty".to_owned(),
             });
         }
         if kind == "blob" {
-            LexBlobRef::from_object(map, options, path)?;
+            LexBlobRef::from_object_at(map, options, path)?;
         }
     }
     Ok(())
@@ -579,14 +699,126 @@ const UNPAD_DECODER: base64::engine::GeneralPurpose = base64::engine::GeneralPur
         .with_decode_allow_trailing_bits(true),
 );
 
-fn decode_strict_unpadded_base64(input: &str) -> Result<Vec<u8>, String> {
+const STRICT_UNPAD_DECODER: base64::engine::GeneralPurpose = base64::engine::GeneralPurpose::new(
+    &base64::alphabet::STANDARD,
+    base64::engine::GeneralPurposeConfig::new()
+        .with_decode_padding_mode(base64::engine::DecodePaddingMode::RequireNone)
+        .with_decode_allow_trailing_bits(false),
+);
+
+/// RFC 9110 §5.6.2 `tchar`.
+pub(crate) fn is_http_token_char(b: u8) -> bool {
+    b.is_ascii_alphanumeric()
+        || matches!(
+            b,
+            b'!' | b'#'
+                | b'$'
+                | b'%'
+                | b'&'
+                | b'\''
+                | b'*'
+                | b'+'
+                | b'-'
+                | b'.'
+                | b'^'
+                | b'_'
+                | b'`'
+                | b'|'
+                | b'~'
+        )
+}
+
+/// RFC 9110 §5.6.2 `token = 1*tchar`.
+pub(crate) fn is_http_token(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(is_http_token_char)
+}
+
+/// Validates RFC 9110 `media-type = type "/" subtype *( OWS ";" OWS parameter )`,
+/// requiring strict `token "/" token` for the media type and rejecting control characters
+/// (including CR/LF) or malformed parameter syntax.
+pub(crate) fn is_valid_mime_type(mime: &str) -> bool {
+    let (base, rest) = match mime.split_once(';') {
+        Some((b, r)) => (b, Some(r)),
+        None => (mime, None),
+    };
+    let Some((media_type, subtype)) = base.split_once('/') else {
+        return false;
+    };
+    if !is_http_token(media_type) || !is_http_token(subtype) {
+        return false;
+    }
+    let Some(params) = rest else {
+        return true;
+    };
+    // Reject CR/LF/NUL/CTL anywhere in parameters.
+    if params
+        .bytes()
+        .any(|b| (b < 0x20 && b != b'\t') || b == 0x7F)
+    {
+        return false;
+    }
+    for raw_param in params.split(';') {
+        let param = raw_param.trim_matches([' ', '\t']);
+        let Some((name, val)) = param.split_once('=') else {
+            return false;
+        };
+        if !is_http_token(name) {
+            return false;
+        }
+        if is_http_token(val) {
+            continue;
+        }
+        // RFC 9110 quoted-string: DQUOTE *( qdtext / quoted-pair ) DQUOTE
+        let Some(inner) = val.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
+            return false;
+        };
+        let bytes = inner.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'\\' => {
+                    i += 1;
+                    let Some(&escaped) = bytes.get(i) else {
+                        return false;
+                    };
+                    if !matches!(escaped, b'\t' | 0x20..=0x7E | 0x80..=0xFF) {
+                        return false;
+                    }
+                    i += 1;
+                }
+                b'"' => return false,
+                b'\t' | 0x20..=0x7E | 0x80..=0xFF => i += 1,
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+/// Validates a Lexicon blob `accept` pattern: `"*"`, `"*/*"`, `<token> "/*"`, or `<token> "/" <token>`.
+pub(crate) fn is_valid_mime_accept_pattern(pattern: &str) -> bool {
+    if pattern == "*" || pattern == "*/*" {
+        return true;
+    }
+    let Some((media_type, subtype)) = pattern.split_once('/') else {
+        return false;
+    };
+    is_http_token(media_type) && is_http_token(subtype)
+}
+
+fn decode_strict_unpadded_base64(input: &str, require_canonical: bool) -> Result<Vec<u8>, String> {
     if input.contains('=') {
         return Err("unpadded base64 must not include '=' padding".to_owned());
     }
     if input.bytes().any(|b| b.is_ascii_whitespace()) {
         return Err("base64 must not contain whitespace".to_owned());
     }
-    UNPAD_DECODER
+    let decoder = if require_canonical {
+        &STRICT_UNPAD_DECODER
+    } else {
+        &UNPAD_DECODER
+    };
+    decoder
         .decode(input.as_bytes())
         .map_err(|err| err.to_string())
 }
@@ -600,6 +832,7 @@ struct JsonParser<'a> {
     bytes: &'a [u8],
     pos: usize,
     options: ParseOptions,
+    remaining_nodes: usize,
 }
 
 impl<'a> JsonParser<'a> {
@@ -609,12 +842,23 @@ impl<'a> JsonParser<'a> {
             bytes: src.as_bytes(),
             pos: 0,
             options,
+            remaining_nodes: options.max_nodes,
         }
+    }
+
+    fn consume_node(&mut self, path: Option<&PathNode<'_>>) -> Result<(), LexValueError> {
+        self.remaining_nodes = self.remaining_nodes.checked_sub(1).ok_or_else(|| {
+            LexValueError::NodeLimitExceeded {
+                path: format_path(path),
+                limit: self.options.max_nodes,
+            }
+        })?;
+        Ok(())
     }
 
     fn parse_root(&mut self) -> Result<Value, LexValueError> {
         self.skip_ws();
-        let value = self.parse_value(0, "")?;
+        let value = self.parse_value(0, None)?;
         self.skip_ws();
         if self.pos != self.bytes.len() {
             return Err(LexValueError::InvalidJson {
@@ -638,11 +882,16 @@ impl<'a> JsonParser<'a> {
         self.bytes.get(self.pos).copied()
     }
 
-    fn parse_value(&mut self, depth: usize, path: &str) -> Result<Value, LexValueError> {
+    fn parse_value(
+        &mut self,
+        depth: usize,
+        path: Option<&PathNode<'_>>,
+    ) -> Result<Value, LexValueError> {
+        self.consume_node(path)?;
         self.skip_ws();
         let Some(byte) = self.peek() else {
             return Err(LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "unexpected end of JSON input".to_owned(),
             });
         };
@@ -664,19 +913,23 @@ impl<'a> JsonParser<'a> {
             b'{' => self.parse_object(depth, path),
             b'-' | b'0'..=b'9' => self.parse_number(path).map(Value::Integer),
             _ => Err(LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: format!("unexpected byte 0x{byte:02x}"),
             }),
         }
     }
 
-    fn expect_literal(&mut self, lit: &[u8], path: &str) -> Result<(), LexValueError> {
+    fn expect_literal(
+        &mut self,
+        lit: &[u8],
+        path: Option<&PathNode<'_>>,
+    ) -> Result<(), LexValueError> {
         if self.bytes[self.pos..].starts_with(lit) {
             self.pos += lit.len();
             Ok(())
         } else {
             Err(LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: format!(
                     "expected literal {}",
                     std::str::from_utf8(lit).unwrap_or("?")
@@ -685,10 +938,14 @@ impl<'a> JsonParser<'a> {
         }
     }
 
-    fn parse_array(&mut self, depth: usize, path: &str) -> Result<Value, LexValueError> {
+    fn parse_array(
+        &mut self,
+        depth: usize,
+        path: Option<&PathNode<'_>>,
+    ) -> Result<Value, LexValueError> {
         if depth + 1 > self.options.maximum_depth {
             return Err(LexValueError::DepthExceeded {
-                path: path.to_owned(),
+                path: format_path(path),
                 limit: self.options.maximum_depth,
             });
         }
@@ -701,8 +958,17 @@ impl<'a> JsonParser<'a> {
         }
         let mut index = 0usize;
         loop {
-            let elem_path = join_pointer(path, &index.to_string());
-            items.push(self.parse_value(depth + 1, &elem_path)?);
+            if index >= self.options.max_container_elements {
+                return Err(LexValueError::ContainerLimitExceeded {
+                    path: format_path(path),
+                    limit: self.options.max_container_elements,
+                });
+            }
+            let elem_path = PathNode {
+                parent: path,
+                seg: PathSeg::Index(index),
+            };
+            items.push(self.parse_value(depth + 1, Some(&elem_path))?);
             index += 1;
             self.skip_ws();
             match self.peek() {
@@ -716,7 +982,7 @@ impl<'a> JsonParser<'a> {
                 }
                 _ => {
                     return Err(LexValueError::InvalidJson {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: "expected ',' or ']' in array".to_owned(),
                     });
                 }
@@ -724,10 +990,14 @@ impl<'a> JsonParser<'a> {
         }
     }
 
-    fn parse_object(&mut self, depth: usize, path: &str) -> Result<Value, LexValueError> {
+    fn parse_object(
+        &mut self,
+        depth: usize,
+        path: Option<&PathNode<'_>>,
+    ) -> Result<Value, LexValueError> {
         if depth + 1 > self.options.maximum_depth {
             return Err(LexValueError::DepthExceeded {
-                path: path.to_owned(),
+                path: format_path(path),
                 limit: self.options.maximum_depth,
             });
         }
@@ -740,26 +1010,36 @@ impl<'a> JsonParser<'a> {
         }
         loop {
             self.skip_ws();
+            if map.len() >= self.options.max_container_elements {
+                return Err(LexValueError::ContainerLimitExceeded {
+                    path: format_path(path),
+                    limit: self.options.max_container_elements,
+                });
+            }
             if self.peek() != Some(b'"') {
                 return Err(LexValueError::InvalidJson {
-                    path: path.to_owned(),
+                    path: format_path(path),
                     message: "expected object key string".to_owned(),
                 });
             }
+            self.consume_node(path)?;
             let key = self.parse_string(path)?;
             self.skip_ws();
             if self.peek() != Some(b':') {
                 return Err(LexValueError::InvalidJson {
-                    path: join_pointer(path, &key),
+                    path: format_path_child(path, &key),
                     message: "expected ':' after object key".to_owned(),
                 });
             }
             self.pos += 1;
-            let field_path = join_pointer(path, &key);
-            let val = self.parse_value(depth + 1, &field_path)?;
+            let field_path = PathNode {
+                parent: path,
+                seg: PathSeg::Key(&key),
+            };
+            let val = self.parse_value(depth + 1, Some(&field_path))?;
             if map.contains_key(&key) {
                 return Err(LexValueError::DuplicateKey {
-                    path: path.to_owned(),
+                    path: format_path(path),
                     key,
                 });
             }
@@ -775,20 +1055,22 @@ impl<'a> JsonParser<'a> {
                 }
                 _ => {
                     return Err(LexValueError::InvalidJson {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: "expected ',' or '}' in object".to_owned(),
                     });
                 }
             }
         }
 
-        if let Some(special) = validate_object_special_markers(&map, &self.options, path)? {
+        if let Some(special) =
+            validate_object_special_markers(&map, &self.options, PathRef::Stack(path))?
+        {
             return Ok(special);
         }
         Ok(Value::Object(map))
     }
 
-    fn parse_string(&mut self, path: &str) -> Result<String, LexValueError> {
+    fn parse_string(&mut self, path: Option<&PathNode<'_>>) -> Result<String, LexValueError> {
         self.pos += 1; // opening '"'
         let mut out = String::new();
         let mut run_start = self.pos;
@@ -807,7 +1089,7 @@ impl<'a> JsonParser<'a> {
                 }
                 0x00..=0x1F => {
                     return Err(LexValueError::InvalidJson {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: format!("unescaped control byte 0x{b:02x} in string"),
                     });
                 }
@@ -819,18 +1101,18 @@ impl<'a> JsonParser<'a> {
             }
         }
         Err(LexValueError::InvalidJson {
-            path: path.to_owned(),
+            path: format_path(path),
             message: "unterminated JSON string".to_owned(),
         })
     }
 
-    fn parse_escape(&mut self, path: &str) -> Result<char, LexValueError> {
+    fn parse_escape(&mut self, path: Option<&PathNode<'_>>) -> Result<char, LexValueError> {
         self.pos += 1; // '\\'
         let esc = *self
             .bytes
             .get(self.pos)
             .ok_or_else(|| LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "unterminated escape sequence".to_owned(),
             })?;
         self.pos += 1;
@@ -845,18 +1127,18 @@ impl<'a> JsonParser<'a> {
             b't' => Ok('\t'),
             b'u' => self.parse_unicode_escape(path),
             _ => Err(LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: format!("invalid JSON escape '\\{}'", char::from(esc)),
             }),
         }
     }
 
-    fn parse_unicode_escape(&mut self, path: &str) -> Result<char, LexValueError> {
+    fn parse_unicode_escape(&mut self, path: Option<&PathNode<'_>>) -> Result<char, LexValueError> {
         let code = self.parse_hex4(path)?;
         if (0xD800..=0xDBFF).contains(&code) {
             if !self.bytes[self.pos..].starts_with(b"\\u") {
                 return Err(LexValueError::InvalidJson {
-                    path: path.to_owned(),
+                    path: format_path(path),
                     message: "unpaired high UTF-16 surrogate".to_owned(),
                 });
             }
@@ -864,32 +1146,32 @@ impl<'a> JsonParser<'a> {
             let low = self.parse_hex4(path)?;
             if !(0xDC00..=0xDFFF).contains(&low) {
                 return Err(LexValueError::InvalidJson {
-                    path: path.to_owned(),
+                    path: format_path(path),
                     message: "invalid low UTF-16 surrogate".to_owned(),
                 });
             }
             let scalar = 0x10000 + ((u32::from(code) - 0xD800) << 10) + (u32::from(low) - 0xDC00);
             char::from_u32(scalar).ok_or_else(|| LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "invalid Unicode scalar value".to_owned(),
             })
         } else if (0xDC00..=0xDFFF).contains(&code) {
             Err(LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "unpaired low UTF-16 surrogate".to_owned(),
             })
         } else {
             char::from_u32(u32::from(code)).ok_or_else(|| LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "invalid Unicode scalar value".to_owned(),
             })
         }
     }
 
-    fn parse_hex4(&mut self, path: &str) -> Result<u16, LexValueError> {
+    fn parse_hex4(&mut self, path: Option<&PathNode<'_>>) -> Result<u16, LexValueError> {
         if self.pos + 4 > self.bytes.len() {
             return Err(LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "incomplete \\uXXXX escape".to_owned(),
             });
         }
@@ -897,23 +1179,23 @@ impl<'a> JsonParser<'a> {
         if !slice.iter().all(u8::is_ascii_hexdigit) {
             let preview = std::str::from_utf8(slice).unwrap_or("<non-utf8>");
             return Err(LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: format!("invalid hex digits {preview:?} in \\uXXXX escape"),
             });
         }
         let hex = std::str::from_utf8(slice).map_err(|_| LexValueError::InvalidJson {
-            path: path.to_owned(),
+            path: format_path(path),
             message: "invalid UTF-8 in \\uXXXX escape".to_owned(),
         })?;
         let val = u16::from_str_radix(hex, 16).map_err(|_| LexValueError::InvalidJson {
-            path: path.to_owned(),
+            path: format_path(path),
             message: format!("invalid hex digits {hex:?} in \\uXXXX escape"),
         })?;
         self.pos += 4;
         Ok(val)
     }
 
-    fn parse_number(&mut self, path: &str) -> Result<i64, LexValueError> {
+    fn parse_number(&mut self, path: Option<&PathNode<'_>>) -> Result<i64, LexValueError> {
         let start = self.pos;
         let negative = if self.peek() == Some(b'-') {
             self.pos += 1;
@@ -927,7 +1209,7 @@ impl<'a> JsonParser<'a> {
                 self.pos += 1;
                 if matches!(self.peek(), Some(b'0'..=b'9')) {
                     return Err(LexValueError::InvalidJson {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: "leading zero in JSON number".to_owned(),
                     });
                 }
@@ -939,7 +1221,7 @@ impl<'a> JsonParser<'a> {
             }
             _ => {
                 return Err(LexValueError::InvalidJson {
-                    path: path.to_owned(),
+                    path: format_path(path),
                     message: "expected digit in JSON number".to_owned(),
                 });
             }
@@ -951,7 +1233,10 @@ impl<'a> JsonParser<'a> {
         eval_decimal_integer(negative, int_digits, frac_digits, exp, raw_num, path)
     }
 
-    fn read_fraction_digits(&mut self, path: &str) -> Result<&'a [u8], LexValueError> {
+    fn read_fraction_digits(
+        &mut self,
+        path: Option<&PathNode<'_>>,
+    ) -> Result<&'a [u8], LexValueError> {
         if self.peek() != Some(b'.') {
             return Ok(&[]);
         }
@@ -963,14 +1248,14 @@ impl<'a> JsonParser<'a> {
         let frac = &self.bytes[frac_start..self.pos];
         if frac.is_empty() {
             return Err(LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "expected digit after decimal point".to_owned(),
             });
         }
         Ok(frac)
     }
 
-    fn read_exponent(&mut self, path: &str) -> Result<i64, LexValueError> {
+    fn read_exponent(&mut self, path: Option<&PathNode<'_>>) -> Result<i64, LexValueError> {
         if !matches!(self.peek(), Some(b'e' | b'E')) {
             return Ok(0);
         }
@@ -996,7 +1281,7 @@ impl<'a> JsonParser<'a> {
         }
         if self.pos == exp_start {
             return Err(LexValueError::InvalidJson {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "expected exponent digits".to_owned(),
             });
         }
@@ -1010,7 +1295,7 @@ fn eval_decimal_integer(
     frac_digits: &[u8],
     exp: i64,
     raw_num: &str,
-    path: &str,
+    path: Option<&PathNode<'_>>,
 ) -> Result<i64, LexValueError> {
     let mut digits = Vec::with_capacity(int_digits.len() + frac_digits.len());
     digits.extend_from_slice(int_digits);
@@ -1020,7 +1305,7 @@ fn eval_decimal_integer(
     let Some(start_nz) = first_nz else {
         if negative {
             return Err(LexValueError::InvalidNumber {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "-0 is not valid in ATProto data model".to_owned(),
             });
         }
@@ -1038,7 +1323,7 @@ fn eval_decimal_integer(
     let shift = i128::from(exp) - frac_len + tz;
     if shift < 0 {
         return Err(LexValueError::InvalidNumber {
-            path: path.to_owned(),
+            path: format_path(path),
             message: format!("number {raw_num:?} is not an exact ATProto integer"),
         });
     }
@@ -1048,7 +1333,7 @@ fn eval_decimal_integer(
         .saturating_add(shift);
     if total_digits > 19 {
         return Err(LexValueError::InvalidNumber {
-            path: path.to_owned(),
+            path: format_path(path),
             message: format!("integer {raw_num:?} out of i64 range"),
         });
     }
@@ -1065,7 +1350,7 @@ fn eval_decimal_integer(
         let min_abs = i64::MIN.unsigned_abs();
         if value_u128 > u128::from(min_abs) {
             return Err(LexValueError::InvalidNumber {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: format!("integer {raw_num:?} out of i64 range"),
             });
         }
@@ -1077,7 +1362,7 @@ fn eval_decimal_integer(
         }
     } else {
         i64::try_from(value_u128).map_err(|_| LexValueError::InvalidNumber {
-            path: path.to_owned(),
+            path: format_path(path),
             message: format!("integer {raw_num:?} out of i64 range"),
         })
     }
@@ -1162,10 +1447,14 @@ fn write_json_string(s: &str, out: &mut String) {
 // Strict canonical DAG-CBOR decoder (RFC 8949 + ATProto Data Model)
 // ============================================================================
 
+const MAX_CBOR_CONTAINER_PREALLOC: usize = 64;
+
 struct CborDecoder<'a> {
     bytes: &'a [u8],
     pos: usize,
     options: ParseOptions,
+    remaining_nodes: usize,
+    reserved_bytes: usize,
 }
 
 impl<'a> CborDecoder<'a> {
@@ -1174,11 +1463,27 @@ impl<'a> CborDecoder<'a> {
             bytes,
             pos: 0,
             options,
+            remaining_nodes: options.max_nodes,
+            reserved_bytes: 0,
         }
     }
 
+    fn unreserved_remaining_bytes(&self) -> usize {
+        self.bytes
+            .len()
+            .saturating_sub(self.pos)
+            .saturating_sub(self.reserved_bytes)
+    }
+
     fn decode_root(&mut self) -> Result<Value, LexValueError> {
-        let value = self.decode_item(0, "")?;
+        self.remaining_nodes = self.remaining_nodes.checked_sub(1).ok_or_else(|| {
+            LexValueError::NodeLimitExceeded {
+                path: String::new(),
+                limit: self.options.max_nodes,
+            }
+        })?;
+        let value = self.decode_item(0, None)?;
+        debug_assert_eq!(self.reserved_bytes, 0);
         if self.pos != self.bytes.len() {
             return Err(LexValueError::InvalidCbor {
                 path: String::new(),
@@ -1191,22 +1496,27 @@ impl<'a> CborDecoder<'a> {
         Ok(value)
     }
 
-    fn read_byte(&mut self, path: &str) -> Result<u8, LexValueError> {
-        let b = *self
-            .bytes
-            .get(self.pos)
-            .ok_or_else(|| LexValueError::InvalidCbor {
-                path: path.to_owned(),
+    fn read_byte(&mut self, path: Option<&PathNode<'_>>) -> Result<u8, LexValueError> {
+        let limit = self.bytes.len() - self.reserved_bytes;
+        if self.pos >= limit {
+            return Err(LexValueError::InvalidCbor {
+                path: format_path(path),
                 message: "unexpected end of DAG-CBOR input".to_owned(),
-            })?;
+            });
+        }
+        let b = self.bytes[self.pos];
         self.pos += 1;
         Ok(b)
     }
 
-    fn read_exact(&mut self, len: usize, path: &str) -> Result<&'a [u8], LexValueError> {
-        if self.bytes.len().saturating_sub(self.pos) < len {
+    fn read_exact(
+        &mut self,
+        len: usize,
+        path: Option<&PathNode<'_>>,
+    ) -> Result<&'a [u8], LexValueError> {
+        if self.unreserved_remaining_bytes() < len {
             return Err(LexValueError::InvalidCbor {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "unexpected end of DAG-CBOR input".to_owned(),
             });
         }
@@ -1215,15 +1525,62 @@ impl<'a> CborDecoder<'a> {
         Ok(slice)
     }
 
+    fn reserve_container(
+        &mut self,
+        count: usize,
+        bytes_per_element: usize,
+        nodes_per_element: usize,
+        path: Option<&PathNode<'_>>,
+    ) -> Result<(), LexValueError> {
+        if count > self.options.max_container_elements {
+            return Err(LexValueError::ContainerLimitExceeded {
+                path: format_path(path),
+                limit: self.options.max_container_elements,
+            });
+        }
+        let needed_bytes =
+            count
+                .checked_mul(bytes_per_element)
+                .ok_or_else(|| LexValueError::InvalidCbor {
+                    path: format_path(path),
+                    message: "CBOR container byte reservation overflow".to_owned(),
+                })?;
+        if needed_bytes > self.unreserved_remaining_bytes() {
+            return Err(LexValueError::InvalidCbor {
+                path: format_path(path),
+                message: "declared CBOR container length exceeds remaining input".to_owned(),
+            });
+        }
+        let needed_nodes = count.checked_mul(nodes_per_element).ok_or_else(|| {
+            LexValueError::NodeLimitExceeded {
+                path: format_path(path),
+                limit: self.options.max_nodes,
+            }
+        })?;
+        if needed_nodes > self.remaining_nodes {
+            return Err(LexValueError::NodeLimitExceeded {
+                path: format_path(path),
+                limit: self.options.max_nodes,
+            });
+        }
+        self.reserved_bytes += needed_bytes;
+        self.remaining_nodes -= needed_nodes;
+        Ok(())
+    }
+
     /// Reads an unsigned integer argument and enforces canonical minimal encoding.
-    fn read_argument(&mut self, additional: u8, path: &str) -> Result<u64, LexValueError> {
+    fn read_argument(
+        &mut self,
+        additional: u8,
+        path: Option<&PathNode<'_>>,
+    ) -> Result<u64, LexValueError> {
         match additional {
             0..=23 => Ok(u64::from(additional)),
             24 => {
                 let v = self.read_byte(path)?;
                 if v < 24 {
                     return Err(LexValueError::InvalidCbor {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: "non-minimal 1-byte CBOR integer".to_owned(),
                     });
                 }
@@ -1234,7 +1591,7 @@ impl<'a> CborDecoder<'a> {
                 let v = u16::from_be_bytes([b[0], b[1]]);
                 if u8::try_from(v).is_ok() {
                     return Err(LexValueError::InvalidCbor {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: "non-minimal 2-byte CBOR integer".to_owned(),
                     });
                 }
@@ -1245,7 +1602,7 @@ impl<'a> CborDecoder<'a> {
                 let v = u32::from_be_bytes([b[0], b[1], b[2], b[3]]);
                 if u16::try_from(v).is_ok() {
                     return Err(LexValueError::InvalidCbor {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: "non-minimal 4-byte CBOR integer".to_owned(),
                     });
                 }
@@ -1256,24 +1613,28 @@ impl<'a> CborDecoder<'a> {
                 let v = u64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
                 if u32::try_from(v).is_ok() {
                     return Err(LexValueError::InvalidCbor {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: "non-minimal 8-byte CBOR integer".to_owned(),
                     });
                 }
                 Ok(v)
             }
             31 => Err(LexValueError::InvalidCbor {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "indefinite-length CBOR items are disallowed in DAG-CBOR".to_owned(),
             }),
             _ => Err(LexValueError::InvalidCbor {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: format!("reserved CBOR additional info {additional}"),
             }),
         }
     }
 
-    fn decode_item(&mut self, depth: usize, path: &str) -> Result<Value, LexValueError> {
+    fn decode_item(
+        &mut self,
+        depth: usize,
+        path: Option<&PathNode<'_>>,
+    ) -> Result<Value, LexValueError> {
         let initial = self.read_byte(path)?;
         let major = initial >> 5;
         let additional = initial & 0x1F;
@@ -1284,7 +1645,7 @@ impl<'a> CborDecoder<'a> {
                 i64::try_from(val)
                     .map(Value::Integer)
                     .map_err(|_| LexValueError::InvalidNumber {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: format!("unsigned CBOR integer {val} exceeds i64::MAX"),
                     })
             }
@@ -1293,7 +1654,7 @@ impl<'a> CborDecoder<'a> {
                 let max_neg_arg = i64::MAX as u64;
                 if val > max_neg_arg {
                     return Err(LexValueError::InvalidNumber {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: format!("negative CBOR integer -1 - {val} below i64::MIN"),
                     });
                 }
@@ -1303,7 +1664,7 @@ impl<'a> CborDecoder<'a> {
             2 => {
                 let len = usize::try_from(self.read_argument(additional, path)?).map_err(|_| {
                     LexValueError::InvalidCbor {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: "CBOR byte string length overflow".to_owned(),
                     }
                 })?;
@@ -1313,14 +1674,14 @@ impl<'a> CborDecoder<'a> {
             3 => {
                 let len = usize::try_from(self.read_argument(additional, path)?).map_err(|_| {
                     LexValueError::InvalidCbor {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: "CBOR text string length overflow".to_owned(),
                     }
                 })?;
                 let slice = self.read_exact(len, path)?;
                 let text =
                     std::str::from_utf8(slice).map_err(|err| LexValueError::InvalidCbor {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: format!("invalid UTF-8 in CBOR text string: {err}"),
                     })?;
                 Ok(Value::String(text.to_owned()))
@@ -1328,21 +1689,26 @@ impl<'a> CborDecoder<'a> {
             4 => {
                 if depth + 1 > self.options.maximum_depth {
                     return Err(LexValueError::DepthExceeded {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         limit: self.options.maximum_depth,
                     });
                 }
                 let count =
                     usize::try_from(self.read_argument(additional, path)?).map_err(|_| {
                         LexValueError::InvalidCbor {
-                            path: path.to_owned(),
+                            path: format_path(path),
                             message: "CBOR array length overflow".to_owned(),
                         }
                     })?;
-                let mut items = Vec::with_capacity(count.min(1024));
+                self.reserve_container(count, 1, 1, path)?;
+                let mut items = Vec::with_capacity(count.min(MAX_CBOR_CONTAINER_PREALLOC));
                 for idx in 0..count {
-                    let elem_path = join_pointer(path, &idx.to_string());
-                    items.push(self.decode_item(depth + 1, &elem_path)?);
+                    self.reserved_bytes -= 1;
+                    let elem_path = PathNode {
+                        parent: path,
+                        seg: PathSeg::Index(idx),
+                    };
+                    items.push(self.decode_item(depth + 1, Some(&elem_path))?);
                 }
                 Ok(Value::Array(items))
             }
@@ -1353,12 +1719,12 @@ impl<'a> CborDecoder<'a> {
                 21 => Ok(Value::Bool(true)),
                 22 => Ok(Value::Null),
                 25..=27 => Err(LexValueError::InvalidCbor {
-                    path: path.to_owned(),
+                    path: format_path(path),
                     message: "floating-point CBOR values are disallowed in ATProto DAG-CBOR"
                         .to_owned(),
                 }),
                 _ => Err(LexValueError::InvalidCbor {
-                    path: path.to_owned(),
+                    path: format_path(path),
                     message: format!("unsupported CBOR simple value {additional}"),
                 }),
             },
@@ -1370,56 +1736,56 @@ impl<'a> CborDecoder<'a> {
         &mut self,
         additional: u8,
         depth: usize,
-        path: &str,
+        path: Option<&PathNode<'_>>,
     ) -> Result<Value, LexValueError> {
         if depth + 1 > self.options.maximum_depth {
             return Err(LexValueError::DepthExceeded {
-                path: path.to_owned(),
+                path: format_path(path),
                 limit: self.options.maximum_depth,
             });
         }
         let count = usize::try_from(self.read_argument(additional, path)?).map_err(|_| {
             LexValueError::InvalidCbor {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "CBOR map length overflow".to_owned(),
             }
         })?;
+        self.reserve_container(count, 2, 2, path)?;
         let mut map = BTreeMap::new();
-        let mut prev_key: Option<String> = None;
+        let mut prev_key: Option<&'a str> = None;
         for _ in 0..count {
+            self.reserved_bytes -= 1;
             let key_initial = self.read_byte(path)?;
             if (key_initial >> 5) != 3 {
                 return Err(LexValueError::InvalidCbor {
-                    path: path.to_owned(),
+                    path: format_path(path),
                     message: "DAG-CBOR map keys must be text strings".to_owned(),
                 });
             }
             let key_len =
                 usize::try_from(self.read_argument(key_initial & 0x1F, path)?).map_err(|_| {
                     LexValueError::InvalidCbor {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         message: "DAG-CBOR map key length overflow".to_owned(),
                     }
                 })?;
             let key_bytes = self.read_exact(key_len, path)?;
-            let key = std::str::from_utf8(key_bytes)
-                .map_err(|err| LexValueError::InvalidCbor {
-                    path: path.to_owned(),
-                    message: format!("invalid UTF-8 in map key: {err}"),
-                })?
-                .to_owned();
+            let key = std::str::from_utf8(key_bytes).map_err(|err| LexValueError::InvalidCbor {
+                path: format_path(path),
+                message: format!("invalid UTF-8 in map key: {err}"),
+            })?;
 
-            if let Some(prev) = &prev_key {
+            if let Some(prev) = prev_key {
                 match (prev.len(), prev.as_bytes()).cmp(&(key.len(), key.as_bytes())) {
                     std::cmp::Ordering::Equal => {
                         return Err(LexValueError::DuplicateKey {
-                            path: path.to_owned(),
-                            key,
+                            path: format_path(path),
+                            key: key.to_owned(),
                         });
                     }
                     std::cmp::Ordering::Greater => {
                         return Err(LexValueError::InvalidCbor {
-                            path: join_pointer(path, &key),
+                            path: format_path_child(path, key),
                             message: format!(
                                 "map keys not in canonical DAG-CBOR order: {prev:?} before {key:?}"
                             ),
@@ -1428,65 +1794,73 @@ impl<'a> CborDecoder<'a> {
                     std::cmp::Ordering::Less => {}
                 }
             }
-            prev_key = Some(key.clone());
+            prev_key = Some(key);
 
-            let val_path = join_pointer(path, &key);
-            let val = self.decode_item(depth + 1, &val_path)?;
-            map.insert(key, val);
+            self.reserved_bytes -= 1;
+            let val_path = PathNode {
+                parent: path,
+                seg: PathSeg::Key(key),
+            };
+            let val = self.decode_item(depth + 1, Some(&val_path))?;
+            map.insert(key.to_owned(), val);
         }
         if map.contains_key("$link") {
             return Err(LexValueError::InvalidLink {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "a DAG-CBOR map must not use the JSON-only \"$link\" key".to_owned(),
             });
         }
         if map.contains_key("$bytes") {
             return Err(LexValueError::InvalidBytesEncoding {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "a DAG-CBOR map must not use the JSON-only \"$bytes\" key".to_owned(),
             });
         }
-        validate_typed_object(&map, &self.options, path)?;
+        validate_typed_object(&map, &self.options, PathRef::Stack(path))?;
         Ok(Value::Object(map))
     }
 
-    fn decode_cbor_tag(&mut self, additional: u8, path: &str) -> Result<Value, LexValueError> {
+    fn decode_cbor_tag(
+        &mut self,
+        additional: u8,
+        path: Option<&PathNode<'_>>,
+    ) -> Result<Value, LexValueError> {
         let tag = self.read_argument(additional, path)?;
         if tag != 42 {
             return Err(LexValueError::InvalidCbor {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: format!("unsupported CBOR tag {tag} (only tag 42 CID is allowed)"),
             });
         }
         let inner_initial = self.read_byte(path)?;
         if (inner_initial >> 5) != 2 {
             return Err(LexValueError::InvalidCbor {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "CBOR tag 42 must wrap a byte string".to_owned(),
             });
         }
         let len =
             usize::try_from(self.read_argument(inner_initial & 0x1F, path)?).map_err(|_| {
                 LexValueError::InvalidCbor {
-                    path: path.to_owned(),
+                    path: format_path(path),
                     message: "tag 42 CID length overflow".to_owned(),
                 }
             })?;
         let cid_payload = self.read_exact(len, path)?;
         if cid_payload.first().copied() != Some(0x00) {
             return Err(LexValueError::InvalidLink {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "DAG-CBOR CID byte string must start with 0x00 multibase prefix"
                     .to_owned(),
             });
         }
         let cid = Cid::from_bytes(&cid_payload[1..]).map_err(|err| LexValueError::InvalidLink {
-            path: path.to_owned(),
+            path: format_path(path),
             message: err.to_string(),
         })?;
         if self.options.require_blessed_cids && !cid.is_blessed() {
             return Err(LexValueError::InvalidLink {
-                path: path.to_owned(),
+                path: format_path(path),
                 message: "CID is not a blessed ATProto CIDv1".to_owned(),
             });
         }

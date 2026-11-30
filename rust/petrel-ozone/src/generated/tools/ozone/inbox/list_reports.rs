@@ -187,6 +187,7 @@ pub struct ReportView {
 
 impl ReportView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.inbox.listReports#reportView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["src", "id", "isRead", "reasonType", "reason", "lastActionTaken", "scope", "subject", "status", "createdAt", "updatedAt"];
 
     pub fn new(src: petrel_core::Did, id: i64, is_read: bool, reason_type: String, subject: ReportViewSubject, status: String, created_at: petrel_core::Datetime, updated_at: petrel_core::Datetime) -> Self {
         Self {
@@ -204,6 +205,55 @@ impl ReportView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `reason` and removes any degraded raw `"reason"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reason(&mut self) {
+        self.reason = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "reason");
+    }
+
+    /// Clears `last_action_taken` and removes any degraded raw `"lastActionTaken"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_action_taken(&mut self) {
+        self.last_action_taken = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastActionTaken");
+    }
+
+    /// Clears `scope` and removes any degraded raw `"scope"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_scope(&mut self) {
+        self.scope = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "scope");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("src", &self.src)?;
+        writer.field("id", &self.id)?;
+        writer.field("isRead", &self.is_read)?;
+        writer.field("reasonType", &self.reason_type)?;
+        writer.optional("reason", &self.reason)?;
+        writer.optional("lastActionTaken", &self.last_action_taken)?;
+        writer.optional("scope", &self.scope)?;
+        writer.field("subject", &self.subject)?;
+        writer.field("status", &self.status)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("updatedAt", &self.updated_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ReportView {
@@ -220,7 +270,7 @@ impl petrel_core::ToValue for ReportView {
         writer.field("status", &self.status)?;
         writer.field("createdAt", &self.created_at)?;
         writer.field("updatedAt", &self.updated_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -241,7 +291,7 @@ impl ReportView {
             status: reader.required("status")?,
             created_at: reader.required("createdAt")?,
             updated_at: reader.required("updatedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -343,6 +393,17 @@ impl petrel_core::FromValue for ParametersFilter {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "all" => Ok(Self::All),
+            "pending" => Ok(Self::Pending),
+            "resolved" => Ok(Self::Resolved),
+            "unread" => Ok(Self::Unread),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for ParametersFilter"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for ParametersFilter {
@@ -353,10 +414,13 @@ impl petrel_core::xrpc::QueryValue for ParametersFilter {
 
 impl petrel_core::xrpc::FromQueryValue for ParametersFilter {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "all" => Ok(Self::All),
+            "pending" => Ok(Self::Pending),
+            "resolved" => Ok(Self::Resolved),
+            "unread" => Ok(Self::Unread),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for ParametersFilter"))),
+        }
     }
 }
 
@@ -439,6 +503,15 @@ impl petrel_core::FromValue for ParametersSortField {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "createdAt" => Ok(Self::CreatedAt),
+            "updatedAt" => Ok(Self::UpdatedAt),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for ParametersSortField"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for ParametersSortField {
@@ -449,10 +522,11 @@ impl petrel_core::xrpc::QueryValue for ParametersSortField {
 
 impl petrel_core::xrpc::FromQueryValue for ParametersSortField {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "createdAt" => Ok(Self::CreatedAt),
+            "updatedAt" => Ok(Self::UpdatedAt),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for ParametersSortField"))),
+        }
     }
 }
 
@@ -535,6 +609,15 @@ impl petrel_core::FromValue for ParametersSortDirection {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "asc" => Ok(Self::Asc),
+            "desc" => Ok(Self::Desc),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for ParametersSortDirection"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for ParametersSortDirection {
@@ -545,10 +628,11 @@ impl petrel_core::xrpc::QueryValue for ParametersSortDirection {
 
 impl petrel_core::xrpc::FromQueryValue for ParametersSortDirection {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "asc" => Ok(Self::Asc),
+            "desc" => Ok(Self::Desc),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for ParametersSortDirection"))),
+        }
     }
 }
 

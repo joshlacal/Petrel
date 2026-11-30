@@ -22,6 +22,7 @@ pub struct Record {
 
 impl Record {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.label.record";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "val", "cts", "exp"];
 
     pub fn new(uri: petrel_core::Uri, val: String, cts: petrel_core::Datetime) -> Self {
         Self {
@@ -32,6 +33,42 @@ impl Record {
             exp: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `cid` and removes any degraded raw `"cid"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_cid(&mut self) {
+        self.cid = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "cid");
+    }
+
+    /// Clears `exp` and removes any degraded raw `"exp"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_exp(&mut self) {
+        self.exp = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "exp");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("com.atproto.label.record");
+        writer.field("uri", &self.uri)?;
+        writer.optional("cid", &self.cid)?;
+        writer.field("val", &self.val)?;
+        writer.field("cts", &self.cts)?;
+        writer.optional("exp", &self.exp)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -63,7 +100,7 @@ impl Record {
             val: reader.required("val")?,
             cts: reader.required("cts")?,
             exp: reader.optional("exp")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -121,9 +121,55 @@ fn canonical_handle_validation() {
         AccountIdentifiers::canonical_handle("Alice.Bsky.Social").unwrap(),
         "alice.bsky.social"
     );
-    assert!(AccountIdentifiers::canonical_handle("alice").is_err());
-    assert!(AccountIdentifiers::canonical_handle("alice.123").is_err());
-    assert!(AccountIdentifiers::canonical_handle("-alice.example.com").is_err());
+    for invalid in [
+        "alice",
+        "alice.123",
+        "-alice.example.com",
+        "foo.alt",
+        "foo.arpa",
+        "foo.example",
+        "foo.internal",
+        "foo.invalid",
+        "foo.local",
+        "foo.localhost",
+        "foo.onion",
+        "FOO.LOCALHOST",
+    ] {
+        assert!(
+            AccountIdentifiers::canonical_handle(invalid).is_err(),
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
+fn at_profile_pds_endpoint_disallows_cleartext_http_unless_opted_in() {
+    assert_eq!(
+        PlcAtProfile::pds_endpoint("https://pds.example.com/").unwrap(),
+        "https://pds.example.com"
+    );
+    assert_eq!(
+        PlcAtProfile::pds_endpoint("pds.example.com").unwrap(),
+        "https://pds.example.com"
+    );
+    for rejected in [
+        "http://pds.example.com",
+        "http://127.0.0.1:2583",
+        "http://localhost:2583",
+        "https://pds.example.com/path",
+        "https://pds.example.com?q=1",
+        "https://pds.example.com#frag",
+        "https://user@pds.example.com",
+        "https://pds.\texample.com",
+        "https://pds.\nexample.com",
+    ] {
+        assert!(PlcAtProfile::pds_endpoint(rejected).is_err(), "{rejected}");
+    }
+    assert_eq!(
+        PlcAtProfile::pds_endpoint_with_cleartext("http://localhost:2583/", true).unwrap(),
+        "http://localhost:2583"
+    );
+    assert!(PlcAtProfile::pds_endpoint_with_cleartext("http://localhost:2583/path", true).is_err());
 }
 
 // MARK: PLCOperationTests parity
@@ -518,6 +564,7 @@ async fn verification_method_keys_link_and_bytes_canonical_json_roundtrip() {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
 async fn read_path_bounds_rotation_keys_and_pds_endpoint_requires_https() {
@@ -576,15 +623,37 @@ async fn read_path_bounds_rotation_keys_and_pds_endpoint_requires_https() {
         Err(PlcError::Malformed(_))
     ));
 
-    // pds_endpoint() on both PlcDocumentData and PlcDidDocument requires a valid https:// URL
+    // pds_endpoint() on both PlcDocumentData and PlcDidDocument requires a valid public https:// origin
     for unsafe_endpoint in [
         "http://169.254.169.254/latest/meta-data",
         "http://pds.example.com",
         "javascript:alert(1)",
         "file:///etc/passwd",
         "https://user:pass@pds.example.com",
+        "https://@pds.example.com",
         "https://pds.example.com/#frag",
+        "https://pds.example.com#frag",
+        "https://pds.example.com/attacker/prefix",
+        "https://pds.example.com/attacker/prefix?x=1",
+        "https://pds.example.com/?x=1",
+        "https://pds.example.com/.",
+        "https://pds.example.com//",
+        "https://127.0.0.1",
+        "https://127.0.0.2:8443",
+        "https://[::1]",
+        "https://[::ffff:127.0.0.1]",
+        "https://169.254.169.254",
+        "https://10.0.0.1",
+        "https://192.168.1.1",
+        "https://localhost",
+        "https://localhost:4989",
+        "https://sub.localhost",
+        "https://localhost.",
         " https://pds.example.com",
+        "https://pds.example.com ",
+        "https://pds.\texample.com",
+        "https://pds.\rexample.com",
+        "https://pds.\nexample.com",
         "not-a-url",
     ] {
         let mut services = BTreeMap::new();

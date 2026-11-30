@@ -189,8 +189,8 @@ fn scope_syntax_matches_reference_escaping() {
         ("my-res:a%2Bb", "my-res:a+b", true),
         ("my-res?x=a+b", "my-res?x=a+b", true),
         ("my-res?x=a%2Bb", "my-res?x=a+b", false),
-        ("my-res:100%25", "my-res:100%", false),
-        ("my-res?x=%253A", "my-res?x=%3A", false),
+        ("my-res:100%25", "my-res:100%25", true),
+        ("my-res?x=%253A", "my-res?x=%253A", true),
         (
             "my-res:%C3%A9?x=%E2%98%BA",
             "my-res:%C3%A9?x=%E2%98%BA",

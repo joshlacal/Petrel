@@ -5,9 +5,10 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use async_lock::Mutex;
 
 use petrel_oauth_scopes::{
-    OAuthScopeAdmissionPolicy, OAuthScopeBudget, OAuthScopeTokenizer, ScopeSet,
+    AtProtoScope, OAuthScopeAdmissionPolicy, OAuthScopeBudget, OAuthScopeTokenizer, ScopeSet,
 };
 use serde::Serialize;
+use zeroize::Zeroize as _;
 
 use crate::clients::{ClientAuthCredentials, OAuthClientAssertionValidator, OAuthClientResolving};
 use crate::dpop::{
@@ -18,7 +19,9 @@ use crate::error::OAuthServerError;
 use crate::http::{OAuthForm, OAuthHttpHeaders, OAuthHttpRequest, OAuthHttpResponse, OAuthRoute};
 use crate::jose::{OAuthJsonWebKeySet, OAuthSigningKey};
 use crate::lexicon::{
-    OAuthLexiconScopeResolution, OAuthScopeDescription, OAuthScopeResolutionStage,
+    IncludeRefreshGrowthPolicy, OAuthLexiconScopeResolution, OAuthPermissionChangeEvent,
+    OAuthPermissionChangeObserver, OAuthPinnedPermissionSet, OAuthScopeDescription,
+    OAuthScopeResolutionStage, reconcile_refreshed_include_scopes,
 };
 use crate::oauth::config::OAuthAuthorizationServerConfiguration;
 use crate::oauth::interface::{
@@ -31,8 +34,9 @@ use crate::oauth::verifier::{OAuthResourceServerVerifier, OAuthResourceVerificat
 use crate::store::{
     ConsumeAuthorizationCodeParams, OAuthAccessTokenMinting, OAuthAuthorizationCode,
     OAuthBrowserFlowRecord, OAuthCodeConsumeResult, OAuthMintedAccessToken,
-    OAuthPushedAuthorizationRequest, OAuthRefreshRotationResult, OAuthResponseMode,
-    OAuthServerStores, OAuthSession, ReplayStoreDpopChecker, RotateRefreshTokenParams,
+    OAuthPushedAuthorizationRequest, OAuthRefreshRotationResult, OAuthRefreshedScopeUpdate,
+    OAuthResponseMode, OAuthServerStores, OAuthSession, ReplayStoreDpopChecker,
+    RotateRefreshTokenParams,
 };
 use crate::support::{
     ConstantTime, DigestPurpose, OAuthClock, OAuthKeyedDigest, OAuthPkce, OAuthRandomSource,
@@ -74,10 +78,15 @@ impl OAuthAccessTokenMinting for RotationJwtMinter<'_> {
         let effective_ttl_secs = self
             .access_ttl_secs
             .min(session_end.saturating_sub(self.now_secs).max(0));
-        let pair = self.minter.mint(&MintTokenPairInput {
+        let jwt_expanded_scope = session
+            .expanded_scope
+            .as_deref()
+            .filter(|exp| has_include_scope(&session.scope) || *exp != session.scope.as_str());
+        let mut pair = self.minter.mint(&MintTokenPairInput {
             session_id: &session.session_id,
             client_id: &session.client_id,
             scope: &session.scope,
+            expanded_scope: jwt_expanded_scope,
             dpop_jkt: self.dpop_jkt,
             binding: &session.binding,
             now_secs: self.now_secs,
@@ -85,8 +94,8 @@ impl OAuthAccessTokenMinting for RotationJwtMinter<'_> {
             generation: session.refresh_token_generation,
         })?;
         Ok(OAuthMintedAccessToken {
-            token: pair.access_token,
-            digest: pair.digests.access_token_digest,
+            token: std::mem::take(&mut pair.access_token),
+            digest: std::mem::take(&mut pair.digests.access_token_digest),
         })
     }
 }
@@ -104,6 +113,7 @@ pub struct OAuthAuthorizationServer {
     clients: Arc<dyn OAuthClientResolving>,
     assertion_validator: OAuthClientAssertionValidator,
     scope_resolver: Option<Arc<dyn OAuthLexiconScopeResolution>>,
+    permission_change_observer: Option<Arc<dyn OAuthPermissionChangeObserver>>,
     renderer: Arc<dyn OAuthInterfaceRendering>,
     clock: Arc<dyn OAuthClock>,
     random: Arc<dyn OAuthRandomSource>,
@@ -142,6 +152,15 @@ struct TokenResponseBody {
     refresh_token: Option<String>,
     scope: String,
     sub: String,
+}
+
+impl Drop for TokenResponseBody {
+    fn drop(&mut self) {
+        self.access_token.zeroize();
+        if let Some(ref mut rt) = self.refresh_token {
+            rt.zeroize();
+        }
+    }
 }
 
 impl OAuthAuthorizationServer {
@@ -245,12 +264,23 @@ impl OAuthAuthorizationServer {
             clients,
             assertion_validator,
             scope_resolver,
+            permission_change_observer: None,
             renderer,
             clock,
             random,
             last_purge_secs: AtomicI64::new(i64::MIN),
             failed_auth_attempts: Mutex::new(HashMap::new()),
         })
+    }
+
+    /// Registers an observer notified whenever a session's `include:` permissions change on refresh.
+    #[must_use]
+    pub fn with_permission_change_observer(
+        mut self,
+        observer: Arc<dyn OAuthPermissionChangeObserver>,
+    ) -> Self {
+        self.permission_change_observer = Some(observer);
+        self
     }
 
     /// Server configuration reference.
@@ -294,26 +324,26 @@ impl OAuthAuthorizationServer {
         }
     }
 
-    fn normalize_request_path<'a>(&self, path: &'a str) -> &'a str {
+    fn normalize_request_path<'a>(&self, path: &'a str) -> Option<&'a str> {
         let base = self.issuer_base_path();
         if base.is_empty() {
-            return path;
+            return Some(path);
         }
         if path.strip_prefix("/.well-known/oauth-authorization-server") == Some(base.as_str()) {
-            return "/.well-known/oauth-authorization-server";
+            return Some("/.well-known/oauth-authorization-server");
         }
         if path.strip_prefix("/.well-known/oauth-protected-resource") == Some(base.as_str()) {
-            return "/.well-known/oauth-protected-resource";
+            return Some("/.well-known/oauth-protected-resource");
         }
         if let Some(rest) = path.strip_prefix(base.as_str()) {
             if rest.is_empty() {
-                return "/";
+                return Some("/");
             }
             if rest.starts_with('/') {
-                return rest;
+                return Some(rest);
             }
         }
-        path
+        None
     }
 
     /// Protected Resource Metadata document (`/.well-known/oauth-protected-resource`).
@@ -327,7 +357,7 @@ impl OAuthAuthorizationServer {
 
     /// Builds a paired [`OAuthResourceServerVerifier`] sharing this server's token store, nonces, and replay store.
     pub fn resource_verifier(&self) -> OAuthResourceServerVerifier {
-        let mut verifier = OAuthResourceServerVerifier::new(
+        OAuthResourceServerVerifier::new(
             OAuthResourceVerificationMode::Shared {
                 token_store: self.stores.tokens.clone(),
                 keyed_digest: self.keyed_digest.clone(),
@@ -336,11 +366,7 @@ impl OAuthAuthorizationServer {
             self.keyed_digest.clone(),
             self.stores.replay.clone(),
             self.clock.clone(),
-        );
-        if let Some(ref resolver) = self.scope_resolver {
-            verifier = verifier.with_scope_resolver(resolver.clone());
-        }
-        verifier
+        )
     }
 
     /// Runs an explicit expired-state purge and advances the opportunistic purge watermark.
@@ -387,7 +413,15 @@ impl OAuthAuthorizationServer {
 
     /// Dispatches one framework-agnostic HTTP request to the matching OAuth 2.1 endpoint.
     pub async fn handle(&self, request: OAuthHttpRequest) -> OAuthHttpResponse {
-        let normalized_path = self.normalize_request_path(&request.path).to_owned();
+        if let Err(err) = request.headers.validate() {
+            return self.json_error(400, "invalid_request", Some(&err_msg(&err)), None);
+        }
+        let Some(normalized_path) = self
+            .normalize_request_path(&request.path)
+            .map(str::to_owned)
+        else {
+            return self.json_error(404, "not_found", Some("unknown OAuth endpoint"), None);
+        };
         let path = normalized_path.as_str();
         let method = request.method.as_str();
         match (method, path) {
@@ -492,17 +526,24 @@ impl OAuthAuthorizationServer {
         };
 
         let now = self.clock.now_secs();
-        let request_uri = format!(
-            "urn:ietf:params:oauth:request_uri:req_{}",
-            self.random.opaque_value()
-        );
+        let Ok(raw_req_id) = self.random.opaque_value() else {
+            return self.json_error(
+                503,
+                "temporarily_unavailable",
+                Some("authorization service temporarily unavailable"),
+                None,
+            );
+        };
+        let request_uri = format!("urn:ietf:params:oauth:request_uri:req_{raw_req_id}");
         let record = OAuthPushedAuthorizationRequest {
             request_uri_digest: self
                 .keyed_digest
                 .digest_str(&request_uri, DigestPurpose::RequestUri),
             client_id: resolved_client.metadata.client_id,
             redirect_uri: form["redirect_uri"].clone(),
-            scope: admitted_scope,
+            scope: admitted_scope.wire_scope,
+            expanded_scope: admitted_scope.expanded_scope,
+            permission_sets: admitted_scope.permission_sets,
             code_challenge: form["code_challenge"].clone(),
             state: form.get("state").cloned(),
             response_mode,
@@ -657,6 +698,7 @@ impl OAuthAuthorizationServer {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn handle_authorize_get(&self, req: &OAuthHttpRequest) -> OAuthHttpResponse {
         let params = match OAuthForm::parse_query(req.query.as_deref(), 8192) {
             Ok(p) => p,
@@ -695,13 +737,37 @@ impl OAuthAuthorizationServer {
             Err(err) => return Self::html_error(400, &err_msg(&err)),
         };
 
+        let langs = parse_accept_language(req.headers.get("Accept-Language"));
+        let lang_refs: Vec<&str> = langs.iter().map(String::as_str).collect();
+        let Ok((scope_descriptions, consent_expanded_scope, consent_permission_sets)) = self
+            .describe_and_snapshot_scopes(
+                &par.scope,
+                &resolved_client.metadata,
+                &lang_refs,
+                par.expanded_scope,
+                par.permission_sets,
+            )
+            .await
+        else {
+            return Self::html_error(503, "authorization service temporarily unavailable");
+        };
+
         let cookie_name = self.csrf_cookie_name();
         let csrf_cookie = match extract_cookie(&req.headers, cookie_name) {
             Some(existing) if self.verify_csrf_cookie_value(existing) => existing.to_owned(),
-            _ => self.issue_csrf_cookie_value(),
+            _ => match self.issue_csrf_cookie_value() {
+                Ok(v) => v,
+                Err(_) => {
+                    return Self::html_error(503, "authorization service temporarily unavailable");
+                }
+            },
         };
-        let flow_id = format!("flow_{}", self.random.opaque_value());
-        let csrf_token = self.random.opaque_value();
+        let (Ok(flow_suffix), Ok(csrf_token)) =
+            (self.random.opaque_value(), self.random.opaque_value())
+        else {
+            return Self::html_error(503, "authorization service temporarily unavailable");
+        };
+        let flow_id = format!("flow_{flow_suffix}");
         let flow = OAuthBrowserFlowRecord {
             flow_id_digest: self
                 .keyed_digest
@@ -710,11 +776,15 @@ impl OAuthAuthorizationServer {
             client_id: par.client_id.clone(),
             redirect_uri: par.redirect_uri.clone(),
             scope: par.scope.clone(),
+            expanded_scope: consent_expanded_scope,
+            scope_descriptions: scope_descriptions.clone(),
+            permission_sets: consent_permission_sets.clone(),
             code_challenge: par.code_challenge,
             state: par.state,
             response_mode: par.response_mode,
             dpop_jkt: par.dpop_jkt,
             login_hint: par.login_hint.clone(),
+            created_at_secs: now,
             expires_at_secs: now + self.config.browser_flow_ttl_secs,
         };
         if self
@@ -727,12 +797,6 @@ impl OAuthAuthorizationServer {
             return Self::html_error(503, "authorization service temporarily unavailable");
         }
 
-        let langs = parse_accept_language(req.headers.get("Accept-Language"));
-        let lang_refs: Vec<&str> = langs.iter().map(String::as_str).collect();
-        let scope_descriptions = self
-            .describe_scopes(&par.scope, &resolved_client.metadata, &lang_refs)
-            .await;
-
         let issuer_base = self.config.issuer.trim_end_matches('/');
         let page_req = OAuthAuthorizationPageRequest {
             flow_id,
@@ -742,6 +806,7 @@ impl OAuthAuthorizationServer {
             redirect_uri: par.redirect_uri,
             requested_scope: par.scope,
             scope_descriptions,
+            permission_sets: consent_permission_sets,
             login_hint: par.login_hint,
             error_message: None,
         };
@@ -796,11 +861,14 @@ impl OAuthAuthorizationServer {
             );
         }
 
+        let mut auth_form_fields = form.clone();
+        auth_form_fields.remove("csrf_token");
+        auth_form_fields.remove("flow_id");
         let auth_req = OAuthAccountAuthenticateRequest {
             client_id: flow.client_id.clone(),
             scope: flow.scope.clone(),
             login_hint: flow.login_hint.clone(),
-            form_fields: form.clone(),
+            form_fields: auth_form_fields,
         };
         let authenticated = match self.accounts.authenticate(auth_req).await {
             Ok(Some(acct)) => {
@@ -810,7 +878,6 @@ impl OAuthAuthorizationServer {
             Ok(None) => {
                 return self
                     .handle_rejected_authorize_credentials(
-                        req,
                         &form,
                         flow,
                         &cookie_csrf,
@@ -827,16 +894,23 @@ impl OAuthAuthorizationServer {
             }
         };
 
-        let code = format!("code_{}", self.random.opaque_value());
+        let (Ok(code_suffix), Ok(session_uuid)) =
+            (self.random.opaque_value(), self.random.uuid_v4())
+        else {
+            return Self::html_error(503, "authorization service temporarily unavailable");
+        };
+        let code = format!("code_{code_suffix}");
         let code_digest = self
             .keyed_digest
             .digest_str(&code, DigestPurpose::AuthorizationCode);
-        let session_id = self.random.uuid_v4().to_string();
+        let session_id = session_uuid.to_string();
         let record = OAuthAuthorizationCode {
             code_digest,
             client_id: flow.client_id,
             redirect_uri: flow.redirect_uri.clone(),
             scope: flow.scope,
+            expanded_scope: flow.expanded_scope,
+            permission_sets: flow.permission_sets,
             code_challenge: flow.code_challenge,
             dpop_jkt: flow.dpop_jkt,
             binding: authenticated.binding,
@@ -998,7 +1072,6 @@ impl OAuthAuthorizationServer {
 
     async fn handle_rejected_authorize_credentials(
         &self,
-        req: &OAuthHttpRequest,
         form: &HashMap<String, String>,
         flow: OAuthBrowserFlowRecord,
         cookie_csrf: &str,
@@ -1017,6 +1090,12 @@ impl OAuthAuthorizationServer {
         let client_id = flow.client_id.clone();
         let redirect_uri = flow.redirect_uri.clone();
         let scope = flow.scope.clone();
+        let permission_sets = flow.permission_sets.clone();
+        let scope_descriptions = if flow.scope_descriptions.is_empty() {
+            Self::fallback_scope_descriptions(&scope, &permission_sets)
+        } else {
+            flow.scope_descriptions.clone()
+        };
         let login_hint = form
             .get("identifier")
             .filter(|s| !s.is_empty())
@@ -1034,11 +1113,6 @@ impl OAuthAuthorizationServer {
         let Ok(resolved_client) = self.clients.resolve(&client_id).await else {
             return Self::html_error(401, "invalid account credentials");
         };
-        let langs = parse_accept_language(req.headers.get("Accept-Language"));
-        let lang_refs: Vec<&str> = langs.iter().map(String::as_str).collect();
-        let scope_descriptions = self
-            .describe_scopes(&scope, &resolved_client.metadata, &lang_refs)
-            .await;
         let issuer_base = self.config.issuer.trim_end_matches('/');
         let page_req = OAuthAuthorizationPageRequest {
             flow_id,
@@ -1048,6 +1122,7 @@ impl OAuthAuthorizationServer {
             redirect_uri,
             requested_scope: scope,
             scope_descriptions,
+            permission_sets,
             login_hint,
             error_message: Some("invalid account credentials".to_owned()),
         };
@@ -1156,10 +1231,10 @@ impl OAuthAuthorizationServer {
         Ok((form, flow, cookie_csrf, form_csrf))
     }
 
-    fn issue_csrf_cookie_value(&self) -> String {
-        let secret = self.random.opaque_value();
+    fn issue_csrf_cookie_value(&self) -> Result<String, OAuthServerError> {
+        let secret = self.random.opaque_value()?;
         let mac = self.csrf_cookie_mac(&secret);
-        format!("{secret}.{mac}")
+        Ok(format!("{secret}.{mac}"))
     }
 
     fn verify_csrf_cookie_value(&self, cookie_val: &str) -> bool {
@@ -1309,10 +1384,15 @@ impl OAuthAuthorizationServer {
             .min(expires_at_secs.saturating_sub(now).max(0));
 
         let token_minter = self.token_minter();
-        let Ok(issued) = token_minter.mint(&MintTokenPairInput {
+        let jwt_expanded_scope = record
+            .expanded_scope
+            .as_deref()
+            .filter(|exp| has_include_scope(&record.scope) || *exp != record.scope.as_str());
+        let Ok(mut issued) = token_minter.mint(&MintTokenPairInput {
             session_id: &record.session_id,
             client_id,
             scope: &record.scope,
+            expanded_scope: jwt_expanded_scope,
             dpop_jkt,
             binding: &record.binding,
             now_secs: now,
@@ -1326,10 +1406,15 @@ impl OAuthAuthorizationServer {
             session_id: record.session_id,
             client_id: client_id.to_owned(),
             scope: record.scope.clone(),
+            expanded_scope: record.expanded_scope,
+            permission_sets: record.permission_sets,
+            pending_scope_upgrade: None,
+            permissions_updated_at_secs: None,
             dpop_jkt: Some(dpop_jkt.to_owned()),
             binding: record.binding.clone(),
-            access_token_digest: issued.digests.access_token_digest,
-            refresh_token_digest: allow_refresh.then_some(issued.digests.refresh_token_digest),
+            access_token_digest: std::mem::take(&mut issued.digests.access_token_digest),
+            refresh_token_digest: allow_refresh
+                .then(|| std::mem::take(&mut issued.digests.refresh_token_digest)),
             previous_refresh_token_digest: None,
             refresh_token_generation: 0,
             access_token_expires_at_secs: now + effective_access_ttl_secs,
@@ -1359,10 +1444,10 @@ impl OAuthAuthorizationServer {
         }
 
         let body = TokenResponseBody {
-            access_token: issued.access_token,
+            access_token: std::mem::take(&mut issued.access_token),
             token_type: "DPoP",
             expires_in: effective_access_ttl_secs,
-            refresh_token: allow_refresh.then_some(issued.refresh_token),
+            refresh_token: allow_refresh.then(|| std::mem::take(&mut issued.refresh_token)),
             scope: record.scope,
             sub: record.binding.did().to_owned(),
         };
@@ -1389,6 +1474,17 @@ impl OAuthAuthorizationServer {
             .keyed_digest
             .digest_str(refresh_token, DigestPurpose::RefreshToken);
 
+        // Re-expand `include:` permission sets only for active, current, owned sessions so
+        // replayed/unknown/mismatched refresh tokens still hit atomic replay detection without
+        // triggering outbound lexicon lookups.
+        let (refreshed_scope_update, pending_permission_event) = match self
+            .prepare_refresh_include_update(&presented_digest, client_id, dpop_jkt, now)
+            .await
+        {
+            Ok(pair) => pair,
+            Err(resp) => return resp,
+        };
+
         let use_jwt = matches!(
             self.config.access_token_format,
             crate::oauth::config::OAuthAccessTokenFormat::Jwt
@@ -1399,8 +1495,18 @@ impl OAuthAuthorizationServer {
             now_secs: now,
             access_ttl_secs: self.config.access_token_ttl_secs,
         };
-        let next_refresh_token = format!("rt_{}", self.random.opaque_value());
-        let next_access_token = format!("at_{}", self.random.opaque_value());
+        let (Ok(rt_suffix), Ok(at_suffix)) =
+            (self.random.opaque_value(), self.random.opaque_value())
+        else {
+            return self.json_error(
+                503,
+                "temporarily_unavailable",
+                Some("authorization service temporarily unavailable"),
+                None,
+            );
+        };
+        let next_refresh_token = format!("rt_{rt_suffix}");
+        let next_access_token = format!("at_{at_suffix}");
         let next_access_digest = jwt_minter
             .minter
             .keyed_digest
@@ -1428,6 +1534,7 @@ impl OAuthAuthorizationServer {
                 next_session_expires_at_secs: now + refresh_ttl,
                 now_secs: now,
                 access_token_minter: use_jwt.then_some(&jwt_minter as &dyn OAuthAccessTokenMinting),
+                refreshed_scope_update,
             })
             .await
         else {
@@ -1439,22 +1546,224 @@ impl OAuthAuthorizationServer {
             );
         };
 
+        if matches!(result, OAuthRefreshRotationResult::Rotated { .. })
+            && let Some(event) = pending_permission_event
+        {
+            tracing::info!(
+                session_id = %event.session_id,
+                client_id = %event.client_id,
+                did = %event.did,
+                policy = ?event.policy,
+                applied_added = ?event.applied_added_scopes,
+                pending_added = ?event.pending_added_scopes,
+                removed = ?event.removed_scopes,
+                "OAuth session include: permissions updated on token refresh"
+            );
+            if let Some(ref observer) = self.permission_change_observer {
+                observer.on_permission_change(event);
+            }
+        }
+
         self.finalize_refresh_rotation(result, next_access_token, next_refresh_token, now)
+    }
+
+    #[allow(clippy::too_many_lines)]
+    async fn prepare_refresh_include_update(
+        &self,
+        presented_digest: &[u8],
+        client_id: &str,
+        dpop_jkt: &str,
+        now: i64,
+    ) -> Result<
+        (
+            Option<OAuthRefreshedScopeUpdate>,
+            Option<OAuthPermissionChangeEvent>,
+        ),
+        OAuthHttpResponse,
+    > {
+        let existing = match self
+            .stores
+            .tokens
+            .lookup_by_token_digest(presented_digest)
+            .await
+        {
+            Ok(Some(session)) => session,
+            Ok(None) => return Ok((None, None)),
+            Err(_) => {
+                return Err(self.json_error(
+                    503,
+                    "temporarily_unavailable",
+                    Some("authorization service temporarily unavailable"),
+                    None,
+                ));
+            }
+        };
+        let is_current_active = existing.is_active_at(now)
+            && existing
+                .refresh_token_digest
+                .as_deref()
+                .is_some_and(|cur| ConstantTime::equal_bytes(cur, presented_digest))
+            && ConstantTime::equal(&existing.client_id, client_id)
+            && existing
+                .dpop_jkt
+                .as_deref()
+                .is_some_and(|bound| ConstantTime::equal(bound, dpop_jkt));
+        if !is_current_active || !has_include_scope(&existing.scope) {
+            return Ok((None, None));
+        }
+
+        let Some(ref scope_resolver) = self.scope_resolver else {
+            return Err(self.json_error(
+                503,
+                "temporarily_unavailable",
+                Some("lexicon scope resolver unavailable for include: refresh"),
+                None,
+            ));
+        };
+        let requested = ScopeSet::from_scope_string(&existing.scope);
+        let empty_langs: &[&str] = &[];
+        let resolved = scope_resolver
+            .resolve_scopes(
+                &requested,
+                &requested,
+                self.config.unknown_scope_policy,
+                OAuthScopeResolutionStage::TokenResponse,
+                empty_langs,
+            )
+            .await
+            .map_err(|_| {
+                self.json_error(
+                    503,
+                    "temporarily_unavailable",
+                    Some("failed to refresh include: permission set"),
+                    None,
+                )
+            })?;
+
+        let old_expanded = existing.expanded_scope.as_deref().map_or_else(
+            || strip_include_scopes(&requested),
+            ScopeSet::from_scope_string,
+        );
+        let policy = self.config.include_refresh_growth_policy;
+        let reconciled = reconcile_refreshed_include_scopes(
+            &old_expanded,
+            &resolved.expanded,
+            &resolved.permission_sets,
+            policy,
+            now,
+        );
+
+        let effective_permission_sets = match policy {
+            IncludeRefreshGrowthPolicy::Apply => resolved.permission_sets.clone(),
+            IncludeRefreshGrowthPolicy::RequireReconsent | IncludeRefreshGrowthPolicy::Pinned => {
+                if reconciled.pending_added_scopes.is_empty() {
+                    resolved.permission_sets.clone()
+                } else {
+                    existing
+                        .permission_sets
+                        .iter()
+                        .map(|pinned| {
+                            let old_set = ScopeSet::from_raw_scopes(
+                                pinned.expanded_scopes.iter().cloned().collect(),
+                            );
+                            let reconciled_scopes: Vec<String> = if let Some(resolved_set) =
+                                resolved
+                                    .permission_sets
+                                    .iter()
+                                    .find(|candidate| candidate.scope == pinned.scope)
+                            {
+                                let next_set = ScopeSet::from_raw_scopes(
+                                    resolved_set.expanded_scopes.iter().cloned().collect(),
+                                );
+                                crate::lexicon::intersect_scope_sets(&old_set, &next_set)
+                                    .into_iter()
+                                    .collect()
+                            } else {
+                                crate::lexicon::intersect_scope_sets(
+                                    &old_set,
+                                    &reconciled.effective_expanded,
+                                )
+                                .into_iter()
+                                .collect()
+                            };
+                            OAuthPinnedPermissionSet {
+                                scope: pinned.scope.clone(),
+                                nsid: pinned.nsid.clone(),
+                                cid: pinned.cid.clone(),
+                                source_did: pinned.source_did.clone(),
+                                expanded_scopes: reconciled_scopes,
+                            }
+                        })
+                        .collect()
+                }
+            }
+        };
+
+        let (pending_scope_upgrade, pending_upgrade_changed) = match (
+            reconciled.pending_upgrade,
+            existing.pending_scope_upgrade.as_ref(),
+        ) {
+            (Some(mut next), Some(prev))
+                if next.added_scopes == prev.added_scopes
+                    && next.candidate_expanded_scope == prev.candidate_expanded_scope
+                    && next.candidate_permission_sets == prev.candidate_permission_sets =>
+            {
+                next.detected_at_secs = prev.detected_at_secs;
+                (Some(next), false)
+            }
+            (next, prev) => {
+                let is_changed = next.is_some() != prev.is_some() || next.is_some();
+                (next, is_changed)
+            }
+        };
+
+        let effective_changed = !reconciled.removed_scopes.is_empty()
+            || !reconciled.applied_added_scopes.is_empty()
+            || effective_permission_sets != existing.permission_sets;
+        let changed = match policy {
+            IncludeRefreshGrowthPolicy::Apply | IncludeRefreshGrowthPolicy::Pinned => {
+                effective_changed
+            }
+            IncludeRefreshGrowthPolicy::RequireReconsent => {
+                effective_changed || pending_upgrade_changed
+            }
+        };
+
+        let event = changed.then(|| OAuthPermissionChangeEvent {
+            session_id: existing.session_id.clone(),
+            client_id: existing.client_id.clone(),
+            did: existing.binding.did().to_owned(),
+            policy,
+            applied_added_scopes: reconciled.applied_added_scopes,
+            pending_added_scopes: reconciled.pending_added_scopes,
+            removed_scopes: reconciled.removed_scopes,
+            previous_permission_sets: existing.permission_sets,
+            current_permission_sets: effective_permission_sets.clone(),
+            changed_at_secs: now,
+        });
+
+        let update = OAuthRefreshedScopeUpdate {
+            expanded_scope: Some(reconciled.effective_expanded.scope_string()),
+            permission_sets: effective_permission_sets,
+            pending_scope_upgrade,
+            permissions_updated_at_secs: changed.then_some(now),
+        };
+        Ok((Some(update), event))
     }
 
     fn finalize_refresh_rotation(
         &self,
-        result: OAuthRefreshRotationResult,
+        mut result: OAuthRefreshRotationResult,
         next_access_token: String,
         next_refresh_token: String,
         now: i64,
     ) -> OAuthHttpResponse {
-        match result {
+        match &mut result {
             OAuthRefreshRotationResult::Rotated {
                 session,
                 issued_access_token,
             } => {
-                let final_access_token = issued_access_token.unwrap_or(next_access_token);
+                let final_access_token = issued_access_token.take().unwrap_or(next_access_token);
                 let session_end = session
                     .hard_expires_at_secs
                     .map_or(session.expires_at_secs, |hard| {
@@ -1470,7 +1779,7 @@ impl OAuthAuthorizationServer {
                     token_type: "DPoP",
                     expires_in,
                     refresh_token: Some(next_refresh_token),
-                    scope: session.scope,
+                    scope: session.scope.clone(),
                     sub: session.binding.did().to_owned(),
                 };
                 self.json_ok(200, &body, true)
@@ -1509,6 +1818,9 @@ impl OAuthAuthorizationServer {
                 return self.json_error(400, "invalid_request", Some(&err_msg(&oauth_err)), None);
             }
         };
+        let Some(token) = form.get("token").filter(|s| !s.is_empty()) else {
+            return self.json_error(400, "invalid_request", Some("token is required"), None);
+        };
         let rev_dpop_jkt = if req.headers.values("DPoP").is_empty() {
             None
         } else {
@@ -1522,16 +1834,9 @@ impl OAuthAuthorizationServer {
                 Err(resp) => return resp,
             }
         };
-        let caller_client_id = match self
-            .authenticate_revoke_caller(&form, rev_dpop_jkt.as_deref())
-            .await
-        {
-            Ok(id) => id,
-            Err(resp) => return resp,
-        };
-        let Some(token) = form.get("token").filter(|s| !s.is_empty()) else {
-            return self.json_error(400, "invalid_request", Some("token is required"), None);
-        };
+
+        // Look up the token session BEFORE resolving any remote `client_id` so unauthenticated
+        // callers cannot use `/oauth/revoke` as an SSRF/remote-fetch oracle for arbitrary client_ids.
         let now = self.clock.now_secs();
         let lookup_order = match form.get("token_type_hint").map(String::as_str) {
             Some("refresh_token") => [DigestPurpose::RefreshToken, DigestPurpose::AccessToken],
@@ -1558,7 +1863,7 @@ impl OAuthAuthorizationServer {
         }
         if let Some(session) = matched_session {
             match self
-                .authorize_token_revocation(&session, caller_client_id, rev_dpop_jkt.as_deref())
+                .authorize_token_revocation(&session, &form, rev_dpop_jkt.as_deref())
                 .await
             {
                 Ok(true) => {
@@ -1586,82 +1891,62 @@ impl OAuthAuthorizationServer {
         OAuthHttpResponse::new(200, headers, Vec::new())
     }
 
-    async fn authenticate_revoke_caller<'a>(
-        &self,
-        form: &'a std::collections::HashMap<String, String>,
-        rev_dpop_jkt: Option<&str>,
-    ) -> Result<Option<&'a str>, OAuthHttpResponse> {
-        let Some(client_id) = form.get("client_id").filter(|s| !s.is_empty()) else {
-            return Ok(None);
-        };
-        let resolved_client = self
-            .clients
-            .resolve(client_id)
-            .await
-            .map_err(|err| self.map_client_or_server_error(err, None))?;
-        if resolved_client.metadata.is_confidential() {
-            let creds = ClientAuthCredentials {
-                client_id: client_id.as_str(),
-                client_assertion_type: form.get("client_assertion_type").map(String::as_str),
-                client_assertion: form.get("client_assertion").map(String::as_str),
-            };
-            self.assertion_validator
-                .authenticate_with_dpop(&resolved_client, &creds, rev_dpop_jkt)
-                .await
-                .map_err(|err| {
-                    self.json_error(401, "invalid_client", Some(&err_msg(&err)), None)
-                })?;
-        }
-        Ok(Some(client_id.as_str()))
-    }
-
     async fn authorize_token_revocation(
         &self,
         session: &crate::store::OAuthSession,
-        caller_client_id: Option<&str>,
+        form: &HashMap<String, String>,
         rev_dpop_jkt: Option<&str>,
     ) -> Result<bool, OAuthHttpResponse> {
+        let caller_client_id = form.get("client_id").filter(|s| !s.is_empty());
         if let Some(cid) = caller_client_id
-            && !crate::support::ConstantTime::equal(cid, &session.client_id)
+            && !ConstantTime::equal(cid, &session.client_id)
         {
-            // Preserve RFC 7009 / ATProto non-oracle 200 without mutating the other client's session.
+            // Preserve RFC 7009 non-oracle uniform 200 without resolving caller's client_id or
+            // mutating the owning client's session.
             return Ok(false);
         }
-        let owner_client = self
-            .clients
-            .resolve(&session.client_id)
-            .await
-            .map_err(|err| self.map_client_or_server_error(err, None))?;
-        if owner_client.metadata.is_confidential() {
-            if caller_client_id.is_none() {
+
+        // Resolve only the session's already-known owning client.
+        let owner_client = match self.clients.resolve(&session.client_id).await {
+            Ok(client) => client,
+            Err(OAuthServerError::Unavailable(_)) => {
                 return Err(self.json_error(
-                    401,
-                    "invalid_client",
-                    Some("client authentication is required to revoke this token"),
+                    503,
+                    "temporarily_unavailable",
+                    Some("authorization service temporarily unavailable"),
                     None,
                 ));
+            }
+            Err(_) => return Ok(false),
+        };
+
+        if owner_client.metadata.is_confidential() {
+            let Some(cid) = caller_client_id else {
+                return Ok(false);
+            };
+            let creds = ClientAuthCredentials {
+                client_id: cid.as_str(),
+                client_assertion_type: form.get("client_assertion_type").map(String::as_str),
+                client_assertion: form.get("client_assertion").map(String::as_str),
+            };
+            if self
+                .assertion_validator
+                .authenticate_with_dpop(&owner_client, &creds, rev_dpop_jkt)
+                .await
+                .is_err()
+            {
+                return Ok(false);
             }
             if let Some(ref bound_jkt) = session.dpop_jkt
-                && rev_dpop_jkt
-                    .is_none_or(|jkt| !crate::support::ConstantTime::equal(jkt, bound_jkt))
+                && rev_dpop_jkt.is_none_or(|jkt| !ConstantTime::equal(jkt, bound_jkt))
             {
-                return Err(self.json_error(
-                    401,
-                    "invalid_client",
-                    Some("DPoP proof does not match bound session key"),
-                    None,
-                ));
+                return Ok(false);
             }
-        } else if let Some(ref bound_jkt) = session.dpop_jkt
-            && let Some(proof_jkt) = rev_dpop_jkt
-            && !crate::support::ConstantTime::equal(proof_jkt, bound_jkt)
-        {
-            return Err(self.json_error(
-                401,
-                "invalid_dpop_proof",
-                Some("DPoP proof does not match bound session key"),
-                None,
-            ));
+        } else if let Some(ref bound_jkt) = session.dpop_jkt {
+            // DPoP-bound public sessions require proof of possession of the bound DPoP key.
+            if rev_dpop_jkt.is_none_or(|jkt| !ConstantTime::equal(jkt, bound_jkt)) {
+                return Ok(false);
+            }
         }
         Ok(true)
     }
@@ -1670,7 +1955,7 @@ impl OAuthAuthorizationServer {
         &self,
         raw_scope: &str,
         metadata: &crate::clients::OAuthClientMetadata,
-    ) -> Result<String, (&'static str, String)> {
+    ) -> Result<AdmittedScopeSnapshot, (&'static str, String)> {
         if raw_scope.trim().is_empty() {
             return Err(("invalid_scope", "scope is required".into()));
         }
@@ -1691,7 +1976,11 @@ impl OAuthAuthorizationServer {
                 )
                 .await
                 .map_err(|err| (err.oauth_error_code(), err.to_string()))?;
-            Ok(expanded.wire_scope())
+            Ok(AdmittedScopeSnapshot {
+                wire_scope: expanded.wire_scope(),
+                expanded_scope: Some(expanded.expanded_wire_scope()),
+                permission_sets: expanded.permission_sets,
+            })
         } else {
             let admitted = OAuthScopeAdmissionPolicy::admit(
                 &requested,
@@ -1702,27 +1991,42 @@ impl OAuthAuthorizationServer {
             if admitted
                 .scopes()
                 .iter()
-                .any(|s| matches!(s, petrel_oauth_scopes::AtProtoScope::Include(_)))
+                .any(|s| matches!(s, AtProtoScope::Include(_)))
             {
                 return Err((
                     "invalid_scope",
                     "include: scopes require a lexicon scope resolver".into(),
                 ));
             }
-            Ok(admitted.scope_string())
+            let wire = admitted.scope_string();
+            Ok(AdmittedScopeSnapshot {
+                expanded_scope: Some(wire.clone()),
+                wire_scope: wire,
+                permission_sets: Vec::new(),
+            })
         }
     }
 
-    async fn describe_scopes(
+    async fn describe_and_snapshot_scopes(
         &self,
         scope_str: &str,
         metadata: &crate::clients::OAuthClientMetadata,
         languages: &[&str],
-    ) -> Vec<OAuthScopeDescription> {
+        par_expanded_scope: Option<String>,
+        par_permission_sets: Vec<OAuthPinnedPermissionSet>,
+    ) -> Result<
+        (
+            Vec<OAuthScopeDescription>,
+            Option<String>,
+            Vec<OAuthPinnedPermissionSet>,
+        ),
+        OAuthServerError,
+    > {
         let requested = ScopeSet::from_scope_string(scope_str);
         if let Some(ref resolver) = self.scope_resolver
             && let Ok(declared) = metadata.declared_scopes()
-            && let Ok(expanded) = resolver
+        {
+            match resolver
                 .resolve_scopes(
                     &requested,
                     &declared,
@@ -1731,17 +2035,52 @@ impl OAuthAuthorizationServer {
                     languages,
                 )
                 .await
-        {
-            return expanded.descriptions;
+            {
+                Ok(expanded) => {
+                    let expanded_wire = expanded.expanded_wire_scope();
+                    return Ok((
+                        expanded.descriptions,
+                        Some(expanded_wire),
+                        expanded.permission_sets,
+                    ));
+                }
+                Err(_) if has_include_scope(scope_str) && par_expanded_scope.is_none() => {
+                    return Err(OAuthServerError::Unavailable(
+                        "failed to resolve include: permission set for consent".into(),
+                    ));
+                }
+                Err(_) => {}
+            }
         }
-        requested
+        let descriptions = Self::fallback_scope_descriptions(scope_str, &par_permission_sets);
+        let fallback_expanded = par_expanded_scope.or_else(|| {
+            if has_include_scope(scope_str) {
+                None
+            } else {
+                Some(scope_str.to_owned())
+            }
+        });
+        Ok((descriptions, fallback_expanded, par_permission_sets))
+    }
+
+    fn fallback_scope_descriptions(
+        scope_str: &str,
+        permission_sets: &[OAuthPinnedPermissionSet],
+    ) -> Vec<OAuthScopeDescription> {
+        ScopeSet::from_scope_string(scope_str)
             .raw_scopes()
             .iter()
-            .map(|s| OAuthScopeDescription {
-                scope: s.clone(),
-                title: None,
-                detail: None,
-                source_nsid: None,
+            .map(|s| {
+                let source_nsid = permission_sets
+                    .iter()
+                    .find(|ps| ps.scope == *s)
+                    .map(|ps| ps.nsid.clone());
+                OAuthScopeDescription {
+                    scope: s.clone(),
+                    title: None,
+                    detail: None,
+                    source_nsid,
+                }
             })
             .collect()
     }
@@ -1910,6 +2249,30 @@ impl OAuthAuthorizationServer {
             ref other => self.json_error(400, "invalid_request", Some(&err_msg(other)), nonce),
         }
     }
+}
+
+struct AdmittedScopeSnapshot {
+    wire_scope: String,
+    expanded_scope: Option<String>,
+    permission_sets: Vec<OAuthPinnedPermissionSet>,
+}
+
+fn has_include_scope(scope_str: &str) -> bool {
+    ScopeSet::from_scope_string(scope_str)
+        .scopes()
+        .iter()
+        .any(|s| matches!(s, AtProtoScope::Include(_)))
+}
+
+fn strip_include_scopes(set: &ScopeSet) -> ScopeSet {
+    let raw = set
+        .scopes()
+        .iter()
+        .filter(|s| !matches!(s, AtProtoScope::Include(_)))
+        .filter_map(|s| s.wire_scope_string().ok())
+        .chain(set.rejected().keys().cloned())
+        .collect();
+    ScopeSet::from_raw_scopes(raw)
 }
 
 fn err_msg(err: &OAuthServerError) -> String {

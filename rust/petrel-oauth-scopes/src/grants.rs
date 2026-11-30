@@ -6,9 +6,10 @@ use std::{
 
 use crate::{
     AccountPermission, AtProtoScope, BlobPermission, IdentityPermission, RepoPermission,
-    RpcPermission, ScopeParseError, ScopeSet,
+    RpcPermission, ScopeParseError, ScopeSet, SpaceManageOp, SpaceOperation, SpacePermission,
+    SpaceTarget,
     families::{accept_covers, is_repo_action},
-    split_scopes,
+    is_mime, is_nsid, split_scopes,
 };
 
 /// The permission that would satisfy a denied scope check.
@@ -129,13 +130,20 @@ impl ScopeSet {
     }
 
     pub fn allows_rpc(&self, lxm: &str, aud: &str) -> bool {
+        if !is_nsid(lxm) {
+            return false;
+        }
         self.transition_allows_rpc(lxm) || self.scopes().iter().any(|scope| {
             matches!(scope, AtProtoScope::Rpc(permission) if permission.matches(lxm, aud))
         })
     }
 
     fn transition_allows_rpc(&self, lxm: &str) -> bool {
-        if lxm.starts_with("chat.bsky.") {
+        if lxm
+            .as_bytes()
+            .get(..10)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"chat.bsky."))
+        {
             self.raw.contains("transition:chat.bsky")
         } else {
             self.raw.contains("transition:generic")
@@ -143,6 +151,9 @@ impl ScopeSet {
     }
 
     pub fn allows_blob(&self, mime: &str) -> bool {
+        if !is_mime(mime) {
+            return false;
+        }
         self.raw.contains("transition:generic")
             || self.scopes().iter().any(
                 |scope| matches!(scope, AtProtoScope::Blob(permission) if permission.matches(mime)),
@@ -160,6 +171,21 @@ impl ScopeSet {
         self.scopes().iter().any(
             |scope| matches!(scope, AtProtoScope::Identity(permission) if permission.matches(attr)),
         )
+    }
+
+    /// All parsed `space:` permissions in this grant, in raw token order.
+    pub fn space_permissions(&self) -> impl Iterator<Item = &SpacePermission> {
+        self.scopes().iter().filter_map(|scope| match scope {
+            AtProtoScope::Space(permission) => Some(permission),
+            _ => None,
+        })
+    }
+
+    pub fn allows_space(&self, target: SpaceTarget<'_>, operation: SpaceOperation<'_>) -> bool {
+        // `transition:generic` predates ATProto Spaces and must never grant space access.
+        self.scopes().iter().any(|scope| {
+            matches!(scope, AtProtoScope::Space(permission) if permission.matches(target, operation))
+        })
     }
 
     pub fn require_repo(&self, collection: &str, action: &str) -> Result<(), ScopeDenied> {
@@ -189,6 +215,16 @@ impl ScopeSet {
     pub fn require_identity(&self, attr: &str) -> Result<(), ScopeDenied> {
         require(self.allows_identity(attr), "identity", || {
             IdentityPermission::scope_needed(attr)
+        })
+    }
+
+    pub fn require_space(
+        &self,
+        target: SpaceTarget<'_>,
+        operation: SpaceOperation<'_>,
+    ) -> Result<(), ScopeDenied> {
+        require(self.allows_space(target, operation), "space", || {
+            SpacePermission::scope_needed(target, operation)
         })
     }
 
@@ -245,7 +281,46 @@ impl ScopeSet {
             AtProtoScope::Identity(permission) => {
                 self.allows_identity(permission.parameters().single("attr").unwrap_or(""))
             }
+            AtProtoScope::Space(permission) => self.covers_space(permission),
         }
+    }
+
+    fn covers_space(&self, needed: &SpacePermission) -> bool {
+        let target = SpaceTarget::new(needed.space_type(), needed.authority(), needed.skey());
+        let manage_covered = needed.manage().iter().all(|verb| {
+            SpaceManageOp::parse(verb)
+                .is_some_and(|op| self.allows_space(target, SpaceOperation::Manage(op)))
+        });
+        if !manage_covered {
+            return false;
+        }
+        let collections = needed.collections();
+        needed.actions().iter().all(|action| match action.as_str() {
+            "read" => self.allows_space(target, SpaceOperation::Read),
+            "read_self" => self.allows_space(target, SpaceOperation::ReadSelf),
+            "create" | "update" | "delete" => {
+                if collections.is_empty() {
+                    self.space_permissions().any(|grant| {
+                        grant.matches_target(target)
+                            && grant.parameters().contains("action", action)
+                            && (grant.parameters().contains("collection", "*")
+                                || (!grant.has_collections()
+                                    && grant.space_type() == needed.space_type()))
+                    })
+                } else {
+                    collections.iter().all(|collection| {
+                        let op = match action.as_str() {
+                            "create" => SpaceOperation::Create { collection },
+                            "update" => SpaceOperation::Update { collection },
+                            "delete" => SpaceOperation::Delete { collection },
+                            _ => unreachable!(),
+                        };
+                        self.allows_space(target, op)
+                    })
+                }
+            }
+            _ => false,
+        })
     }
 
     fn covers_rpc(&self, lxm: &str, aud: &str) -> bool {

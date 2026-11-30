@@ -209,3 +209,27 @@ fn space_mac_fresh_keys_and_recipient_binding() {
         Err(SpaceMACError::InvalidKey)
     );
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn space_mac_encapsulation_constant_time_partial_eq() {
+    let recipient = P256Keypair::generate().unwrap();
+    let key = P256DIDKey::from_public_key(recipient.public_key())
+        .unwrap()
+        .into_string();
+
+    let a = SpaceMAC::encapsulate(&key).unwrap();
+    let mut same = a.clone();
+    assert_eq!(a, same);
+
+    // Differ only in secret bytes (first and last byte).
+    same.shared_secret[31] ^= 0x01;
+    assert_ne!(a, same);
+    same.shared_secret[31] ^= 0x01;
+    assert_eq!(a, same);
+
+    // Differ only in key_share.
+    let mut diff_share = a.clone();
+    diff_share.key_share.push('x');
+    assert_ne!(a, diff_share);
+}

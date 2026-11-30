@@ -8,19 +8,21 @@ use http::{Request, Response};
 use petrel_core::{AtIdentifier, Did, Handle};
 use url::Url;
 
+use super::legacy_password::revoke_stored_session;
 use super::{
     AccountStatus, AuthContinuitySnapshot, AuthContinuityState, AuthContinuityTransactionResult,
     AuthMode, GatewayAuthIdentity, LegacyPasswordStrategy, PasswordAuthError, PasswordLoginResult,
     TokenRefreshResult,
 };
 use crate::{
-    account::AccountManager,
+    account::{AccountManager, BuiltinCleanupOutcome, RemoteRevocation},
     net::SharedTransport,
     oauth::{
-        OAuthClient, OAuthError, OAuthIdentityResolver, OAuthStartOptions, OAuthTarget,
+        ClientAuth, OAuthClient, OAuthError, OAuthIdentityResolver, OAuthStartOptions, OAuthTarget,
         PendingOAuthFlow, SessionAuth,
     },
     rt::BoxFuture,
+    storage::{SessionStore, StoreError},
     xrpc::{AuthCtx, AuthError, AuthProvider, UnauthorizedAction},
 };
 
@@ -289,7 +291,10 @@ impl AuthManager {
         let strategy = self.state.lock().await.strategy.clone();
         let should_invalidate = match strategy {
             ActiveStrategy::None | ActiveStrategy::Gateway { .. } => {
-                let _ = self.account_manager.clear_current_account().await;
+                self.account_manager
+                    .clear_current_account()
+                    .await
+                    .map_err(PasswordAuthError::from)?;
                 true
             }
             ActiveStrategy::Legacy(legacy) => legacy.logout_preserving_switch().await?,
@@ -300,20 +305,33 @@ impl AuthManager {
                     .await
                     .map_err(PasswordAuthError::from)?
                 {
-                    let _ = client.logout(&did).await;
-                    {
-                        let mut guard = provider.lock().await;
-                        if guard
-                            .as_ref()
-                            .is_some_and(|(cached_did, _)| cached_did == &did)
+                    let logout_result = client.logout(&did).await;
+                    let local_erased = logout_result.is_ok()
+                        || matches!(
+                            logout_result,
+                            Err(OAuthError::Store(StoreError::Corrupt(_)))
+                        );
+                    if local_erased {
                         {
-                            *guard = None;
+                            let mut guard = provider.lock().await;
+                            if guard
+                                .as_ref()
+                                .is_some_and(|(cached_did, _)| cached_did == &did)
+                            {
+                                *guard = None;
+                            }
+                        }
+                        if self
+                            .account_manager
+                            .clear_current_account_if_selected(&did)
+                            .await
+                            .map_err(PasswordAuthError::from)?
+                        {
+                            self.invalidate_continuity().await;
                         }
                     }
-                    self.account_manager
-                        .clear_current_account_if_selected(&did)
-                        .await
-                        .unwrap_or(false)
+                    logout_result?;
+                    false
                 } else {
                     *provider.lock().await = None;
                     true
@@ -324,6 +342,48 @@ impl AuthManager {
             self.invalidate_continuity().await;
         }
         Ok(())
+    }
+
+    /// Built-in cleanup run by [`AccountManager::remove_account`] while credentials are still
+    /// present, regardless of the active auth strategy:
+    ///
+    /// * revokes any stored app-password session for `did` via `deleteSession` (from the stored
+    ///   session, even when the manager is in OAuth/None/Gateway mode);
+    /// * revokes the OAuth session and deletes every referenced DPoP key through the configured
+    ///   [`crate::oauth::DpopKeyStore`], deleting undecodable records instead of failing;
+    /// * clears cached auth providers, nonces, refresh and account-status state.
+    ///
+    /// Remote failures are reported in the outcome and never block local erasure; local storage
+    /// failures are returned as `error` without altering active account selection.
+    pub(crate) async fn cleanup_account_for_removal(&self, did: &Did) -> BuiltinCleanupOutcome {
+        let (legacy, oauth_provider) = {
+            let inner = self.state.lock().await;
+            match &inner.strategy {
+                ActiveStrategy::Legacy(strategy) => (Some(Arc::clone(strategy)), None),
+                ActiveStrategy::OAuth { provider, .. } => (None, Some(Arc::clone(provider))),
+                ActiveStrategy::None | ActiveStrategy::Gateway { .. } => (None, None),
+            }
+        };
+
+        if let Some(provider) = oauth_provider {
+            let mut guard = provider.lock().await;
+            if guard
+                .as_ref()
+                .is_some_and(|(cached_did, _)| cached_did == did)
+            {
+                *guard = None;
+            }
+        }
+
+        cleanup_stored_sessions_for_removal(
+            self.account_manager.storage(),
+            &self.transport,
+            self.allow_loopback,
+            self.oauth_client.as_deref(),
+            legacy.as_deref(),
+            did,
+        )
+        .await
     }
 
     /// Refreshes credentials for the active account (`force` bypasses expiry/margin checks).
@@ -355,9 +415,9 @@ impl AuthManager {
         }
     }
 
-    /// Debug-only helper injecting an ambiguous OAuth refresh timeout state (`PendingRefresh`
+    /// Test-only helper injecting an ambiguous OAuth refresh timeout state (`PendingRefresh`
     /// saved while committed `SESSION` stays unpromoted) so recovery can be tested.
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, feature = "test-support"))]
     pub async fn simulate_ambiguous_refresh_timeout(&self) -> Result<(), AuthManagerError> {
         let (mode, strategy) = {
             let inner = self.state.lock().await;
@@ -596,14 +656,32 @@ fn build_strategy(
             )
             .with_loopback_development(allow_loopback),
         ))),
-        AuthMode::PublicOAuth | AuthMode::Cab { .. } => {
+        AuthMode::PublicOAuth => {
             let client = oauth_client
                 .cloned()
                 .ok_or_else(|| AuthManagerError::UnsupportedInMode(mode.clone()))?;
+            if !matches!(client.client_auth(), ClientAuth::Public) {
+                return Err(AuthManagerError::UnsupportedInMode(mode.clone()));
+            }
             Ok(ActiveStrategy::OAuth {
                 client,
                 provider: Arc::new(Mutex::new(None)),
             })
+        }
+        AuthMode::Cab { backend_url } => {
+            let client = oauth_client
+                .cloned()
+                .ok_or_else(|| AuthManagerError::UnsupportedInMode(mode.clone()))?;
+            match client.client_auth() {
+                ClientAuth::Cab {
+                    backend_url: configured,
+                    ..
+                } if configured == backend_url => Ok(ActiveStrategy::OAuth {
+                    client,
+                    provider: Arc::new(Mutex::new(None)),
+                }),
+                _ => Err(AuthManagerError::UnsupportedInMode(mode.clone())),
+            }
         }
         AuthMode::Gateway { origin } => Ok(ActiveStrategy::Gateway {
             origin: origin.clone(),
@@ -613,4 +691,39 @@ fn build_strategy(
 
 fn unsupported_mode_err(mode: &AuthMode, _strategy: &ActiveStrategy) -> AuthManagerError {
     AuthManagerError::UnsupportedInMode(mode.clone())
+}
+
+/// Shared body of the built-in removal cleanup, also used by the client fallback when the
+/// [`AuthManager`] has already been dropped.
+pub(crate) async fn cleanup_stored_sessions_for_removal(
+    storage: &SessionStore,
+    transport: &SharedTransport,
+    allow_loopback: bool,
+    oauth_client: Option<&OAuthClient>,
+    active_legacy: Option<&LegacyPasswordStrategy>,
+    did: &Did,
+) -> BuiltinCleanupOutcome {
+    let mut outcome = BuiltinCleanupOutcome {
+        remote: RemoteRevocation::NoRemoteSession,
+        unreadable: false,
+        error: None,
+    };
+
+    let legacy_remote = revoke_stored_session(storage, transport, allow_loopback, did).await;
+    outcome.remote = outcome.remote.combine(legacy_remote);
+    if let Some(legacy) = active_legacy {
+        legacy.clear_account_state(did).await;
+    }
+
+    if let Some(oauth_client) = oauth_client {
+        match oauth_client.logout_preserving_selection(did).await {
+            Ok(logout) => {
+                outcome.remote = outcome.remote.combine(logout.remote);
+                outcome.unreadable |= logout.unreadable;
+            }
+            Err(OAuthError::Store(store_err)) => outcome.error = Some(store_err),
+            Err(other) => outcome.error = Some(StoreError::Other(other.to_string())),
+        }
+    }
+    outcome
 }

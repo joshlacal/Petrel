@@ -11,15 +11,15 @@ fn rpc_audience_validation_and_wire_encoding() {
         ("did:web:api.bsky.app#bsky_appview", true),
         ("did:web:sub.domain.example.co.uk#svc", true),
         ("did:web:localhost#svc", true),
-        ("did:web:localhost%3A3000#svc", false),
-        ("did:web:localhost%3A65535#svc", false),
+        ("did:web:localhost%3A3000#svc", true),
+        ("did:web:localhost%3A65535#svc", true),
         ("did:plc:ewvi7nxzyoun6zhxrhs64oiz#atproto_labeler", true),
         ("did:plc:z72i7hdynmk6r22z27h6tvur#bsky_fg", true),
         ("did:web:example.com#a-b.c_d~e", true),
         ("did:web:example.com#a!$&'()*,;=b", true),
         ("did:web:example.com#a!$&'()*+,;=b", false),
         ("did:web:example.com#a:b@c/d?e", true),
-        ("did:web:example.com#a%20b%2fc", false),
+        ("did:web:example.com#a%20b%2fc", true),
     ] {
         let method = "com.example.method";
         let permission = RpcPermission::new(&[method], audience).unwrap();
@@ -55,10 +55,16 @@ fn rpc_audience_validation_and_wire_encoding() {
         "did:web::example.com#svc",
         "did:web:example.com%3A443#svc",
         "did:web:example.com%3a443#svc",
+        "did:web:localhost%3A#svc",
         "did:web:localhost%3Aabc#svc",
         "did:web:localhost%3A65536#svc",
         "did:web:localhost%3A3000%3A1#svc",
         "did:web:localhost:3000#svc",
+        "did:web:127.0.0.1#svc",
+        "did:web:169.254.169.254#svc",
+        "did:web:1.2.3.4#svc",
+        "did:web:0x7f.1#svc",
+        "did:web:%31.2.3.4#svc",
         "did:web:exa mple.com#svc",
         "did:web:example.com/path#svc",
         "did:plc:ewvi7nxzyoun6zhxrhs64oi#svc",
@@ -186,13 +192,16 @@ fn media_type_patterns_match_only_concrete_mime_types() {
             "{scope} / {mime:?}"
         );
     }
+    // OA-04: non-ASCII MIME tokens are rejected by RFC 6838/9110 validation.
     let mime = "image/\u{212A}tx";
-    let permission = BlobPermission::new(&[mime]).unwrap();
-    let wire = permission.wire_scope_string().unwrap();
-    assert_eq!(wire, "blob:image/%E2%84%AAtx");
-    let reparsed = BlobPermission::parse(&wire).unwrap();
-    assert!(reparsed.matches(mime));
-    assert!(!reparsed.matches("image/ktx"));
+    assert_eq!(
+        BlobPermission::new(&[mime]),
+        Err(ScopeParseError::InvalidParameter { key: "accept" })
+    );
+    assert_eq!(
+        BlobPermission::parse("blob:image/%E2%84%AAtx"),
+        Err(ScopeParseError::InvalidPositional { key: "accept" })
+    );
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]

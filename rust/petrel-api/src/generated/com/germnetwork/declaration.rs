@@ -22,6 +22,7 @@ pub struct Declaration {
 
 impl Declaration {
     pub const TYPE_IDENTIFIER: &'static str = "com.germnetwork.declaration";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["version", "currentKey", "messageMe", "keyPackage", "continuityProofs"];
 
     pub fn new(version: String, current_key: petrel_core::Bytes) -> Self {
         Self {
@@ -32,6 +33,49 @@ impl Declaration {
             continuity_proofs: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `message_me` and removes any degraded raw `"messageMe"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_message_me(&mut self) {
+        self.message_me = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "messageMe");
+    }
+
+    /// Clears `key_package` and removes any degraded raw `"keyPackage"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_key_package(&mut self) {
+        self.key_package = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "keyPackage");
+    }
+
+    /// Clears `continuity_proofs` and removes any degraded raw `"continuityProofs"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_continuity_proofs(&mut self) {
+        self.continuity_proofs = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "continuityProofs");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("com.germnetwork.declaration");
+        writer.field("version", &self.version)?;
+        writer.field("currentKey", &self.current_key)?;
+        writer.optional("messageMe", &self.message_me)?;
+        writer.optional("keyPackage", &self.key_package)?;
+        writer.optional("continuityProofs", &self.continuity_proofs)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -63,7 +107,7 @@ impl Declaration {
             message_me: reader.optional("messageMe")?,
             key_package: reader.optional("keyPackage")?,
             continuity_proofs: reader.optional("continuityProofs")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -117,6 +161,7 @@ pub struct MessageMe {
 
 impl MessageMe {
     pub const TYPE_IDENTIFIER: &'static str = "com.germnetwork.declaration#messageMe";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["messageMeUrl", "showButtonTo"];
 
     pub fn new(message_me_url: petrel_core::Uri, show_button_to: String) -> Self {
         Self {
@@ -125,6 +170,25 @@ impl MessageMe {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("messageMeUrl", &self.message_me_url)?;
+        writer.field("showButtonTo", &self.show_button_to)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for MessageMe {
@@ -132,7 +196,7 @@ impl petrel_core::ToValue for MessageMe {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("messageMeUrl", &self.message_me_url)?;
         writer.field("showButtonTo", &self.show_button_to)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -144,7 +208,7 @@ impl MessageMe {
         Ok(Self {
             message_me_url: reader.required("messageMeUrl")?,
             show_button_to: reader.required("showButtonTo")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

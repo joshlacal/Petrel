@@ -70,16 +70,22 @@ impl BskyAppURL {
         build_url(host, &["profile", actor, segment, rkey])
     }
 
-    /// Parses a Bluesky web URL back into an `at://` URI if it identifies a profile,
+    /// Parses an HTTPS Bluesky web URL back into an `at://` URI if it identifies a profile,
     /// post, feed generator, list, or starter pack on one of `hosts` (defaults to `["bsky.app"]`).
+    ///
+    /// Rejects non-`https` schemes, userinfo (`user:pass@host`), and non-default ports; matches
+    /// custom `hosts` ASCII case-insensitively.
     #[must_use]
     pub fn at_uri_from_url(url: &Url, hosts: Option<&BTreeSet<String>>) -> Option<AtUri> {
-        if !matches!(url.scheme(), "https" | "http") {
+        if url.scheme() != "https" {
+            return None;
+        }
+        if !url.username().is_empty() || url.password().is_some() || url.port().is_some() {
             return None;
         }
         let url_host = url.host_str()?.to_ascii_lowercase();
         let allowed = match hosts {
-            Some(set) => set.contains(&url_host),
+            Some(set) => set.iter().any(|h| h.eq_ignore_ascii_case(&url_host)),
             None => url_host == DEFAULT_HOST,
         };
         if !allowed {

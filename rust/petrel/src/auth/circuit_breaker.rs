@@ -2,11 +2,13 @@
 
 use std::{
     collections::HashMap,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
 
-use async_lock::Mutex;
 use petrel_core::Did;
 use web_time::Instant;
 
@@ -92,16 +94,24 @@ impl RefreshCircuitBreaker {
         }
     }
 
+    fn lock_tracking(&self) -> std::sync::MutexGuard<'_, HashMap<Did, FailureInfo>> {
+        self.tracking
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     /// Returns `true` if a refresh may be attempted for `did`.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn can_attempt_refresh(&self, did: &Did) -> bool {
-        self.try_acquire_refresh_slot(did).await.is_some()
+        self.try_acquire_refresh_slot(did).is_some()
     }
 
     /// Attempts to acquire a refresh slot for `did`, returning `Some(Some(probe_id))` when a
     /// `HalfOpen` probe ownership token was acquired, `Some(None)` when `Closed`, or `None` when
     /// blocked by an open breaker or an active `HalfOpen` probe.
-    pub(crate) async fn try_acquire_refresh_slot(&self, did: &Did) -> Option<Option<u64>> {
-        let mut tracking = self.tracking.lock().await;
+    #[allow(clippy::option_option)]
+    pub(crate) fn try_acquire_refresh_slot(&self, did: &Did) -> Option<Option<u64>> {
+        let mut tracking = self.lock_tracking();
         let info = tracking.entry(did.clone()).or_default();
         match info.state {
             CircuitState::Closed => Some(None),
@@ -133,16 +143,14 @@ impl RefreshCircuitBreaker {
 
     /// Releases a `HalfOpen` probe slot owned by `probe_id` when a refresh attempt aborts or
     /// exits without completing a token exchange.
-    pub(crate) async fn release_half_open_probe(&self, did: &Did, probe_id: u64) {
-        let mut tracking = self.tracking.lock().await;
-        Self::release_probe_locked(&mut tracking, did, probe_id);
+    pub(crate) fn release_half_open_probe(&self, did: &Did, probe_id: u64) {
+        self.try_release_half_open_probe(did, probe_id);
     }
 
-    /// Best-effort synchronous release used during `Drop` when a task holding a probe is cancelled.
+    /// Unconditional synchronous release used during `Drop` when a task holding a probe is cancelled.
     pub(crate) fn try_release_half_open_probe(&self, did: &Did, probe_id: u64) {
-        if let Some(mut tracking) = self.tracking.try_lock() {
-            Self::release_probe_locked(&mut tracking, did, probe_id);
-        }
+        let mut tracking = self.lock_tracking();
+        Self::release_probe_locked(&mut tracking, did, probe_id);
     }
 
     fn release_probe_locked(tracking: &mut HashMap<Did, FailureInfo>, did: &Did, probe_id: u64) {
@@ -155,16 +163,18 @@ impl RefreshCircuitBreaker {
     }
 
     /// Records a successful refresh, closing the circuit and resetting backoff.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn record_success(&self, did: &Did) {
-        let mut tracking = self.tracking.lock().await;
+        let mut tracking = self.lock_tracking();
         if let Some(info) = tracking.get_mut(did) {
             *info = FailureInfo::default();
         }
     }
 
     /// Records a failed refresh with failure classification.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn record_failure(&self, did: &Did, kind: RefreshFailureKind) {
-        let mut tracking = self.tracking.lock().await;
+        let mut tracking = self.lock_tracking();
         let info = tracking.entry(did.clone()).or_default();
         match kind {
             RefreshFailureKind::NonceRecoverable => {}
@@ -201,22 +211,23 @@ impl RefreshCircuitBreaker {
     }
 
     /// Returns the current circuit state for `did`.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn state(&self, did: &Did) -> CircuitState {
-        self.tracking
-            .lock()
-            .await
+        self.lock_tracking()
             .get(did)
             .map_or(CircuitState::Closed, |info| info.state)
     }
 
     /// Clears circuit-breaker failure state for `did`.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn reset(&self, did: &Did) {
-        self.tracking.lock().await.remove(did);
+        self.lock_tracking().remove(did);
     }
 
     /// Transitions an open circuit to `HalfOpen` for an immediate recovery probe.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn force_half_open(&self, did: &Did) -> bool {
-        let mut tracking = self.tracking.lock().await;
+        let mut tracking = self.lock_tracking();
         let Some(info) = tracking.get_mut(did) else {
             return false;
         };
@@ -229,8 +240,9 @@ impl RefreshCircuitBreaker {
     }
 
     /// Resets circuit-breaker state for all DIDs.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn reset_all(&self) {
-        self.tracking.lock().await.clear();
+        self.lock_tracking().clear();
     }
 }
 
@@ -254,4 +266,35 @@ fn calculate_backoff(info: &FailureInfo, default_reset: Duration) -> Duration {
         0.75 + 0.5 * frac
     });
     Duration::from_secs_f64((exp * jitter).min(max_secs))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+    async fn sync_half_open_probe_release_never_wedges_breaker() {
+        let breaker = RefreshCircuitBreaker::new();
+        let did: Did = "did:plc:breaker11111111111111111".parse().unwrap();
+        for _ in 0..3 {
+            breaker
+                .record_failure(&did, RefreshFailureKind::Server)
+                .await;
+        }
+        assert!(breaker.force_half_open(&did).await);
+        let probe_id = breaker
+            .try_acquire_refresh_slot(&did)
+            .expect("probe admitted")
+            .expect("probe id returned");
+        assert!(breaker.try_acquire_refresh_slot(&did).is_none());
+
+        // Synchronous Drop-path release acquires std::sync::Mutex unconditionally.
+        breaker.try_release_half_open_probe(&did, probe_id);
+        let next_probe = breaker
+            .try_acquire_refresh_slot(&did)
+            .expect("next probe admitted after synchronous release")
+            .expect("new probe id returned");
+        assert_ne!(next_probe, probe_id);
+    }
 }

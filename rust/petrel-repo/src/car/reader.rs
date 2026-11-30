@@ -1,15 +1,19 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
+use std::sync::Arc;
 
 use petrel::rt::{BoxFuture, MaybeSend, MaybeSync};
+use petrel_core::cid::BlessedKind;
 use petrel_core::{Cid, Value, dagcbor};
 use sha2::{Digest as _, Sha256};
 
 use crate::block_store::{BlockStore, InMemoryBlockStore, RepositoryBlock};
 use crate::car::varint;
 use crate::car::writer;
-use crate::error::{CARError, CARReaderError, LimitError, LimitKind};
+use crate::error::{CARError, CARReaderError, LimitError, LimitKind, MstError};
 use crate::limits::RepositoryLimits;
+use crate::mst::codec::decode_mst_node;
+use crate::mst::tree::MstKeySyntax;
 use crate::types::RepositoryReadPolicy;
 
 const MAXIMUM_HEADER_BYTES: usize = 1024;
@@ -873,7 +877,7 @@ pub struct CARRepository {
     pub prev_cid: Option<Cid>,
     pub sig: Option<Vec<u8>>,
     pub collections: BTreeMap<String, BTreeMap<String, Cid>>,
-    pub records: BTreeMap<String, Vec<u8>>,
+    pub records: BTreeMap<String, Arc<[u8]>>,
 }
 
 /// Alias preserving legacy naming in tests.
@@ -907,6 +911,11 @@ impl CARRepository {
             .first()
             .ok_or(CARReaderError::MissingRoots)?
             .clone();
+        if root.blessed_kind() != Some(BlessedKind::DagCbor) {
+            return Err(CARReaderError::InvalidCid(format!(
+                "commit root CID must be blessed dag-cbor: {root}"
+            )));
+        }
         let commit_bytes = reader
             .blocks
             .get(&root)
@@ -947,6 +956,11 @@ impl CARRepository {
                 ));
             }
         };
+        if data_cid.blessed_kind() != Some(BlessedKind::DagCbor) {
+            return Err(CARReaderError::InvalidCid(format!(
+                "commit data CID must be blessed dag-cbor: {data_cid}"
+            )));
+        }
         let prev_cid = match commit_map.get("prev") {
             Some(Value::Link(cid)) => Some(cid.clone()),
             Some(Value::Null) | None => None,
@@ -956,6 +970,13 @@ impl CARRepository {
                 ));
             }
         };
+        if let Some(prev) = &prev_cid
+            && prev.blessed_kind() != Some(BlessedKind::DagCbor)
+        {
+            return Err(CARReaderError::InvalidCid(format!(
+                "commit prev CID must be blessed dag-cbor: {prev}"
+            )));
+        }
         let sig = match commit_map.get("sig") {
             Some(Value::Bytes(b)) => Some(b.clone()),
             None => None,
@@ -970,30 +991,31 @@ impl CARRepository {
             visited: HashSet::new(),
             mst_node_count: 0,
             visited_record_count: 0,
+            materialized_record_bytes: 0,
             max_mst_depth: limits.max_mst_depth.min(MAXIMUM_MST_TRAVERSAL_DEPTH),
             max_mst_node_count: limits.max_mst_node_count,
             max_record_count: limits.max_record_count,
+            max_materialized_record_bytes: limits.max_import_car_bytes,
             last_key: None,
             collections: BTreeMap::new(),
             record_cids: Vec::new(),
-            cid_refcounts: HashMap::new(),
         };
 
         traverse_mst_node(&data_cid, &reader.blocks, 0, &mut state)?;
 
-        let mut records: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        let mut shared_blocks: HashMap<Cid, Arc<[u8]>> = HashMap::new();
+        let mut records: BTreeMap<String, Arc<[u8]>> = BTreeMap::new();
         for (full_key, value_cid) in state.record_cids {
-            if let Some(remaining) = state.cid_refcounts.get_mut(&value_cid) {
-                let bytes_opt = if *remaining <= 1 {
-                    reader.blocks.remove(&value_cid)
-                } else {
-                    *remaining -= 1;
-                    reader.blocks.get(&value_cid).cloned()
-                };
-                if let Some(record_bytes) = bytes_opt {
-                    records.insert(full_key, record_bytes);
-                }
-            }
+            let shared = if let Some(existing) = shared_blocks.get(&value_cid) {
+                Arc::clone(existing)
+            } else if let Some(raw_bytes) = reader.blocks.remove(&value_cid) {
+                let arc: Arc<[u8]> = Arc::from(raw_bytes);
+                shared_blocks.insert(value_cid, Arc::clone(&arc));
+                arc
+            } else {
+                continue;
+            };
+            records.insert(full_key, shared);
         }
 
         Ok(Self {
@@ -1013,22 +1035,27 @@ struct MstTraverseState {
     visited: HashSet<Cid>,
     mst_node_count: usize,
     visited_record_count: usize,
+    materialized_record_bytes: usize,
     max_mst_depth: usize,
     max_mst_node_count: usize,
     max_record_count: usize,
+    max_materialized_record_bytes: usize,
     last_key: Option<String>,
     collections: BTreeMap<String, BTreeMap<String, Cid>>,
     record_cids: Vec<(String, Cid)>,
-    cid_refcounts: HashMap<Cid, usize>,
 }
 
-#[allow(clippy::too_many_lines)]
 fn traverse_mst_node(
     node_cid: &Cid,
     blocks: &BTreeMap<Cid, Vec<u8>>,
     depth: usize,
     state: &mut MstTraverseState,
 ) -> Result<(), CARReaderError> {
+    if node_cid.blessed_kind() != Some(BlessedKind::DagCbor) {
+        return Err(CARReaderError::InvalidCid(format!(
+            "MST node CID must be blessed dag-cbor: {node_cid}"
+        )));
+    }
     if depth > state.max_mst_depth {
         return Err(CARReaderError::MstDepthLimitExceeded);
     }
@@ -1046,90 +1073,43 @@ fn traverse_mst_node(
     let node_bytes = blocks
         .get(node_cid)
         .ok_or_else(|| CARReaderError::MissingBlock(node_cid.to_string()))?;
-    let node_val = dagcbor::decode_with(node_bytes, dagcbor::Limits::REPOSITORY_BLOCK)
-        .map_err(|err| CARReaderError::InvalidMstNode(err.to_string()))?;
-    let Value::Object(map) = node_val else {
-        return Err(CARReaderError::InvalidMstNode(
-            "MST node must be a map".into(),
-        ));
-    };
-
-    if let Some(left_val) = map.get("l") {
-        match left_val {
-            Value::Link(left_cid) => traverse_mst_node(left_cid, blocks, depth + 1, state)?,
-            Value::Null => {}
-            _ => {
-                return Err(CARReaderError::InvalidMstNode(
-                    "MST 'l' must be link or null".into(),
-                ));
-            }
+    let view = decode_mst_node(
+        node_bytes,
+        MstKeySyntax::TwoSegment,
+        &RepositoryReadPolicy::strict(),
+        true,
+    )
+    .map_err(|err| match err {
+        MstError::KeyOrderViolation { previous, next } => CARReaderError::InvalidMstOrder(format!(
+            "{next:?} is not strictly greater than {previous:?}"
+        )),
+        MstError::UnblessedLink(cid) => {
+            CARReaderError::InvalidCid(format!("unblessed non-dag-cbor CID link in MST: {cid}"))
         }
+        other => CARReaderError::InvalidMstNode(other.to_string()),
+    })?;
+
+    if let Some(left_cid) = view.left {
+        traverse_mst_node(&left_cid, blocks, depth + 1, state)?;
     }
 
-    let Some(Value::Array(entries)) = map.get("e") else {
-        return Err(CARReaderError::InvalidMstNode(
-            "MST node missing 'e' entries array".into(),
-        ));
-    };
-
-    let mut current_prefix = Vec::<u8>::new();
-    for entry_val in entries {
-        let Value::Object(entry) = entry_val else {
-            return Err(CARReaderError::InvalidMstNode(
-                "MST entry must be a map".into(),
-            ));
-        };
-        let prefix_len = match entry.get("p") {
-            Some(Value::Integer(p)) if *p >= 0 => usize::try_from(*p).map_err(|_| {
-                CARReaderError::InvalidMstNode("negative or oversized prefix".into())
-            })?,
-            _ => {
-                return Err(CARReaderError::InvalidMstNode(
-                    "MST entry missing non-negative 'p'".into(),
-                ));
-            }
-        };
-        if prefix_len > current_prefix.len() {
-            return Err(CARReaderError::InvalidMstNode(format!(
-                "MST prefix length {prefix_len} exceeds previous key len {}",
-                current_prefix.len()
-            )));
-        }
-        let Some(Value::Bytes(suffix)) = entry.get("k") else {
-            return Err(CARReaderError::InvalidMstNode(
-                "MST entry missing bytes 'k'".into(),
-            ));
-        };
-        let mut key_bytes = Vec::with_capacity(prefix_len + suffix.len());
-        key_bytes.extend_from_slice(&current_prefix[..prefix_len]);
-        key_bytes.extend_from_slice(suffix);
-        let full_key = String::from_utf8(key_bytes.clone())
-            .map_err(|_| CARReaderError::InvalidMstNode("non-UTF-8 MST key".into()))?;
-        current_prefix = key_bytes;
-
+    for entry in view.entries {
         if let Some(prev) = state.last_key.as_ref()
-            && &full_key <= prev
+            && &entry.key <= prev
         {
             return Err(CARReaderError::InvalidMstOrder(format!(
-                "{full_key:?} is not strictly greater than {prev:?}"
+                "{:?} is not strictly greater than {prev:?}",
+                entry.key
             )));
         }
-        state.last_key = Some(full_key.clone());
+        state.last_key = Some(entry.key.clone());
 
-        let (collection, rkey) = full_key.split_once('/').ok_or_else(|| {
-            CARReaderError::InvalidMstNode(format!("key missing collection/rkey '/': {full_key}"))
+        let (collection, rkey) = entry.key.split_once('/').ok_or_else(|| {
+            CARReaderError::InvalidMstNode(format!(
+                "key missing collection/rkey '/': {}",
+                entry.key
+            ))
         })?;
-        if collection.is_empty() || rkey.is_empty() || rkey.contains('/') {
-            return Err(CARReaderError::InvalidMstNode(format!(
-                "invalid collection/rkey key: {full_key}"
-            )));
-        }
-
-        let Some(Value::Link(value_cid)) = entry.get("v") else {
-            return Err(CARReaderError::InvalidMstNode(
-                "MST entry missing value link 'v'".into(),
-            ));
-        };
         if state.visited_record_count >= state.max_record_count {
             return Err(CARReaderError::Limit(LimitError::Exceeded {
                 kind: LimitKind::RecordCount,
@@ -1138,31 +1118,45 @@ fn traverse_mst_node(
             }));
         }
         state.visited_record_count = state.visited_record_count.saturating_add(1);
-        if blocks.contains_key(value_cid) {
-            *state.cid_refcounts.entry(value_cid.clone()).or_insert(0) += 1;
+        // Retained keys count against the same budget as record bytes: each key
+        // is kept in `record_cids` and (as collection + rkey) in `collections`,
+        // so many near-maximum keys over a tiny shared record must not retain
+        // far more memory than the import cap allows.
+        state.materialized_record_bytes = state
+            .materialized_record_bytes
+            .saturating_add(entry.key.len().saturating_mul(2));
+        if state.materialized_record_bytes > state.max_materialized_record_bytes {
+            return Err(CARReaderError::Limit(LimitError::Exceeded {
+                kind: LimitKind::ImportCarBytes,
+                observed: state.materialized_record_bytes,
+                limit: state.max_materialized_record_bytes,
+            }));
+        }
+        if let Some(record_bytes) = blocks.get(&entry.value) {
+            state.materialized_record_bytes = state
+                .materialized_record_bytes
+                .saturating_add(record_bytes.len());
+            if state.materialized_record_bytes > state.max_materialized_record_bytes {
+                return Err(CARReaderError::Limit(LimitError::Exceeded {
+                    kind: LimitKind::ImportCarBytes,
+                    observed: state.materialized_record_bytes,
+                    limit: state.max_materialized_record_bytes,
+                }));
+            }
             state
                 .record_cids
-                .push((full_key.clone(), value_cid.clone()));
+                .push((entry.key.clone(), entry.value.clone()));
         }
         state
             .collections
             .entry(collection.to_owned())
             .or_default()
-            .insert(rkey.to_owned(), value_cid.clone());
+            .insert(rkey.to_owned(), entry.value);
 
-        if let Some(tree_val) = entry.get("t") {
-            match tree_val {
-                Value::Link(right_cid) => traverse_mst_node(right_cid, blocks, depth + 1, state)?,
-                Value::Null => {}
-                _ => {
-                    return Err(CARReaderError::InvalidMstNode(
-                        "MST 't' must be link or null".into(),
-                    ));
-                }
-            }
+        if let Some(right_cid) = entry.tree {
+            traverse_mst_node(&right_cid, blocks, depth + 1, state)?;
         }
     }
 
-    state.visited.remove(node_cid);
     Ok(())
 }

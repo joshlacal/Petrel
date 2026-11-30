@@ -161,7 +161,7 @@ impl SoftwareDpopSigner {
 
     pub fn from_bytes(bytes: &[u8; 32]) -> Result<Self, CryptoError> {
         let key = SigningKey::from_slice(bytes).map_err(|_| CryptoError::InvalidKey)?;
-        let point = key.verifying_key().to_encoded_point(false);
+        let point = key.verifying_key().to_sec1_point(false);
         let (Some(x), Some(y)) = (point.x(), point.y()) else {
             return Err(CryptoError::InvalidKey);
         };
@@ -188,11 +188,7 @@ impl SoftwareDpopSigner {
             .key
             .try_sign(input)
             .map_err(|_| CryptoError::SigningFailed)?;
-        Ok(signature
-            .normalize_s()
-            .unwrap_or(signature)
-            .to_bytes()
-            .into())
+        Ok(signature.normalize_s().to_bytes().into())
     }
 }
 
@@ -217,11 +213,7 @@ impl DpopSigner for SoftwareDpopSigner {
 /// Normalizes an external signer's ES256 signature before putting it on the wire.
 pub fn normalize_es256(signature: &[u8; 64]) -> Result<[u8; 64], CryptoError> {
     let signature = Signature::from_slice(signature).map_err(|_| CryptoError::InvalidSignature)?;
-    Ok(signature
-        .normalize_s()
-        .unwrap_or(signature)
-        .to_bytes()
-        .into())
+    Ok(signature.normalize_s().to_bytes().into())
 }
 
 pub(crate) fn jws_signing_input(
@@ -263,11 +255,15 @@ pub(crate) fn split_compact_jws(compact: &str) -> Result<CompactJws, CryptoError
     if header.is_empty() || claims.is_empty() || signature.is_empty() {
         return Err(CryptoError::InvalidJws);
     }
+    let header = decode_base64url(header, MAX_JWS_JSON_BYTES)?;
+    let claims = decode_base64url(claims, MAX_JWS_JSON_BYTES)?;
+    petrel_crypto::StrictJSON::validate(&header).map_err(|_| CryptoError::InvalidJws)?;
+    petrel_crypto::StrictJSON::validate(&claims).map_err(|_| CryptoError::InvalidJws)?;
     Ok(CompactJws {
         #[cfg(test)]
         input: input.to_owned(),
-        header: decode_base64url(header, MAX_JWS_JSON_BYTES)?,
-        claims: decode_base64url(claims, MAX_JWS_JSON_BYTES)?,
+        header,
+        claims,
         signature: decode_base64url(signature, 132)?,
     })
 }
@@ -280,10 +276,11 @@ impl Jwk {
         signature: &[u8],
     ) -> Result<(), CryptoError> {
         use p256::ecdsa::signature::Verifier;
+        use p256::elliptic_curve::scalar::IsHigh as _;
 
         let signature =
             Signature::from_slice(signature).map_err(|_| CryptoError::InvalidSignature)?;
-        if signature.normalize_s().is_some() {
+        if bool::from(signature.s().is_high()) {
             return Err(CryptoError::InvalidSignature);
         }
         self.verifying_key()?
@@ -295,6 +292,7 @@ impl Jwk {
 #[cfg(test)]
 mod tests {
     use p256::ecdsa::signature::Verifier;
+    use p256::elliptic_curve::scalar::IsHigh as _;
     use serde_json::json;
 
     use super::*;
@@ -330,7 +328,7 @@ mod tests {
             let compact = finish_es256_jws(input, &raw).unwrap();
             let decoded = split_compact_jws(&compact).unwrap();
             let signature = Signature::from_slice(&decoded.signature).unwrap();
-            assert!(signature.normalize_s().is_none());
+            assert!(!bool::from(signature.s().is_high()));
             assert_eq!(decoded.header, br#"{"alg":"ES256"}"#);
             assert_eq!(decoded.claims, format!(r#"{{"i":{counter}}}"#).as_bytes());
             key.verify(decoded.input.as_bytes(), &signature).unwrap();
@@ -353,5 +351,40 @@ mod tests {
             Err(CryptoError::InvalidEncoding)
         );
         assert_eq!(decode_base64url("AB", 4), Err(CryptoError::InvalidEncoding));
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn split_compact_jws_enforces_strict_json_on_header_and_claims() {
+        let valid_hdr = base64url(br#"{"alg":"ES256"}"#);
+        let valid_claims = base64url(br#"{"sub":"did:plc:alice"}"#);
+        let sig = base64url(&[0_u8; 64]);
+
+        // Duplicate keys in header or claims must be rejected.
+        let dup_hdr = base64url(br#"{"alg":"none","alg":"ES256"}"#);
+        assert_eq!(
+            split_compact_jws(&format!("{dup_hdr}.{valid_claims}.{sig}")).err(),
+            Some(CryptoError::InvalidJws)
+        );
+        let dup_claims = base64url(br#"{"sub":"did:plc:a","sub":"did:plc:b"}"#);
+        assert_eq!(
+            split_compact_jws(&format!("{valid_hdr}.{dup_claims}.{sig}")).err(),
+            Some(CryptoError::InvalidJws)
+        );
+
+        // Trailing garbage after a JSON value must be rejected.
+        let trailing = base64url(br#"{"sub":"did:plc:a"}{"extra":1}"#);
+        assert_eq!(
+            split_compact_jws(&format!("{valid_hdr}.{trailing}.{sig}")).err(),
+            Some(CryptoError::InvalidJws)
+        );
+
+        // Deeply nested JSON must be rejected.
+        let deep = format!("{}{}", "[".repeat(128), "]".repeat(128));
+        let deep_b64 = base64url(deep.as_bytes());
+        assert_eq!(
+            split_compact_jws(&format!("{valid_hdr}.{deep_b64}.{sig}")).err(),
+            Some(CryptoError::InvalidJws)
+        );
     }
 }

@@ -5,7 +5,6 @@ use std::{
 
 use petrel_core::Did;
 use serde::{Deserialize, Serialize};
-use zeroize::Zeroizing;
 
 use crate::{
     oauth::Account,
@@ -272,12 +271,24 @@ impl SessionStore {
         Ok(())
     }
 
-    pub(super) async fn register_session_account(&self, did: &Did) -> Result<(), StoreError> {
+    pub(super) async fn register_session_account(
+        &self,
+        account: &Account,
+    ) -> Result<(), StoreError> {
         self.edit_catalog(|catalog| {
-            catalog
-                .accounts
-                .entry(did.clone())
-                .or_insert(AccountEntry::Session);
+            // Update any existing standalone `Profile` (e.g. from a prior legacy
+            // password session) with the newly saved OAuth `SessionRecord.account`
+            // so stale PDS/handle/issuer metadata never shadows the live session,
+            // while preserving the catalog profile if session deletion precedes a
+            // retried removal hook.
+            match catalog.accounts.get_mut(&account.did) {
+                Some(AccountEntry::Profile(existing)) => **existing = account.clone(),
+                _ => {
+                    catalog
+                        .accounts
+                        .insert(account.did.clone(), AccountEntry::Session);
+                }
+            }
             Ok(())
         })
         .await
@@ -300,11 +311,7 @@ impl SessionStore {
     }
 
     async fn read_catalog(&self) -> Result<AccountCatalog, StoreError> {
-        let raw = self
-            .secrets
-            .get(&self.namespace, CATALOG)
-            .await?
-            .map(Zeroizing::new);
+        let raw = self.secrets.get_zeroizing(&self.namespace, CATALOG).await?;
         decode_catalog(raw.as_ref().map(|bytes| bytes.as_slice()))
     }
 
@@ -316,11 +323,7 @@ impl SessionStore {
         // CAS also covers independent clients and native processes.
         let _guard = self.catalog_lock.lock().await;
         for _ in 0..CATALOG_CAS_ATTEMPTS {
-            let raw = self
-                .secrets
-                .get(&self.namespace, CATALOG)
-                .await?
-                .map(Zeroizing::new);
+            let raw = self.secrets.get_zeroizing(&self.namespace, CATALOG).await?;
             let expected = raw.as_ref().map(|bytes| bytes.as_slice());
             let mut catalog = decode_catalog(expected)?;
             let previous = catalog.current.clone();

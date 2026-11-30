@@ -72,10 +72,10 @@ fn high_s_signature_rejected_by_canonical_low_s_accepted_by_jose_interoperable()
         base64url_encode(payload.as_bytes())
     );
     let sig: p256::ecdsa::Signature = p256_sk.sign(input.as_bytes());
-    let low_sig = sig.normalize_s().unwrap_or(sig);
+    let low_sig = sig.normalize_s();
     let bytes = low_sig.to_bytes();
     let r = &bytes[..32];
-    let s_scalar = Scalar::reduce(U256::from_be_slice(&bytes[32..]));
+    let s_scalar = Scalar::reduce(&U256::from_be_slice(&bytes[32..]));
     let high_s = (-s_scalar).to_bytes();
 
     let mut malleable_sig = Vec::with_capacity(64);
@@ -155,4 +155,28 @@ fn rejects_crit_b64_and_invalid_curve_points() {
         OAuthJsonWebKey::from_coordinates(OAuthCurve::P256, &[0; 32], &[0; 32], None, None, None)
             .is_err()
     );
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn sv08_va04_unsupported_alg_error_is_static_and_from_raw_roundtrips() {
+    let injected = "HS256\", realm=\"evil\r\nX-Injected: 1";
+    let err = OAuthJwsAlgorithm::parse(injected).unwrap_err();
+    let msg = err.to_string();
+    assert!(
+        !msg.contains("HS256") && !msg.contains("evil") && !msg.contains('\r'),
+        "unsupported alg error must not echo untrusted alg: {msg}"
+    );
+
+    // VA-04: from_raw initializes Zeroizing in-place and matches generated key thumbprint.
+    for alg in [OAuthJwsAlgorithm::Es256, OAuthJwsAlgorithm::Es256k] {
+        let generated = OAuthSigningKey::generate(alg, Some("raw-1".into())).unwrap();
+        let raw = generated.raw_secret();
+        let rebuilt = OAuthSigningKey::from_raw(alg, Some("raw-1".into()), &raw[..]).unwrap();
+        assert_eq!(
+            rebuilt.thumbprint().unwrap(),
+            generated.thumbprint().unwrap()
+        );
+    }
+    assert!(OAuthSigningKey::from_raw(OAuthJwsAlgorithm::Es256, None, &[0u8; 32]).is_err());
 }

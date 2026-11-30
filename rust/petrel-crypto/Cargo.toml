@@ -25,6 +25,7 @@ blake3 = { workspace = true }
 p256 = { workspace = true, features = ["ecdh"] }
 k256 = { workspace = true }
 getrandom = { workspace = true }
+subtle = { workspace = true }
 zeroize = { workspace = true }
 web-time = { workspace = true }
 async-lock = { workspace = true }

@@ -376,6 +376,14 @@ async fn axum_xrpc_router_strict_input_query_params_declared_errors_and_auth_lay
                         auth.issuer.clone()
                     }),
                 )
+                .layer(ServiceAuthLayer::with_policy(
+                    sa_verifier.clone(),
+                    ServiceAuthMethodPolicy::Optional,
+                )),
+        )
+        .merge_router(
+            Router::new()
+                .route("/protected/layered-default", get(|| async { "ok" }))
                 .layer(ServiceAuthLayer::new(sa_verifier)),
         )
         .merge_router(oauth_router(Arc::new(oauth_harness.server)))
@@ -503,6 +511,16 @@ async fn axum_xrpc_router_strict_input_query_params_declared_errors_and_auth_lay
         .await
         .unwrap();
     assert_eq!(&layer_body[..], common::ALICE_DID.as_bytes());
+
+    // SV-14: default ServiceAuthLayer::new enforces MatchRoute and fails closed on non-XRPC routes.
+    let default_layer_req = Request::builder()
+        .method("GET")
+        .uri("/protected/layered-default")
+        .header("Authorization", format!("Bearer {layer_jwt}"))
+        .body(Body::empty())
+        .unwrap();
+    let default_layer_resp = router.call(default_layer_req).await.unwrap();
+    assert_eq!(default_layer_resp.status(), StatusCode::UNAUTHORIZED);
     let _ = (
         Duration::from_secs(1),
         make_dpop_proof,
@@ -647,7 +665,7 @@ async fn service_auth_layer_invokes_poll_ready_inner_instance() {
         resolver,
     ));
     let called_without_ready = Arc::new(AtomicBool::new(false));
-    let layer = ServiceAuthLayer::new(verifier);
+    let layer = ServiceAuthLayer::with_policy(verifier, ServiceAuthMethodPolicy::Optional);
     let mut svc = layer.layer(ReadinessStrictInner::new(called_without_ready.clone()));
 
     let jwt = OAuthCompactJwt::sign(
@@ -764,4 +782,263 @@ async fn axum_dpop_rejects_unconfigured_forwarded_host_and_service_auth_throttle
         );
     }
     assert_eq!(forced_calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn axum_dpop_rejects_absolute_uri_and_http2_authority_when_public_base_url_unset() {
+    use petrel_server::support::OAuthClock as _;
+
+    let oauth_harness = TestServer::new(OAuthAccessTokenFormat::Opaque).await;
+    let mut client = common::TestClient::web(&oauth_harness);
+    let tokens = client
+        .sign_in(common::ALICE_HANDLE, "alice-password", "atproto")
+        .await;
+
+    let verifier = Arc::new(
+        oauth_harness
+            .server
+            .resource_verifier()
+            .with_require_dpop_nonce(false),
+    );
+    let mut app: Router = Router::new()
+        .route(
+            "/protected",
+            get(|DpopResourceAuth(g): DpopResourceAuth| async move { g.did }),
+        )
+        .with_state(DpopVerifierState::new(verifier.clone(), None));
+
+    // HTTP/1.1 absolute-form URI with a real token + valid matching DPoP proof (with valid ath)
+    // for the spoofed host MUST still be rejected when public_base_url is None and
+    // allow_forwarded_host_fallback is false.
+    let ath = OAuthDpopProofValidator::access_token_hash(&tokens.access_token);
+    let spoofed_proof_h1 = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://spoofed.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-spoof-h1",
+    );
+    let abs_resp = app
+        .call(
+            Request::get("https://spoofed.example.com/protected")
+                .header("Authorization", format!("DPoP {}", tokens.access_token))
+                .header("DPoP", &spoofed_proof_h1)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(abs_resp.status(), StatusCode::UNAUTHORIZED);
+    let abs_body = axum::body::to_bytes(abs_resp.into_body(), 4096)
+        .await
+        .unwrap();
+    assert!(
+        std::str::from_utf8(&abs_body)
+            .unwrap()
+            .contains("public_base_url is not configured")
+    );
+
+    // HTTP/2 :scheme/:authority pseudo-headers MUST likewise be rejected.
+    let spoofed_proof_h2 = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://spoofed.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-spoof-h2",
+    );
+    let h2_resp = app
+        .call(
+            Request::builder()
+                .method("GET")
+                .version(axum::http::Version::HTTP_2)
+                .uri("https://spoofed.example.com/protected")
+                .header("Authorization", format!("DPoP {}", tokens.access_token))
+                .header("DPoP", &spoofed_proof_h2)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(h2_resp.status(), StatusCode::UNAUTHORIZED);
+    let h2_body = axum::body::to_bytes(h2_resp.into_body(), 4096)
+        .await
+        .unwrap();
+    assert!(
+        std::str::from_utf8(&h2_body)
+            .unwrap()
+            .contains("public_base_url is not configured")
+    );
+
+    // When allow_forwarded_host_fallback is explicitly enabled, valid Host + right-most
+    // X-Forwarded-Proto succeeds while invalid X-Forwarded-Proto / Host is rejected.
+    let mut fb_state = DpopVerifierState::new(verifier, None);
+    fb_state.allow_forwarded_host_fallback = true;
+    let mut fb_app: Router = Router::new()
+        .route(
+            "/protected",
+            get(|DpopResourceAuth(g): DpopResourceAuth| async move { g.did }),
+        )
+        .with_state(fb_state);
+    let valid_fb_proof = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://api.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-fb-ok",
+    );
+    let fb_ok = fb_app
+        .call(
+            Request::get("/protected")
+                .header("Host", "api.example.com")
+                .header("X-Forwarded-Proto", "http, https")
+                .header("Authorization", format!("DPoP {}", tokens.access_token))
+                .header("DPoP", &valid_fb_proof)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(fb_ok.status(), StatusCode::OK);
+
+    let fb_bad_proto_proof = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://api.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-fb-bad-proto",
+    );
+    let fb_bad_proto = fb_app
+        .call(
+            Request::get("/protected")
+                .header("Host", "api.example.com")
+                .header("X-Forwarded-Proto", "https, evil")
+                .header("Authorization", format!("DPoP {}", tokens.access_token))
+                .header("DPoP", &fb_bad_proto_proof)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(fb_bad_proto.status(), StatusCode::UNAUTHORIZED);
+
+    // Item K: with the fallback explicitly enabled, an HTTP/2 request carrying the host only in
+    // `:authority` (no Host header) is accepted and its authority is used for `htu`.
+    let h2_fb_proof = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://api.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-fb-h2-authority",
+    );
+    let h2_req = Request::builder()
+        .method("GET")
+        .version(axum::http::Version::HTTP_2)
+        .uri("https://api.example.com/protected")
+        .header("X-Forwarded-Proto", "https")
+        .header("Authorization", format!("DPoP {}", tokens.access_token))
+        .header("DPoP", &h2_fb_proof)
+        .body(Body::empty())
+        .unwrap();
+    assert!(h2_req.headers().get("host").is_none());
+    let h2_fb_ok = fb_app.call(h2_req).await.unwrap();
+    assert_eq!(h2_fb_ok.status(), StatusCode::OK);
+
+    // A proof bound to a different host than `:authority` is still rejected.
+    let h2_fb_wrong = make_dpop_proof(
+        &client.dpop_key,
+        "GET",
+        "https://other.example.com/protected",
+        None,
+        Some(&ath),
+        oauth_harness.clock.now_secs(),
+        "sv02-fb-h2-wrong",
+    );
+    let h2_wrong = fb_app
+        .call(
+            Request::builder()
+                .method("GET")
+                .version(axum::http::Version::HTTP_2)
+                .uri("https://api.example.com/protected")
+                .header("X-Forwarded-Proto", "https")
+                .header("Authorization", format!("DPoP {}", tokens.access_token))
+                .header("DPoP", &h2_fb_wrong)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(h2_wrong.status(), StatusCode::UNAUTHORIZED);
+}
+
+/// SV-16: `OAuthReplayStoreServiceAuthAdapter` uses `DigestPurpose::ServiceAuth` (independent of
+/// `DPoPProof`), respects an injected `OAuthClock`, and rounds sub-second expirations up.
+#[tokio::test]
+async fn sv16_service_auth_replay_adapter_uses_dedicated_purpose_clock_and_ceiling_rounding() {
+    use common::TestClock;
+    use petrel_server::service_auth::OAuthReplayStoreServiceAuthAdapter;
+    use petrel_server::store::{InMemoryOAuthStore, OAuthReplayNamespace, OAuthReplayStore};
+    use petrel_server::support::{DigestPurpose, OAuthKeyedDigest};
+    use std::time::SystemTime;
+
+    let store = Arc::new(InMemoryOAuthStore::new());
+    let digest = OAuthKeyedDigest::new([22_u8; 32]).unwrap();
+    let clock = Arc::new(TestClock::new(1_700_000_000));
+    let adapter = OAuthReplayStoreServiceAuthAdapter::new(store.clone(), digest.clone())
+        .with_clock(clock.clone());
+
+    // Pre-insert the same raw key under DigestPurpose::DPoPProof in the ServiceAuth namespace
+    // to prove DigestPurpose::ServiceAuth produces a distinct domain-separated digest.
+    let raw_key = format!("{}\0nonce-1", common::ALICE_DID);
+    let dpop_digest = digest.digest_str(&raw_key, DigestPurpose::DPoPProof);
+    let sa_digest = digest.digest_str(&raw_key, DigestPurpose::ServiceAuth);
+    assert_ne!(dpop_digest, sa_digest);
+    assert!(
+        store
+            .record_if_fresh(
+                OAuthReplayNamespace::ServiceAuth,
+                dpop_digest,
+                1_700_000_100,
+                1_700_000_000,
+            )
+            .await
+            .unwrap()
+    );
+
+    // Sub-second expiry (now + 0.25s) rounds UP to now + 1s (ceiling), so it is recorded and
+    // blocks replay while now == 1_700_000_000, and expires once clock advances to 1_700_000_001.
+    let exp_subsec = UNIX_EPOCH + Duration::new(1_700_000_000, 250_000_000);
+    assert!(
+        adapter
+            .claim("nonce-1", common::ALICE_DID, exp_subsec)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !adapter
+            .claim("nonce-1", common::ALICE_DID, exp_subsec)
+            .await
+            .unwrap(),
+        "sub-second expiry must round up to prevent instant replay"
+    );
+
+    // Advancing the injected clock past the rounded-up expiry evicts the entry deterministically.
+    clock.advance(2);
+    let exp_later = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_060);
+    assert!(
+        adapter
+            .claim("nonce-1", common::ALICE_DID, exp_later)
+            .await
+            .unwrap()
+    );
 }

@@ -15,6 +15,8 @@
 
 use std::sync::Arc;
 
+use zeroize::Zeroizing;
+
 use crate::rt::{BoxFuture, MaybeSend, MaybeSync};
 
 #[cfg(all(target_arch = "wasm32", feature = "wasm"))]
@@ -129,6 +131,25 @@ pub trait SecretStore: MaybeSend + MaybeSync {
     ) -> BoxFuture<'a, Result<bool, StoreError>> {
         Box::pin(async { Err(StoreError::Unsupported) })
     }
+
+    /// Reads an item directly into a [`Zeroizing`] buffer so callers do not
+    /// leave unzeroized secret copies on the heap.
+    fn get_zeroizing<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Zeroizing<Vec<u8>>>, StoreError>> {
+        Box::pin(async move { Ok(self.get(namespace, key).await?.map(Zeroizing::new)) })
+    }
+
+    /// Atomically reads and deletes an item into a [`Zeroizing`] buffer.
+    fn take_zeroizing<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Zeroizing<Vec<u8>>>, StoreError>> {
+        Box::pin(async move { Ok(self.take(namespace, key).await?.map(Zeroizing::new)) })
+    }
 }
 
 impl<T: SecretStore + ?Sized> SecretStore for Arc<T> {
@@ -177,6 +198,22 @@ impl<T: SecretStore + ?Sized> SecretStore for Arc<T> {
         new: Option<&'a [u8]>,
     ) -> BoxFuture<'a, Result<bool, StoreError>> {
         (**self).compare_and_swap(namespace, key, expected, new)
+    }
+
+    fn get_zeroizing<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Zeroizing<Vec<u8>>>, StoreError>> {
+        (**self).get_zeroizing(namespace, key)
+    }
+
+    fn take_zeroizing<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Zeroizing<Vec<u8>>>, StoreError>> {
+        (**self).take_zeroizing(namespace, key)
     }
 }
 

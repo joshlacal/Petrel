@@ -160,6 +160,7 @@ pub struct Repo {
 
 impl Repo {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.sync.listRepos#repo";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "head", "rev", "active", "status"];
 
     pub fn new(did: petrel_core::Did, head: petrel_core::CidString, rev: petrel_core::Tid) -> Self {
         Self {
@@ -171,6 +172,42 @@ impl Repo {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `active` and removes any degraded raw `"active"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_active(&mut self) {
+        self.active = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "active");
+    }
+
+    /// Clears `status` and removes any degraded raw `"status"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_status(&mut self) {
+        self.status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "status");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.field("head", &self.head)?;
+        writer.field("rev", &self.rev)?;
+        writer.optional("active", &self.active)?;
+        writer.optional("status", &self.status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Repo {
@@ -181,7 +218,7 @@ impl petrel_core::ToValue for Repo {
         writer.field("rev", &self.rev)?;
         writer.optional("active", &self.active)?;
         writer.optional("status", &self.status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -196,7 +233,7 @@ impl Repo {
             rev: reader.required("rev")?,
             active: reader.optional("active")?,
             status: reader.optional("status")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

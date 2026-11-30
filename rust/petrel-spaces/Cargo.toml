@@ -32,6 +32,7 @@ url = { workspace = true }
 async-lock = { workspace = true }
 web-time = { workspace = true }
 tracing = { workspace = true }
+subtle = { workspace = true }
 zeroize = { workspace = true }
 getrandom = { workspace = true }
 

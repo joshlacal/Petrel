@@ -59,6 +59,18 @@ impl DnsResolver for Arc<Dns> {
     }
 }
 
+fn reply_text(
+    status: u16,
+    content_type: &'static str,
+    body: &'static [u8],
+) -> http::Response<Bytes> {
+    http::Response::builder()
+        .status(status)
+        .header("Content-Type", content_type)
+        .body(Bytes::from_static(body))
+        .unwrap()
+}
+
 #[tokio::test]
 async fn bidirectional_lookup_prefers_dns_or_reports_a_conflict() {
     let http = Arc::new(MockTransport::new(
@@ -78,7 +90,7 @@ async fn bidirectional_lookup_prefers_dns_or_reports_a_conflict() {
                 reply(200, DOCUMENT)
             } else {
                 assert_eq!(request.uri().path(), "/.well-known/atproto-did");
-                reply(200, OTHER)
+                reply_text(200, "text/plain; charset=utf-8", OTHER)
             })
         },
     ));
@@ -362,7 +374,7 @@ fn did_and_handle_syntax_vectors_match_petrel_core_and_resolver() {
 
 #[test]
 fn did_document_keys_and_tolerant_decoding() {
-    use p256::elliptic_curve::sec1::ToEncodedPoint as _;
+    use p256::elliptic_curve::sec1::ToSec1Point as _;
     use petrel_crypto::{ATProtoKeypair, K256Keypair, P256Keypair};
 
     let p256 = P256Keypair::generate().unwrap();
@@ -393,9 +405,9 @@ fn did_document_keys_and_tolerant_decoding() {
 
     // Uncompressed R1 legacy multibase yields the same compressed key
     let secret = p256::SecretKey::from_slice(&[7; 32]).unwrap();
-    let uncompressed = secret.public_key().to_encoded_point(false);
+    let uncompressed = secret.public_key().to_sec1_point(false);
     let legacy_uncompressed = format!("z{}", bs58::encode(uncompressed.as_bytes()).into_string());
-    let compressed = secret.public_key().to_encoded_point(true);
+    let compressed = secret.public_key().to_sec1_point(true);
     let mut multikey_bytes = vec![0x80, 0x24];
     multikey_bytes.extend_from_slice(compressed.as_bytes());
     let multikey = format!("z{}", bs58::encode(multikey_bytes).into_string());
@@ -576,13 +588,12 @@ fn did_web_identifier_comprehensive_validation() {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines)]
 async fn direct_lookup_ordering_dns_first_and_http_first() {
     struct PanicDns;
     impl DnsResolver for PanicDns {
         fn txt(&self, _name: &str) -> impl Future<Output = Result<Vec<String>, DnsError>> + Send {
-            ready(Err(DnsError::Lookup(
-                "DNS should not be queried in HttpFirst when HTTP wins".into(),
-            )))
+            ready(Err(DnsError::Lookup("DNS is unavailable".into())))
         }
         fn lookup_ip(
             &self,
@@ -622,19 +633,25 @@ async fn direct_lookup_ordering_dns_first_and_http_first() {
     );
     assert_eq!(dns_ok.calls.load(Ordering::Relaxed), 1);
 
-    // HttpFirst avoids touching DNS when HTTPS well-known succeeds under PreferDns
-    let http_ok = Arc::new(MockTransport::new(
+    // HttpFirst still consults DNS when HTTPS well-known succeeds: under PreferDns an
+    // intact `_atproto` TXT record must win over whatever the web host serves.
+    let http_other = Arc::new(MockTransport::new(
         |request: &Request<Bytes>, _: &SendOptions, _| {
             if request.uri().host() == Some("plc.directory") {
                 Ok(reply(200, DOCUMENT))
             } else {
-                Ok(reply(200, DID.as_bytes()))
+                Ok(reply_text(
+                    200,
+                    "text/plain",
+                    b"did:plc:bbbbbbbbbbbbbbbbbbbbbbbb",
+                ))
             }
         },
     ));
+    let dns_wins = Arc::new(Dns::new(&["did=did:plc:aaaaaaaaaaaaaaaaaaaaaaaa"]));
     let resolver_http_first = IdentityResolver::new(
-        http_ok.clone(),
-        PanicDns,
+        http_other.clone(),
+        dns_wins.clone(),
         IdentityOptions {
             direct_order: DirectLookupOrder::HttpFirst,
             ..IdentityOptions::default()
@@ -642,6 +659,42 @@ async fn direct_lookup_ordering_dns_first_and_http_first() {
     );
     assert_eq!(
         resolver_http_first.resolve_handle(&handle).await.unwrap(),
+        did
+    );
+    assert_eq!(dns_wins.calls.load(Ordering::Relaxed), 1);
+
+    // Under Reject the same disagreement is an error instead of a silent HTTPS win.
+    let resolver_reject = IdentityResolver::new(
+        http_other,
+        Arc::new(Dns::new(&["did=did:plc:aaaaaaaaaaaaaaaaaaaaaaaa"])),
+        IdentityOptions {
+            direct_order: DirectLookupOrder::HttpFirst,
+            handle_conflict: HandleConflictPolicy::Reject,
+            ..IdentityOptions::default()
+        },
+    );
+    assert!(resolver_reject.resolve_handle(&handle).await.is_err());
+
+    // A DNS failure does not block an HTTPS answer.
+    let http_ok = Arc::new(MockTransport::new(
+        |request: &Request<Bytes>, _: &SendOptions, _| {
+            if request.uri().host() == Some("plc.directory") {
+                Ok(reply(200, DOCUMENT))
+            } else {
+                Ok(reply_text(200, "TEXT/PLAIN; charset=utf-8", DID.as_bytes()))
+            }
+        },
+    ));
+    let resolver_dns_down = IdentityResolver::new(
+        http_ok,
+        PanicDns,
+        IdentityOptions {
+            direct_order: DirectLookupOrder::HttpFirst,
+            ..IdentityOptions::default()
+        },
+    );
+    assert_eq!(
+        resolver_dns_down.resolve_handle(&handle).await.unwrap(),
         did
     );
 
@@ -672,19 +725,43 @@ async fn direct_lookup_ordering_dns_first_and_http_first() {
 }
 
 #[tokio::test]
+async fn malformed_did_plc_is_never_sent_to_the_directory() {
+    let transport = Arc::new(MockTransport::new(
+        |_: &Request<Bytes>, _: &SendOptions, _| Ok(reply(200, DOCUMENT)),
+    ));
+    let resolver = IdentityResolver::new(
+        transport.clone(),
+        Arc::new(Dns::new(&[])),
+        IdentityOptions::default(),
+    );
+    for bad in [
+        "did:plc:a%2F..%2Fexport",
+        "did:plc:short",
+        "did:plc:AAAAAAAAAAAAAAAAAAAAAAAA",
+        "did:plc:aaaaaaaaaaaaaaaaaaaaaaa1",
+    ] {
+        assert!(
+            resolver.resolve_did_document_str(bad, false).await.is_err(),
+            "{bad} must be rejected"
+        );
+    }
+    assert!(transport.seen().is_empty());
+}
+
+#[tokio::test]
 async fn cache_policy_disabled_capacity_eviction_invalidation_and_negative_ttl() {
     let clock = Arc::new(AtomicUsize::new(10_000));
     let http = Arc::new(MockTransport::new(
         |request: &Request<Bytes>, _: &SendOptions, ordinal| {
             let path = request.uri().path();
-            if path == "/did:plc:missing000000000000000000" {
+            if path == "/did:plc:missing22222222222222222" {
                 return Ok(reply(404, b""));
             }
-            if path == "/did:plc:transient0000000000000000" {
+            if path == "/did:plc:transient222222222222222" {
                 return Ok(if ordinal == 1 {
                     reply(503, b"")
                 } else {
-                    reply(200, br#"{"id":"did:plc:transient0000000000000000"}"#)
+                    reply(200, br#"{"id":"did:plc:transient222222222222222"}"#)
                 });
             }
             let did = path.trim_start_matches('/');
@@ -711,7 +788,7 @@ async fn cache_policy_disabled_capacity_eviction_invalidation_and_negative_ttl()
         move || UNIX_EPOCH + Duration::from_secs(clock.load(Ordering::Relaxed) as u64)
     });
 
-    let missing: Did = "did:plc:missing000000000000000000".parse().unwrap();
+    let missing: Did = "did:plc:missing22222222222222222".parse().unwrap();
     assert_eq!(
         resolver.resolve_did_document(&missing).await.unwrap_err(),
         IdentityError::DidNotFound(missing.clone())
@@ -723,7 +800,7 @@ async fn cache_policy_disabled_capacity_eviction_invalidation_and_negative_ttl()
     assert_eq!(http.seen().len(), 1);
 
     // Transient 503 is never negatively cached
-    let transient: Did = "did:plc:transient0000000000000000".parse().unwrap();
+    let transient: Did = "did:plc:transient222222222222222".parse().unwrap();
     assert!(matches!(
         resolver.resolve_did_document(&transient).await,
         Err(IdentityError::UnexpectedStatus { .. })
@@ -809,6 +886,106 @@ async fn did_document_service_auth_key_resolver_works() {
         ),
         Err(ServiceAuthError::KeyResolutionFailed { .. })
     ));
+}
+
+#[test]
+fn did_document_service_auth_resolver_rejects_foreign_controller_and_foreign_key_id() {
+    use petrel_crypto::{ATProtoKeypair, K256Keypair, P256Keypair, ServiceAuthError};
+
+    let foreign_did = "did:plc:zzzzzzzzzzzzzzzzzzzzzzzz";
+    let foreign_key = P256Keypair::generate().unwrap();
+    let owner_key = K256Keypair::generate().unwrap();
+
+    // 1. A document whose sole `#atproto` verification method has a foreign controller is rejected.
+    let foreign_only_doc: DidDocument = serde_json::from_value(serde_json::json!({
+        "id": DID,
+        "verificationMethod": [
+            {
+                "id": format!("{DID}#atproto"),
+                "type": "Multikey",
+                "controller": foreign_did,
+                "publicKeyMultibase": foreign_key.multikey()
+            }
+        ]
+    }))
+    .unwrap();
+    assert!(matches!(
+        DidDocumentServiceAuthKeyResolver::signing_key_in_document(
+            &foreign_only_doc,
+            DID,
+            "#atproto"
+        ),
+        Err(ServiceAuthError::KeyResolutionFailed { .. })
+    ));
+
+    // 2. A foreign-controlled or malformed entry before the owner's `#atproto` entry is skipped,
+    //    and foreign DID-prefixed `key_id`s are rejected even if `controller == DID`.
+    let mixed_doc: DidDocument = serde_json::from_value(serde_json::json!({
+        "id": DID,
+        "verificationMethod": [
+            {
+                "id": "#atproto",
+                "type": "Multikey",
+                "controller": foreign_did,
+                "publicKeyMultibase": foreign_key.multikey()
+            },
+            {
+                "id": format!("{foreign_did}#atproto"),
+                "type": "Multikey",
+                "controller": DID,
+                "publicKeyMultibase": foreign_key.multikey()
+            },
+            {
+                "id": format!("{DID}#atproto"),
+                "type": "Multikey",
+                "controller": DID,
+                "publicKeyMultibase": owner_key.multikey()
+            }
+        ]
+    }))
+    .unwrap();
+
+    assert_eq!(
+        &DidDocumentServiceAuthKeyResolver::signing_key_in_document(&mixed_doc, DID, "#atproto")
+            .unwrap(),
+        owner_key.public_key()
+    );
+    assert_eq!(
+        &DidDocumentServiceAuthKeyResolver::signing_key_in_document(
+            &mixed_doc,
+            DID,
+            &format!("{DID}#atproto")
+        )
+        .unwrap(),
+        owner_key.public_key()
+    );
+    assert_eq!(
+        &DidDocumentServiceAuthKeyResolver::signing_key_in_document(&mixed_doc, DID, "atproto")
+            .unwrap(),
+        owner_key.public_key()
+    );
+
+    for bad_key_id in [
+        format!("{foreign_did}#atproto"),
+        foreign_did.to_owned(),
+        DID.to_owned(),
+        String::new(),
+        "#".to_owned(),
+        format!("{DID}#"),
+        "#atproto#extra".to_owned(),
+    ] {
+        assert!(
+            matches!(
+                DidDocumentServiceAuthKeyResolver::signing_key_in_document(
+                    &mixed_doc,
+                    DID,
+                    &bad_key_id
+                ),
+                Err(ServiceAuthError::KeyResolutionFailed { .. })
+            ),
+            "expected rejection for key_id={bad_key_id:?}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -954,4 +1131,59 @@ fn large_malformed_services_endpoint_lookup_is_linear_time() {
     .unwrap();
     let blocked_doc: DidDocument = serde_json::from_slice(&blocked_payload).unwrap();
     assert_eq!(blocked_doc.pds_endpoint(), None);
+}
+
+/// NI-13: `.well-known/atproto-did` requires a `text/plain` media type essence.
+#[tokio::test]
+async fn well_known_atproto_did_requires_text_plain_content_type() {
+    let handle: Handle = HANDLE.parse().unwrap();
+    let expected_did: Did = DID.parse().unwrap();
+
+    for bad_ct in [
+        Some("text/html; charset=utf-8"),
+        Some("application/json"),
+        Some("application/octet-stream"),
+        Some("text/plain-ish"),
+        None,
+    ] {
+        let http = Arc::new(MockTransport::new(
+            move |request: &Request<Bytes>, _: &SendOptions, _| {
+                if request.uri().host() == Some("plc.directory") {
+                    return Ok(reply(200, DOCUMENT));
+                }
+                let mut builder = http::Response::builder().status(200);
+                if let Some(ct) = bad_ct {
+                    builder = builder.header("Content-Type", ct);
+                }
+                Ok(builder.body(Bytes::from_static(DID.as_bytes())).unwrap())
+            },
+        ));
+        let resolver =
+            IdentityResolver::new(http, Arc::new(Dns::new(&[])), IdentityOptions::default());
+        assert!(
+            matches!(
+                resolver.resolve_handle(&handle).await,
+                Err(IdentityError::HandleNotFound(_))
+            ),
+            "expected non-text/plain content-type {bad_ct:?} to be rejected"
+        );
+    }
+
+    for good_ct in ["text/plain", "TEXT/PLAIN; charset=utf-8"] {
+        let http = Arc::new(MockTransport::new(
+            move |request: &Request<Bytes>, _: &SendOptions, _| {
+                if request.uri().host() == Some("plc.directory") {
+                    return Ok(reply(200, DOCUMENT));
+                }
+                Ok(reply_text(200, good_ct, DID.as_bytes()))
+            },
+        ));
+        let resolver =
+            IdentityResolver::new(http, Arc::new(Dns::new(&[])), IdentityOptions::default());
+        assert_eq!(
+            resolver.resolve_handle(&handle).await.unwrap(),
+            expected_did,
+            "content-type {good_ct} should succeed"
+        );
+    }
 }

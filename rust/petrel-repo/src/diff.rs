@@ -7,7 +7,7 @@ use crate::commit::{CommitCodec, VerifiedSignedCommit};
 use crate::crypto::RepositorySigningKeyResolver;
 use crate::error::CommitDiffError;
 use crate::limits::RepositoryLimits;
-use crate::mst::{MstOptions, RepositoryMst};
+use crate::mst::{MstOptions, MstProof, RepositoryMst};
 use crate::types::{RepositoryPath, RepositoryReadPolicy};
 
 /// A single atomic operation emitted in a repository commit event
@@ -77,6 +77,7 @@ pub struct CommitDiff;
 impl CommitDiff {
     /// Verifies that applying `operations` in reverse against `data_cid` using
     /// only the partial MST blocks in `blocks` reproduces `previous_data_cid`.
+    #[allow(clippy::too_many_lines)]
     pub async fn verify_inversion<S: BlockStore + 'static>(
         data_cid: &Cid,
         operations: &[CommitOperation],
@@ -110,6 +111,39 @@ impl CommitDiff {
         options.max_depth = limits.max_mst_depth;
         options.max_node_count = limits.max_mst_node_count;
         options.max_single_block_bytes = limits.max_single_block_bytes;
+
+        if operations.is_empty() {
+            MstProof::verify_root(data_cid, blocks.as_ref(), &options).await?;
+        } else {
+            for op in operations {
+                let key = op.path().mst_key();
+                let proved =
+                    MstProof::verify_membership(data_cid, key, blocks.as_ref(), &options).await?;
+                match op {
+                    CommitOperation::Create { cid, .. } => {
+                        if proved.as_ref() != Some(cid) {
+                            return Err(CommitDiffError::InvalidOperation(format!(
+                                "create op key {key} resolved to {proved:?}, expected {cid}"
+                            )));
+                        }
+                    }
+                    CommitOperation::Update { cid, .. } => {
+                        if proved.as_ref() != Some(cid) {
+                            return Err(CommitDiffError::InvalidOperation(format!(
+                                "update op key {key} resolved to {proved:?}, expected {cid}"
+                            )));
+                        }
+                    }
+                    CommitOperation::Delete { .. } => {
+                        if proved.is_some() {
+                            return Err(CommitDiffError::InvalidOperation(format!(
+                                "delete op key {key} unexpectedly present in new MST: {proved:?}"
+                            )));
+                        }
+                    }
+                }
+            }
+        }
 
         let mut tree = RepositoryMst::open_with_options(data_cid.clone(), blocks, options);
 

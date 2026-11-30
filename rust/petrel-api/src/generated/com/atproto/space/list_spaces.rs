@@ -204,6 +204,7 @@ pub struct SpaceView {
 
 impl SpaceView {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.space.listSpaces#spaceView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["space", "repoRev", "data", "spaceRev"];
 
     pub fn new(space: petrel_core::SpaceRef) -> Self {
         Self {
@@ -214,6 +215,48 @@ impl SpaceView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `repo_rev` and removes any degraded raw `"repoRev"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_repo_rev(&mut self) {
+        self.repo_rev = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "repoRev");
+    }
+
+    /// Clears `data` and removes any degraded raw `"data"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_data(&mut self) {
+        self.data = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "data");
+    }
+
+    /// Clears `space_rev` and removes any degraded raw `"spaceRev"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_space_rev(&mut self) {
+        self.space_rev = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "spaceRev");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("space", &self.space)?;
+        writer.optional("repoRev", &self.repo_rev)?;
+        writer.optional("data", &self.data)?;
+        writer.optional("spaceRev", &self.space_rev)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for SpaceView {
@@ -223,7 +266,7 @@ impl petrel_core::ToValue for SpaceView {
         writer.optional("repoRev", &self.repo_rev)?;
         writer.optional("data", &self.data)?;
         writer.optional("spaceRev", &self.space_rev)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -237,7 +280,7 @@ impl SpaceView {
             repo_rev: reader.optional("repoRev")?,
             data: reader.optional("data")?,
             space_rev: reader.optional("spaceRev")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -15,6 +15,7 @@ pub struct Like {
 
 impl Like {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.like";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["subject", "createdAt", "via"];
 
     pub fn new(subject: crate::generated::com::atproto::repo::strong_ref::StrongRef, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -23,6 +24,33 @@ impl Like {
             via: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `via` and removes any degraded raw `"via"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_via(&mut self) {
+        self.via = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "via");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("app.bsky.feed.like");
+        writer.field("subject", &self.subject)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("via", &self.via)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -50,7 +78,7 @@ impl Like {
             subject: reader.required("subject")?,
             created_at: reader.required("createdAt")?,
             via: reader.optional("via")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

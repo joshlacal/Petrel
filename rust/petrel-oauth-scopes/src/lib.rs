@@ -10,6 +10,7 @@ mod families;
 mod grants;
 mod identifiers;
 mod include;
+mod space;
 mod syntax;
 
 pub use admission::{
@@ -28,6 +29,11 @@ pub use identifiers::{
 pub use include::{
     ExpansionRejection, ExpansionRejectionReason, IncludedPermission, LexiconPermission,
     LexiconPermissionSet, ScopeExpansion, is_parent_authority_of,
+};
+pub use space::{
+    SPACE_ACTIONS, SPACE_DEFAULT_ACTIONS, SPACE_MANAGE_OPS, SpaceAction, SpaceManageOp,
+    SpaceOperation, SpacePermission, SpaceTarget, is_space_action, is_space_authority_param,
+    is_space_collection_param, is_space_key_param, is_space_manage_op, is_space_type_param,
 };
 pub use syntax::{
     ScopeParameterBag, ScopeParseError, ScopeStringSyntax, SingleLookup, encode_form_component,

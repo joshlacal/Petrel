@@ -63,7 +63,7 @@ pub enum JetstreamClientError {
 }
 
 /// Configuration for [`JetstreamClient`].
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct JetstreamClientConfiguration {
     pub host: Url,
     pub mode: JetstreamMode,
@@ -77,6 +77,25 @@ pub struct JetstreamClientConfiguration {
     pub transport: Arc<dyn JetstreamHttpTransport>,
     pub session_factory: Arc<dyn FirehoseWebSocketSessionFactory>,
     pub backoff: FirehoseBackoffConfiguration,
+}
+
+impl std::fmt::Debug for JetstreamClientConfiguration {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JetstreamClientConfiguration")
+            .field("host", &self.host)
+            .field("mode", &self.mode)
+            .field("filter", &self.filter)
+            .field("batch_size", &self.batch_size)
+            .field("download_concurrency", &self.download_concurrency)
+            .field("max_segment_bytes", &self.max_segment_bytes)
+            .field("compression", &self.compression)
+            .field("api_key", &self.api_key.as_ref().map(|_| "<REDACTED>"))
+            .field("cursor_storage", &self.cursor_storage)
+            .field("transport", &self.transport)
+            .field("session_factory", &self.session_factory)
+            .field("backoff", &self.backoff)
+            .finish()
+    }
 }
 
 impl JetstreamClientConfiguration {
@@ -186,6 +205,7 @@ fn spawn_client_runner<F>(_fut: F) {}
 enum WorkUnit {
     Segment {
         name: String,
+        checksum: String,
     },
     BlockRange {
         segment: String,
@@ -195,7 +215,10 @@ enum WorkUnit {
 }
 
 enum DownloadedUnit {
-    SegmentBytes(Vec<u8>),
+    SegmentBytes {
+        bytes: Vec<u8>,
+        expected_checksum: String,
+    },
     BlockFrames(Vec<Vec<u8>>),
 }
 
@@ -556,11 +579,15 @@ impl ClientRunner {
         loop {
             attempts += 1;
             let res: Result<DownloadedUnit, JetstreamHttpError> = match unit {
-                WorkUnit::Segment { name } => self
-                    .xrpc
-                    .get_segment(name)
-                    .await
-                    .map(DownloadedUnit::SegmentBytes),
+                WorkUnit::Segment { name, checksum } => {
+                    self.xrpc
+                        .get_segment(name)
+                        .await
+                        .map(|bytes| DownloadedUnit::SegmentBytes {
+                            bytes,
+                            expected_checksum: checksum.clone(),
+                        })
+                }
                 WorkUnit::BlockRange {
                     segment,
                     first,
@@ -620,8 +647,12 @@ impl ClientRunner {
         sender: &mut JetstreamBatchSender<JetstreamClientError>,
     ) -> Result<(), JetstreamClientError> {
         match unit {
-            DownloadedUnit::SegmentBytes(bytes) => {
+            DownloadedUnit::SegmentBytes {
+                bytes,
+                expected_checksum,
+            } => {
                 let mut reader = SegmentBytesReader::new(bytes)?;
+                reader.verify_checksum_hex(expected_checksum)?;
                 while let Some(block_events) = reader.next_block()? {
                     self.process_block_events(
                         &block_events,
@@ -704,6 +735,7 @@ fn plan_to_work_units(plan: &SnapshotPlan) -> Result<Vec<WorkUnit>, JetstreamCli
             }
             work_units.push(WorkUnit::Segment {
                 name: segment.name.clone(),
+                checksum: segment.checksum.clone(),
             });
         } else if segment.mode == "blocks"
             && let Some(ranges) = &segment.blocks

@@ -993,3 +993,124 @@ fn record_results_isolates_per_operation_failures() {
         Err(RelayVerifierError::InvalidRepositoryCar)
     );
 }
+
+#[allow(clippy::too_many_lines)]
+#[async_test]
+async fn verify_mst_inversion_rejects_malformed_mst_proofs_rs04() {
+    use petrel_firehose::repo_seam::RepositoryCommitDiffError;
+
+    // 1. Empty wrapper root `{"e": [], "l": child}` rejected on both non-empty and empty commits.
+    let leaf_cid = common::dag_cbor_cid(b"leaf-val");
+    let key = "app.bsky.feed.post/3k7rs04000001".to_owned();
+    let (valid_root, mut valid_blocks) =
+        common::build_mst_blocks(&BTreeMap::from([(key.clone(), leaf_cid.clone())]));
+
+    let wrapper_node = Value::Object(BTreeMap::from([
+        ("e".to_owned(), Value::Array(Vec::new())),
+        ("l".to_owned(), Value::Link(valid_root.clone())),
+    ]));
+    let wrapper_bytes = dagcbor::encode(&wrapper_node);
+    let wrapper_cid = Cid::for_dag_cbor(&wrapper_bytes);
+    valid_blocks.insert(wrapper_cid.clone(), wrapper_bytes);
+
+    let empty_root = common::build_mst_blocks(&BTreeMap::new()).0;
+    let create_op = RepositoryCommitOperation::Create {
+        path: key.clone(),
+        cid: leaf_cid.clone(),
+    };
+    let err = verify_mst_inversion(
+        &wrapper_cid,
+        &[create_op],
+        &empty_root,
+        &valid_blocks,
+        &RepositoryLimits::STANDARD,
+        RepositoryMstKeySyntax::RepositoryPath,
+    )
+    .await
+    .expect_err("empty wrapper root must be rejected on non-empty commit");
+    assert_eq!(err, RepositoryCommitDiffError::InvalidTree);
+
+    let err_empty = verify_mst_inversion(
+        &wrapper_cid,
+        &[],
+        &wrapper_cid,
+        &valid_blocks,
+        &RepositoryLimits::STANDARD,
+        RepositoryMstKeySyntax::RepositoryPath,
+    )
+    .await
+    .expect_err("empty wrapper root must be rejected on empty-op commit");
+    assert_eq!(err_empty, RepositoryCommitDiffError::InvalidTree);
+
+    // 2. Wrong key height: place a layer-0 key in a node above a child subtree,
+    // or mix keys of different heights in the same node.
+    let mut layer0_key = None;
+    let mut layer1_key = None;
+    for i in 0_u32..5_000 {
+        let candidate = format!("app.bsky.feed.post/3k7h{i:09}");
+        match common::mst_layer(candidate.as_bytes()) {
+            0 if layer0_key.is_none() => layer0_key = Some(candidate),
+            1 if layer1_key.is_none() => layer1_key = Some(candidate),
+            _ => {}
+        }
+        if layer0_key.is_some() && layer1_key.is_some() {
+            break;
+        }
+    }
+    let k0 = layer0_key.unwrap();
+    let k1 = layer1_key.unwrap();
+    let (first_key, second_key) = if k0 < k1 { (k0, k1) } else { (k1, k0) };
+    // Compute exact canonical shared prefix so MstNodeCodec succeeds and MstProof rejects
+    // specifically on the height mismatch.
+    let shared_prefix = first_key
+        .as_bytes()
+        .iter()
+        .zip(second_key.as_bytes())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mixed_node = Value::Object(BTreeMap::from([
+        (
+            "e".to_owned(),
+            Value::Array(vec![
+                Value::Object(BTreeMap::from([
+                    ("k".to_owned(), Value::Bytes(first_key.as_bytes().to_vec())),
+                    ("p".to_owned(), Value::Integer(0)),
+                    ("t".to_owned(), Value::Null),
+                    ("v".to_owned(), Value::Link(leaf_cid.clone())),
+                ])),
+                Value::Object(BTreeMap::from([
+                    (
+                        "k".to_owned(),
+                        Value::Bytes(second_key.as_bytes()[shared_prefix..].to_vec()),
+                    ),
+                    (
+                        "p".to_owned(),
+                        Value::Integer(i64::try_from(shared_prefix).unwrap()),
+                    ),
+                    ("t".to_owned(), Value::Null),
+                    ("v".to_owned(), Value::Link(leaf_cid.clone())),
+                ])),
+            ]),
+        ),
+        ("l".to_owned(), Value::Null),
+    ]));
+    let mixed_bytes = dagcbor::encode(&mixed_node);
+    let mixed_cid = Cid::for_dag_cbor(&mixed_bytes);
+    let mixed_blocks = BTreeMap::from([(mixed_cid.clone(), mixed_bytes)]);
+    let op_mixed = RepositoryCommitOperation::Create {
+        path: second_key,
+        cid: leaf_cid.clone(),
+    };
+    let (single_root, _) = common::build_mst_blocks(&BTreeMap::from([(first_key, leaf_cid)]));
+    let err_height = verify_mst_inversion(
+        &mixed_cid,
+        &[op_mixed],
+        &single_root,
+        &mixed_blocks,
+        &RepositoryLimits::STANDARD,
+        RepositoryMstKeySyntax::RepositoryPath,
+    )
+    .await
+    .expect_err("node mixing keys of different MST heights must be rejected");
+    assert_eq!(err_height, RepositoryCommitDiffError::InvalidTree);
+}

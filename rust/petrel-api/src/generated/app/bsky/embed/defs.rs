@@ -13,6 +13,7 @@ pub struct AspectRatio {
 
 impl AspectRatio {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.defs#aspectRatio";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["width", "height"];
 
     pub fn new(width: i64, height: i64) -> Self {
         Self {
@@ -21,6 +22,25 @@ impl AspectRatio {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("width", &self.width)?;
+        writer.field("height", &self.height)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for AspectRatio {
@@ -28,7 +48,7 @@ impl petrel_core::ToValue for AspectRatio {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("width", &self.width)?;
         writer.field("height", &self.height)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -40,7 +60,7 @@ impl AspectRatio {
         Ok(Self {
             width: reader.required("width")?,
             height: reader.required("height")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

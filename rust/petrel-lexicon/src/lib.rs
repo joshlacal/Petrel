@@ -25,7 +25,7 @@ pub use doc::{
     LexPermission, LexPermissionSet, LexRecord, LexRecordKeyType, LexRef, LexRefUnion, LexSpace,
     LexString, LexToken, LexUnknown, LexXrpcBody, LexXrpcError, LexXrpcParameters,
     LexXrpcProcedure, LexXrpcQuery, LexXrpcSubscription, LexXrpcSubscriptionMessage,
-    LexiconCodingError, LexiconDefinition, LexiconDoc,
+    LexiconCodingError, LexiconDefinition, LexiconDoc, MAX_SCHEMA_DEPTH,
 };
 pub use format::LexStringFormat;
 pub use identity::{

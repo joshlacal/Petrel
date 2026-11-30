@@ -82,6 +82,14 @@ enum NodeSource {
 
 type SplitPair = (Option<Cid>, Option<Cid>);
 
+struct CollectEntriesState {
+    visited_nodes: std::collections::HashSet<Cid>,
+    node_count: usize,
+    max_record_count: usize,
+    last_key: Option<String>,
+    out: Vec<MstEntry>,
+}
+
 /// Distinct block, MST node, and live record counts returned by
 /// [`RepositoryMst::count_reachable_counts_bounded`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -201,7 +209,23 @@ impl RepositoryMst {
         }
         let from_base_source = !self.dirty_blocks.contains_key(node_cid)
             && matches!(self.source, NodeSource::External(_));
+        if from_base_source && node_cid.blessed_kind() != Some(BlessedKind::DagCbor) {
+            return Err(MstError::InvalidNode(format!(
+                "MST node CID must use dag-cbor codec: {node_cid}"
+            )));
+        }
         let bytes = self.get_raw_block(node_cid).await?;
+        if bytes.len() > self.options.max_single_block_bytes {
+            return Err(MstError::BlockTooLarge {
+                len: bytes.len(),
+                limit: self.options.max_single_block_bytes,
+            });
+        }
+        if from_base_source && !node_cid.matches_content(&bytes) {
+            return Err(MstError::InvalidNode(format!(
+                "MST node block CID hash mismatch for {node_cid}"
+            )));
+        }
         let view = decode_mst_node(
             &bytes,
             self.options.key_syntax,
@@ -323,19 +347,38 @@ impl RepositoryMst {
         })
     }
 
-    /// Lists all entries in canonical sorted key order.
+    /// Lists all entries in canonical sorted key order, enforcing acyclicity
+    /// (rejecting diamond-DAG and cycle revisits), `max_depth`, `max_node_count`,
+    /// `RepositoryLimits::MAXIMUM_PERMITTED_RECORD_COUNT`, and strictly
+    /// increasing keys across subtrees.
     pub async fn all_entries(&mut self) -> Result<Vec<MstEntry>, MstError> {
+        self.all_entries_bounded(crate::limits::RepositoryLimits::MAXIMUM_PERMITTED_RECORD_COUNT)
+            .await
+    }
+
+    /// Lists all entries in canonical sorted key order with an explicit record
+    /// count ceiling.
+    pub async fn all_entries_bounded(
+        &mut self,
+        max_record_count: usize,
+    ) -> Result<Vec<MstEntry>, MstError> {
         let root = self.root_cid.clone();
-        let mut out = Vec::new();
-        self.collect_entries(&root, &mut out, 0).await?;
-        Ok(out)
+        let mut state = CollectEntriesState {
+            visited_nodes: std::collections::HashSet::new(),
+            node_count: 0,
+            max_record_count,
+            last_key: None,
+            out: Vec::new(),
+        };
+        self.collect_entries(&root, 0, &mut state).await?;
+        Ok(state.out)
     }
 
     fn collect_entries<'a>(
         &'a mut self,
         node_cid: &'a Cid,
-        out: &'a mut Vec<MstEntry>,
         depth: usize,
+        state: &'a mut CollectEntriesState,
     ) -> BoxFuture<'a, Result<(), MstError>> {
         Box::pin(async move {
             if depth > self.options.max_depth {
@@ -344,17 +387,42 @@ impl RepositoryMst {
                     limit: self.options.max_depth,
                 });
             }
+            if !state.visited_nodes.insert(node_cid.clone()) {
+                return Err(MstError::CycleDetected(node_cid.clone()));
+            }
+            state.node_count = state.node_count.saturating_add(1);
+            if state.node_count > self.options.max_node_count {
+                return Err(MstError::NodeCountExceeded {
+                    count: state.node_count,
+                    limit: self.options.max_node_count,
+                });
+            }
             let view = self.load_node(node_cid).await?;
             if let Some(left) = view.left {
-                self.collect_entries(&left, out, depth + 1).await?;
+                self.collect_entries(&left, depth + 1, state).await?;
             }
             for entry in view.entries {
-                out.push(MstEntry {
+                if let Some(prev) = state.last_key.as_deref()
+                    && entry.key.as_str() <= prev
+                {
+                    return Err(MstError::KeyOrderViolation {
+                        previous: prev.to_owned(),
+                        next: entry.key,
+                    });
+                }
+                state.last_key = Some(entry.key.clone());
+                if state.out.len() >= state.max_record_count {
+                    return Err(MstError::RecordCountExceeded {
+                        count: state.out.len() + 1,
+                        limit: state.max_record_count,
+                    });
+                }
+                state.out.push(MstEntry {
                     key: entry.key,
                     value: entry.value,
                 });
                 if let Some(right) = entry.tree {
-                    self.collect_entries(&right, out, depth + 1).await?;
+                    self.collect_entries(&right, depth + 1, state).await?;
                 }
             }
             Ok(())

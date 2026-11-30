@@ -15,6 +15,7 @@ pub struct MatchAndContactIndex {
 
 impl MatchAndContactIndex {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.contact.defs#matchAndContactIndex";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["match", "contactIndex"];
 
     pub fn new(r#match: crate::generated::app::bsky::actor::defs::ProfileView, contact_index: i64) -> Self {
         Self {
@@ -23,6 +24,25 @@ impl MatchAndContactIndex {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("match", &self.r#match)?;
+        writer.field("contactIndex", &self.contact_index)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for MatchAndContactIndex {
@@ -30,7 +50,7 @@ impl petrel_core::ToValue for MatchAndContactIndex {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("match", &self.r#match)?;
         writer.field("contactIndex", &self.contact_index)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -42,7 +62,7 @@ impl MatchAndContactIndex {
         Ok(Self {
             r#match: reader.required("match")?,
             contact_index: reader.required("contactIndex")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -96,6 +116,7 @@ pub struct SyncStatus {
 
 impl SyncStatus {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.contact.defs#syncStatus";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["syncedAt", "matchesCount"];
 
     pub fn new(synced_at: petrel_core::Datetime, matches_count: i64) -> Self {
         Self {
@@ -104,6 +125,25 @@ impl SyncStatus {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("syncedAt", &self.synced_at)?;
+        writer.field("matchesCount", &self.matches_count)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for SyncStatus {
@@ -111,7 +151,7 @@ impl petrel_core::ToValue for SyncStatus {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("syncedAt", &self.synced_at)?;
         writer.field("matchesCount", &self.matches_count)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -123,7 +163,7 @@ impl SyncStatus {
         Ok(Self {
             synced_at: reader.required("syncedAt")?,
             matches_count: reader.required("matchesCount")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -178,6 +218,7 @@ pub struct Notification {
 
 impl Notification {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.contact.defs#notification";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["from", "to"];
 
     pub fn new(from: petrel_core::Did, to: petrel_core::Did) -> Self {
         Self {
@@ -186,6 +227,25 @@ impl Notification {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("from", &self.from)?;
+        writer.field("to", &self.to)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Notification {
@@ -193,7 +253,7 @@ impl petrel_core::ToValue for Notification {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("from", &self.from)?;
         writer.field("to", &self.to)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -205,7 +265,7 @@ impl Notification {
         Ok(Self {
             from: reader.required("from")?,
             to: reader.required("to")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

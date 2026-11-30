@@ -21,6 +21,7 @@ mod catalog;
 const VERSION: u8 = 1;
 const MAX_FLOW_AGE_SECONDS: u64 = 600;
 const MAX_TRACKED_OAUTH_STATES: usize = 64;
+const OAUTH_STATE_INDEX_CAS_ATTEMPTS: usize = 8;
 const SESSION: &str = "session";
 const PENDING_SESSION: &str = "session.pending";
 const REFRESH_LEASE: &str = "session.refreshLease";
@@ -168,7 +169,7 @@ impl SessionStore {
         let did = &record.session.did;
         let result = async {
             validate_record(record, did)?;
-            self.register_session_account(did).await?;
+            self.register_session_account(&record.account).await?;
             self.save(SESSION, did.as_str(), record).await
         }
         .await;
@@ -193,10 +194,9 @@ impl SessionStore {
             validate_record(expected, did)?;
             validate_record(replacement, did)?;
             let key = item_key(SESSION, did.as_str())?;
-            let Some(stored) = self.secrets.get(&self.namespace, &key).await? else {
+            let Some(stored) = self.secrets.get_zeroizing(&self.namespace, &key).await? else {
                 return Ok(false);
             };
-            let stored = Zeroizing::new(stored);
             let current: SessionRecord = decode(payload(&stored)?)?;
             if current.generation() != expected.generation() {
                 return Ok(false);
@@ -360,7 +360,8 @@ impl SessionStore {
     }
 
     /// Stores a pending OAuth flow with its Unix issue time in seconds,
-    /// sweeping any previously tracked expired `oauthState.*` entries.
+    /// sweeping any previously tracked expired `oauthState.*` entries and their
+    /// associated DPoP keys.
     pub async fn save_oauth_state<T: Serialize + MaybeSync>(
         &self,
         state: &str,
@@ -369,13 +370,34 @@ impl SessionStore {
     ) -> Result<(), StoreError> {
         self.save(OAUTH_STATE, state, &Timed { issued_at, payload })
             .await?;
-        let _guard = self.catalog_lock.lock().await;
-        let mut index = self.load_oauth_state_index().await;
-        self.prune_oauth_state_index(&mut index, issued_at, true)
-            .await;
-        index.insert(state.to_owned(), issued_at);
-        let _ = self.save_oauth_state_index(&index).await;
-        Ok(())
+        let state_owned = state.to_owned();
+        self.edit_oauth_state_index(|index| {
+            let to_delete = collect_prunable_oauth_states(index, issued_at, true);
+            index.insert(state_owned.clone(), issued_at);
+            (to_delete, ())
+        })
+        .await
+    }
+
+    /// Reads a pending OAuth flow state without consuming it, validating its
+    /// envelope and age window at `now`.
+    pub(crate) async fn peek_oauth_state<T: DeserializeOwned>(
+        &self,
+        state: &str,
+        now: u64,
+    ) -> Result<Option<T>, StoreError> {
+        let key = item_key(OAUTH_STATE, state)?;
+        let Some(bytes) = self.secrets.get_zeroizing(&self.namespace, &key).await? else {
+            return Ok(None);
+        };
+        let state: BorrowedTimed<'_> = decode(payload(&bytes)?)?;
+        if now
+            .checked_sub(state.issued_at)
+            .is_none_or(|age| age > MAX_FLOW_AGE_SECONDS)
+        {
+            return Err(StoreError::InvalidFlowStateAge);
+        }
+        decode(state.payload).map(Some)
     }
 
     /// Consumes flow state before checking its age or decoding the payload.
@@ -389,12 +411,11 @@ impl SessionStore {
         now: u64,
     ) -> Result<Option<T>, StoreError> {
         let key = item_key(OAUTH_STATE, state)?;
-        let Some(bytes) = self.secrets.take(&self.namespace, &key).await? else {
+        let Some(bytes) = self.secrets.take_zeroizing(&self.namespace, &key).await? else {
             let _ = self.remove_from_oauth_state_index(state, now).await;
             return Ok(None);
         };
         let _ = self.remove_from_oauth_state_index(state, now).await;
-        let bytes = Zeroizing::new(bytes);
         let state: BorrowedTimed<'_> = decode(payload(&bytes)?)?;
         if now
             .checked_sub(state.issued_at)
@@ -408,97 +429,120 @@ impl SessionStore {
     /// Discards a flow without decoding its payload, for cancellation.
     pub async fn delete_oauth_state(&self, state: &str) -> Result<(), StoreError> {
         self.delete(OAUTH_STATE, state).await?;
-        let _guard = self.catalog_lock.lock().await;
-        let mut index = self.load_oauth_state_index().await;
-        if index.remove(state).is_some() {
-            let _ = self.save_oauth_state_index(&index).await;
-        }
-        Ok(())
+        self.edit_oauth_state_index(|index| {
+            index.remove(state);
+            (Vec::new(), ())
+        })
+        .await
     }
 
-    /// Deletes tracked `oauthState.*` entries whose age exceeds the flow window at `now`.
+    /// Deletes tracked `oauthState.*` entries (and any associated `dpopKey.<id>`)
+    /// whose age exceeds the flow window at `now`.
     pub async fn sweep_expired_oauth_states(&self, now: u64) -> Result<usize, StoreError> {
-        let _guard = self.catalog_lock.lock().await;
-        let mut index = self.load_oauth_state_index().await;
-        let removed = self.prune_oauth_state_index(&mut index, now, false).await;
-        if removed > 0 {
-            self.save_oauth_state_index(&index).await?;
-        }
-        Ok(removed)
+        self.edit_oauth_state_index(|index| {
+            let to_delete = collect_prunable_oauth_states(index, now, false);
+            let count = to_delete.len();
+            (to_delete, count)
+        })
+        .await
     }
 
     async fn remove_from_oauth_state_index(&self, state: &str, now: u64) -> Result<(), StoreError> {
+        self.edit_oauth_state_index(|index| {
+            index.remove(state);
+            let to_delete = collect_prunable_oauth_states(index, now, false);
+            (to_delete, ())
+        })
+        .await
+    }
+
+    async fn edit_oauth_state_index<R>(
+        &self,
+        mut edit: impl FnMut(&mut BTreeMap<String, u64>) -> (Vec<String>, R),
+    ) -> Result<R, StoreError> {
         let _guard = self.catalog_lock.lock().await;
-        let mut index = self.load_oauth_state_index().await;
-        let removed_entry = index.remove(state).is_some();
-        let swept = self.prune_oauth_state_index(&mut index, now, false).await;
-        if removed_entry || swept > 0 {
-            self.save_oauth_state_index(&index).await?;
-        }
-        Ok(())
-    }
-
-    async fn load_oauth_state_index(&self) -> BTreeMap<String, u64> {
-        self.secrets
-            .get(&self.namespace, OAUTH_STATE_INDEX)
-            .await
-            .ok()
-            .flatten()
-            .and_then(|bytes| payload(&bytes).ok().and_then(|raw| decode(raw).ok()))
-            .unwrap_or_default()
-    }
-
-    async fn save_oauth_state_index(
-        &self,
-        index: &BTreeMap<String, u64>,
-    ) -> Result<(), StoreError> {
-        if index.is_empty() {
-            self.secrets
-                .delete(&self.namespace, OAUTH_STATE_INDEX)
-                .await
-        } else {
-            let bytes = encode(index)?;
-            self.secrets
-                .put(&self.namespace, OAUTH_STATE_INDEX, &bytes)
-                .await
-        }
-    }
-
-    async fn prune_oauth_state_index(
-        &self,
-        index: &mut BTreeMap<String, u64>,
-        now: u64,
-        enforce_cap: bool,
-    ) -> usize {
-        let expired: Vec<String> = index
-            .iter()
-            .filter(|&(_, issued_at)| {
-                now.checked_sub(*issued_at)
-                    .is_some_and(|age| age > MAX_FLOW_AGE_SECONDS)
-            })
-            .map(|(state, _)| state.clone())
-            .collect();
-        let mut removed = 0;
-        for state in expired {
-            index.remove(&state);
-            let _ = self.delete(OAUTH_STATE, &state).await;
-            removed += 1;
-        }
-        if enforce_cap {
-            while index.len() >= MAX_TRACKED_OAUTH_STATES {
-                let Some(oldest) = index
-                    .iter()
-                    .min_by_key(|(_, issued_at)| **issued_at)
-                    .map(|(state, _)| state.clone())
-                else {
-                    break;
-                };
-                index.remove(&oldest);
-                let _ = self.delete(OAUTH_STATE, &oldest).await;
-                removed += 1;
+        for _ in 0..OAUTH_STATE_INDEX_CAS_ATTEMPTS {
+            let raw = self
+                .secrets
+                .get_zeroizing(&self.namespace, OAUTH_STATE_INDEX)
+                .await?;
+            let expected = raw.as_ref().map(|bytes| bytes.as_slice());
+            let mut index: BTreeMap<String, u64> = match expected {
+                Some(bytes) => decode(payload(bytes)?)?,
+                None => BTreeMap::new(),
+            };
+            let (to_delete, outcome) = edit(&mut index);
+            let updated = if index.is_empty() {
+                None
+            } else {
+                Some(encode(&index)?)
+            };
+            let new_slice = updated.as_ref().map(|bytes| bytes.as_slice());
+            let committed = if expected == new_slice {
+                true
+            } else {
+                match self
+                    .secrets
+                    .compare_and_swap(&self.namespace, OAUTH_STATE_INDEX, expected, new_slice)
+                    .await
+                {
+                    Ok(swapped) => swapped,
+                    Err(StoreError::Unsupported) => {
+                        match new_slice {
+                            Some(bytes) => {
+                                self.secrets
+                                    .put(&self.namespace, OAUTH_STATE_INDEX, bytes)
+                                    .await?;
+                            }
+                            None => {
+                                self.secrets
+                                    .delete(&self.namespace, OAUTH_STATE_INDEX)
+                                    .await?;
+                            }
+                        }
+                        true
+                    }
+                    Err(error) => return Err(error),
+                }
+            };
+            if committed {
+                let mut first_error = None;
+                for state in to_delete {
+                    if let Err(err) = self.delete_oauth_state_and_dpop_key(&state).await
+                        && first_error.is_none()
+                    {
+                        first_error = Some(err);
+                    }
+                }
+                if let Some(err) = first_error {
+                    return Err(err);
+                }
+                return Ok(outcome);
             }
         }
-        removed
+        Err(StoreError::Unavailable(
+            "OAuth state index remained busy".into(),
+        ))
+    }
+
+    async fn delete_oauth_state_and_dpop_key(&self, state: &str) -> Result<(), StoreError> {
+        #[derive(Deserialize)]
+        struct FlowDpopRef {
+            #[serde(default)]
+            dpop_key_id: Option<String>,
+        }
+
+        let key = item_key(OAUTH_STATE, state)?;
+        let Some(bytes) = self.secrets.take_zeroizing(&self.namespace, &key).await? else {
+            return Ok(());
+        };
+        if let Ok(timed) = payload(&bytes).and_then(decode::<BorrowedTimed<'_>>)
+            && let Ok(flow_ref) = decode::<FlowDpopRef>(timed.payload)
+            && let Some(key_id) = flow_ref.dpop_key_id.filter(|id| !id.is_empty())
+        {
+            self.delete_dpop_key(&key_id).await?;
+        }
+        Ok(())
     }
 
     async fn get_record(&self, base: &str, did: &Did) -> Result<Option<SessionRecord>, StoreError> {
@@ -516,12 +560,9 @@ impl SessionStore {
     ) -> Result<Option<T>, StoreError> {
         let key = item_key(base, suffix)?;
         self.secrets
-            .get(&self.namespace, &key)
+            .get_zeroizing(&self.namespace, &key)
             .await?
-            .map(|bytes| {
-                let bytes = Zeroizing::new(bytes);
-                decode(payload(&bytes)?)
-            })
+            .map(|bytes| decode(payload(&bytes)?))
             .transpose()
     }
 
@@ -540,6 +581,38 @@ impl SessionStore {
         let key = item_key(base, suffix)?;
         self.secrets.delete(&self.namespace, &key).await
     }
+}
+
+fn collect_prunable_oauth_states(
+    index: &mut BTreeMap<String, u64>,
+    now: u64,
+    enforce_cap: bool,
+) -> Vec<String> {
+    let mut to_delete: Vec<String> = index
+        .iter()
+        .filter(|&(_, issued_at)| {
+            now.checked_sub(*issued_at)
+                .is_some_and(|age| age > MAX_FLOW_AGE_SECONDS)
+        })
+        .map(|(state, _)| state.clone())
+        .collect();
+    for state in &to_delete {
+        index.remove(state);
+    }
+    if enforce_cap {
+        while index.len() >= MAX_TRACKED_OAUTH_STATES {
+            let Some(oldest) = index
+                .iter()
+                .min_by_key(|(_, issued_at)| **issued_at)
+                .map(|(state, _)| state.clone())
+            else {
+                break;
+            };
+            index.remove(&oldest);
+            to_delete.push(oldest);
+        }
+    }
+    to_delete
 }
 
 fn item_key(base: &str, suffix: &str) -> Result<String, StoreError> {

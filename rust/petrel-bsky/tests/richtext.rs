@@ -569,3 +569,197 @@ fn detects_combining_mark_hashtags_by_grapheme_and_byte_limits() {
     rt_651.detect_facets_without_resolution();
     assert_eq!(rt_651.facets.len(), 0);
 }
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn lb07_safe_link_uri_allowlists_http_https_only() {
+    use petrel_api::generated::app::bsky::richtext::facet::{
+        ByteSlice, Facet, FacetFeatures, Link,
+    };
+    use petrel_bsky::RichTextSegment;
+    use petrel_core::Uri;
+
+    let mk_seg = |raw: &str| {
+        let uri = raw.parse::<Uri>().expect("valid RFC 3986 URI");
+        RichTextSegment::with_facet(
+            "click".to_owned(),
+            Facet::new(
+                ByteSlice::new(0, 5),
+                vec![FacetFeatures::Link(Box::new(Link::new(uri)))],
+            ),
+        )
+    };
+
+    assert_eq!(
+        mk_seg("https://bsky.app/profile/alice.bsky.social").safe_link_uri(),
+        Some("https://bsky.app/profile/alice.bsky.social")
+    );
+    assert_eq!(
+        mk_seg("http://example.com/path?a=1").safe_link_uri(),
+        Some("http://example.com/path?a=1")
+    );
+    for dangerous in [
+        "javascript:alert(1)",
+        "JAVASCRIPT:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "vbscript:msgbox(1)",
+        "file:///etc/passwd",
+        "ftp://example.com/file",
+        "mailto:alice@example.com",
+    ] {
+        let seg = mk_seg(dangerous);
+        assert!(seg.link().is_some(), "raw link still accessible");
+        assert_eq!(
+            seg.safe_link_uri(),
+            None,
+            "LB-07: dangerous scheme {dangerous:?} must be rejected"
+        );
+    }
+    assert_eq!(
+        RichTextSegment::plain("plain".to_owned()).safe_link_uri(),
+        None
+    );
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn lb07_sanitized_single_pass_and_mid_utf8_facet_remap() {
+    use petrel_api::generated::app::bsky::richtext::facet::{
+        ByteSlice, Facet, FacetFeatures, Link,
+    };
+    use petrel_core::Uri;
+
+    // 1) Large text with thousands of `\n\n\n` runs sanitizes in linear time and remaps facets.
+    let mut text = String::new();
+    let mut facets = Vec::new();
+    for i in 0..2_000 {
+        let start = i64::try_from(text.len()).unwrap();
+        let word = format!("w{i}");
+        text.push_str(&word);
+        let end = i64::try_from(text.len()).unwrap();
+        facets.push(Facet::new(
+            ByteSlice::new(start, end),
+            vec![FacetFeatures::Link(Box::new(Link::new(
+                "https://example.com".parse::<Uri>().unwrap(),
+            )))],
+        ));
+        text.push_str("\n\n\n\n");
+    }
+    let rt = RichText::new(text, Some(facets), None, false);
+    let cleaned = rt.sanitized(true);
+    assert!(!cleaned.text.contains("\n\n\n"));
+    assert_eq!(cleaned.facets.len(), 2_000);
+    for (i, facet) in cleaned.facets.iter().enumerate() {
+        assert_eq!(
+            cleaned.slice(facet.index.byte_start, facet.index.byte_end),
+            format!("w{i}")
+        );
+    }
+
+    // 2) Mid-UTF-8 insert does not drift subsequent link facets.
+    let mut rt_ins = RichText::from_text("😀 ");
+    rt_ins.append_link("hello", "https://example.com".parse::<Uri>().unwrap());
+    rt_ins.insert("X", 1); // splits 4-byte emoji
+    assert_eq!(rt_ins.facets.len(), 1);
+    assert_eq!(
+        rt_ins.slice(
+            rt_ins.facets[0].index.byte_start,
+            rt_ins.facets[0].index.byte_end
+        ),
+        "hello"
+    );
+
+    // 3) Mid-UTF-8 delete does not drift subsequent link facets.
+    let mut rt_del = RichText::from_text("😀 ");
+    rt_del.append_link("world", "https://example.com".parse::<Uri>().unwrap());
+    rt_del.delete(1, 3); // splits 4-byte emoji
+    assert_eq!(rt_del.facets.len(), 1);
+    assert_eq!(
+        rt_del.slice(
+            rt_del.facets[0].index.byte_start,
+            rt_del.facets[0].index.byte_end
+        ),
+        "world"
+    );
+
+    // 4) Mid-UTF-8 facet boundary during shortening_links keeps subsequent facet aligned.
+    let mut rt_short = RichText::from_text("😀https://example.com/very/long/path/here ");
+    let link_start = 1; // intentionally mid-emoji
+    let link_end = i64::try_from("😀https://example.com/very/long/path/here".len()).unwrap();
+    let tail_start = i64::try_from(rt_short.text.len()).unwrap();
+    rt_short.text.push_str("after");
+    let tail_end = i64::try_from(rt_short.text.len()).unwrap();
+    rt_short.facets = vec![
+        Facet::new(
+            ByteSlice::new(link_start, link_end),
+            vec![FacetFeatures::Link(Box::new(Link::new(
+                "https://example.com/very/long/path/here"
+                    .parse::<Uri>()
+                    .unwrap(),
+            )))],
+        ),
+        Facet::new(
+            ByteSlice::new(tail_start, tail_end),
+            vec![FacetFeatures::Link(Box::new(Link::new(
+                "https://tail.example".parse::<Uri>().unwrap(),
+            )))],
+        ),
+    ];
+    let shortened = rt_short.shortening_links();
+    assert_eq!(
+        shortened.slice(
+            shortened.facets[1].index.byte_start,
+            shortened.facets[1].index.byte_end
+        ),
+        "after"
+    );
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn lb07_sanitized_interleaved_wide_and_narrow_facets_stay_log_linear() {
+    use petrel_api::generated::app::bsky::richtext::facet::{FacetFeatures, Link};
+    use std::fmt::Write as _;
+
+    // Construct 1,000 excess-newline runs with interleaved wide [start, N] and
+    // narrow [start, word_end] facets sorted by byte_start (worst-case for a
+    // linear hint scan when `e < prev_end`).
+    let mut text = String::new();
+    let mut spans: Vec<(i64, i64, String)> = Vec::new();
+    for i in 0..1_000usize {
+        let start = i64::try_from(text.len()).unwrap();
+        let word = format!("t{i}");
+        let _ = write!(&mut text, "{word}\n\n\n\n");
+        let word_end = start + i64::try_from(word.len()).unwrap();
+        spans.push((start, word_end, word));
+    }
+    text.push_str("END");
+    let total_end = i64::try_from(text.len()).unwrap();
+    let link_feature = || {
+        vec![FacetFeatures::Link(Box::new(Link::new(
+            "https://example.com".parse::<Uri>().unwrap(),
+        )))]
+    };
+
+    let mut facets = Vec::with_capacity(2_000);
+    for &(start, word_end, _) in &spans {
+        facets.push(Facet::new(ByteSlice::new(start, total_end), link_feature()));
+        facets.push(Facet::new(ByteSlice::new(start, word_end), link_feature()));
+    }
+
+    let rt = RichText::new(text, Some(facets), None, false);
+    let cleaned = rt.sanitized(true);
+    assert!(!cleaned.text.contains("\n\n\n"));
+    assert_eq!(cleaned.facets.len(), 2_000);
+    let cleaned_end = i64::try_from(cleaned.text.len()).unwrap();
+    for (idx, (_, _, expected_word)) in spans.iter().enumerate() {
+        let wide = &cleaned.facets[idx * 2];
+        let narrow = &cleaned.facets[idx * 2 + 1];
+        assert_eq!(wide.index.byte_start, narrow.index.byte_start);
+        assert_eq!(wide.index.byte_end, cleaned_end);
+        assert_eq!(
+            cleaned.slice(narrow.index.byte_start, narrow.index.byte_end),
+            expected_word.as_str()
+        );
+    }
+}

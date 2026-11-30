@@ -285,3 +285,63 @@ fn zstd_rejects_declared_window_larger_than_output_limit() {
         })
     );
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_compat_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn zstd_dictionary_decoder_reuses_state_across_frames_and_recovers_after_error_rs10() {
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let raw_dict = b64.decode(RAW_DICT_B64).unwrap();
+    let raw_frame = b64.decode(RAW_FRAME_B64).unwrap();
+    let struct_dict = b64.decode(STRUCT_DICT_B64).unwrap();
+    let struct_frame = b64.decode(STRUCT_FRAME_B64).unwrap();
+    let expected = br#"{"$type":"message","payload":{"$type":"network.bsky.jetstream.subscribeEvents#commit","seq":7,"did":"did:plc:abc","time":"2026-01-01T00:00:00.123456Z","rev":"3k7v2abc23456","operation":"create","collection":"app.bsky.feed.post","rkey":"3k7v2abc23456"}}"#;
+
+    // Decode repeatedly on one decoder, interleave both a checksum-corrupted frame and a
+    // truncated mid-block frame, and verify clean recovery on both the original and a cloned
+    // handle sharing the pre-decoded dictionary.
+    let struct_dec = JetstreamZstdDictionaryDecoder::new(&struct_dict).unwrap();
+    let cloned = struct_dec.clone();
+    assert_eq!(struct_dec.decompress(&struct_frame).unwrap(), expected);
+    let mut bad_checksum = struct_frame.clone();
+    let last = bad_checksum.len() - 1;
+    bad_checksum[last] ^= 0xff;
+    assert!(struct_dec.decompress(&bad_checksum).is_err());
+    let truncated = &struct_frame[..struct_frame.len() - 8];
+    assert!(struct_dec.decompress(truncated).is_err());
+    assert_eq!(cloned.decompress(&struct_frame).unwrap(), expected);
+    assert_eq!(struct_dec.decompress(&struct_frame).unwrap(), expected);
+
+    let raw_dec = JetstreamZstdDictionaryDecoder::new(&raw_dict).unwrap();
+    assert_eq!(raw_dec.decompress(&raw_frame).unwrap(), expected);
+    assert!(raw_dec.decompress(&struct_frame).is_err());
+    assert_eq!(raw_dec.decompress(&raw_frame).unwrap(), expected);
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_compat_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn microseconds_from_rfc3339_delegates_to_strict_datetime_validation_rs14() {
+    assert_eq!(
+        JetstreamWire::microseconds_from_rfc3339("1970-01-01T00:00:00.123456Z"),
+        Some(123_456)
+    );
+    assert_eq!(
+        JetstreamWire::microseconds_from_rfc3339("1970-01-01T02:30:00.5+02:30"),
+        Some(500_000)
+    );
+    // Reject impossible calendar dates, negative years, and malformed offsets.
+    for bad in [
+        "2026-02-31T00:00:00Z",
+        "2025-02-29T00:00:00Z",
+        "2026-04-31T00:00:00Z",
+        "-001-01-01T00:00:00Z",
+        "2026-01-01T00:00:00+-9:-9",
+        "2026-01-01T00:00:00-00:00",
+        "2026-01-01 00:00:00Z",
+    ] {
+        assert_eq!(
+            JetstreamWire::microseconds_from_rfc3339(bad),
+            None,
+            "expected invalid RFC3339 timestamp {bad:?} to be rejected"
+        );
+    }
+}

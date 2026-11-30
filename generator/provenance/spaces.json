@@ -1,13 +1,16 @@
 {
   "repository": "https://github.com/bluesky-social/atproto",
-  "commit": "d4def6e9f521896ed8222f576d54923d00b5fbeb",
-  "archive_url": "https://codeload.github.com/bluesky-social/atproto/tar.gz/d4def6e9f521896ed8222f576d54923d00b5fbeb",
-  "archive_sha256": "fd0b719f54227f93406770dd6e985147869853cb2a97320b6f072d999fb663d4",
+  "commit": "86b693f1909048c2925d84611dcd8277c88b1e96",
+  "archive_url": "https://codeload.github.com/bluesky-social/atproto/tar.gz/86b693f1909048c2925d84611dcd8277c88b1e96",
+  "archive_sha256": "bc1f6505cb704cfcd438e95d40aaa03e334b69710460e50f52b002665316d6ac",
   "namespaces": [
     "com/atproto/space",
     "com/atproto/memberspace",
     "com/atproto/managedspace",
     "com/atproto/personalspace"
+  ],
+  "extra_files": [
+    "com/atproto/server/reserveKemKey.json"
   ],
   "files": {
     "com/atproto/managedspace/checkAccess.json": "2282def2199fbe989e9bfd48f81f7dc1a8c5f98a785a75a81b741f71d5de9e8b",
@@ -19,6 +22,7 @@
     "com/atproto/memberspace/putMembers.json": "1fd710fc15322a3343959a759c0fa23ee27bc67cd5b7be8ced5005865a70e5fd",
     "com/atproto/memberspace/removeMembers.json": "8b99d78b67c5c6e94e1cbcc0cbab500c4d4c88e2308871b95c3460b25e66af88",
     "com/atproto/personalspace/policy.json": "7f9e3663b4abff578621bf284e247a1bc3711d9be10f1f6798ddcdb7479c2151",
+    "com/atproto/server/reserveKemKey.json": "facbee254a737650e454acdfa706f5345bac325d51affa96de530b1f71e41e88",
     "com/atproto/space/applyWrites.json": "e9b12ecedbe621926c18e96e684664d32501c697216fce85d865548fefc13ce8",
     "com/atproto/space/authorizeSpaceSync.json": "d89c97d120e5b0406eaebe17080ea2b7dbf444aeb23e6cacb9b0465150a9302f",
     "com/atproto/space/clearRecords.json": "e936c432daee91c0695f2808c160dc745a517aed7d51ee960587a39e760abd95",

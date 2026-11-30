@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, OpenOptions};
 use std::future::Future;
 use std::io::{BufRead, BufReader, IsTerminal, Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::Command;
 use std::sync::{Arc, Mutex as StdMutex};
@@ -20,11 +20,12 @@ use petrel::net::{DynHttpTransport, ReqwestTransport};
 use petrel::oauth::{
     ClientAuth, OAuthClient, OAuthConfig, OAuthIdentityAdapter, OAuthStartOptions, OAuthTarget,
 };
-use petrel::storage::{AuthEvent, AuthSubscription, FileSecretStore, SessionStore};
+use petrel::storage::{
+    AuthEvent, AuthSubscription, FileSecretStore, MemorySecretStore, SessionStore,
+};
 use petrel::xrpc::CallOptions;
 use petrel_core::{AtIdentifier, Handle};
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use tokio::sync::mpsc;
 use url::Url;
 use web_time::Instant;
@@ -809,36 +810,229 @@ struct RunOptions<'a> {
     oauth_cfg: Option<&'a CliOAuthConfig>,
 }
 
+const STORE_KEY_ENV: &str = "PETREL_LOAD_STORE_KEY";
+const STORE_DIR_ENV: &str = "PETREL_LOAD_STORE_DIR";
+const STORE_KEY_FILENAME: &str = ".petrel-load-key";
+
+/// Returns `true` only when `url` targets a loopback host (`localhost`, `127.0.0.1`, `::1`).
+#[must_use]
+pub fn is_loopback_base_url(url: &Url) -> bool {
+    matches!(
+        url.host_str().map(str::to_ascii_lowercase).as_deref(),
+        Some("localhost" | "127.0.0.1" | "[::1]" | "::1")
+    )
+}
+
 fn base_url_allows_loopback(url: &Url) -> bool {
-    url.scheme() == "http"
-        || matches!(
-            url.host_str(),
-            Some("localhost" | "127.0.0.1" | "[::1]" | "::1")
-        )
+    is_loopback_base_url(url)
+}
+
+/// Opens an ephemeral in-memory [`SessionStore`] for `namespace` without touching disk.
+pub fn open_memory_session_store(
+    namespace: &str,
+) -> Result<SessionStore, Box<dyn std::error::Error + Send + Sync>> {
+    validate_store_namespace(namespace)?;
+    Ok(SessionStore::new(
+        Arc::new(MemorySecretStore::new()),
+        namespace.to_owned(),
+    )?)
+}
+
+/// Resolves and ensures the user-private base directory for persistent `petrel-load` stores.
+///
+/// Honors `PETREL_LOAD_STORE_DIR`, then `$XDG_STATE_HOME/petrel-load`, then
+/// `$HOME/.local/state/petrel-load` (or `%LOCALAPPDATA%\petrel-load` on Windows). Never uses
+/// world-writable `/tmp`.
+pub fn default_session_store_base_dir() -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>>
+{
+    let dir = if let Some(explicit) = std::env::var_os(STORE_DIR_ENV).filter(|v| !v.is_empty()) {
+        PathBuf::from(explicit)
+    } else if let Some(xdg) = std::env::var_os("XDG_STATE_HOME").filter(|v| !v.is_empty()) {
+        PathBuf::from(xdg).join("petrel-load")
+    } else {
+        #[cfg(windows)]
+        {
+            if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()) {
+                PathBuf::from(local).join("petrel-load")
+            } else {
+                let home = std::env::home_dir()
+                    .ok_or_else(|| std::io::Error::other("unable to determine home directory"))?;
+                home.join(".petrel-load")
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            let home = std::env::home_dir()
+                .ok_or_else(|| std::io::Error::other("unable to determine home directory"))?;
+            home.join(".local").join("state").join("petrel-load")
+        }
+    };
+    ensure_private_directory(&dir)?;
+    Ok(dir)
 }
 
 /// Opens (creating securely with `0700` permissions on Unix if absent) the file-backed
-/// [`SessionStore`] under the system temporary directory for `namespace`.
+/// [`SessionStore`] under the user-private base directory ([`default_session_store_base_dir`])
+/// for `namespace`, encrypted with a 32-byte key from `PETREL_LOAD_STORE_KEY` (64 hex chars)
+/// or a per-store CSPRNG key persisted with `0600` permissions.
 pub fn open_session_store(
     namespace: &str,
 ) -> Result<SessionStore, Box<dyn std::error::Error + Send + Sync>> {
-    open_session_store_in(&std::env::temp_dir(), namespace)
+    let base = default_session_store_base_dir()?;
+    open_session_store_in(&base, namespace)
 }
 
 /// Opens (creating securely with `0700` permissions on Unix if absent) the file-backed
-/// [`SessionStore`] under `base_dir` for `namespace`.
+/// [`SessionStore`] under `base_dir` for `namespace`, encrypted with a 32-byte key from
+/// `PETREL_LOAD_STORE_KEY` (64 hex chars) or a per-store CSPRNG key persisted in `0600` mode.
 pub fn open_session_store_in(
     base_dir: &Path,
     namespace: &str,
 ) -> Result<SessionStore, Box<dyn std::error::Error + Send + Sync>> {
-    if namespace.is_empty() || namespace.contains(['.', '/', '\\', '\0']) {
-        return Err(Box::new(petrel::storage::StoreError::InvalidNamespace));
-    }
+    validate_store_namespace(namespace)?;
     let canon_base = std::fs::canonicalize(base_dir)?;
     let store_dir = canon_base.join(format!("petrel-load-store-{namespace}"));
-    let key: [u8; 32] = Sha256::digest(namespace.as_bytes()).into();
+    ensure_private_directory(&store_dir)?;
+    let key = load_or_create_store_key(&store_dir)?;
     let secret_store = Arc::new(FileSecretStore::open(&store_dir, &key)?);
     Ok(SessionStore::new(secret_store, namespace.to_owned())?)
+}
+
+fn validate_store_namespace(namespace: &str) -> Result<(), petrel::storage::StoreError> {
+    if namespace.is_empty() || namespace.contains(['.', '/', '\\', '\0']) {
+        return Err(petrel::storage::StoreError::InvalidNamespace);
+    }
+    Ok(())
+}
+
+fn ensure_private_directory(path: &Path) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        let mut builder = std::fs::DirBuilder::new();
+        builder.mode(0o700);
+        match builder.create(path) {
+            Ok(()) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(err) => return Err(Box::new(err)),
+        }
+        let meta = std::fs::symlink_metadata(path)?;
+        if meta.file_type().is_symlink() || !meta.is_dir() {
+            return Err(Box::new(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                format!("store path is not a private directory: {}", path.display()),
+            )));
+        }
+        if meta.permissions().mode() & 0o077 != 0 {
+            return Err(Box::new(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                format!(
+                    "store directory permissions are too permissive: {}",
+                    path.display()
+                ),
+            )));
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::create_dir_all(path)?;
+    }
+    Ok(())
+}
+
+fn decode_hex_key_32(raw: &str) -> Result<[u8; 32], Box<dyn std::error::Error + Send + Sync>> {
+    let trimmed = raw.trim();
+    if trimmed.len() != 64 {
+        return Err(Box::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("{STORE_KEY_ENV} must be exactly 64 hex characters (32 bytes)"),
+        )));
+    }
+    let bytes = trimmed.as_bytes();
+    let mut out = [0u8; 32];
+    let (pairs, _) = bytes.as_chunks::<2>();
+    for (idx, chunk) in pairs.iter().enumerate() {
+        let hi = decode_hex_nibble(chunk[0])?;
+        let lo = decode_hex_nibble(chunk[1])?;
+        out[idx] = (hi << 4) | lo;
+    }
+    Ok(out)
+}
+
+fn decode_hex_nibble(b: u8) -> Result<u8, Box<dyn std::error::Error + Send + Sync>> {
+    match b {
+        b'0'..=b'9' => Ok(b - b'0'),
+        b'a'..=b'f' => Ok(b - b'a' + 10),
+        b'A'..=b'F' => Ok(b - b'A' + 10),
+        _ => Err(Box::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("{STORE_KEY_ENV} contains non-hexadecimal character"),
+        ))),
+    }
+}
+
+fn load_or_create_store_key(
+    store_dir: &Path,
+) -> Result<[u8; 32], Box<dyn std::error::Error + Send + Sync>> {
+    if let Ok(env_key) = std::env::var(STORE_KEY_ENV)
+        && !env_key.trim().is_empty()
+    {
+        return decode_hex_key_32(&env_key);
+    }
+
+    let key_path = store_dir.join(STORE_KEY_FILENAME);
+    let fresh_key = petrel::crypto::random_bytes::<32>()
+        .map_err(|err| std::io::Error::other(format!("CSPRNG failure: {err}")))?;
+
+    let mut create_opts = OpenOptions::new();
+    create_opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        create_opts.mode(0o600);
+    }
+
+    match create_opts.open(&key_path) {
+        Ok(mut file) => {
+            file.write_all(&fresh_key)?;
+            file.sync_all()?;
+            return Ok(fresh_key);
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(err) => return Err(Box::new(err)),
+    }
+
+    let meta = std::fs::symlink_metadata(&key_path)?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(Box::new(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "store key path is not a regular file",
+        )));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if meta.permissions().mode() & 0o077 != 0 {
+            return Err(Box::new(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "store key file permissions are too permissive",
+            )));
+        }
+    }
+    let mut key_bytes = Vec::new();
+    File::open(&key_path)?.read_to_end(&mut key_bytes)?;
+    let key: [u8; 32] = key_bytes.as_slice().try_into().map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "store key file must be exactly 32 bytes",
+        )
+    })?;
+    Ok(key)
 }
 
 fn build_client(
@@ -920,8 +1114,12 @@ pub async fn run_cli<S: AsRef<str>>(
         std::process::exit(2);
     };
     let oauth_cfg = PetrelLoadCli::oauth_configuration(&parsed)?;
-    let session_store = open_session_store(namespace)?;
     let unauth = parsed.get("unauth").map(String::as_str) == Some("true");
+    let session_store = if unauth {
+        open_memory_session_store(namespace)?
+    } else {
+        open_session_store(namespace)?
+    };
     let base_url = resolve_cli_base_url(
         parsed.get("base-url").map(String::as_str),
         &session_store,

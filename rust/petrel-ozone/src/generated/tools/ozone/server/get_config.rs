@@ -124,12 +124,38 @@ pub struct ServiceConfig {
 
 impl ServiceConfig {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.server.getConfig#serviceConfig";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["url"];
 
     pub fn new() -> Self {
         Self {
             url: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `url` and removes any degraded raw `"url"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_url(&mut self) {
+        self.url = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "url");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("url", &self.url)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -143,7 +169,7 @@ impl petrel_core::ToValue for ServiceConfig {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("url", &self.url)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -154,7 +180,7 @@ impl ServiceConfig {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             url: reader.optional("url")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -205,12 +231,38 @@ pub struct ViewerConfig {
 
 impl ViewerConfig {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.server.getConfig#viewerConfig";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["role"];
 
     pub fn new() -> Self {
         Self {
             role: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `role` and removes any degraded raw `"role"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_role(&mut self) {
+        self.role = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "role");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("role", &self.role)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -224,7 +276,7 @@ impl petrel_core::ToValue for ViewerConfig {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("role", &self.role)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -235,7 +287,7 @@ impl ViewerConfig {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             role: reader.optional("role")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

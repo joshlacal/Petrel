@@ -19,6 +19,7 @@ pub struct ModEventView {
 
 impl ModEventView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "event", "subject", "subjectBlobCids", "createdBy", "createdAt", "creatorHandle", "subjectHandle", "modTool"];
 
     pub fn new(id: i64, event: ModEventViewEvent, subject: ModEventViewSubject, subject_blob_cids: Vec<String>, created_by: petrel_core::Did, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -34,6 +35,53 @@ impl ModEventView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `creator_handle` and removes any degraded raw `"creatorHandle"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_creator_handle(&mut self) {
+        self.creator_handle = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "creatorHandle");
+    }
+
+    /// Clears `subject_handle` and removes any degraded raw `"subjectHandle"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_handle(&mut self) {
+        self.subject_handle = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectHandle");
+    }
+
+    /// Clears `mod_tool` and removes any degraded raw `"modTool"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_mod_tool(&mut self) {
+        self.mod_tool = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "modTool");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("event", &self.event)?;
+        writer.field("subject", &self.subject)?;
+        writer.field("subjectBlobCids", &self.subject_blob_cids)?;
+        writer.field("createdBy", &self.created_by)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("creatorHandle", &self.creator_handle)?;
+        writer.optional("subjectHandle", &self.subject_handle)?;
+        writer.optional("modTool", &self.mod_tool)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ModEventView {
@@ -48,7 +96,7 @@ impl petrel_core::ToValue for ModEventView {
         writer.optional("creatorHandle", &self.creator_handle)?;
         writer.optional("subjectHandle", &self.subject_handle)?;
         writer.optional("modTool", &self.mod_tool)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -67,7 +115,7 @@ impl ModEventView {
             creator_handle: reader.optional("creatorHandle")?,
             subject_handle: reader.optional("subjectHandle")?,
             mod_tool: reader.optional("modTool")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -124,6 +172,7 @@ pub struct ModEventViewDetail {
 
 impl ModEventViewDetail {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventViewDetail";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "event", "subject", "subjectBlobs", "createdBy", "createdAt", "modTool"];
 
     pub fn new(id: i64, event: ModEventViewDetailEvent, subject: ModEventViewDetailSubject, subject_blobs: Vec<BlobView>, created_by: petrel_core::Did, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -137,6 +186,37 @@ impl ModEventViewDetail {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `mod_tool` and removes any degraded raw `"modTool"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_mod_tool(&mut self) {
+        self.mod_tool = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "modTool");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("event", &self.event)?;
+        writer.field("subject", &self.subject)?;
+        writer.field("subjectBlobs", &self.subject_blobs)?;
+        writer.field("createdBy", &self.created_by)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("modTool", &self.mod_tool)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ModEventViewDetail {
@@ -149,7 +229,7 @@ impl petrel_core::ToValue for ModEventViewDetail {
         writer.field("createdBy", &self.created_by)?;
         writer.field("createdAt", &self.created_at)?;
         writer.optional("modTool", &self.mod_tool)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -166,7 +246,7 @@ impl ModEventViewDetail {
             created_by: reader.required("createdBy")?,
             created_at: reader.required("createdAt")?,
             mod_tool: reader.optional("modTool")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -248,6 +328,7 @@ pub struct SubjectStatusView {
 
 impl SubjectStatusView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#subjectStatusView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "subject", "hosting", "subjectBlobCids", "subjectRepoHandle", "updatedAt", "createdAt", "reviewState", "comment", "priorityScore", "muteUntil", "muteReportingUntil", "lastReviewedBy", "lastReviewedAt", "lastReportedAt", "lastAppealedAt", "takendown", "appealed", "suspendUntil", "tags", "accountStrike", "ageAssuranceState", "ageAssuranceUpdatedBy"];
 
     pub fn new(id: i64, subject: SubjectStatusViewSubject, updated_at: petrel_core::Datetime, created_at: petrel_core::Datetime, review_state: SubjectReviewState) -> Self {
         Self {
@@ -277,6 +358,172 @@ impl SubjectStatusView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `hosting` and removes any degraded raw `"hosting"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_hosting(&mut self) {
+        self.hosting = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "hosting");
+    }
+
+    /// Clears `subject_blob_cids` and removes any degraded raw `"subjectBlobCids"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_blob_cids(&mut self) {
+        self.subject_blob_cids = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectBlobCids");
+    }
+
+    /// Clears `subject_repo_handle` and removes any degraded raw `"subjectRepoHandle"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_repo_handle(&mut self) {
+        self.subject_repo_handle = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectRepoHandle");
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `priority_score` and removes any degraded raw `"priorityScore"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_priority_score(&mut self) {
+        self.priority_score = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "priorityScore");
+    }
+
+    /// Clears `mute_until` and removes any degraded raw `"muteUntil"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_mute_until(&mut self) {
+        self.mute_until = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "muteUntil");
+    }
+
+    /// Clears `mute_reporting_until` and removes any degraded raw `"muteReportingUntil"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_mute_reporting_until(&mut self) {
+        self.mute_reporting_until = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "muteReportingUntil");
+    }
+
+    /// Clears `last_reviewed_by` and removes any degraded raw `"lastReviewedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_reviewed_by(&mut self) {
+        self.last_reviewed_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastReviewedBy");
+    }
+
+    /// Clears `last_reviewed_at` and removes any degraded raw `"lastReviewedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_reviewed_at(&mut self) {
+        self.last_reviewed_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastReviewedAt");
+    }
+
+    /// Clears `last_reported_at` and removes any degraded raw `"lastReportedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_reported_at(&mut self) {
+        self.last_reported_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastReportedAt");
+    }
+
+    /// Clears `last_appealed_at` and removes any degraded raw `"lastAppealedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_appealed_at(&mut self) {
+        self.last_appealed_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastAppealedAt");
+    }
+
+    /// Clears `takendown` and removes any degraded raw `"takendown"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_takendown(&mut self) {
+        self.takendown = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "takendown");
+    }
+
+    /// Clears `appealed` and removes any degraded raw `"appealed"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_appealed(&mut self) {
+        self.appealed = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "appealed");
+    }
+
+    /// Clears `suspend_until` and removes any degraded raw `"suspendUntil"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_suspend_until(&mut self) {
+        self.suspend_until = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "suspendUntil");
+    }
+
+    /// Clears `tags` and removes any degraded raw `"tags"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_tags(&mut self) {
+        self.tags = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "tags");
+    }
+
+    /// Clears `account_strike` and removes any degraded raw `"accountStrike"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_account_strike(&mut self) {
+        self.account_strike = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "accountStrike");
+    }
+
+    /// Clears `age_assurance_state` and removes any degraded raw `"ageAssuranceState"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_age_assurance_state(&mut self) {
+        self.age_assurance_state = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ageAssuranceState");
+    }
+
+    /// Clears `age_assurance_updated_by` and removes any degraded raw `"ageAssuranceUpdatedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_age_assurance_updated_by(&mut self) {
+        self.age_assurance_updated_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ageAssuranceUpdatedBy");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("subject", &self.subject)?;
+        writer.optional("hosting", &self.hosting)?;
+        writer.optional("subjectBlobCids", &self.subject_blob_cids)?;
+        writer.optional("subjectRepoHandle", &self.subject_repo_handle)?;
+        writer.field("updatedAt", &self.updated_at)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("reviewState", &self.review_state)?;
+        writer.optional("comment", &self.comment)?;
+        writer.optional("priorityScore", &self.priority_score)?;
+        writer.optional("muteUntil", &self.mute_until)?;
+        writer.optional("muteReportingUntil", &self.mute_reporting_until)?;
+        writer.optional("lastReviewedBy", &self.last_reviewed_by)?;
+        writer.optional("lastReviewedAt", &self.last_reviewed_at)?;
+        writer.optional("lastReportedAt", &self.last_reported_at)?;
+        writer.optional("lastAppealedAt", &self.last_appealed_at)?;
+        writer.optional("takendown", &self.takendown)?;
+        writer.optional("appealed", &self.appealed)?;
+        writer.optional("suspendUntil", &self.suspend_until)?;
+        writer.optional("tags", &self.tags)?;
+        writer.optional("accountStrike", &self.account_strike)?;
+        writer.optional("ageAssuranceState", &self.age_assurance_state)?;
+        writer.optional("ageAssuranceUpdatedBy", &self.age_assurance_updated_by)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for SubjectStatusView {
@@ -305,7 +552,7 @@ impl petrel_core::ToValue for SubjectStatusView {
         writer.optional("accountStrike", &self.account_strike)?;
         writer.optional("ageAssuranceState", &self.age_assurance_state)?;
         writer.optional("ageAssuranceUpdatedBy", &self.age_assurance_updated_by)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -338,7 +585,7 @@ impl SubjectStatusView {
             account_strike: reader.optional("accountStrike")?,
             age_assurance_state: reader.optional("ageAssuranceState")?,
             age_assurance_updated_by: reader.optional("ageAssuranceUpdatedBy")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -395,6 +642,7 @@ pub struct SubjectView {
 
 impl SubjectView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#subjectView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["type", "subject", "status", "repo", "profile", "record"];
 
     pub fn new(r#type: petrel_api::generated::com::atproto::moderation::defs::SubjectType, subject: String) -> Self {
         Self {
@@ -407,6 +655,57 @@ impl SubjectView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `status` and removes any degraded raw `"status"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_status(&mut self) {
+        self.status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "status");
+    }
+
+    /// Clears `repo` and removes any degraded raw `"repo"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_repo(&mut self) {
+        self.repo = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "repo");
+    }
+
+    /// Clears `profile` and removes any degraded raw `"profile"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_profile(&mut self) {
+        self.profile = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "profile");
+    }
+
+    /// Clears `record` and removes any degraded raw `"record"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_record(&mut self) {
+        self.record = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "record");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("type", &self.r#type)?;
+        writer.field("subject", &self.subject)?;
+        writer.optional("status", &self.status)?;
+        writer.optional("repo", &self.repo)?;
+        writer.optional("profile", &self.profile)?;
+        writer.optional("record", &self.record)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for SubjectView {
@@ -418,7 +717,7 @@ impl petrel_core::ToValue for SubjectView {
         writer.optional("repo", &self.repo)?;
         writer.optional("profile", &self.profile)?;
         writer.optional("record", &self.record)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -434,7 +733,7 @@ impl SubjectView {
             repo: reader.optional("repo")?,
             profile: reader.optional("profile")?,
             record: reader.optional("record")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -493,6 +792,7 @@ pub struct AccountStrike {
 
 impl AccountStrike {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#accountStrike";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["activeStrikeCount", "totalStrikeCount", "firstStrikeAt", "lastStrikeAt"];
 
     pub fn new() -> Self {
         Self {
@@ -502,6 +802,55 @@ impl AccountStrike {
             last_strike_at: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `active_strike_count` and removes any degraded raw `"activeStrikeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_active_strike_count(&mut self) {
+        self.active_strike_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "activeStrikeCount");
+    }
+
+    /// Clears `total_strike_count` and removes any degraded raw `"totalStrikeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_total_strike_count(&mut self) {
+        self.total_strike_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "totalStrikeCount");
+    }
+
+    /// Clears `first_strike_at` and removes any degraded raw `"firstStrikeAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_first_strike_at(&mut self) {
+        self.first_strike_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "firstStrikeAt");
+    }
+
+    /// Clears `last_strike_at` and removes any degraded raw `"lastStrikeAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_strike_at(&mut self) {
+        self.last_strike_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastStrikeAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("activeStrikeCount", &self.active_strike_count)?;
+        writer.optional("totalStrikeCount", &self.total_strike_count)?;
+        writer.optional("firstStrikeAt", &self.first_strike_at)?;
+        writer.optional("lastStrikeAt", &self.last_strike_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -518,7 +867,7 @@ impl petrel_core::ToValue for AccountStrike {
         writer.optional("totalStrikeCount", &self.total_strike_count)?;
         writer.optional("firstStrikeAt", &self.first_strike_at)?;
         writer.optional("lastStrikeAt", &self.last_strike_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -532,7 +881,7 @@ impl AccountStrike {
             total_strike_count: reader.optional("totalStrikeCount")?,
             first_strike_at: reader.optional("firstStrikeAt")?,
             last_strike_at: reader.optional("lastStrikeAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -610,6 +959,7 @@ pub struct ModEventTakedown {
 
 impl ModEventTakedown {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventTakedown";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "durationInHours", "acknowledgeAccountSubjects", "policies", "severityLevel", "targetServices", "strikeCount", "strikeExpiresAt"];
 
     pub fn new() -> Self {
         Self {
@@ -623,6 +973,87 @@ impl ModEventTakedown {
             strike_expires_at: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `duration_in_hours` and removes any degraded raw `"durationInHours"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_duration_in_hours(&mut self) {
+        self.duration_in_hours = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "durationInHours");
+    }
+
+    /// Clears `acknowledge_account_subjects` and removes any degraded raw `"acknowledgeAccountSubjects"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_acknowledge_account_subjects(&mut self) {
+        self.acknowledge_account_subjects = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "acknowledgeAccountSubjects");
+    }
+
+    /// Clears `policies` and removes any degraded raw `"policies"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_policies(&mut self) {
+        self.policies = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "policies");
+    }
+
+    /// Clears `severity_level` and removes any degraded raw `"severityLevel"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_severity_level(&mut self) {
+        self.severity_level = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "severityLevel");
+    }
+
+    /// Clears `target_services` and removes any degraded raw `"targetServices"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_target_services(&mut self) {
+        self.target_services = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "targetServices");
+    }
+
+    /// Clears `strike_count` and removes any degraded raw `"strikeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_strike_count(&mut self) {
+        self.strike_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "strikeCount");
+    }
+
+    /// Clears `strike_expires_at` and removes any degraded raw `"strikeExpiresAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_strike_expires_at(&mut self) {
+        self.strike_expires_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "strikeExpiresAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.optional("durationInHours", &self.duration_in_hours)?;
+        writer.optional("acknowledgeAccountSubjects", &self.acknowledge_account_subjects)?;
+        writer.optional("policies", &self.policies)?;
+        writer.optional("severityLevel", &self.severity_level)?;
+        writer.optional("targetServices", &self.target_services)?;
+        writer.optional("strikeCount", &self.strike_count)?;
+        writer.optional("strikeExpiresAt", &self.strike_expires_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -643,7 +1074,7 @@ impl petrel_core::ToValue for ModEventTakedown {
         writer.optional("targetServices", &self.target_services)?;
         writer.optional("strikeCount", &self.strike_count)?;
         writer.optional("strikeExpiresAt", &self.strike_expires_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -661,7 +1092,7 @@ impl ModEventTakedown {
             target_services: reader.optional("targetServices")?,
             strike_count: reader.optional("strikeCount")?,
             strike_expires_at: reader.optional("strikeExpiresAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -722,6 +1153,7 @@ pub struct ModEventReverseTakedown {
 
 impl ModEventReverseTakedown {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventReverseTakedown";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "policies", "severityLevel", "strikeCount", "strikeExpiresAt"];
 
     pub fn new() -> Self {
         Self {
@@ -732,6 +1164,63 @@ impl ModEventReverseTakedown {
             strike_expires_at: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `policies` and removes any degraded raw `"policies"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_policies(&mut self) {
+        self.policies = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "policies");
+    }
+
+    /// Clears `severity_level` and removes any degraded raw `"severityLevel"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_severity_level(&mut self) {
+        self.severity_level = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "severityLevel");
+    }
+
+    /// Clears `strike_count` and removes any degraded raw `"strikeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_strike_count(&mut self) {
+        self.strike_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "strikeCount");
+    }
+
+    /// Clears `strike_expires_at` and removes any degraded raw `"strikeExpiresAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_strike_expires_at(&mut self) {
+        self.strike_expires_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "strikeExpiresAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.optional("policies", &self.policies)?;
+        writer.optional("severityLevel", &self.severity_level)?;
+        writer.optional("strikeCount", &self.strike_count)?;
+        writer.optional("strikeExpiresAt", &self.strike_expires_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -749,7 +1238,7 @@ impl petrel_core::ToValue for ModEventReverseTakedown {
         writer.optional("severityLevel", &self.severity_level)?;
         writer.optional("strikeCount", &self.strike_count)?;
         writer.optional("strikeExpiresAt", &self.strike_expires_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -764,7 +1253,7 @@ impl ModEventReverseTakedown {
             severity_level: reader.optional("severityLevel")?,
             strike_count: reader.optional("strikeCount")?,
             strike_expires_at: reader.optional("strikeExpiresAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -817,12 +1306,38 @@ pub struct ModEventResolveAppeal {
 
 impl ModEventResolveAppeal {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventResolveAppeal";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment"];
 
     pub fn new() -> Self {
         Self {
             comment: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -836,7 +1351,7 @@ impl petrel_core::ToValue for ModEventResolveAppeal {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -847,7 +1362,7 @@ impl ModEventResolveAppeal {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             comment: reader.optional("comment")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -901,6 +1416,7 @@ pub struct ModEventComment {
 
 impl ModEventComment {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventComment";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "sticky"];
 
     pub fn new() -> Self {
         Self {
@@ -908,6 +1424,39 @@ impl ModEventComment {
             sticky: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `sticky` and removes any degraded raw `"sticky"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_sticky(&mut self) {
+        self.sticky = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "sticky");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.optional("sticky", &self.sticky)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -922,7 +1471,7 @@ impl petrel_core::ToValue for ModEventComment {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
         writer.optional("sticky", &self.sticky)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -934,7 +1483,7 @@ impl ModEventComment {
         Ok(Self {
             comment: reader.optional("comment")?,
             sticky: reader.optional("sticky")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -995,6 +1544,7 @@ pub struct ModEventReport {
 
 impl ModEventReport {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventReport";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["appealSubmittedBy", "appealActionType", "appealActionId", "appealLabel", "comment", "isReporterMuted", "reportType"];
 
     pub fn new(report_type: petrel_api::generated::com::atproto::moderation::defs::ReasonType) -> Self {
         Self {
@@ -1008,6 +1558,72 @@ impl ModEventReport {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `appeal_submitted_by` and removes any degraded raw `"appealSubmittedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_appeal_submitted_by(&mut self) {
+        self.appeal_submitted_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "appealSubmittedBy");
+    }
+
+    /// Clears `appeal_action_type` and removes any degraded raw `"appealActionType"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_appeal_action_type(&mut self) {
+        self.appeal_action_type = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "appealActionType");
+    }
+
+    /// Clears `appeal_action_id` and removes any degraded raw `"appealActionId"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_appeal_action_id(&mut self) {
+        self.appeal_action_id = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "appealActionId");
+    }
+
+    /// Clears `appeal_label` and removes any degraded raw `"appealLabel"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_appeal_label(&mut self) {
+        self.appeal_label = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "appealLabel");
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `is_reporter_muted` and removes any degraded raw `"isReporterMuted"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_is_reporter_muted(&mut self) {
+        self.is_reporter_muted = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "isReporterMuted");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("appealSubmittedBy", &self.appeal_submitted_by)?;
+        writer.optional("appealActionType", &self.appeal_action_type)?;
+        writer.optional("appealActionId", &self.appeal_action_id)?;
+        writer.optional("appealLabel", &self.appeal_label)?;
+        writer.optional("comment", &self.comment)?;
+        writer.optional("isReporterMuted", &self.is_reporter_muted)?;
+        writer.field("reportType", &self.report_type)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ModEventReport {
@@ -1020,7 +1636,7 @@ impl petrel_core::ToValue for ModEventReport {
         writer.optional("comment", &self.comment)?;
         writer.optional("isReporterMuted", &self.is_reporter_muted)?;
         writer.field("reportType", &self.report_type)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1037,7 +1653,7 @@ impl ModEventReport {
             comment: reader.optional("comment")?,
             is_reporter_muted: reader.optional("isReporterMuted")?,
             report_type: reader.required("reportType")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1093,6 +1709,7 @@ pub struct ModEventLabel {
 
 impl ModEventLabel {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventLabel";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "createLabelVals", "negateLabelVals", "durationInHours"];
 
     pub fn new(create_label_vals: Vec<String>, negate_label_vals: Vec<String>) -> Self {
         Self {
@@ -1103,6 +1720,41 @@ impl ModEventLabel {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `duration_in_hours` and removes any degraded raw `"durationInHours"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_duration_in_hours(&mut self) {
+        self.duration_in_hours = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "durationInHours");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.field("createLabelVals", &self.create_label_vals)?;
+        writer.field("negateLabelVals", &self.negate_label_vals)?;
+        writer.optional("durationInHours", &self.duration_in_hours)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ModEventLabel {
@@ -1112,7 +1764,7 @@ impl petrel_core::ToValue for ModEventLabel {
         writer.field("createLabelVals", &self.create_label_vals)?;
         writer.field("negateLabelVals", &self.negate_label_vals)?;
         writer.optional("durationInHours", &self.duration_in_hours)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1126,7 +1778,7 @@ impl ModEventLabel {
             create_label_vals: reader.required("createLabelVals")?,
             negate_label_vals: reader.required("negateLabelVals")?,
             duration_in_hours: reader.optional("durationInHours")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1179,6 +1831,7 @@ pub struct ModEventPriorityScore {
 
 impl ModEventPriorityScore {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventPriorityScore";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "score"];
 
     pub fn new(score: i64) -> Self {
         Self {
@@ -1187,6 +1840,32 @@ impl ModEventPriorityScore {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.field("score", &self.score)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ModEventPriorityScore {
@@ -1194,7 +1873,7 @@ impl petrel_core::ToValue for ModEventPriorityScore {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
         writer.field("score", &self.score)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1206,7 +1885,7 @@ impl ModEventPriorityScore {
         Ok(Self {
             comment: reader.optional("comment")?,
             score: reader.required("score")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1276,6 +1955,7 @@ pub struct AgeAssuranceEvent {
 
 impl AgeAssuranceEvent {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#ageAssuranceEvent";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["createdAt", "attemptId", "status", "access", "countryCode", "regionCode", "initIp", "initUa", "completeIp", "completeUa"];
 
     pub fn new(created_at: petrel_core::Datetime, attempt_id: String, status: String) -> Self {
         Self {
@@ -1292,6 +1972,82 @@ impl AgeAssuranceEvent {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `access` and removes any degraded raw `"access"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_access(&mut self) {
+        self.access = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "access");
+    }
+
+    /// Clears `country_code` and removes any degraded raw `"countryCode"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_country_code(&mut self) {
+        self.country_code = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "countryCode");
+    }
+
+    /// Clears `region_code` and removes any degraded raw `"regionCode"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_region_code(&mut self) {
+        self.region_code = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "regionCode");
+    }
+
+    /// Clears `init_ip` and removes any degraded raw `"initIp"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_init_ip(&mut self) {
+        self.init_ip = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "initIp");
+    }
+
+    /// Clears `init_ua` and removes any degraded raw `"initUa"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_init_ua(&mut self) {
+        self.init_ua = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "initUa");
+    }
+
+    /// Clears `complete_ip` and removes any degraded raw `"completeIp"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_complete_ip(&mut self) {
+        self.complete_ip = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "completeIp");
+    }
+
+    /// Clears `complete_ua` and removes any degraded raw `"completeUa"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_complete_ua(&mut self) {
+        self.complete_ua = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "completeUa");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("attemptId", &self.attempt_id)?;
+        writer.field("status", &self.status)?;
+        writer.optional("access", &self.access)?;
+        writer.optional("countryCode", &self.country_code)?;
+        writer.optional("regionCode", &self.region_code)?;
+        writer.optional("initIp", &self.init_ip)?;
+        writer.optional("initUa", &self.init_ua)?;
+        writer.optional("completeIp", &self.complete_ip)?;
+        writer.optional("completeUa", &self.complete_ua)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for AgeAssuranceEvent {
@@ -1307,7 +2063,7 @@ impl petrel_core::ToValue for AgeAssuranceEvent {
         writer.optional("initUa", &self.init_ua)?;
         writer.optional("completeIp", &self.complete_ip)?;
         writer.optional("completeUa", &self.complete_ua)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1327,7 +2083,7 @@ impl AgeAssuranceEvent {
             init_ua: reader.optional("initUa")?,
             complete_ip: reader.optional("completeIp")?,
             complete_ua: reader.optional("completeUa")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1383,6 +2139,7 @@ pub struct AgeAssuranceOverrideEvent {
 
 impl AgeAssuranceOverrideEvent {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#ageAssuranceOverrideEvent";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["status", "access", "comment"];
 
     pub fn new(status: String, comment: String) -> Self {
         Self {
@@ -1392,6 +2149,33 @@ impl AgeAssuranceOverrideEvent {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `access` and removes any degraded raw `"access"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_access(&mut self) {
+        self.access = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "access");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("status", &self.status)?;
+        writer.optional("access", &self.access)?;
+        writer.field("comment", &self.comment)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for AgeAssuranceOverrideEvent {
@@ -1400,7 +2184,7 @@ impl petrel_core::ToValue for AgeAssuranceOverrideEvent {
         writer.field("status", &self.status)?;
         writer.optional("access", &self.access)?;
         writer.field("comment", &self.comment)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1413,7 +2197,7 @@ impl AgeAssuranceOverrideEvent {
             status: reader.required("status")?,
             access: reader.optional("access")?,
             comment: reader.required("comment")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1466,6 +2250,7 @@ pub struct AgeAssurancePurgeEvent {
 
 impl AgeAssurancePurgeEvent {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#ageAssurancePurgeEvent";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment"];
 
     pub fn new(comment: String) -> Self {
         Self {
@@ -1473,13 +2258,31 @@ impl AgeAssurancePurgeEvent {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("comment", &self.comment)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for AgeAssurancePurgeEvent {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("comment", &self.comment)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1490,7 +2293,7 @@ impl AgeAssurancePurgeEvent {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             comment: reader.required("comment")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1543,6 +2346,7 @@ pub struct RevokeAccountCredentialsEvent {
 
 impl RevokeAccountCredentialsEvent {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#revokeAccountCredentialsEvent";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment"];
 
     pub fn new(comment: String) -> Self {
         Self {
@@ -1550,13 +2354,31 @@ impl RevokeAccountCredentialsEvent {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("comment", &self.comment)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RevokeAccountCredentialsEvent {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("comment", &self.comment)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1567,7 +2389,7 @@ impl RevokeAccountCredentialsEvent {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             comment: reader.required("comment")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1620,6 +2442,7 @@ pub struct ModEventAcknowledge {
 
 impl ModEventAcknowledge {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventAcknowledge";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "acknowledgeAccountSubjects"];
 
     pub fn new() -> Self {
         Self {
@@ -1627,6 +2450,39 @@ impl ModEventAcknowledge {
             acknowledge_account_subjects: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `acknowledge_account_subjects` and removes any degraded raw `"acknowledgeAccountSubjects"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_acknowledge_account_subjects(&mut self) {
+        self.acknowledge_account_subjects = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "acknowledgeAccountSubjects");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.optional("acknowledgeAccountSubjects", &self.acknowledge_account_subjects)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -1641,7 +2497,7 @@ impl petrel_core::ToValue for ModEventAcknowledge {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
         writer.optional("acknowledgeAccountSubjects", &self.acknowledge_account_subjects)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1653,7 +2509,7 @@ impl ModEventAcknowledge {
         Ok(Self {
             comment: reader.optional("comment")?,
             acknowledge_account_subjects: reader.optional("acknowledgeAccountSubjects")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1704,12 +2560,38 @@ pub struct ModEventEscalate {
 
 impl ModEventEscalate {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventEscalate";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment"];
 
     pub fn new() -> Self {
         Self {
             comment: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -1723,7 +2605,7 @@ impl petrel_core::ToValue for ModEventEscalate {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1734,7 +2616,7 @@ impl ModEventEscalate {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             comment: reader.optional("comment")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1788,6 +2670,7 @@ pub struct ModEventMute {
 
 impl ModEventMute {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventMute";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "durationInHours"];
 
     pub fn new(duration_in_hours: i64) -> Self {
         Self {
@@ -1796,6 +2679,32 @@ impl ModEventMute {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.field("durationInHours", &self.duration_in_hours)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ModEventMute {
@@ -1803,7 +2712,7 @@ impl petrel_core::ToValue for ModEventMute {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
         writer.field("durationInHours", &self.duration_in_hours)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1815,7 +2724,7 @@ impl ModEventMute {
         Ok(Self {
             comment: reader.optional("comment")?,
             duration_in_hours: reader.required("durationInHours")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1868,12 +2777,38 @@ pub struct ModEventUnmute {
 
 impl ModEventUnmute {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventUnmute";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment"];
 
     pub fn new() -> Self {
         Self {
             comment: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -1887,7 +2822,7 @@ impl petrel_core::ToValue for ModEventUnmute {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1898,7 +2833,7 @@ impl ModEventUnmute {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             comment: reader.optional("comment")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -1952,6 +2887,7 @@ pub struct ModEventMuteReporter {
 
 impl ModEventMuteReporter {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventMuteReporter";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "durationInHours"];
 
     pub fn new() -> Self {
         Self {
@@ -1959,6 +2895,39 @@ impl ModEventMuteReporter {
             duration_in_hours: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `duration_in_hours` and removes any degraded raw `"durationInHours"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_duration_in_hours(&mut self) {
+        self.duration_in_hours = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "durationInHours");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.optional("durationInHours", &self.duration_in_hours)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -1973,7 +2942,7 @@ impl petrel_core::ToValue for ModEventMuteReporter {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
         writer.optional("durationInHours", &self.duration_in_hours)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -1985,7 +2954,7 @@ impl ModEventMuteReporter {
         Ok(Self {
             comment: reader.optional("comment")?,
             duration_in_hours: reader.optional("durationInHours")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2038,12 +3007,38 @@ pub struct ModEventUnmuteReporter {
 
 impl ModEventUnmuteReporter {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventUnmuteReporter";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment"];
 
     pub fn new() -> Self {
         Self {
             comment: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -2057,7 +3052,7 @@ impl petrel_core::ToValue for ModEventUnmuteReporter {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -2068,7 +3063,7 @@ impl ModEventUnmuteReporter {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             comment: reader.optional("comment")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2135,6 +3130,7 @@ pub struct ModEventEmail {
 
 impl ModEventEmail {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventEmail";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["subjectLine", "content", "comment", "policies", "severityLevel", "strikeCount", "strikeExpiresAt", "isDelivered"];
 
     pub fn new(subject_line: String) -> Self {
         Self {
@@ -2149,6 +3145,80 @@ impl ModEventEmail {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `content` and removes any degraded raw `"content"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_content(&mut self) {
+        self.content = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "content");
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `policies` and removes any degraded raw `"policies"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_policies(&mut self) {
+        self.policies = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "policies");
+    }
+
+    /// Clears `severity_level` and removes any degraded raw `"severityLevel"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_severity_level(&mut self) {
+        self.severity_level = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "severityLevel");
+    }
+
+    /// Clears `strike_count` and removes any degraded raw `"strikeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_strike_count(&mut self) {
+        self.strike_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "strikeCount");
+    }
+
+    /// Clears `strike_expires_at` and removes any degraded raw `"strikeExpiresAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_strike_expires_at(&mut self) {
+        self.strike_expires_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "strikeExpiresAt");
+    }
+
+    /// Clears `is_delivered` and removes any degraded raw `"isDelivered"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_is_delivered(&mut self) {
+        self.is_delivered = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "isDelivered");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("subjectLine", &self.subject_line)?;
+        writer.optional("content", &self.content)?;
+        writer.optional("comment", &self.comment)?;
+        writer.optional("policies", &self.policies)?;
+        writer.optional("severityLevel", &self.severity_level)?;
+        writer.optional("strikeCount", &self.strike_count)?;
+        writer.optional("strikeExpiresAt", &self.strike_expires_at)?;
+        writer.optional("isDelivered", &self.is_delivered)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ModEventEmail {
@@ -2162,7 +3232,7 @@ impl petrel_core::ToValue for ModEventEmail {
         writer.optional("strikeCount", &self.strike_count)?;
         writer.optional("strikeExpiresAt", &self.strike_expires_at)?;
         writer.optional("isDelivered", &self.is_delivered)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -2180,7 +3250,7 @@ impl ModEventEmail {
             strike_count: reader.optional("strikeCount")?,
             strike_expires_at: reader.optional("strikeExpiresAt")?,
             is_delivered: reader.optional("isDelivered")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2232,12 +3302,38 @@ pub struct ModEventDivert {
 
 impl ModEventDivert {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventDivert";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment"];
 
     pub fn new() -> Self {
         Self {
             comment: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -2251,7 +3347,7 @@ impl petrel_core::ToValue for ModEventDivert {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -2262,7 +3358,7 @@ impl ModEventDivert {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             comment: reader.optional("comment")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2321,6 +3417,7 @@ pub struct ModEventTag {
 
 impl ModEventTag {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modEventTag";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["add", "remove", "comment", "durationInHours"];
 
     pub fn new(add: Vec<String>, remove: Vec<String>) -> Self {
         Self {
@@ -2331,6 +3428,41 @@ impl ModEventTag {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `duration_in_hours` and removes any degraded raw `"durationInHours"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_duration_in_hours(&mut self) {
+        self.duration_in_hours = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "durationInHours");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("add", &self.add)?;
+        writer.field("remove", &self.remove)?;
+        writer.optional("comment", &self.comment)?;
+        writer.optional("durationInHours", &self.duration_in_hours)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ModEventTag {
@@ -2340,7 +3472,7 @@ impl petrel_core::ToValue for ModEventTag {
         writer.field("remove", &self.remove)?;
         writer.optional("comment", &self.comment)?;
         writer.optional("durationInHours", &self.duration_in_hours)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -2354,7 +3486,7 @@ impl ModEventTag {
             remove: reader.required("remove")?,
             comment: reader.optional("comment")?,
             duration_in_hours: reader.optional("durationInHours")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2410,6 +3542,7 @@ pub struct AccountEvent {
 
 impl AccountEvent {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#accountEvent";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "active", "status", "timestamp"];
 
     pub fn new(active: bool, timestamp: petrel_core::Datetime) -> Self {
         Self {
@@ -2420,6 +3553,41 @@ impl AccountEvent {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `status` and removes any degraded raw `"status"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_status(&mut self) {
+        self.status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "status");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.field("active", &self.active)?;
+        writer.optional("status", &self.status)?;
+        writer.field("timestamp", &self.timestamp)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for AccountEvent {
@@ -2429,7 +3597,7 @@ impl petrel_core::ToValue for AccountEvent {
         writer.field("active", &self.active)?;
         writer.optional("status", &self.status)?;
         writer.field("timestamp", &self.timestamp)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -2443,7 +3611,7 @@ impl AccountEvent {
             active: reader.required("active")?,
             status: reader.optional("status")?,
             timestamp: reader.required("timestamp")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2499,6 +3667,7 @@ pub struct IdentityEvent {
 
 impl IdentityEvent {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#identityEvent";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "handle", "pdsHost", "tombstone", "timestamp"];
 
     pub fn new(timestamp: petrel_core::Datetime) -> Self {
         Self {
@@ -2510,6 +3679,56 @@ impl IdentityEvent {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `handle` and removes any degraded raw `"handle"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_handle(&mut self) {
+        self.handle = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "handle");
+    }
+
+    /// Clears `pds_host` and removes any degraded raw `"pdsHost"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_pds_host(&mut self) {
+        self.pds_host = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "pdsHost");
+    }
+
+    /// Clears `tombstone` and removes any degraded raw `"tombstone"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_tombstone(&mut self) {
+        self.tombstone = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "tombstone");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.optional("handle", &self.handle)?;
+        writer.optional("pdsHost", &self.pds_host)?;
+        writer.optional("tombstone", &self.tombstone)?;
+        writer.field("timestamp", &self.timestamp)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for IdentityEvent {
@@ -2520,7 +3739,7 @@ impl petrel_core::ToValue for IdentityEvent {
         writer.optional("pdsHost", &self.pds_host)?;
         writer.optional("tombstone", &self.tombstone)?;
         writer.field("timestamp", &self.timestamp)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -2535,7 +3754,7 @@ impl IdentityEvent {
             pds_host: reader.optional("pdsHost")?,
             tombstone: reader.optional("tombstone")?,
             timestamp: reader.required("timestamp")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2590,6 +3809,7 @@ pub struct RecordEvent {
 
 impl RecordEvent {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#recordEvent";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "op", "cid", "timestamp"];
 
     pub fn new(op: String, timestamp: petrel_core::Datetime) -> Self {
         Self {
@@ -2600,6 +3820,41 @@ impl RecordEvent {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `cid` and removes any degraded raw `"cid"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_cid(&mut self) {
+        self.cid = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "cid");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.field("op", &self.op)?;
+        writer.optional("cid", &self.cid)?;
+        writer.field("timestamp", &self.timestamp)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RecordEvent {
@@ -2609,7 +3864,7 @@ impl petrel_core::ToValue for RecordEvent {
         writer.field("op", &self.op)?;
         writer.optional("cid", &self.cid)?;
         writer.field("timestamp", &self.timestamp)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -2623,7 +3878,7 @@ impl RecordEvent {
             op: reader.required("op")?,
             cid: reader.optional("cid")?,
             timestamp: reader.required("timestamp")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2678,6 +3933,7 @@ pub struct ScheduleTakedownEvent {
 
 impl ScheduleTakedownEvent {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#scheduleTakedownEvent";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "executeAt", "executeAfter", "executeUntil"];
 
     pub fn new() -> Self {
         Self {
@@ -2687,6 +3943,55 @@ impl ScheduleTakedownEvent {
             execute_until: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `execute_at` and removes any degraded raw `"executeAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_execute_at(&mut self) {
+        self.execute_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "executeAt");
+    }
+
+    /// Clears `execute_after` and removes any degraded raw `"executeAfter"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_execute_after(&mut self) {
+        self.execute_after = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "executeAfter");
+    }
+
+    /// Clears `execute_until` and removes any degraded raw `"executeUntil"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_execute_until(&mut self) {
+        self.execute_until = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "executeUntil");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.optional("executeAt", &self.execute_at)?;
+        writer.optional("executeAfter", &self.execute_after)?;
+        writer.optional("executeUntil", &self.execute_until)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -2703,7 +4008,7 @@ impl petrel_core::ToValue for ScheduleTakedownEvent {
         writer.optional("executeAt", &self.execute_at)?;
         writer.optional("executeAfter", &self.execute_after)?;
         writer.optional("executeUntil", &self.execute_until)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -2717,7 +4022,7 @@ impl ScheduleTakedownEvent {
             execute_at: reader.optional("executeAt")?,
             execute_after: reader.optional("executeAfter")?,
             execute_until: reader.optional("executeUntil")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2769,12 +4074,38 @@ pub struct CancelScheduledTakedownEvent {
 
 impl CancelScheduledTakedownEvent {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#cancelScheduledTakedownEvent";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment"];
 
     pub fn new() -> Self {
         Self {
             comment: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -2788,7 +4119,7 @@ impl petrel_core::ToValue for CancelScheduledTakedownEvent {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("comment", &self.comment)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -2799,7 +4130,7 @@ impl CancelScheduledTakedownEvent {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             comment: reader.optional("comment")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2860,6 +4191,7 @@ pub struct RepoView {
 
 impl RepoView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#repoView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "handle", "email", "relatedRecords", "indexedAt", "moderation", "invitedBy", "invitesDisabled", "inviteNote", "deactivatedAt", "threatSignatures"];
 
     pub fn new(did: petrel_core::Did, handle: petrel_core::Handle, related_records: Vec<petrel_core::Value>, indexed_at: petrel_core::Datetime, moderation: Moderation) -> Self {
         Self {
@@ -2877,6 +4209,76 @@ impl RepoView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `email` and removes any degraded raw `"email"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_email(&mut self) {
+        self.email = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "email");
+    }
+
+    /// Clears `invited_by` and removes any degraded raw `"invitedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_invited_by(&mut self) {
+        self.invited_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "invitedBy");
+    }
+
+    /// Clears `invites_disabled` and removes any degraded raw `"invitesDisabled"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_invites_disabled(&mut self) {
+        self.invites_disabled = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "invitesDisabled");
+    }
+
+    /// Clears `invite_note` and removes any degraded raw `"inviteNote"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_invite_note(&mut self) {
+        self.invite_note = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "inviteNote");
+    }
+
+    /// Clears `deactivated_at` and removes any degraded raw `"deactivatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_deactivated_at(&mut self) {
+        self.deactivated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "deactivatedAt");
+    }
+
+    /// Clears `threat_signatures` and removes any degraded raw `"threatSignatures"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_threat_signatures(&mut self) {
+        self.threat_signatures = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "threatSignatures");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.field("handle", &self.handle)?;
+        writer.optional("email", &self.email)?;
+        writer.field("relatedRecords", &self.related_records)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.field("moderation", &self.moderation)?;
+        writer.optional("invitedBy", &self.invited_by)?;
+        writer.optional("invitesDisabled", &self.invites_disabled)?;
+        writer.optional("inviteNote", &self.invite_note)?;
+        writer.optional("deactivatedAt", &self.deactivated_at)?;
+        writer.optional("threatSignatures", &self.threat_signatures)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RepoView {
@@ -2893,7 +4295,7 @@ impl petrel_core::ToValue for RepoView {
         writer.optional("inviteNote", &self.invite_note)?;
         writer.optional("deactivatedAt", &self.deactivated_at)?;
         writer.optional("threatSignatures", &self.threat_signatures)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -2914,7 +4316,7 @@ impl RepoView {
             invite_note: reader.optional("inviteNote")?,
             deactivated_at: reader.optional("deactivatedAt")?,
             threat_signatures: reader.optional("threatSignatures")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -2978,6 +4380,7 @@ pub struct RepoViewDetail {
 
 impl RepoViewDetail {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#repoViewDetail";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "handle", "email", "relatedRecords", "indexedAt", "moderation", "labels", "invitedBy", "invites", "invitesDisabled", "inviteNote", "emailConfirmedAt", "deactivatedAt", "threatSignatures"];
 
     pub fn new(did: petrel_core::Did, handle: petrel_core::Handle, related_records: Vec<petrel_core::Value>, indexed_at: petrel_core::Datetime, moderation: ModerationDetail) -> Self {
         Self {
@@ -2998,6 +4401,100 @@ impl RepoViewDetail {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `email` and removes any degraded raw `"email"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_email(&mut self) {
+        self.email = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "email");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `invited_by` and removes any degraded raw `"invitedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_invited_by(&mut self) {
+        self.invited_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "invitedBy");
+    }
+
+    /// Clears `invites` and removes any degraded raw `"invites"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_invites(&mut self) {
+        self.invites = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "invites");
+    }
+
+    /// Clears `invites_disabled` and removes any degraded raw `"invitesDisabled"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_invites_disabled(&mut self) {
+        self.invites_disabled = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "invitesDisabled");
+    }
+
+    /// Clears `invite_note` and removes any degraded raw `"inviteNote"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_invite_note(&mut self) {
+        self.invite_note = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "inviteNote");
+    }
+
+    /// Clears `email_confirmed_at` and removes any degraded raw `"emailConfirmedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_email_confirmed_at(&mut self) {
+        self.email_confirmed_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "emailConfirmedAt");
+    }
+
+    /// Clears `deactivated_at` and removes any degraded raw `"deactivatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_deactivated_at(&mut self) {
+        self.deactivated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "deactivatedAt");
+    }
+
+    /// Clears `threat_signatures` and removes any degraded raw `"threatSignatures"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_threat_signatures(&mut self) {
+        self.threat_signatures = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "threatSignatures");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.field("handle", &self.handle)?;
+        writer.optional("email", &self.email)?;
+        writer.field("relatedRecords", &self.related_records)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.field("moderation", &self.moderation)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("invitedBy", &self.invited_by)?;
+        writer.optional("invites", &self.invites)?;
+        writer.optional("invitesDisabled", &self.invites_disabled)?;
+        writer.optional("inviteNote", &self.invite_note)?;
+        writer.optional("emailConfirmedAt", &self.email_confirmed_at)?;
+        writer.optional("deactivatedAt", &self.deactivated_at)?;
+        writer.optional("threatSignatures", &self.threat_signatures)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RepoViewDetail {
@@ -3017,7 +4514,7 @@ impl petrel_core::ToValue for RepoViewDetail {
         writer.optional("emailConfirmedAt", &self.email_confirmed_at)?;
         writer.optional("deactivatedAt", &self.deactivated_at)?;
         writer.optional("threatSignatures", &self.threat_signatures)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3041,7 +4538,7 @@ impl RepoViewDetail {
             email_confirmed_at: reader.optional("emailConfirmedAt")?,
             deactivated_at: reader.optional("deactivatedAt")?,
             threat_signatures: reader.optional("threatSignatures")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3092,6 +4589,7 @@ pub struct RepoViewNotFound {
 
 impl RepoViewNotFound {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#repoViewNotFound";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did"];
 
     pub fn new(did: petrel_core::Did) -> Self {
         Self {
@@ -3099,13 +4597,31 @@ impl RepoViewNotFound {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RepoViewNotFound {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("did", &self.did)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3116,7 +4632,7 @@ impl RepoViewNotFound {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             did: reader.required("did")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3173,6 +4689,7 @@ pub struct RecordView {
 
 impl RecordView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#recordView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "value", "blobCids", "indexedAt", "moderation", "repo"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, value: petrel_core::Value, blob_cids: Vec<petrel_core::CidString>, indexed_at: petrel_core::Datetime, moderation: Moderation, repo: RepoView) -> Self {
         Self {
@@ -3186,6 +4703,30 @@ impl RecordView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("value", &self.value)?;
+        writer.field("blobCids", &self.blob_cids)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.field("moderation", &self.moderation)?;
+        writer.field("repo", &self.repo)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RecordView {
@@ -3198,7 +4739,7 @@ impl petrel_core::ToValue for RecordView {
         writer.field("indexedAt", &self.indexed_at)?;
         writer.field("moderation", &self.moderation)?;
         writer.field("repo", &self.repo)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3215,7 +4756,7 @@ impl RecordView {
             indexed_at: reader.required("indexedAt")?,
             moderation: reader.required("moderation")?,
             repo: reader.required("repo")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3273,6 +4814,7 @@ pub struct RecordViewDetail {
 
 impl RecordViewDetail {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#recordViewDetail";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "value", "blobs", "labels", "indexedAt", "moderation", "repo"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, value: petrel_core::Value, blobs: Vec<BlobView>, indexed_at: petrel_core::Datetime, moderation: ModerationDetail, repo: RepoView) -> Self {
         Self {
@@ -3287,6 +4829,38 @@ impl RecordViewDetail {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("value", &self.value)?;
+        writer.field("blobs", &self.blobs)?;
+        writer.optional("labels", &self.labels)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.field("moderation", &self.moderation)?;
+        writer.field("repo", &self.repo)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RecordViewDetail {
@@ -3300,7 +4874,7 @@ impl petrel_core::ToValue for RecordViewDetail {
         writer.field("indexedAt", &self.indexed_at)?;
         writer.field("moderation", &self.moderation)?;
         writer.field("repo", &self.repo)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3318,7 +4892,7 @@ impl RecordViewDetail {
             indexed_at: reader.required("indexedAt")?,
             moderation: reader.required("moderation")?,
             repo: reader.required("repo")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3369,6 +4943,7 @@ pub struct RecordViewNotFound {
 
 impl RecordViewNotFound {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#recordViewNotFound";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri"];
 
     pub fn new(uri: petrel_core::AtUri) -> Self {
         Self {
@@ -3376,13 +4951,31 @@ impl RecordViewNotFound {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RecordViewNotFound {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("uri", &self.uri)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3393,7 +4986,7 @@ impl RecordViewNotFound {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             uri: reader.required("uri")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3445,6 +5038,7 @@ pub struct ConvoView {
 
 impl ConvoView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#convoView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "convoId"];
 
     pub fn new(did: petrel_core::Did, convo_id: String) -> Self {
         Self {
@@ -3453,6 +5047,25 @@ impl ConvoView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.field("convoId", &self.convo_id)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ConvoView {
@@ -3460,7 +5073,7 @@ impl petrel_core::ToValue for ConvoView {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("did", &self.did)?;
         writer.field("convoId", &self.convo_id)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3472,7 +5085,7 @@ impl ConvoView {
         Ok(Self {
             did: reader.required("did")?,
             convo_id: reader.required("convoId")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3523,12 +5136,38 @@ pub struct Moderation {
 
 impl Moderation {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#moderation";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["subjectStatus"];
 
     pub fn new() -> Self {
         Self {
             subject_status: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `subject_status` and removes any degraded raw `"subjectStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_status(&mut self) {
+        self.subject_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("subjectStatus", &self.subject_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -3542,7 +5181,7 @@ impl petrel_core::ToValue for Moderation {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("subjectStatus", &self.subject_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3553,7 +5192,7 @@ impl Moderation {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             subject_status: reader.optional("subjectStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3604,12 +5243,38 @@ pub struct ModerationDetail {
 
 impl ModerationDetail {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#moderationDetail";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["subjectStatus"];
 
     pub fn new() -> Self {
         Self {
             subject_status: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `subject_status` and removes any degraded raw `"subjectStatus"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_status(&mut self) {
+        self.subject_status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectStatus");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("subjectStatus", &self.subject_status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -3623,7 +5288,7 @@ impl petrel_core::ToValue for ModerationDetail {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("subjectStatus", &self.subject_status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3634,7 +5299,7 @@ impl ModerationDetail {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             subject_status: reader.optional("subjectStatus")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3690,6 +5355,7 @@ pub struct BlobView {
 
 impl BlobView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#blobView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["cid", "mimeType", "size", "createdAt", "details", "moderation"];
 
     pub fn new(cid: petrel_core::CidString, mime_type: String, size: i64, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -3702,6 +5368,43 @@ impl BlobView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `details` and removes any degraded raw `"details"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_details(&mut self) {
+        self.details = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "details");
+    }
+
+    /// Clears `moderation` and removes any degraded raw `"moderation"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_moderation(&mut self) {
+        self.moderation = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "moderation");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("cid", &self.cid)?;
+        writer.field("mimeType", &self.mime_type)?;
+        writer.field("size", &self.size)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("details", &self.details)?;
+        writer.optional("moderation", &self.moderation)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for BlobView {
@@ -3713,7 +5416,7 @@ impl petrel_core::ToValue for BlobView {
         writer.field("createdAt", &self.created_at)?;
         writer.optional("details", &self.details)?;
         writer.optional("moderation", &self.moderation)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3729,7 +5432,7 @@ impl BlobView {
             created_at: reader.required("createdAt")?,
             details: reader.optional("details")?,
             moderation: reader.optional("moderation")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3781,6 +5484,7 @@ pub struct ImageDetails {
 
 impl ImageDetails {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#imageDetails";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["width", "height"];
 
     pub fn new(width: i64, height: i64) -> Self {
         Self {
@@ -3789,6 +5493,25 @@ impl ImageDetails {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("width", &self.width)?;
+        writer.field("height", &self.height)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ImageDetails {
@@ -3796,7 +5519,7 @@ impl petrel_core::ToValue for ImageDetails {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("width", &self.width)?;
         writer.field("height", &self.height)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3808,7 +5531,7 @@ impl ImageDetails {
         Ok(Self {
             width: reader.required("width")?,
             height: reader.required("height")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3861,6 +5584,7 @@ pub struct VideoDetails {
 
 impl VideoDetails {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#videoDetails";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["width", "height", "length"];
 
     pub fn new(width: i64, height: i64, length: i64) -> Self {
         Self {
@@ -3870,6 +5594,26 @@ impl VideoDetails {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("width", &self.width)?;
+        writer.field("height", &self.height)?;
+        writer.field("length", &self.length)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for VideoDetails {
@@ -3878,7 +5622,7 @@ impl petrel_core::ToValue for VideoDetails {
         writer.field("width", &self.width)?;
         writer.field("height", &self.height)?;
         writer.field("length", &self.length)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3891,7 +5635,7 @@ impl VideoDetails {
             width: reader.required("width")?,
             height: reader.required("height")?,
             length: reader.required("length")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -3947,6 +5691,7 @@ pub struct AccountHosting {
 
 impl AccountHosting {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#accountHosting";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["status", "updatedAt", "createdAt", "deletedAt", "deactivatedAt", "reactivatedAt"];
 
     pub fn new(status: String) -> Self {
         Self {
@@ -3959,6 +5704,64 @@ impl AccountHosting {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Clears `deleted_at` and removes any degraded raw `"deletedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_deleted_at(&mut self) {
+        self.deleted_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "deletedAt");
+    }
+
+    /// Clears `deactivated_at` and removes any degraded raw `"deactivatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_deactivated_at(&mut self) {
+        self.deactivated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "deactivatedAt");
+    }
+
+    /// Clears `reactivated_at` and removes any degraded raw `"reactivatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reactivated_at(&mut self) {
+        self.reactivated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "reactivatedAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("status", &self.status)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.optional("deletedAt", &self.deleted_at)?;
+        writer.optional("deactivatedAt", &self.deactivated_at)?;
+        writer.optional("reactivatedAt", &self.reactivated_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for AccountHosting {
@@ -3970,7 +5773,7 @@ impl petrel_core::ToValue for AccountHosting {
         writer.optional("deletedAt", &self.deleted_at)?;
         writer.optional("deactivatedAt", &self.deactivated_at)?;
         writer.optional("reactivatedAt", &self.reactivated_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -3986,7 +5789,7 @@ impl AccountHosting {
             deleted_at: reader.optional("deletedAt")?,
             deactivated_at: reader.optional("deactivatedAt")?,
             reactivated_at: reader.optional("reactivatedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -4040,6 +5843,7 @@ pub struct RecordHosting {
 
 impl RecordHosting {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#recordHosting";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["status", "updatedAt", "createdAt", "deletedAt"];
 
     pub fn new(status: String) -> Self {
         Self {
@@ -4050,6 +5854,48 @@ impl RecordHosting {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Clears `deleted_at` and removes any degraded raw `"deletedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_deleted_at(&mut self) {
+        self.deleted_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "deletedAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("status", &self.status)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.optional("deletedAt", &self.deleted_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RecordHosting {
@@ -4059,7 +5905,7 @@ impl petrel_core::ToValue for RecordHosting {
         writer.optional("updatedAt", &self.updated_at)?;
         writer.optional("createdAt", &self.created_at)?;
         writer.optional("deletedAt", &self.deleted_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -4073,7 +5919,7 @@ impl RecordHosting {
             updated_at: reader.optional("updatedAt")?,
             created_at: reader.optional("createdAt")?,
             deleted_at: reader.optional("deletedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -4140,6 +5986,7 @@ pub struct ReporterStats {
 
 impl ReporterStats {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#reporterStats";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "accountReportCount", "recordReportCount", "reportedAccountCount", "reportedRecordCount", "takendownAccountCount", "takendownRecordCount", "labeledAccountCount", "labeledRecordCount"];
 
     pub fn new(did: petrel_core::Did, account_report_count: i64, record_report_count: i64, reported_account_count: i64, reported_record_count: i64, takendown_account_count: i64, takendown_record_count: i64, labeled_account_count: i64, labeled_record_count: i64) -> Self {
         Self {
@@ -4155,6 +6002,32 @@ impl ReporterStats {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.field("accountReportCount", &self.account_report_count)?;
+        writer.field("recordReportCount", &self.record_report_count)?;
+        writer.field("reportedAccountCount", &self.reported_account_count)?;
+        writer.field("reportedRecordCount", &self.reported_record_count)?;
+        writer.field("takendownAccountCount", &self.takendown_account_count)?;
+        writer.field("takendownRecordCount", &self.takendown_record_count)?;
+        writer.field("labeledAccountCount", &self.labeled_account_count)?;
+        writer.field("labeledRecordCount", &self.labeled_record_count)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ReporterStats {
@@ -4169,7 +6042,7 @@ impl petrel_core::ToValue for ReporterStats {
         writer.field("takendownRecordCount", &self.takendown_record_count)?;
         writer.field("labeledAccountCount", &self.labeled_account_count)?;
         writer.field("labeledRecordCount", &self.labeled_record_count)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -4188,7 +6061,7 @@ impl ReporterStats {
             takendown_record_count: reader.required("takendownRecordCount")?,
             labeled_account_count: reader.required("labeledAccountCount")?,
             labeled_record_count: reader.required("labeledRecordCount")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -4243,6 +6116,7 @@ pub struct ModTool {
 
 impl ModTool {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#modTool";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["name", "meta"];
 
     pub fn new(name: String) -> Self {
         Self {
@@ -4251,6 +6125,32 @@ impl ModTool {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `meta` and removes any degraded raw `"meta"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_meta(&mut self) {
+        self.meta = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "meta");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("name", &self.name)?;
+        writer.optional("meta", &self.meta)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ModTool {
@@ -4258,7 +6158,7 @@ impl petrel_core::ToValue for ModTool {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("name", &self.name)?;
         writer.optional("meta", &self.meta)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -4270,7 +6170,7 @@ impl ModTool {
         Ok(Self {
             name: reader.required("name")?,
             meta: reader.optional("meta")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -4360,6 +6260,7 @@ pub struct ScheduledActionView {
 
 impl ScheduledActionView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#scheduledActionView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "action", "eventData", "did", "executeAt", "executeAfter", "executeUntil", "randomizeExecution", "createdBy", "createdAt", "updatedAt", "status", "lastExecutedAt", "lastFailureReason", "executionEventId"];
 
     pub fn new(id: i64, action: String, did: petrel_core::Did, created_by: petrel_core::Did, created_at: petrel_core::Datetime, status: String) -> Self {
         Self {
@@ -4381,6 +6282,101 @@ impl ScheduledActionView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `event_data` and removes any degraded raw `"eventData"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_event_data(&mut self) {
+        self.event_data = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "eventData");
+    }
+
+    /// Clears `execute_at` and removes any degraded raw `"executeAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_execute_at(&mut self) {
+        self.execute_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "executeAt");
+    }
+
+    /// Clears `execute_after` and removes any degraded raw `"executeAfter"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_execute_after(&mut self) {
+        self.execute_after = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "executeAfter");
+    }
+
+    /// Clears `execute_until` and removes any degraded raw `"executeUntil"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_execute_until(&mut self) {
+        self.execute_until = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "executeUntil");
+    }
+
+    /// Clears `randomize_execution` and removes any degraded raw `"randomizeExecution"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_randomize_execution(&mut self) {
+        self.randomize_execution = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "randomizeExecution");
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `last_executed_at` and removes any degraded raw `"lastExecutedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_executed_at(&mut self) {
+        self.last_executed_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastExecutedAt");
+    }
+
+    /// Clears `last_failure_reason` and removes any degraded raw `"lastFailureReason"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_failure_reason(&mut self) {
+        self.last_failure_reason = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastFailureReason");
+    }
+
+    /// Clears `execution_event_id` and removes any degraded raw `"executionEventId"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_execution_event_id(&mut self) {
+        self.execution_event_id = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "executionEventId");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("action", &self.action)?;
+        writer.optional("eventData", &self.event_data)?;
+        writer.field("did", &self.did)?;
+        writer.optional("executeAt", &self.execute_at)?;
+        writer.optional("executeAfter", &self.execute_after)?;
+        writer.optional("executeUntil", &self.execute_until)?;
+        writer.optional("randomizeExecution", &self.randomize_execution)?;
+        writer.field("createdBy", &self.created_by)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.field("status", &self.status)?;
+        writer.optional("lastExecutedAt", &self.last_executed_at)?;
+        writer.optional("lastFailureReason", &self.last_failure_reason)?;
+        writer.optional("executionEventId", &self.execution_event_id)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ScheduledActionView {
@@ -4401,7 +6397,7 @@ impl petrel_core::ToValue for ScheduledActionView {
         writer.optional("lastExecutedAt", &self.last_executed_at)?;
         writer.optional("lastFailureReason", &self.last_failure_reason)?;
         writer.optional("executionEventId", &self.execution_event_id)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -4426,7 +6422,7 @@ impl ScheduledActionView {
             last_executed_at: reader.optional("lastExecutedAt")?,
             last_failure_reason: reader.optional("lastFailureReason")?,
             execution_event_id: reader.optional("executionEventId")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -10,7 +10,7 @@ use axum::extract::{
     ConnectInfo, FromRef, FromRequest, FromRequestParts, OptionalFromRequestParts, OriginalUri,
     Request,
 };
-use axum::http::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, HOST};
+use axum::http::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, COOKIE, HOST, ORIGIN};
 use axum::http::request::Parts;
 use axum::http::{Extensions, HeaderMap, HeaderName, HeaderValue, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
@@ -118,9 +118,12 @@ where
             let srv = srv.clone();
             let options = options.clone();
             async move {
-                match axum_to_oauth_request(req, &options).await {
+                match axum_to_oauth_request(req, &options, true).await {
                     Ok(oauth_req) => oauth_to_axum_response(srv.handle(oauth_req).await),
-                    Err(BodyTooLarge) => oauth_payload_too_large(options.body_limit),
+                    Err(AxumRequestError::BodyTooLarge) => {
+                        oauth_payload_too_large(options.body_limit)
+                    }
+                    Err(AxumRequestError::MalformedHeader) => oauth_malformed_header(),
                 }
             }
         }
@@ -142,6 +145,13 @@ where
 }
 
 /// Mounts all [`CabServerCore`] endpoints onto an [`axum::Router`].
+///
+/// Uses [`ClientIpSource::ConnectInfo`] by default. Serve the router with
+/// `Router::into_make_service_with_connect_info::<SocketAddr>()` (or use
+/// [`cab_router_with_options`] with [`ClientIpSource::TrustedHeader`] behind a reverse proxy) so
+/// per-IP pre-DPoP rate limiting has a client IP; when `ConnectInfo` is absent, unauthenticated
+/// requests are isolated into their own fallback bucket while authenticated DPoP clients remain
+/// rate-limited independently per `jkt`.
 pub fn cab_router<S>(cab: Arc<CabServerCore>) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -162,9 +172,12 @@ where
             let cab = cab.clone();
             let options = options.clone();
             async move {
-                match axum_to_oauth_request(req, &options).await {
+                match axum_to_oauth_request(req, &options, false).await {
                     Ok(oauth_req) => oauth_to_axum_response(cab.handle(oauth_req).await),
-                    Err(BodyTooLarge) => oauth_payload_too_large(options.body_limit),
+                    Err(AxumRequestError::BodyTooLarge) => {
+                        oauth_payload_too_large(options.body_limit)
+                    }
+                    Err(AxumRequestError::MalformedHeader) => oauth_malformed_header(),
                 }
             }
         }
@@ -184,17 +197,49 @@ where
         .route("/v1/assertions", any(dispatch))
 }
 
+fn is_security_sensitive_header(name: &HeaderName, trusted_ip_header: Option<&HeaderName>) -> bool {
+    *name == AUTHORIZATION
+        || *name == HOST
+        || *name == ORIGIN
+        || *name == CONTENT_TYPE
+        || *name == CONTENT_LENGTH
+        || *name == COOKIE
+        || name.as_str().eq_ignore_ascii_case("dpop")
+        || name.as_str().eq_ignore_ascii_case("x-forwarded-proto")
+        || name.as_str().eq_ignore_ascii_case("x-forwarded-for")
+        || trusted_ip_header.is_some_and(|trusted| trusted == name)
+}
+
+#[derive(Debug)]
+enum AxumRequestError {
+    BodyTooLarge,
+    MalformedHeader,
+}
+
 async fn axum_to_oauth_request(
     req: Request<Body>,
     options: &AxumAdapterOptions,
-) -> Result<OAuthHttpRequest, BodyTooLarge> {
+    use_original_uri: bool,
+) -> Result<OAuthHttpRequest, AxumRequestError> {
+    let trusted_ip_header = match &options.client_ip_source {
+        ClientIpSource::ConnectInfo => None,
+        ClientIpSource::TrustedHeader(name) => Some(name),
+    };
     let client_ip = match &options.client_ip_source {
-        ClientIpSource::ConnectInfo => req
-            .extensions()
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|c| c.0.ip()),
+        ClientIpSource::ConnectInfo => {
+            let ip = req
+                .extensions()
+                .get::<ConnectInfo<SocketAddr>>()
+                .map(|c| c.0.ip());
+            if ip.is_none() {
+                tracing::debug!(
+                    "ConnectInfo<SocketAddr> missing on request; serve with into_make_service_with_connect_info or configure ClientIpSource::TrustedHeader"
+                );
+            }
+            ip
+        }
         ClientIpSource::TrustedHeader(name) => {
-            let ip = client_ip_from_header(req.headers(), name);
+            let ip = client_ip_from_header(req.headers(), name)?;
             if ip.is_none() {
                 tracing::debug!(header = %name, "trusted client IP header missing or invalid");
             }
@@ -204,13 +249,30 @@ async fn axum_to_oauth_request(
     let (parts, body) = req.into_parts();
     let mut headers = OAuthHttpHeaders::default();
     for (name, val) in &parts.headers {
-        if let Ok(s) = val.to_str() {
-            headers.add(name.as_str(), s);
+        let sensitive = is_security_sensitive_header(name, trusted_ip_header);
+        match val.to_str() {
+            Ok(s) => {
+                if headers.try_add(name.as_str(), s).is_err() && sensitive {
+                    return Err(AxumRequestError::MalformedHeader);
+                }
+            }
+            Err(_) if sensitive => return Err(AxumRequestError::MalformedHeader),
+            Err(_) => {}
         }
     }
-    let bytes = read_limited(&parts.headers, body, options.body_limit).await?;
-    let mut out = OAuthHttpRequest::new(parts.method.as_str(), parts.uri.path());
-    if let Some(q) = parts.uri.query() {
+    let bytes = read_limited(&parts.headers, body, options.body_limit)
+        .await
+        .map_err(|_| AxumRequestError::BodyTooLarge)?;
+    let effective_uri = if use_original_uri {
+        parts
+            .extensions
+            .get::<OriginalUri>()
+            .map_or(&parts.uri, |orig| &orig.0)
+    } else {
+        &parts.uri
+    };
+    let mut out = OAuthHttpRequest::new(parts.method.as_str(), effective_uri.path());
+    if let Some(q) = effective_uri.query() {
         out = out.with_query(q);
     }
     out = out.with_headers(headers).with_body(bytes.to_vec());
@@ -221,13 +283,21 @@ async fn axum_to_oauth_request(
 }
 
 /// Right-most (or sole) value of `name`, parsed as an IP (bare, or `ip:port` / `[v6]:port`).
-fn client_ip_from_header(headers: &HeaderMap, name: &HeaderName) -> Option<IpAddr> {
-    let last = headers.get_all(name).iter().next_back()?.to_str().ok()?;
-    let candidate = last.rsplit(',').next()?.trim();
-    candidate
+fn client_ip_from_header(
+    headers: &HeaderMap,
+    name: &HeaderName,
+) -> Result<Option<IpAddr>, AxumRequestError> {
+    let Some(last) = headers.get_all(name).iter().next_back() else {
+        return Ok(None);
+    };
+    let raw = last
+        .to_str()
+        .map_err(|_| AxumRequestError::MalformedHeader)?;
+    let candidate = raw.rsplit(',').next().unwrap_or("").trim();
+    Ok(candidate
         .parse::<IpAddr>()
         .ok()
-        .or_else(|| candidate.parse::<SocketAddr>().ok().map(|sa| sa.ip()))
+        .or_else(|| candidate.parse::<SocketAddr>().ok().map(|sa| sa.ip())))
 }
 
 /// Error from [`read_limited`]: the body exceeded the limit (or could not be read).
@@ -249,6 +319,20 @@ async fn read_limited(
     axum::body::to_bytes(body, limit)
         .await
         .map_err(|_| BodyTooLarge)
+}
+
+fn oauth_malformed_header() -> Response {
+    let body = serde_json::to_vec(&serde_json::json!({
+        "error": "invalid_request",
+        "error_description": "request contains malformed header",
+    }))
+    .unwrap_or_else(|_| b"{}".to_vec());
+    (
+        StatusCode::BAD_REQUEST,
+        [(CONTENT_TYPE, HeaderValue::from_static("application/json"))],
+        body,
+    )
+        .into_response()
 }
 
 fn oauth_payload_too_large(limit: usize) -> Response {
@@ -289,9 +373,9 @@ fn oauth_to_axum_response(resp: OAuthHttpResponse) -> Response {
 #[derive(Clone)]
 pub struct DpopVerifierState {
     pub verifier: Arc<OAuthResourceServerVerifier>,
-    /// Public base URL (e.g. `https://api.example.com`). Required for relative URIs unless `allow_forwarded_host_fallback` is enabled.
+    /// Public base URL (e.g. `https://api.example.com`). Required unless `allow_forwarded_host_fallback` is enabled.
     pub public_base_url: Option<String>,
-    /// Allow falling back to `Host` / `X-Forwarded-Proto` when `public_base_url` is `None` (default `false`; loopback/dev only).
+    /// Allow falling back to validated `Host` / `X-Forwarded-Proto` headers when `public_base_url` is `None` (default `false`; loopback/dev only).
     pub allow_forwarded_host_fallback: bool,
 }
 
@@ -354,8 +438,25 @@ where
         let cfg = DpopVerifierState::from_ref(state);
         let mut headers = OAuthHttpHeaders::default();
         for (name, val) in &parts.headers {
-            if let Ok(s) = val.to_str() {
-                headers.add(name.as_str(), s);
+            let sensitive = is_security_sensitive_header(name, None);
+            match val.to_str() {
+                Ok(s) => {
+                    if headers.try_add(name.as_str(), s).is_err() && sensitive {
+                        return Err(OAuthResourceChallenge::bad_request(
+                            "invalid_request",
+                            "request contains malformed header",
+                            None,
+                        ));
+                    }
+                }
+                Err(_) if sensitive => {
+                    return Err(OAuthResourceChallenge::bad_request(
+                        "invalid_request",
+                        "request contains malformed header",
+                        None,
+                    ));
+                }
+                Err(_) => {}
             }
         }
         let target_url = reconstruct_request_url(
@@ -381,9 +482,6 @@ fn reconstruct_request_url(
     if let Some(base) = public_base_url {
         return Ok(format!("{}{}", base.trim_end_matches('/'), path));
     }
-    if let (Some(scheme), Some(authority)) = (parts.uri.scheme_str(), parts.uri.authority()) {
-        return Ok(format!("{scheme}://{authority}{path}"));
-    }
     if !allow_forwarded_host_fallback {
         return Err(OAuthResourceChallenge::unauthorized(
             "invalid_token",
@@ -391,17 +489,115 @@ fn reconstruct_request_url(
             None,
         ));
     }
-    let host = parts
-        .headers
-        .get(HOST)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("localhost");
-    let scheme = parts
-        .headers
-        .get("x-forwarded-proto")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("http");
+    let scheme = validated_forwarded_proto(&parts.headers)?;
+    // HTTP/2 and HTTP/3 carry the target host in `:authority` (surfaced as the request URI's
+    // authority) and usually send no Host header. Only on this explicitly enabled dev fallback
+    // path, accept it when no Host header is present.
+    if parts.headers.get(HOST).is_none()
+        && let Some(authority) = parts.uri.authority()
+    {
+        let host = validated_host_value(authority.as_str(), scheme)?;
+        return Ok(format!("{scheme}://{host}{path}"));
+    }
+    let host = validated_host_header(&parts.headers, scheme)?;
     Ok(format!("{scheme}://{host}{path}"))
+}
+
+/// Validates `X-Forwarded-Proto` when forwarded-host fallback is explicitly enabled:
+/// absent defaults to `"http"`; if present, the right-most comma-separated token of the
+/// right-most header value must be strictly `"http"` or `"https"`.
+fn validated_forwarded_proto(headers: &HeaderMap) -> Result<&'static str, OAuthResourceChallenge> {
+    let Some(last) = headers.get_all("x-forwarded-proto").iter().next_back() else {
+        return Ok("http");
+    };
+    let raw = last.to_str().map_err(|_| {
+        OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "invalid X-Forwarded-Proto header",
+            None,
+        )
+    })?;
+    let token = raw.rsplit(',').next().map_or("", str::trim);
+    match token {
+        "http" => Ok("http"),
+        "https" => Ok("https"),
+        _ => Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "invalid X-Forwarded-Proto header",
+            None,
+        )),
+    }
+}
+
+/// Validates a single RFC 9110 `Host` header (`host[:port]`, no userinfo/path/whitespace).
+fn validated_host_header<'a>(
+    headers: &'a HeaderMap,
+    scheme: &str,
+) -> Result<&'a str, OAuthResourceChallenge> {
+    let mut values = headers.get_all(HOST).iter();
+    let Some(first) = values.next() else {
+        return Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "missing Host header",
+            None,
+        ));
+    };
+    if values.next().is_some() {
+        return Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "multiple Host headers are not allowed",
+            None,
+        ));
+    }
+    let host = first.to_str().map_err(|_| {
+        OAuthResourceChallenge::unauthorized("invalid_token", "invalid Host header", None)
+    })?;
+    validated_host_value(host, scheme)
+}
+
+/// Validates an RFC 9110 `host[:port]` value (no userinfo/path/whitespace).
+fn validated_host_value<'a>(
+    host: &'a str,
+    scheme: &str,
+) -> Result<&'a str, OAuthResourceChallenge> {
+    if host.is_empty()
+        || host.contains('@')
+        || host.ends_with(':')
+        || host.bytes().any(|b| b <= 0x20 || b >= 0x7F)
+    {
+        return Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "invalid Host header",
+            None,
+        ));
+    }
+    let authority = host.parse::<axum::http::uri::Authority>().map_err(|_| {
+        OAuthResourceChallenge::unauthorized("invalid_token", "invalid Host header", None)
+    })?;
+    if authority.as_str() != host || authority.port_u16() == Some(0) {
+        return Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "invalid Host header",
+            None,
+        ));
+    }
+    let parsed = url::Url::parse(&format!("{scheme}://{host}/")).map_err(|_| {
+        OAuthResourceChallenge::unauthorized("invalid_token", "invalid Host header", None)
+    })?;
+    if parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.path() != "/"
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(OAuthResourceChallenge::unauthorized(
+            "invalid_token",
+            "invalid Host header",
+            None,
+        ));
+    }
+    Ok(host)
 }
 
 /// Path of the request as the client sent it, before any `Router::nest` prefix stripping.
@@ -508,21 +704,42 @@ impl std::fmt::Debug for ServiceAuthState {
     }
 }
 
+const AUTH_HEADER_NON_UTF8_DETAIL: &str = "Authorization header is not valid UTF-8";
+const AUTH_HEADER_DUPLICATE_DETAIL: &str = "multiple Authorization headers are not allowed";
+
+fn extract_single_authorization_header(
+    headers: &HeaderMap,
+) -> Result<Option<&str>, ServiceAuthError> {
+    let mut values = headers.get_all(AUTHORIZATION).iter();
+    let Some(first) = values.next() else {
+        return Ok(None);
+    };
+    if values.next().is_some() {
+        return Err(ServiceAuthError::MalformedToken(
+            AUTH_HEADER_DUPLICATE_DETAIL.into(),
+        ));
+    }
+    let text = first
+        .to_str()
+        .map_err(|_| ServiceAuthError::MalformedToken(AUTH_HEADER_NON_UTF8_DETAIL.into()))?;
+    Ok(Some(text))
+}
+
 impl ServiceAuthState {
-    /// Creates service-auth extractor/layer state with `Optional` method matching: on
-    /// `/xrpc/{nsid}` paths a present `lxm` must match, but tokens without `lxm` pass.
+    /// Creates service-auth extractor/layer state with fail-closed [`ServiceAuthMethodPolicy::MatchRoute`]:
+    /// on `/xrpc/{nsid}` paths, tokens must carry `lxm == nsid`, and non-XRPC paths fail closed
+    /// unless an explicit policy is configured via [`Self::with_policy`].
     ///
-    /// Typed [`XrpcRouter`] authenticated routes ignore this default and require `lxm` equal to
-    /// their NSID (see [`XrpcLxmBinding`]). For hand-built routes and [`ServiceAuthLayer`], use
-    /// `with_policy(ServiceAuthMethodPolicy::MatchRoute)` to require route-bound `lxm`.
+    /// Use `with_policy(ServiceAuthMethodPolicy::Optional)` only when explicitly opting down for
+    /// legacy callers that do not yet mint `lxm`.
     pub fn new(verifier: Arc<ServiceAuthVerifier>) -> Self {
         Self {
             verifier,
-            default_policy: ServiceAuthMethodPolicy::Optional,
+            default_policy: ServiceAuthMethodPolicy::MatchRoute,
         }
     }
 
-    /// Overrides the default method policy enforced by [`ServiceAuthLayer`] / [`ServiceAuthExtractor`].
+    /// Overrides the default method policy enforced by [`ServiceAuthLayer`] / [`ServiceAuth`].
     #[must_use]
     pub fn with_policy(mut self, policy: ServiceAuthMethodPolicy) -> Self {
         self.default_policy = policy;
@@ -536,10 +753,27 @@ pub struct ServiceAuthRejection(pub ServiceAuthError);
 
 impl IntoResponse for ServiceAuthRejection {
     fn into_response(self) -> Response {
-        let status = if matches!(self.0, ServiceAuthError::ReplayStoreFailed(_)) {
-            StatusCode::SERVICE_UNAVAILABLE
-        } else {
-            StatusCode::from_u16(self.0.http_status()).unwrap_or(StatusCode::UNAUTHORIZED)
+        let (status, error_name, message) = match &self.0 {
+            ServiceAuthError::ReplayStoreFailed(_) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                self.0.xrpc_error_name().to_owned(),
+                self.0.message(),
+            ),
+            ServiceAuthError::MalformedToken(detail)
+                if detail == AUTH_HEADER_NON_UTF8_DETAIL
+                    || detail == AUTH_HEADER_DUPLICATE_DETAIL =>
+            {
+                (
+                    StatusCode::BAD_REQUEST,
+                    "InvalidRequest".to_owned(),
+                    detail.clone(),
+                )
+            }
+            _ => (
+                StatusCode::from_u16(self.0.http_status()).unwrap_or(StatusCode::UNAUTHORIZED),
+                self.0.xrpc_error_name().to_owned(),
+                self.0.message(),
+            ),
         };
         if let Some(detail) = self.0.internal_detail() {
             tracing::warn!(
@@ -550,16 +784,18 @@ impl IntoResponse for ServiceAuthRejection {
         }
         // `message()` never includes backend detail (resolver / replay-store reasons).
         let payload = XrpcErrorBody {
-            error: self.0.xrpc_error_name().to_owned(),
-            message: Some(self.0.message()),
+            error: error_name,
+            message: Some(message),
         };
         let body = serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec());
         let mut headers = HeaderMap::new();
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
-        headers.insert(
-            HeaderName::from_static("www-authenticate"),
-            HeaderValue::from_static("Bearer"),
-        );
+        if status == StatusCode::UNAUTHORIZED {
+            headers.insert(
+                HeaderName::from_static("www-authenticate"),
+                HeaderValue::from_static("Bearer"),
+            );
+        }
         (status, headers, body).into_response()
     }
 }
@@ -584,19 +820,15 @@ where
             original_path(&parts.extensions, &parts.uri),
         );
         if let Some(existing) = parts.extensions.get::<VerifiedServiceAuth>() {
-            // A layer upstream verified the token under its own policy; a typed XRPC route
-            // still enforces its own `lxm` binding on top.
-            if parts.extensions.get::<XrpcRouteNsid>().is_some() {
-                policy
-                    .check(existing.lexicon_method.as_deref())
-                    .map_err(ServiceAuthRejection)?;
-            }
+            // Always enforce this route/extractor's resolved policy even when an upstream
+            // `ServiceAuthLayer` verified the token under a broader policy.
+            policy
+                .check(existing.lexicon_method.as_deref())
+                .map_err(ServiceAuthRejection)?;
             return Ok(Self(existing.clone()));
         }
-        let auth_hdr = parts
-            .headers
-            .get(AUTHORIZATION)
-            .and_then(|v| v.to_str().ok());
+        let auth_hdr =
+            extract_single_authorization_header(&parts.headers).map_err(ServiceAuthRejection)?;
         let verified = cfg
             .verifier
             .verify_authorization_header(auth_hdr, &policy)
@@ -769,11 +1001,10 @@ where
         let mut inner = std::mem::replace(&mut self.inner, clone);
         let state = self.state.clone();
         Box::pin(async move {
-            let auth_hdr = req
-                .headers()
-                .get(AUTHORIZATION)
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_owned);
+            let auth_hdr = match extract_single_authorization_header(req.headers()) {
+                Ok(val) => val.map(str::to_owned),
+                Err(err) => return Ok(ServiceAuthRejection(err).into_response()),
+            };
             let policy = resolve_policy(
                 &state.default_policy,
                 req.extensions(),
@@ -897,21 +1128,33 @@ where
     type Rejection = XrpcRejection;
 
     async fn from_request(req: Request<Body>, _state: &S) -> Result<Self, Self::Rejection> {
-        if let Some(ct) = req
-            .headers()
-            .get(CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-        {
-            let mime = ct.split(';').next().unwrap_or("").trim();
-            if !mime.eq_ignore_ascii_case("application/json") {
-                return Err(XrpcRejection {
-                    status: StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                    error: "InvalidRequest".to_owned(),
-                    message: Some(format!(
-                        "expected application/json Content-Type, got {mime}"
-                    )),
-                });
-            }
+        let mut ct_values = req.headers().get_all(CONTENT_TYPE).iter();
+        let Some(first_ct) = ct_values.next() else {
+            return Err(XrpcRejection {
+                status: StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                error: "InvalidRequest".to_owned(),
+                message: Some("Content-Type: application/json is required".to_owned()),
+            });
+        };
+        if ct_values.next().is_some() {
+            return Err(XrpcRejection {
+                status: StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                error: "InvalidRequest".to_owned(),
+                message: Some("multiple Content-Type headers are not allowed".to_owned()),
+            });
+        }
+        let ct = first_ct.to_str().map_err(|_| XrpcRejection {
+            status: StatusCode::BAD_REQUEST,
+            error: "InvalidRequest".to_owned(),
+            message: Some("Content-Type header is not valid UTF-8".to_owned()),
+        })?;
+        let mime = ct.split(';').next().unwrap_or("").trim();
+        if !mime.eq_ignore_ascii_case("application/json") {
+            return Err(XrpcRejection {
+                status: StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                error: "InvalidRequest".to_owned(),
+                message: Some("expected application/json Content-Type".to_owned()),
+            });
         }
         let bytes = read_xrpc_body(req).await?;
         decode_xrpc_json_strict::<T>(&bytes)
@@ -1040,8 +1283,22 @@ impl XrpcRouteOptions {
     }
 }
 
-/// Marks `route` as the typed XRPC route for `nsid`, so [`ServiceAuth`] binds `lxm` to it.
-fn bind_route_nsid<S>(route: MethodRouter<S>, nsid: &'static str) -> MethodRouter<S>
+/// Marks a hand-built `route` as the XRPC route for `nsid`, so [`ServiceAuth`] binds the
+/// token's `lxm` claim to that NSID exactly as typed [`XrpcRouter`] routes do.
+///
+/// Use this for routes merged via [`XrpcRouter::merge_router`] (or any plain [`Router`]) that
+/// authenticate with [`ServiceAuth`]: without it they fall back to the state's policy, which
+/// defaults to [`ServiceAuthMethodPolicy::MatchRoute`] (matching the `/xrpc/<nsid>` path segment
+/// and failing closed on non-`/xrpc/...` paths) or whatever was configured via
+/// [`ServiceAuthState::with_policy`]. The binding defaults to [`XrpcLxmBinding::Required`]; layer
+/// an [`XrpcLxmBinding`] extension (or use [`XrpcRouter::with_lxm_binding`]) to override it.
+///
+/// ```ignore
+/// let route = bind_xrpc_route_nsid(get(handler), "com.example.getThing");
+/// let router = XrpcRouter::new()
+///     .merge_router(Router::new().route("/xrpc/com.example.getThing", route));
+/// ```
+pub fn bind_xrpc_route_nsid<S>(route: MethodRouter<S>, nsid: &'static str) -> MethodRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {
@@ -1211,7 +1468,7 @@ where
                 }
             },
         );
-        self.add_route(R::NSID, options.apply(bind_route_nsid(route, R::NSID)))
+        self.add_route(R::NSID, options.apply(bind_xrpc_route_nsid(route, R::NSID)))
     }
 
     /// Registers a typed XRPC `Procedure` (`POST /xrpc/{R::NSID}`) with strict JSON `R::Input` and JSON `R::Output`.
@@ -1305,7 +1562,7 @@ where
                 }
             },
         );
-        self.add_route(R::NSID, options.apply(bind_route_nsid(route, R::NSID)))
+        self.add_route(R::NSID, options.apply(bind_xrpc_route_nsid(route, R::NSID)))
     }
 
     /// Registers a typed XRPC `Procedure` (`POST /xrpc/{R::NSID}`) with empty input (`R::Input = ()`) and empty output.
@@ -1428,20 +1685,121 @@ mod tests {
     }
 
     #[test]
+    fn dpop_htu_rejects_absolute_uri_and_http2_authority_without_public_base_url() {
+        // HTTP/1.1 absolute-form URI cannot bypass allow_forwarded_host_fallback == false.
+        let (parts_h1, ()) = Request::get("https://spoofed.example.com/resource")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert!(reconstruct_request_url(&parts_h1, None, false).is_err());
+
+        // HTTP/2 :scheme + :authority pseudo-headers cannot bypass allow_forwarded_host_fallback == false.
+        let (parts_h2, ()) = Request::builder()
+            .method("GET")
+            .version(axum::http::Version::HTTP_2)
+            .uri("https://spoofed.example.com/resource")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert!(reconstruct_request_url(&parts_h2, None, false).is_err());
+
+        // Configured public_base_url ignores client-supplied URI authority.
+        let htu = reconstruct_request_url(&parts_h2, Some("https://api.example.com"), false)
+            .expect("configured base URL succeeds");
+        assert_eq!(htu, "https://api.example.com/resource");
+    }
+
+    #[test]
+    fn dpop_htu_fallback_strictly_validates_forwarded_proto_and_host() {
+        // Valid Host + right-most X-Forwarded-Proto token.
+        let (parts_ok, ()) = Request::get("/resource")
+            .header(HOST, "api.example.com:8443")
+            .header("x-forwarded-proto", "evil, https")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert_eq!(
+            reconstruct_request_url(&parts_ok, None, true).unwrap(),
+            "https://api.example.com:8443/resource"
+        );
+
+        // Absent X-Forwarded-Proto defaults to http with valid IPv6 Host.
+        let (parts_v6, ()) = Request::get("/resource")
+            .header(HOST, "[::1]:8080")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert_eq!(
+            reconstruct_request_url(&parts_v6, None, true).unwrap(),
+            "http://[::1]:8080/resource"
+        );
+
+        // Invalid X-Forwarded-Proto values (uppercase, trailing comma, non-http/https, spoofed rightmost).
+        for bad_proto in ["HTTPS", "ftp", "javascript", "https, evil", "https, ", ""] {
+            let (parts, ()) = Request::get("/resource")
+                .header(HOST, "api.example.com")
+                .header("x-forwarded-proto", bad_proto)
+                .body(())
+                .unwrap()
+                .into_parts();
+            assert!(
+                reconstruct_request_url(&parts, None, true).is_err(),
+                "expected bad proto {bad_proto:?} to fail"
+            );
+        }
+
+        // Missing or invalid Host values (userinfo, path, query, empty port, port 0, duplicate Host).
+        let (no_host, ()) = Request::get("/resource").body(()).unwrap().into_parts();
+        assert!(reconstruct_request_url(&no_host, None, true).is_err());
+
+        for bad_host in [
+            "",
+            "user@api.example.com",
+            "api.example.com/evil",
+            "api.example.com?x=1",
+            "api.example.com#frag",
+            "api.example.com:",
+            "api.example.com:0",
+            "api.example.com:99999",
+            "api.example.com evil",
+        ] {
+            let (parts, ()) = Request::get("/resource")
+                .header(HOST, bad_host)
+                .body(())
+                .unwrap()
+                .into_parts();
+            assert!(
+                reconstruct_request_url(&parts, None, true).is_err(),
+                "expected bad host {bad_host:?} to fail"
+            );
+        }
+
+        let (dup_host, ()) = Request::get("/resource")
+            .header(HOST, "a.example.com")
+            .header(HOST, "b.example.com")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert!(reconstruct_request_url(&dup_host, None, true).is_err());
+    }
+
+    #[test]
     fn client_ip_header_uses_rightmost_valid_value() {
         let name = HeaderName::from_static("x-forwarded-for");
         let mut headers = HeaderMap::new();
         headers.append(&name, HeaderValue::from_static("198.51.100.9, 203.0.113.1"));
         assert_eq!(
-            client_ip_from_header(&headers, &name),
+            client_ip_from_header(&headers, &name).unwrap(),
             Some("203.0.113.1".parse().unwrap())
         );
         headers.append(&name, HeaderValue::from_static("[2001:db8::1]:443"));
         assert_eq!(
-            client_ip_from_header(&headers, &name),
+            client_ip_from_header(&headers, &name).unwrap(),
             Some("2001:db8::1".parse().unwrap())
         );
         headers.insert(&name, HeaderValue::from_static("not-an-ip"));
-        assert_eq!(client_ip_from_header(&headers, &name), None);
+        assert_eq!(client_ip_from_header(&headers, &name).unwrap(), None);
+        headers.insert(&name, HeaderValue::from_bytes(b"\xff\xfe").unwrap());
+        assert!(client_ip_from_header(&headers, &name).is_err());
     }
 }

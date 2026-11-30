@@ -916,7 +916,16 @@ async def generate_rust_from_lexicons_recursive(
     lexicon_documents=None,
 ):
     """Generate Rust module tree from AT Protocol lexicons."""
-    property_type_overrides = dict(property_type_overrides or {})
+    from rust_type_converter import (
+        validate_rust_path,
+        validate_rust_property_type_overrides,
+    )
+
+    crate_path = validate_rust_path(crate_path, field_name='rust.crate_path')
+    reference_crate = validate_rust_path(reference_crate, field_name='rust.reference_crate')
+    property_type_overrides = validate_rust_property_type_overrides(
+        property_type_overrides, lexicon_scoped=True
+    )
     expected_files = {}
     cycle_detector = CycleDetector()
 
@@ -1054,7 +1063,7 @@ def render_rust_lexicon_documents(
         raise ValueError(
             f"rust.lexicon_documents.access must be 'internal' or 'public', not {access!r}"
         )
-    if not re.fullmatch(r'[a-z_][a-z0-9_]*', module_name):
+    if not isinstance(module_name, str) or not re.fullmatch(r'\A[a-z_][a-z0-9_]*\Z', module_name):
         raise ValueError(
             f"rust.lexicon_documents.module must be a snake_case Rust module name, not {module_name!r}"
         )
@@ -1205,13 +1214,27 @@ async def run_manifest(
         ))
     rust_cfg = manifest.get('rust')
     if rust_cfg and language in ('rust', 'all'):
+        from rust_type_converter import (
+            validate_rust_path,
+            validate_rust_property_type_overrides,
+        )
+
+        validated_crate_path = validate_rust_path(
+            rust_cfg.get('crate_path', 'crate'), field_name='rust.crate_path'
+        )
+        validated_reference_crate = validate_rust_path(
+            rust_cfg.get('reference_crate', 'petrel_api'), field_name='rust.reference_crate'
+        )
+        validated_overrides = validate_rust_property_type_overrides(
+            rust_cfg.get('property_type_overrides'), lexicon_scoped=True
+        )
         tasks.append(generate_rust_from_lexicons_recursive(
             emit_dirs, rust_cfg['output'],
             exclude_namespaces=exclude, reference_dirs=reference_dirs,
             overlay=overlay, package_name=package_name,
-            crate_path=rust_cfg.get('crate_path', 'crate'),
-            reference_crate=rust_cfg.get('reference_crate', 'petrel_api'),
-            property_type_overrides=rust_cfg.get('property_type_overrides'),
+            crate_path=validated_crate_path,
+            reference_crate=validated_reference_crate,
+            property_type_overrides=validated_overrides,
             features=bool(rust_cfg.get('features', False)),
             lexicon_documents=rust_cfg.get('lexicon_documents'),
         ))

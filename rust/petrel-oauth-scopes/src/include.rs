@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use crate::{IncludeScope, RepoPermission, RpcPermission, ScopeParseError};
+use crate::{
+    IncludeScope, RepoPermission, RpcPermission, ScopeParseError, SpacePermission, is_nsid,
+};
 
 /// A decoded Lexicon permission entry. Arbitrary fields are kept for
 /// validation when a verified permission set is expanded.
@@ -65,6 +67,7 @@ fn localized<'a>(values: &'a BTreeMap<String, String>, languages: &[&str]) -> Op
 pub enum IncludedPermission {
     Repo(RepoPermission),
     Rpc(RpcPermission),
+    Space(SpacePermission),
 }
 
 impl IncludedPermission {
@@ -72,6 +75,7 @@ impl IncludedPermission {
         match self {
             Self::Repo(permission) => permission.canonical_scope_string(),
             Self::Rpc(permission) => permission.canonical_scope_string(),
+            Self::Space(permission) => permission.canonical_scope_string(),
         }
     }
 
@@ -79,6 +83,7 @@ impl IncludedPermission {
         match self {
             Self::Repo(permission) => permission.wire_scope_string(),
             Self::Rpc(permission) => permission.wire_scope_string(),
+            Self::Space(permission) => permission.wire_scope_string(),
         }
     }
 
@@ -86,13 +91,19 @@ impl IncludedPermission {
         match self {
             Self::Repo(permission) => permission.parameters().multiple("collection"),
             Self::Rpc(permission) => permission.parameters().multiple("lxm"),
+            // Only `spaceType` is checked against the permission set's parent
+            // namespace authority; `authority` and `collection` may be wildcards
+            // or live under foreign namespaces.
+            Self::Space(permission) => permission.parameters().multiple("spaceType"),
         }
     }
 }
 
-/// Whether `child` is in the namespace authority of a permission set.
+/// Whether `child` is a valid NSID within the namespace authority of a valid
+/// permission-set NSID.
 pub fn is_parent_authority_of(nsid: &str, child: &str) -> bool {
-    child != "*"
+    is_nsid(nsid)
+        && is_nsid(child)
         && nsid.rsplit_once('.').is_some_and(|(parent, _)| {
             child
                 .strip_prefix(parent)
@@ -137,6 +148,9 @@ impl IncludeScope {
     /// Expand an authenticated Lexicon permission set in document order.
     /// The caller must verify the set's provenance before expansion.
     pub fn expand(&self, set: &LexiconPermissionSet) -> Vec<IncludedPermission> {
+        if set.kind != "permission-set" {
+            return Vec::new();
+        }
         set.permissions
             .iter()
             .filter_map(|entry| self.expand_entry(entry).ok())
@@ -156,6 +170,16 @@ impl IncludeScope {
     /// Expand an authenticated set and report every skipped entry.
     pub fn expansion<'a>(&self, set: &'a LexiconPermissionSet) -> ScopeExpansion<'a> {
         let mut expansion = ScopeExpansion::default();
+        if set.kind != "permission-set" {
+            for (index, entry) in set.permissions.iter().enumerate() {
+                expansion.rejections.push(ExpansionRejection {
+                    index,
+                    permission: entry,
+                    reason: ExpansionRejectionReason::InvalidPermission,
+                });
+            }
+            return expansion;
+        }
         for (index, entry) in set.permissions.iter().enumerate() {
             match self.expand_entry(entry) {
                 Ok(permission) => expansion.permissions.push(permission),
@@ -176,6 +200,10 @@ impl IncludeScope {
         use ExpansionRejectionReason::{
             InvalidPermission, NotAllowedInPermissionSet, OutsideNamespaceAuthority,
         };
+
+        if entry.kind != "permission" {
+            return Err(InvalidPermission);
+        }
 
         let permission = match entry.resource.as_str() {
             "repo" => {
@@ -199,6 +227,9 @@ impl IncludeScope {
                 }
                 IncludedPermission::Rpc(self.expand_rpc(entry).ok_or(InvalidPermission)?)
             }
+            "space" => {
+                IncludedPermission::Space(Self::expand_space(entry).ok_or(InvalidPermission)?)
+            }
             _ => return Err(NotAllowedInPermissionSet),
         };
         if permission
@@ -209,6 +240,19 @@ impl IncludeScope {
             return Err(OutsideNamespaceAuthority);
         }
         Ok(permission)
+    }
+
+    fn expand_space(entry: &LexiconPermission) -> Option<SpacePermission> {
+        let mut named = BTreeMap::new();
+        for (key, value) in &entry.fields {
+            let values = match key.as_str() {
+                "spaceType" | "authority" | "skey" => vec![value.as_str()?],
+                "collection" | "action" | "manage" => strings(value)?,
+                _ => return None,
+            };
+            named.insert(key.as_str(), values);
+        }
+        SpacePermission::from_lexicon(named).ok()
     }
 
     fn expand_rpc(&self, entry: &LexiconPermission) -> Option<RpcPermission> {

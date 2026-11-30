@@ -63,7 +63,9 @@ const BASE64_URL_SAFE_UNPADDED: GeneralPurpose =
 /// per level and large generated structs cost tens of kilobytes of stack each,
 /// so a deeper cap would let a remote peer overflow a 2 MiB worker stack.
 const MAX_JSON_DEPTH: usize = 64;
-/// Every integer of at most this magnitude is exact as an `f64`.
+/// Strict upper bound (`2^53`) for exact safe `f64` integers: integers with
+/// `abs < 2^53` (i.e. `|n| <= 2^53 - 1`) are uniquely representable in `f64`,
+/// whereas `2^53 + 1` rounds to `2^53`.
 const MAX_EXACT_F64_INTEGER: f64 = 9_007_199_254_740_992.0;
 
 fn decode_base64(text: &str) -> Result<Vec<u8>, DecodeError> {
@@ -442,10 +444,10 @@ impl<'de> Visitor<'de> for ValueVisitor {
     }
 
     fn visit_f64<E: de::Error>(self, number: f64) -> Result<Value, E> {
-        // serde_json hands every number spelled with `.` or `e` here. One
-        // that is an exact integer is one, as on the data-model path; above
-        // 2^53 an `f64` no longer says which integer was written.
-        if number.fract() == 0.0 && number.abs() <= MAX_EXACT_F64_INTEGER {
+        // serde_json hands every number spelled with `.` or `e` here. An `f64`
+        // only uniquely identifies its integer below `2^53` (`2^53 + 1` rounds
+        // to `2^53`), so match `Number.isSafeInteger` (`abs < 2^53`).
+        if number.fract() == 0.0 && number.abs() < MAX_EXACT_F64_INTEGER {
             #[allow(clippy::cast_possible_truncation)]
             return Ok(Value::Integer(number as i64));
         }
@@ -1037,3 +1039,67 @@ impl<'de, T: FromValue> Deserialize<'de> for Nullable<T> {
 }
 
 serde_via_value!(CidLink, Bytes, Blob);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn visit_f64_rejects_non_safe_integers_at_2_pow_53_boundary() {
+        // Test exact f64 boundaries directly on `Visitor::visit_f64` (note `serde_json` without
+        // `float_roundtrip` rounds 17-digit `"9007199254740991.0"` by 1 ULP, whereas `e0` and
+        // direct `f64` inputs preserve exact `±(2^53 - 1)`).
+        assert_eq!(
+            ValueVisitor::STRICT
+                .visit_f64::<serde::de::value::Error>(9_007_199_254_740_991.0)
+                .unwrap(),
+            Value::Integer(9_007_199_254_740_991)
+        );
+        assert_eq!(
+            ValueVisitor::STRICT
+                .visit_f64::<serde::de::value::Error>(-9_007_199_254_740_991.0)
+                .unwrap(),
+            Value::Integer(-9_007_199_254_740_991)
+        );
+        let mut de = serde_json::Deserializer::from_str("9007199254740991e0");
+        assert_eq!(
+            ValueVisitor::STRICT.deserialize(&mut de).unwrap(),
+            Value::Integer(9_007_199_254_740_991)
+        );
+        let mut de = serde_json::Deserializer::from_str("-9007199254740991e0");
+        assert_eq!(
+            ValueVisitor::STRICT.deserialize(&mut de).unwrap(),
+            Value::Integer(-9_007_199_254_740_991)
+        );
+
+        // 2^53 and 2^53 + 1 (which rounds to 2^53 in f64) must not silently
+        // decode as exact integers in strict mode or coerce to Integer in lenient mode.
+        for raw in [
+            "9007199254740992.0",
+            "-9007199254740992.0",
+            "9007199254740993.0",
+            "-9007199254740993.0",
+        ] {
+            let mut strict_de = serde_json::Deserializer::from_str(raw);
+            assert!(
+                ValueVisitor::STRICT.deserialize(&mut strict_de).is_err(),
+                "strict mode should reject {raw}"
+            );
+            let mut lenient_de = serde_json::Deserializer::from_str(raw);
+            assert!(
+                matches!(
+                    ValueVisitor::LENIENT.deserialize(&mut lenient_de).unwrap(),
+                    Value::Float(_)
+                ),
+                "lenient mode should keep {raw} as Float"
+            );
+        }
+
+        // Plain JSON integers without `.` / `e` continue to use visit_u64/visit_i64.
+        let mut de = serde_json::Deserializer::from_str("9007199254740993");
+        assert_eq!(
+            ValueVisitor::STRICT.deserialize(&mut de).unwrap(),
+            Value::Integer(9_007_199_254_740_993)
+        );
+    }
+}

@@ -215,7 +215,14 @@ pub fn decode_mst_node(
                 "MST entry 'k' must be a byte string".into(),
             ));
         };
-        let mut full_bytes = Vec::with_capacity(prefix_len + suffix.len());
+        let full_len = prefix_len.saturating_add(suffix.len());
+        if full_len == 0 || full_len > RepositoryPath::MAXIMUM_MST_KEY_BYTES {
+            return Err(MstError::InvalidKey(format!(
+                "MST key byte length {full_len} out of bounds (1..={})",
+                RepositoryPath::MAXIMUM_MST_KEY_BYTES
+            )));
+        }
+        let mut full_bytes = Vec::with_capacity(full_len);
         full_bytes.extend_from_slice(&prev_bytes[..prefix_len]);
         full_bytes.extend_from_slice(suffix);
 

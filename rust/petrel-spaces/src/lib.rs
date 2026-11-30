@@ -27,16 +27,20 @@ pub use credential_manager::{
 };
 pub use error::{Result, SpaceBlobLocator, SpaceError, constant_time_eq, parse_space_ref};
 pub use host::{
-    HostedSpace, InMemorySpaceHostBackend, MAX_CREDENTIALS_PER_REVOCATION_NOTICE,
-    NotifyRegistration, SpaceHost, SpaceHostBackend, WriterState,
+    HostedSpace, HttpRegistrationConfirmer, InMemorySpaceHostBackend,
+    MAX_CREDENTIALS_PER_REVOCATION_NOTICE, MAX_FUTURE_REPO_REV_SKEW_SECS, MAX_NOTIFY_TOKEN_BYTES,
+    NotifyRegistration, RegistrationConfirmer, SpaceHost, SpaceHostBackend, WriterState,
+    validate_notify_endpoint,
 };
 pub use http_signature::{
     MAX_HTTP_SIGNATURE_AGE_SECS, MAX_HTTP_SIGNATURE_SKEW_SECS, MAX_NONCE_BYTES,
-    SPACE_AUDIENCE_HEADER, SPACE_AUTH_SCHEME, SPACE_SIGNATURE_LABEL, SPACE_SIGNATURE_TAG,
-    SpaceRequestHeaders, VerifiedHttpSignature, VerifiedSpaceHeaders, derive_audience,
-    did_web_from_url, sign_credential_request, sign_credential_request_minimal,
-    sign_credential_request_with_params, verify_credential_headers, verify_credential_request,
-    verify_credential_request_with_window, verify_http_signature_against_key,
+    SPACE_AUDIENCE_HEADER, SPACE_AUTH_SCHEME, SPACE_SIGNATURE_ALG, SPACE_SIGNATURE_LABEL,
+    SPACE_SIGNATURE_TAG, SpaceRequestHeaders, VerifiedHttpSignature, VerifiedSpaceHeaders,
+    derive_audience, did_web_from_url, sign_credential_request, sign_credential_request_minimal,
+    sign_credential_request_with_params, verify_credential_headers,
+    verify_credential_headers_for_issuer, verify_credential_request,
+    verify_credential_request_for_issuer, verify_credential_request_with_window,
+    verify_http_signature_against_key,
 };
 pub use kem::{
     decapsulate_p256, decode_p256_did_key, encapsulate_p256, encapsulate_p256_with_ephemeral,
@@ -49,19 +53,22 @@ pub use mac_header::{
     verify_record_mac,
 };
 pub use resolver::{
-    DEFAULT_DID_CACHE_MAX_ENTRIES, DEFAULT_DID_CACHE_TTL_SECS, DEFAULT_DID_NEGATIVE_CACHE_TTL_SECS,
-    DEFAULT_FORCE_REFRESH_COOLDOWN_SECS, DEFAULT_PLC_DIRECTORY_URL, SpaceAuthorityEndpoints,
-    SpaceDidDocument, SpaceDidResolver, SpaceDidService, SpaceHostResolver,
-    SpaceVerificationMethod, StaticDidResolver, did_document_url, extract_authority_endpoints,
-    extract_kem_key, extract_service_endpoint, extract_signing_key,
+    DEFAULT_DID_CACHE_MAX_ENTRIES, DEFAULT_DID_CACHE_TTL_SECS, DEFAULT_DID_DOCUMENT_MAX_BYTES,
+    DEFAULT_DID_NEGATIVE_CACHE_TTL_SECS, DEFAULT_FORCE_REFRESH_COOLDOWN_SECS,
+    DEFAULT_PLC_DIRECTORY_URL, SpaceAuthorityEndpoints, SpaceDidDocument, SpaceDidResolver,
+    SpaceDidService, SpaceHostResolver, SpaceVerificationMethod, StaticDidResolver,
+    did_document_url, extract_authority_endpoints, extract_kem_key, extract_service_endpoint,
+    extract_signing_key,
 };
 pub use set_hash::{
     LTHASH_BYTES, LtHash, SpaceSetHash, compute_dagcbor_cid, compute_inventory_element_hash,
     compute_record_element_hash, compute_set_hash,
 };
 pub use signature_replay::{
-    DEFAULT_REPLAY_CLOCK_SKEW_SECS, InMemorySignatureReplayCache, SignatureReplayStore,
-    check_presentation_replay, check_presentation_replay_for_signer, replay_key,
+    DEFAULT_MAX_ENTRIES_PER_ISSUER, DEFAULT_MAX_ENTRIES_PER_SIGNER, DEFAULT_MAX_ENTRIES_PER_SPACE,
+    DEFAULT_REPLAY_CLOCK_SKEW_SECS, DEFAULT_REPLAY_MAX_ENTRIES, InMemorySignatureReplayCache,
+    ReplayTenantScopes, SignatureReplayStore, check_presentation_replay,
+    check_presentation_replay_for_signer, check_presentation_replay_scoped, replay_key,
     replay_key_for_signer, replay_window_end,
 };
 pub use star::{
@@ -74,14 +81,16 @@ pub use sync_engine::{
     ActiveWriterSet, SpaceSyncEngine, SyncedWriterOps, VerifiedLatestCommit, VerifiedSpaceRecord,
 };
 pub use tokens::{
-    CLIENT_ATTESTATION_JWT_TYP, CLOCK_SKEW_SECS, CREDENTIAL_JWT_TYP, CnfClaim, CredentialClaims,
-    DELEGATION_JWT_TYP, DelegationClaims, JwtAlgorithm, JwtHeader,
-    MAX_CLIENT_ATTESTATION_LIFETIME_SECS, MAX_CREDENTIAL_LIFETIME_SECS,
-    MAX_DELEGATION_LIFETIME_SECS, SigningKeyPair, SigningKeyResolver, generate_jti,
-    inspect_credential_token_unverified, inspect_delegation_token_unverified,
-    mint_client_attestation_token, mint_credential_token, mint_delegation_token,
-    mint_delegation_token_with_cnf, verify_client_attestation_token, verify_credential_token,
-    verify_delegation_token,
+    CLIENT_ATTESTATION_JWT_TYP, CLOCK_SKEW_SECS, CREDENTIAL_JWT_TYP, ClientAttestationClaims,
+    ClientJwkEntry, ClientJwks, ClientJwksResolver, CnfClaim, CredentialClaims,
+    DEFAULT_CLIENT_ATTESTATION_LIFETIME_SECS, DELEGATION_JWT_TYP, DelegationClaims, JwtAlgorithm,
+    JwtHeader, MAX_CLIENT_ATTESTATION_LIFETIME_SECS, MAX_CREDENTIAL_LIFETIME_SECS,
+    MAX_DELEGATION_LIFETIME_SECS, SigningKeyPair, SigningKeyResolver, StaticClientJwksResolver,
+    generate_jti, inspect_client_attestation_unverified, inspect_credential_token_unverified,
+    inspect_delegation_token_unverified, mint_client_attestation_token, mint_credential_token,
+    mint_delegation_token, mint_delegation_token_with_cnf, space_host_audience,
+    validate_client_id_url, verify_client_attestation_token, verify_client_attestation_with_jwks,
+    verify_credential_token, verify_delegation_token,
 };
 
 pub use petrel_core::{AtUri, Cid, Did, Nsid, RecordKey, SpaceRef, Tid, Value};

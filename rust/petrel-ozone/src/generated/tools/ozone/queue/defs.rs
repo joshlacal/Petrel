@@ -42,6 +42,7 @@ pub struct QueueView {
 
 impl QueueView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.queue.defs#queueView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "name", "subjectTypes", "collection", "reportTypes", "reporterTags", "accountTags", "description", "recommendedPolicies", "recommendedLabels", "createdBy", "createdAt", "updatedAt", "enabled", "deletedAt", "stats", "strictAccess"];
 
     pub fn new(id: i64, name: String, created_by: petrel_core::Did, created_at: petrel_core::Datetime, updated_at: petrel_core::Datetime, enabled: bool, stats: QueueStats) -> Self {
         Self {
@@ -65,6 +66,110 @@ impl QueueView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `subject_types` and removes any degraded raw `"subjectTypes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_types(&mut self) {
+        self.subject_types = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectTypes");
+    }
+
+    /// Clears `collection` and removes any degraded raw `"collection"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_collection(&mut self) {
+        self.collection = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "collection");
+    }
+
+    /// Clears `report_types` and removes any degraded raw `"reportTypes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_report_types(&mut self) {
+        self.report_types = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "reportTypes");
+    }
+
+    /// Clears `reporter_tags` and removes any degraded raw `"reporterTags"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reporter_tags(&mut self) {
+        self.reporter_tags = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "reporterTags");
+    }
+
+    /// Clears `account_tags` and removes any degraded raw `"accountTags"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_account_tags(&mut self) {
+        self.account_tags = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "accountTags");
+    }
+
+    /// Clears `description` and removes any degraded raw `"description"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description(&mut self) {
+        self.description = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "description");
+    }
+
+    /// Clears `recommended_policies` and removes any degraded raw `"recommendedPolicies"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_recommended_policies(&mut self) {
+        self.recommended_policies = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "recommendedPolicies");
+    }
+
+    /// Clears `recommended_labels` and removes any degraded raw `"recommendedLabels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_recommended_labels(&mut self) {
+        self.recommended_labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "recommendedLabels");
+    }
+
+    /// Clears `deleted_at` and removes any degraded raw `"deletedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_deleted_at(&mut self) {
+        self.deleted_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "deletedAt");
+    }
+
+    /// Clears `strict_access` and removes any degraded raw `"strictAccess"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_strict_access(&mut self) {
+        self.strict_access = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "strictAccess");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("name", &self.name)?;
+        writer.optional("subjectTypes", &self.subject_types)?;
+        writer.optional("collection", &self.collection)?;
+        writer.optional("reportTypes", &self.report_types)?;
+        writer.optional("reporterTags", &self.reporter_tags)?;
+        writer.optional("accountTags", &self.account_tags)?;
+        writer.optional("description", &self.description)?;
+        writer.optional("recommendedPolicies", &self.recommended_policies)?;
+        writer.optional("recommendedLabels", &self.recommended_labels)?;
+        writer.field("createdBy", &self.created_by)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("updatedAt", &self.updated_at)?;
+        writer.field("enabled", &self.enabled)?;
+        writer.optional("deletedAt", &self.deleted_at)?;
+        writer.field("stats", &self.stats)?;
+        writer.optional("strictAccess", &self.strict_access)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for QueueView {
@@ -87,7 +192,7 @@ impl petrel_core::ToValue for QueueView {
         writer.optional("deletedAt", &self.deleted_at)?;
         writer.field("stats", &self.stats)?;
         writer.optional("strictAccess", &self.strict_access)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -114,7 +219,7 @@ impl QueueView {
             deleted_at: reader.optional("deletedAt")?,
             stats: reader.required("stats")?,
             strict_access: reader.optional("strictAccess")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -206,6 +311,7 @@ pub struct QueueStats {
 
 impl QueueStats {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.queue.defs#queueStats";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["pendingCount", "closureTargetOverdueCount", "closureTargetMetCount", "closureTargetMissedCount", "closureTargetMetRate", "closedCount", "actionedCount", "acknowledgedCount", "escalatedCount", "inboundCount", "labelActionCount", "tagActionCount", "takedownActionCount", "ahtDurationSec", "ahtSampleCount", "resolutionDurationSec", "resolutionSampleCount", "actionRate", "avgHandlingTimeSec", "avgResolutionTimeSec", "lastUpdated"];
 
     pub fn new() -> Self {
         Self {
@@ -232,6 +338,191 @@ impl QueueStats {
             last_updated: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `pending_count` and removes any degraded raw `"pendingCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_pending_count(&mut self) {
+        self.pending_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "pendingCount");
+    }
+
+    /// Clears `closure_target_overdue_count` and removes any degraded raw `"closureTargetOverdueCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_overdue_count(&mut self) {
+        self.closure_target_overdue_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetOverdueCount");
+    }
+
+    /// Clears `closure_target_met_count` and removes any degraded raw `"closureTargetMetCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_met_count(&mut self) {
+        self.closure_target_met_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetMetCount");
+    }
+
+    /// Clears `closure_target_missed_count` and removes any degraded raw `"closureTargetMissedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_missed_count(&mut self) {
+        self.closure_target_missed_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetMissedCount");
+    }
+
+    /// Clears `closure_target_met_rate` and removes any degraded raw `"closureTargetMetRate"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closure_target_met_rate(&mut self) {
+        self.closure_target_met_rate = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closureTargetMetRate");
+    }
+
+    /// Clears `closed_count` and removes any degraded raw `"closedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_closed_count(&mut self) {
+        self.closed_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "closedCount");
+    }
+
+    /// Clears `actioned_count` and removes any degraded raw `"actionedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_actioned_count(&mut self) {
+        self.actioned_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "actionedCount");
+    }
+
+    /// Clears `acknowledged_count` and removes any degraded raw `"acknowledgedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_acknowledged_count(&mut self) {
+        self.acknowledged_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "acknowledgedCount");
+    }
+
+    /// Clears `escalated_count` and removes any degraded raw `"escalatedCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_escalated_count(&mut self) {
+        self.escalated_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "escalatedCount");
+    }
+
+    /// Clears `inbound_count` and removes any degraded raw `"inboundCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_inbound_count(&mut self) {
+        self.inbound_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "inboundCount");
+    }
+
+    /// Clears `label_action_count` and removes any degraded raw `"labelActionCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_label_action_count(&mut self) {
+        self.label_action_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labelActionCount");
+    }
+
+    /// Clears `tag_action_count` and removes any degraded raw `"tagActionCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_tag_action_count(&mut self) {
+        self.tag_action_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "tagActionCount");
+    }
+
+    /// Clears `takedown_action_count` and removes any degraded raw `"takedownActionCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_takedown_action_count(&mut self) {
+        self.takedown_action_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "takedownActionCount");
+    }
+
+    /// Clears `aht_duration_sec` and removes any degraded raw `"ahtDurationSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_aht_duration_sec(&mut self) {
+        self.aht_duration_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ahtDurationSec");
+    }
+
+    /// Clears `aht_sample_count` and removes any degraded raw `"ahtSampleCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_aht_sample_count(&mut self) {
+        self.aht_sample_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ahtSampleCount");
+    }
+
+    /// Clears `resolution_duration_sec` and removes any degraded raw `"resolutionDurationSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_resolution_duration_sec(&mut self) {
+        self.resolution_duration_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "resolutionDurationSec");
+    }
+
+    /// Clears `resolution_sample_count` and removes any degraded raw `"resolutionSampleCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_resolution_sample_count(&mut self) {
+        self.resolution_sample_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "resolutionSampleCount");
+    }
+
+    /// Clears `action_rate` and removes any degraded raw `"actionRate"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_action_rate(&mut self) {
+        self.action_rate = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "actionRate");
+    }
+
+    /// Clears `avg_handling_time_sec` and removes any degraded raw `"avgHandlingTimeSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avg_handling_time_sec(&mut self) {
+        self.avg_handling_time_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avgHandlingTimeSec");
+    }
+
+    /// Clears `avg_resolution_time_sec` and removes any degraded raw `"avgResolutionTimeSec"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avg_resolution_time_sec(&mut self) {
+        self.avg_resolution_time_sec = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avgResolutionTimeSec");
+    }
+
+    /// Clears `last_updated` and removes any degraded raw `"lastUpdated"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_updated(&mut self) {
+        self.last_updated = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastUpdated");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("pendingCount", &self.pending_count)?;
+        writer.optional("closureTargetOverdueCount", &self.closure_target_overdue_count)?;
+        writer.optional("closureTargetMetCount", &self.closure_target_met_count)?;
+        writer.optional("closureTargetMissedCount", &self.closure_target_missed_count)?;
+        writer.optional("closureTargetMetRate", &self.closure_target_met_rate)?;
+        writer.optional("closedCount", &self.closed_count)?;
+        writer.optional("actionedCount", &self.actioned_count)?;
+        writer.optional("acknowledgedCount", &self.acknowledged_count)?;
+        writer.optional("escalatedCount", &self.escalated_count)?;
+        writer.optional("inboundCount", &self.inbound_count)?;
+        writer.optional("labelActionCount", &self.label_action_count)?;
+        writer.optional("tagActionCount", &self.tag_action_count)?;
+        writer.optional("takedownActionCount", &self.takedown_action_count)?;
+        writer.optional("ahtDurationSec", &self.aht_duration_sec)?;
+        writer.optional("ahtSampleCount", &self.aht_sample_count)?;
+        writer.optional("resolutionDurationSec", &self.resolution_duration_sec)?;
+        writer.optional("resolutionSampleCount", &self.resolution_sample_count)?;
+        writer.optional("actionRate", &self.action_rate)?;
+        writer.optional("avgHandlingTimeSec", &self.avg_handling_time_sec)?;
+        writer.optional("avgResolutionTimeSec", &self.avg_resolution_time_sec)?;
+        writer.optional("lastUpdated", &self.last_updated)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -265,7 +556,7 @@ impl petrel_core::ToValue for QueueStats {
         writer.optional("avgHandlingTimeSec", &self.avg_handling_time_sec)?;
         writer.optional("avgResolutionTimeSec", &self.avg_resolution_time_sec)?;
         writer.optional("lastUpdated", &self.last_updated)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -296,7 +587,7 @@ impl QueueStats {
             avg_handling_time_sec: reader.optional("avgHandlingTimeSec")?,
             avg_resolution_time_sec: reader.optional("avgResolutionTimeSec")?,
             last_updated: reader.optional("lastUpdated")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -353,6 +644,7 @@ pub struct AssignmentView {
 
 impl AssignmentView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.queue.defs#assignmentView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "did", "moderator", "queue", "startAt", "endAt"];
 
     pub fn new(id: i64, did: petrel_core::Did, queue: QueueView, start_at: petrel_core::Datetime) -> Self {
         Self {
@@ -365,6 +657,43 @@ impl AssignmentView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `moderator` and removes any degraded raw `"moderator"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_moderator(&mut self) {
+        self.moderator = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "moderator");
+    }
+
+    /// Clears `end_at` and removes any degraded raw `"endAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_end_at(&mut self) {
+        self.end_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "endAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("did", &self.did)?;
+        writer.optional("moderator", &self.moderator)?;
+        writer.field("queue", &self.queue)?;
+        writer.field("startAt", &self.start_at)?;
+        writer.optional("endAt", &self.end_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for AssignmentView {
@@ -376,7 +705,7 @@ impl petrel_core::ToValue for AssignmentView {
         writer.field("queue", &self.queue)?;
         writer.field("startAt", &self.start_at)?;
         writer.optional("endAt", &self.end_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -392,7 +721,7 @@ impl AssignmentView {
             queue: reader.required("queue")?,
             start_at: reader.required("startAt")?,
             end_at: reader.optional("endAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

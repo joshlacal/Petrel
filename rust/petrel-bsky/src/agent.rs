@@ -598,11 +598,7 @@ impl BskyAgent {
             service: options.service.clone(),
             ..CallOptions::default()
         };
-        if call.service.as_ref().map_or(self.allow_loopback, |u| {
-            u.scheme() == "http" && is_loopback_host(u.host_str())
-        }) {
-            call.transport.allow_loopback = true;
-        }
+        call.transport.allow_loopback = self.allow_loopback;
         call
     }
 
@@ -1053,7 +1049,7 @@ impl BskyAgent {
         allow: Option<Vec<ThreadgateAllow>>,
     ) -> Result<StrongRef, BskyAgentError> {
         let (_, rkey) = record_location(post, Post::TYPE_IDENTIFIER)?;
-        let mut gate = Threadgate::new(post.clone(), now_datetime());
+        let mut gate = Threadgate::new(post.clone(), now_datetime()?);
         gate.allow = allow;
         self.update_gate(&gate, Threadgate::TYPE_IDENTIFIER, rkey, "allow")
             .await
@@ -1066,7 +1062,7 @@ impl BskyAgent {
         embedding_rules: Option<Vec<PostgateEmbeddingRules>>,
     ) -> Result<StrongRef, BskyAgentError> {
         let (_, rkey) = record_location(post, Post::TYPE_IDENTIFIER)?;
-        let mut gate = Postgate::new(now_datetime(), post.clone());
+        let mut gate = Postgate::new(now_datetime()?, post.clone());
         gate.embedding_rules = embedding_rules;
         self.update_gate(&gate, Postgate::TYPE_IDENTIFIER, rkey, "embeddingRules")
             .await
@@ -1278,7 +1274,7 @@ impl BskyAgent {
         subject: StrongRef,
         via: Option<StrongRef>,
     ) -> Result<StrongRef, BskyAgentError> {
-        let mut record = FeedLike::new(subject, now_datetime());
+        let mut record = FeedLike::new(subject, now_datetime()?);
         record.via = via;
         self.create_record(&record, Some(FeedLike::TYPE_IDENTIFIER), None, None, None)
             .await
@@ -1296,7 +1292,7 @@ impl BskyAgent {
         subject: StrongRef,
         via: Option<StrongRef>,
     ) -> Result<StrongRef, BskyAgentError> {
-        let mut record = FeedRepost::new(subject, now_datetime());
+        let mut record = FeedRepost::new(subject, now_datetime()?);
         record.via = via;
         self.create_record(&record, Some(FeedRepost::TYPE_IDENTIFIER), None, None, None)
             .await
@@ -1314,7 +1310,7 @@ impl BskyAgent {
         subject: Did,
         via: Option<StrongRef>,
     ) -> Result<StrongRef, BskyAgentError> {
-        let mut record = GraphFollow::new(subject, now_datetime());
+        let mut record = GraphFollow::new(subject, now_datetime()?);
         record.via = via;
         self.create_record(
             &record,
@@ -1334,7 +1330,7 @@ impl BskyAgent {
 
     /// Blocks an account.
     pub async fn block(&self, subject: Did) -> Result<StrongRef, BskyAgentError> {
-        let record = GraphBlock::new(subject, now_datetime());
+        let record = GraphBlock::new(subject, now_datetime()?);
         self.create_record(&record, Some(GraphBlock::TYPE_IDENTIFIER), None, None, None)
             .await
     }
@@ -1348,7 +1344,7 @@ impl BskyAgent {
     /// Blocks a moderation list.
     pub async fn block_mod_list(&self, list: AtUri) -> Result<StrongRef, BskyAgentError> {
         let _ = record_location(&list, "app.bsky.graph.list")?;
-        let record = GraphListblock::new(list, now_datetime());
+        let record = GraphListblock::new(list, now_datetime()?);
         self.create_record(
             &record,
             Some(GraphListblock::TYPE_IDENTIFIER),
@@ -1464,7 +1460,10 @@ impl BskyAgent {
         &self,
         seen_at: Option<Datetime>,
     ) -> Result<(), BskyAgentError> {
-        let ts = seen_at.unwrap_or_else(now_datetime);
+        let ts = match seen_at {
+            Some(ts) => ts,
+            None => now_datetime()?,
+        };
         let body = serde_json::json!({ "seenAt": ts.as_str() });
         self.procedure_empty(
             "app.bsky.notification.updateSeen",
@@ -1541,6 +1540,30 @@ impl BskyAgent {
             None => Url::parse(VIDEO_SERVICE_URL)
                 .map_err(|e| BskyAgentError::InvalidInput(e.to_string()))?,
         };
+        // Validate the destination service URL against the agent's transport policy BEFORE
+        // minting a 30-minute service-auth JWT, so tokens are never minted or sent to
+        // disallowed loopback/cleartext/private targets.
+        if !matches!(service_url.scheme(), "https" | "http") {
+            return Err(BskyAgentError::InvalidInput(format!(
+                "Video service URL must use https or http: {service_url}"
+            )));
+        }
+        if let Some(host) = service_url.host_str() {
+            let lower = host.to_ascii_lowercase();
+            let trimmed = lower.trim_end_matches('.');
+            let is_localhost_alias = trimmed == "localhost" || trimmed.ends_with(".localhost");
+            if is_localhost_alias && (!self.allow_loopback || lower != "localhost") {
+                return Err(BskyAgentError::InvalidInput(format!(
+                    "Video service URL localhost host rejected by transport policy: {service_url}"
+                )));
+            }
+        }
+        petrel::net::policy::validate_url_with_development(&service_url, self.allow_loopback)
+            .map_err(|err| {
+                BskyAgentError::InvalidInput(format!(
+                    "Video service URL rejected by transport policy: {err}"
+                ))
+            })?;
         let audience = self.video_upload_audience(pds_did).await?;
         let token = self.fetch_video_upload_token(&audience).await?;
 
@@ -1702,8 +1725,9 @@ impl BskyAgent {
 
         let ct = HeaderValue::from_str(mime_type)
             .map_err(|_| BskyAgentError::InvalidInput(format!("Invalid mime type: {mime_type}")))?;
-        let auth = HeaderValue::from_str(&format!("Bearer {bearer_token}"))
+        let mut auth = HeaderValue::from_str(&format!("Bearer {bearer_token}"))
             .map_err(|_| BskyAgentError::InvalidInput("Invalid service auth token".to_owned()))?;
+        auth.set_sensitive(true);
         let req = Request::builder()
             .method(Method::POST)
             .uri(url.as_str())
@@ -1714,9 +1738,7 @@ impl BskyAgent {
             .map_err(|e| BskyAgentError::Transport(e.to_string()))?;
 
         let mut send_opts = SendOptions::new();
-        if url.scheme() == "http" && is_loopback_host(url.host_str()) {
-            send_opts.allow_loopback = true;
-        }
+        send_opts.allow_loopback = self.allow_loopback;
         let xrpc = self.xrpc_snapshot().await;
         let resp = xrpc
             .transport()
@@ -2592,10 +2614,11 @@ fn build_post_record(
         }
     });
 
-    let mut record = Post::new(
-        rich_text.text.clone(),
-        created_at.unwrap_or_else(now_datetime),
-    );
+    let created = match created_at {
+        Some(ts) => ts,
+        None => now_datetime()?,
+    };
+    let mut record = Post::new(rich_text.text.clone(), created);
     record.facets = rich_text.record_facets();
     record.reply = reply;
     record.embed = embed.and_then(PostEmbedBuilder::into_post_embed);
@@ -2717,11 +2740,7 @@ fn check_video_job<F: FnMut(&JobStatus)>(
     Ok(None)
 }
 
-fn now_datetime() -> Datetime {
+fn now_datetime() -> Result<Datetime, BskyAgentError> {
     Datetime::from_system_time(SystemTime::now())
-        .unwrap_or_else(|_| "1970-01-01T00:00:00Z".parse().expect("epoch datetime"))
-}
-
-fn is_loopback_host(host: Option<&str>) -> bool {
-    matches!(host, Some("localhost" | "127.0.0.1" | "::1" | "[::1]"))
+        .map_err(|err| BskyAgentError::InvalidInput(format!("System clock unavailable: {err}")))
 }

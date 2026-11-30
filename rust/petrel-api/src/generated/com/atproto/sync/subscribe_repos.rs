@@ -131,6 +131,7 @@ pub struct Commit {
 
 impl Commit {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.sync.subscribeRepos#commit";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["seq", "rebase", "tooBig", "repo", "commit", "rev", "since", "blocks", "ops", "blobs", "prevData", "time"];
 
     pub fn new(seq: i64, rebase: bool, too_big: bool, repo: petrel_core::Did, commit: petrel_core::CidLink, rev: petrel_core::Tid, since: Option<petrel_core::Tid>, blocks: petrel_core::Bytes, ops: Vec<RepoOp>, blobs: Vec<petrel_core::CidLink>, time: petrel_core::Datetime) -> Self {
         Self {
@@ -149,6 +150,42 @@ impl Commit {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `prev_data` and removes any degraded raw `"prevData"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_prev_data(&mut self) {
+        self.prev_data = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "prevData");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("seq", &self.seq)?;
+        writer.field("rebase", &self.rebase)?;
+        writer.field("tooBig", &self.too_big)?;
+        writer.field("repo", &self.repo)?;
+        writer.field("commit", &self.commit)?;
+        writer.field("rev", &self.rev)?;
+        writer.required_nullable("since", &self.since)?;
+        writer.field("blocks", &self.blocks)?;
+        writer.field("ops", &self.ops)?;
+        writer.field("blobs", &self.blobs)?;
+        writer.optional("prevData", &self.prev_data)?;
+        writer.field("time", &self.time)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Commit {
@@ -166,7 +203,7 @@ impl petrel_core::ToValue for Commit {
         writer.field("blobs", &self.blobs)?;
         writer.optional("prevData", &self.prev_data)?;
         writer.field("time", &self.time)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -188,7 +225,7 @@ impl Commit {
             blobs: reader.required("blobs")?,
             prev_data: reader.optional("prevData")?,
             time: reader.required("time")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -249,6 +286,7 @@ pub struct Sync {
 
 impl Sync {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.sync.subscribeRepos#sync";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["seq", "did", "blocks", "rev", "time"];
 
     pub fn new(seq: i64, did: petrel_core::Did, blocks: petrel_core::Bytes, rev: String, time: petrel_core::Datetime) -> Self {
         Self {
@@ -260,6 +298,28 @@ impl Sync {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("seq", &self.seq)?;
+        writer.field("did", &self.did)?;
+        writer.field("blocks", &self.blocks)?;
+        writer.field("rev", &self.rev)?;
+        writer.field("time", &self.time)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Sync {
@@ -270,7 +330,7 @@ impl petrel_core::ToValue for Sync {
         writer.field("blocks", &self.blocks)?;
         writer.field("rev", &self.rev)?;
         writer.field("time", &self.time)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -285,7 +345,7 @@ impl Sync {
             blocks: reader.required("blocks")?,
             rev: reader.required("rev")?,
             time: reader.required("time")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -341,6 +401,7 @@ pub struct Identity {
 
 impl Identity {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.sync.subscribeRepos#identity";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["seq", "did", "time", "handle"];
 
     pub fn new(seq: i64, did: petrel_core::Did, time: petrel_core::Datetime) -> Self {
         Self {
@@ -351,6 +412,34 @@ impl Identity {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `handle` and removes any degraded raw `"handle"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_handle(&mut self) {
+        self.handle = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "handle");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("seq", &self.seq)?;
+        writer.field("did", &self.did)?;
+        writer.field("time", &self.time)?;
+        writer.optional("handle", &self.handle)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Identity {
@@ -360,7 +449,7 @@ impl petrel_core::ToValue for Identity {
         writer.field("did", &self.did)?;
         writer.field("time", &self.time)?;
         writer.optional("handle", &self.handle)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -374,7 +463,7 @@ impl Identity {
             did: reader.required("did")?,
             time: reader.required("time")?,
             handle: reader.optional("handle")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -432,6 +521,7 @@ pub struct Account {
 
 impl Account {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.sync.subscribeRepos#account";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["seq", "did", "time", "active", "status"];
 
     pub fn new(seq: i64, did: petrel_core::Did, time: petrel_core::Datetime, active: bool) -> Self {
         Self {
@@ -443,6 +533,35 @@ impl Account {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `status` and removes any degraded raw `"status"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_status(&mut self) {
+        self.status = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "status");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("seq", &self.seq)?;
+        writer.field("did", &self.did)?;
+        writer.field("time", &self.time)?;
+        writer.field("active", &self.active)?;
+        writer.optional("status", &self.status)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Account {
@@ -453,7 +572,7 @@ impl petrel_core::ToValue for Account {
         writer.field("time", &self.time)?;
         writer.field("active", &self.active)?;
         writer.optional("status", &self.status)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -468,7 +587,7 @@ impl Account {
             time: reader.required("time")?,
             active: reader.required("active")?,
             status: reader.optional("status")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -520,6 +639,7 @@ pub struct Info {
 
 impl Info {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.sync.subscribeRepos#info";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["name", "message"];
 
     pub fn new(name: String) -> Self {
         Self {
@@ -528,6 +648,32 @@ impl Info {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `message` and removes any degraded raw `"message"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_message(&mut self) {
+        self.message = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "message");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("name", &self.name)?;
+        writer.optional("message", &self.message)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Info {
@@ -535,7 +681,7 @@ impl petrel_core::ToValue for Info {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("name", &self.name)?;
         writer.optional("message", &self.message)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -547,7 +693,7 @@ impl Info {
         Ok(Self {
             name: reader.required("name")?,
             message: reader.optional("message")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -604,6 +750,7 @@ pub struct RepoOp {
 
 impl RepoOp {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.sync.subscribeRepos#repoOp";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["action", "path", "cid", "prev"];
 
     pub fn new(action: String, path: String, cid: Option<petrel_core::CidLink>) -> Self {
         Self {
@@ -614,6 +761,34 @@ impl RepoOp {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `prev` and removes any degraded raw `"prev"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_prev(&mut self) {
+        self.prev = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "prev");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("action", &self.action)?;
+        writer.field("path", &self.path)?;
+        writer.required_nullable("cid", &self.cid)?;
+        writer.optional("prev", &self.prev)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for RepoOp {
@@ -623,7 +798,7 @@ impl petrel_core::ToValue for RepoOp {
         writer.field("path", &self.path)?;
         writer.required_nullable("cid", &self.cid)?;
         writer.optional("prev", &self.prev)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -637,7 +812,7 @@ impl RepoOp {
             path: reader.required("path")?,
             cid: reader.required_nullable("cid")?,
             prev: reader.optional("prev")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

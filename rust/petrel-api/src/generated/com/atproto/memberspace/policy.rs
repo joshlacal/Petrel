@@ -22,6 +22,7 @@ pub struct Policy {
 
 impl Policy {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.memberspace.policy";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["publicRead", "publicWrite", "allowedApps", "publishPolicy", "publishMembers"];
 
     pub fn new() -> Self {
         Self {
@@ -32,6 +33,63 @@ impl Policy {
             publish_members: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `public_read` and removes any degraded raw `"publicRead"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_public_read(&mut self) {
+        self.public_read = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "publicRead");
+    }
+
+    /// Clears `public_write` and removes any degraded raw `"publicWrite"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_public_write(&mut self) {
+        self.public_write = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "publicWrite");
+    }
+
+    /// Clears `allowed_apps` and removes any degraded raw `"allowedApps"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_allowed_apps(&mut self) {
+        self.allowed_apps = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "allowedApps");
+    }
+
+    /// Clears `publish_policy` and removes any degraded raw `"publishPolicy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_publish_policy(&mut self) {
+        self.publish_policy = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "publishPolicy");
+    }
+
+    /// Clears `publish_members` and removes any degraded raw `"publishMembers"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_publish_members(&mut self) {
+        self.publish_members = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "publishMembers");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("publicRead", &self.public_read)?;
+        writer.optional("publicWrite", &self.public_write)?;
+        writer.optional("allowedApps", &self.allowed_apps)?;
+        writer.optional("publishPolicy", &self.publish_policy)?;
+        writer.optional("publishMembers", &self.publish_members)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -49,7 +107,7 @@ impl petrel_core::ToValue for Policy {
         writer.optional("allowedApps", &self.allowed_apps)?;
         writer.optional("publishPolicy", &self.publish_policy)?;
         writer.optional("publishMembers", &self.publish_members)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -64,7 +122,7 @@ impl Policy {
             allowed_apps: reader.optional("allowedApps")?,
             publish_policy: reader.optional("publishPolicy")?,
             publish_members: reader.optional("publishMembers")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

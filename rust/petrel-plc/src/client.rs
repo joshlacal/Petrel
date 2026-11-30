@@ -415,7 +415,7 @@ impl PlcDirectoryClient {
             ],
             true,
         )?;
-        PlcExportEntry::decode_json_lines(response.body())
+        PlcExportEntry::decode_json_lines_bounded(response.body(), count)
     }
 
     /// Returns a lazy page-by-page export stream starting at `after`.

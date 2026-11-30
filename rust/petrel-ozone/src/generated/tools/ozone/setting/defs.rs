@@ -20,6 +20,7 @@ pub struct OptionDef {
 
 impl OptionDef {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.setting.defs#option";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["key", "did", "value", "description", "createdAt", "updatedAt", "managerRole", "scope", "createdBy", "lastUpdatedBy"];
 
     pub fn new(key: petrel_core::Nsid, did: petrel_core::Did, value: petrel_core::Value, scope: String, created_by: petrel_core::Did, last_updated_by: petrel_core::Did) -> Self {
         Self {
@@ -36,6 +37,61 @@ impl OptionDef {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `description` and removes any degraded raw `"description"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description(&mut self) {
+        self.description = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "description");
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `manager_role` and removes any degraded raw `"managerRole"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_manager_role(&mut self) {
+        self.manager_role = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "managerRole");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("key", &self.key)?;
+        writer.field("did", &self.did)?;
+        writer.field("value", &self.value)?;
+        writer.optional("description", &self.description)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.optional("managerRole", &self.manager_role)?;
+        writer.field("scope", &self.scope)?;
+        writer.field("createdBy", &self.created_by)?;
+        writer.field("lastUpdatedBy", &self.last_updated_by)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for OptionDef {
@@ -51,7 +107,7 @@ impl petrel_core::ToValue for OptionDef {
         writer.field("scope", &self.scope)?;
         writer.field("createdBy", &self.created_by)?;
         writer.field("lastUpdatedBy", &self.last_updated_by)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -71,7 +127,7 @@ impl OptionDef {
             scope: reader.required("scope")?,
             created_by: reader.required("createdBy")?,
             last_updated_by: reader.required("lastUpdatedBy")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -12,7 +12,9 @@ use crate::doc::{
     LexString, LexXrpcParameters, LexiconDefinition,
 };
 use crate::schema::LexiconReference;
-use crate::value::{LexBlobRef, LexValue, ParseOptions, join_pointer};
+use crate::value::{
+    LexBlobRef, LexValue, ParseOptions, is_http_token, is_valid_mime_type, join_pointer,
+};
 
 /// Options controlling runtime data validation against a [`LexiconCatalog`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -324,7 +326,7 @@ impl<'a> LexiconDataValidator<'a> {
             return Ok(());
         };
         let map = require_plain_object(value, "")?;
-        self.validate_params_object(nsid, schema, map)
+        self.validate_params_object(nsid, schema, map, "", 0)
     }
 
     /// Validate an XRPC procedure input body against `<nsid>#main.input.schema`.
@@ -480,12 +482,20 @@ impl<'a> LexiconDataValidator<'a> {
         nsid: &str,
         schema: &LexXrpcParameters,
         map: &BTreeMap<String, Value>,
+        base_path: &str,
+        depth: usize,
     ) -> Result<(), LexiconValidationError> {
+        if depth > self.options.maximum_depth {
+            return Err(LexiconValidationError::DepthExceeded {
+                path: base_path.to_owned(),
+                limit: self.options.maximum_depth,
+            });
+        }
         if let Some(required) = &schema.required {
             for field in required {
                 if !map.contains_key(field) {
                     return Err(LexiconValidationError::MissingRequiredField {
-                        path: String::new(),
+                        path: base_path.to_owned(),
                         field: field.clone(),
                     });
                 }
@@ -495,15 +505,15 @@ impl<'a> LexiconDataValidator<'a> {
             let Some(val) = map.get(name) else {
                 continue;
             };
-            let path = join_pointer("", name);
+            let path = join_pointer(base_path, name);
             match prop_def {
                 LexiconDefinition::Unknown(_) => {}
                 LexiconDefinition::Array(arr)
                     if matches!(&*arr.items, LexiconDefinition::Unknown(_)) =>
                 {
-                    self.validate_array_header(val, arr, &path, 0)?;
+                    self.validate_array_header(val, arr, &path, depth + 1)?;
                 }
-                _ => self.validate_node(val, prop_def, nsid, "main", &path, 0)?,
+                _ => self.validate_node(val, prop_def, nsid, "main", &path, depth + 1)?,
             }
         }
         Ok(())
@@ -577,7 +587,7 @@ impl<'a> LexiconDataValidator<'a> {
                         actual: value.kind().to_owned(),
                     });
                 };
-                self.validate_params_object(current_nsid, params, map)
+                self.validate_params_object(current_nsid, params, map, path, depth + 1)
             }
             LexiconDefinition::Query(_)
             | LexiconDefinition::Procedure(_)
@@ -988,6 +998,7 @@ impl<'a> LexiconDataValidator<'a> {
             maximum_depth: self.options.maximum_depth,
             require_raw_blob_cids: self.options.require_raw_blob_cids,
             require_blessed_cids: true,
+            ..ParseOptions::standard()
         };
         let blob = LexBlobRef::from_object(map, &parse_opts, path).map_err(|err| {
             LexiconValidationError::BlobValidation {
@@ -1124,14 +1135,17 @@ fn validate_bytes(
 }
 
 fn validate_cid_link(value: &Value, path: &str) -> Result<(), LexiconValidationError> {
-    if matches!(value, Value::Link(_)) {
-        Ok(())
-    } else {
-        Err(LexiconValidationError::TypeMismatch {
+    match value {
+        Value::Link(cid) if cid.is_blessed() => Ok(()),
+        Value::Link(cid) => Err(LexiconValidationError::ConstraintViolation {
+            path: path.to_owned(),
+            message: format!("cid-link {cid} is not a blessed ATProto CIDv1"),
+        }),
+        other => Err(LexiconValidationError::TypeMismatch {
             path: path.to_owned(),
             expected: "cid-link".to_owned(),
-            actual: value.kind().to_owned(),
-        })
+            actual: other.kind().to_owned(),
+        }),
     }
 }
 
@@ -1148,22 +1162,30 @@ fn validate_null(value: &Value, path: &str) -> Result<(), LexiconValidationError
 }
 
 fn mime_matches(actual: &str, pattern: &str) -> bool {
-    let actual_base = actual
-        .split(';')
-        .next()
-        .unwrap_or(actual)
-        .trim()
-        .to_ascii_lowercase();
-    let pattern_norm = pattern.trim().to_ascii_lowercase();
+    if !is_valid_mime_type(actual) {
+        return false;
+    }
+    let actual_base = actual.split(';').next().unwrap_or(actual);
+    let Some((actual_type, actual_sub)) = actual_base.split_once('/') else {
+        return false;
+    };
+    if !is_http_token(actual_type) || !is_http_token(actual_sub) {
+        return false;
+    }
+    let pattern_norm = pattern.trim();
     if pattern_norm == "*" || pattern_norm == "*/*" {
         return true;
     }
-    if let Some(prefix) = pattern_norm.strip_suffix("/*") {
-        return actual_base
-            .split_once('/')
-            .is_some_and(|(actual_type, _)| actual_type == prefix);
+    let Some((pat_type, pat_sub)) = pattern_norm.split_once('/') else {
+        return false;
+    };
+    if !is_http_token(pat_type) || !is_http_token(pat_sub) {
+        return false;
     }
-    actual_base == pattern_norm
+    if pat_sub == "*" {
+        return actual_type.eq_ignore_ascii_case(pat_type);
+    }
+    actual_type.eq_ignore_ascii_case(pat_type) && actual_sub.eq_ignore_ascii_case(pat_sub)
 }
 
 fn parse_scalar_query_value(
@@ -1247,6 +1269,7 @@ fn is_blob_ref(map: &BTreeMap<String, Value>) -> bool {
                 maximum_depth: 128,
                 require_raw_blob_cids: false,
                 require_blessed_cids: false,
+                ..ParseOptions::standard()
             },
             "",
         )

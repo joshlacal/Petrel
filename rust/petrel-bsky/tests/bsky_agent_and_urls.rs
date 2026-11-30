@@ -134,6 +134,37 @@ fn bsky_app_url_round_trips_and_rejects_invalid() {
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn lb14_bsky_app_url_rejects_http_userinfo_ports_and_matches_hosts_case_insensitively() {
+    let custom = Url::parse("https://staging.example/profile/alice.example").unwrap();
+    let hosts = BTreeSet::from(["Staging.Example".to_owned()]);
+    assert_eq!(
+        BskyAppURL::at_uri_from_url(&custom, Some(&hosts))
+            .unwrap()
+            .as_str(),
+        "at://alice.example"
+    );
+
+    // LB-14: reject http://, userinfo, and non-default ports; accept explicit :443 default port
+    // (normalized to None by url::Url).
+    for bad in [
+        "http://bsky.app/profile/alice.example",
+        "https://evil@bsky.app/profile/alice.example",
+        "https://user:pass@bsky.app/profile/alice.example",
+        "https://bsky.app:8443/profile/alice.example",
+        "https://bsky.app:80/profile/alice.example",
+        "http://staging.example/profile/alice.example",
+    ] {
+        let url = Url::parse(bad).unwrap();
+        assert!(
+            BskyAppURL::at_uri_from_url(&url, Some(&hosts)).is_none()
+                && BskyAppURL::at_uri_from_url(&url, None).is_none(),
+            "LB-14 expected rejection for {bad}"
+        );
+    }
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn bsky_app_url_percent_decodes_did_web_and_rejects_malformed_segments() {
     let did_web = "did:web:example.com%3A8443";
     for (at_uri, expected_web) in [
@@ -1507,5 +1538,81 @@ mod agent_tests {
         );
 
         assert_eq!(transport.writes.lock().unwrap().len(), 0);
+    }
+
+    #[tokio::test]
+    async fn lb04_agent_gates_loopback_and_validates_video_service_before_minting_jwt() {
+        let transport = ScriptedTransport::new(|_req| (200, json!({})));
+        let xrpc = XrpcClient::new(
+            Url::parse("https://pds.example.com").unwrap(),
+            Arc::clone(&transport) as Arc<dyn DynHttpTransport>,
+        )
+        .unwrap();
+        // Default allow_loopback is false.
+        let agent = BskyAgent::from_xrpc(xrpc, Some("did:plc:alice".parse().unwrap()));
+        assert!(!agent.allows_loopback());
+
+        // 1) upload_video to http://127.0.0.1 or http://evil.example MUST fail BEFORE calling
+        // com.atproto.server.getServiceAuth (zero HTTP requests sent).
+        for disallowed in [
+            "http://127.0.0.1:8080",
+            "http://localhost:8080",
+            "https://127.0.0.1",
+            "https://sub.localhost",
+            "https://localhost.",
+            "https://sub.localhost.",
+            "http://sub.localhost:8080",
+            "http://video.example.com",
+            "https://169.254.169.254",
+            "ftp://video.example.com",
+        ] {
+            let err = agent
+                .upload_video(
+                    Bytes::from_static(&[1, 2, 3, 4]),
+                    "video/mp4",
+                    "clip.mp4",
+                    Some(Url::parse(disallowed).unwrap()),
+                    None,
+                    Duration::from_millis(1),
+                    Duration::from_secs(1),
+                    |_| {},
+                )
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, BskyAgentError::InvalidInput(_)),
+                "expected InvalidInput for {disallowed}, got {err:?}"
+            );
+        }
+        assert!(
+            transport.requests.lock().unwrap().is_empty(),
+            "LB-04: no service-auth JWT request may be sent before service URL validation"
+        );
+
+        // 2) Service override on a normal XRPC call must NOT flip allow_loopback to true when
+        // self.allow_loopback is false.
+        let recording = ScriptedTransport::new(|_req| {
+            (200, json!({"did": "did:plc:alice", "handle": "alice.test"}))
+        });
+        let xrpc_rec = XrpcClient::new(
+            Url::parse("https://pds.example.com").unwrap(),
+            Arc::clone(&recording) as Arc<dyn DynHttpTransport>,
+        )
+        .unwrap();
+        let agent_rec = BskyAgent::from_xrpc(xrpc_rec, Some("did:plc:alice".parse().unwrap()));
+        let opts = BskyCallOptions {
+            service: Some(Url::parse("http://127.0.0.1:9999").unwrap()),
+            ..BskyCallOptions::default()
+        };
+        let res = agent_rec
+            .query::<serde_json::Value>(
+                "app.bsky.actor.getProfile",
+                &[("actor", "alice.test".to_owned())],
+                &opts,
+            )
+            .await;
+        // XrpcClient validates URL with call.transport.allow_loopback == false -> rejected!
+        assert!(res.is_err());
+        assert!(recording.requests.lock().unwrap().is_empty());
     }
 }

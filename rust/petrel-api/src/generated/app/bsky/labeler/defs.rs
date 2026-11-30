@@ -17,6 +17,7 @@ pub struct LabelerView {
 
 impl LabelerView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.labeler.defs#labelerView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "creator", "likeCount", "viewer", "indexedAt", "labels"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, creator: crate::generated::app::bsky::actor::defs::ProfileView, indexed_at: petrel_core::Datetime) -> Self {
         Self {
@@ -30,6 +31,51 @@ impl LabelerView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `like_count` and removes any degraded raw `"likeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_like_count(&mut self) {
+        self.like_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "likeCount");
+    }
+
+    /// Clears `viewer` and removes any degraded raw `"viewer"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_viewer(&mut self) {
+        self.viewer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewer");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("creator", &self.creator)?;
+        writer.optional("likeCount", &self.like_count)?;
+        writer.optional("viewer", &self.viewer)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.optional("labels", &self.labels)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for LabelerView {
@@ -42,7 +88,7 @@ impl petrel_core::ToValue for LabelerView {
         writer.optional("viewer", &self.viewer)?;
         writer.field("indexedAt", &self.indexed_at)?;
         writer.optional("labels", &self.labels)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -59,7 +105,7 @@ impl LabelerView {
             viewer: reader.optional("viewer")?,
             indexed_at: reader.required("indexedAt")?,
             labels: reader.optional("labels")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -123,6 +169,7 @@ pub struct LabelerViewDetailed {
 
 impl LabelerViewDetailed {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.labeler.defs#labelerViewDetailed";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "creator", "policies", "likeCount", "viewer", "indexedAt", "labels", "reasonTypes", "subjectTypes", "subjectCollections"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, creator: crate::generated::app::bsky::actor::defs::ProfileView, policies: LabelerPolicies, indexed_at: petrel_core::Datetime) -> Self {
         Self {
@@ -140,6 +187,76 @@ impl LabelerViewDetailed {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `like_count` and removes any degraded raw `"likeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_like_count(&mut self) {
+        self.like_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "likeCount");
+    }
+
+    /// Clears `viewer` and removes any degraded raw `"viewer"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_viewer(&mut self) {
+        self.viewer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewer");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `reason_types` and removes any degraded raw `"reasonTypes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reason_types(&mut self) {
+        self.reason_types = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "reasonTypes");
+    }
+
+    /// Clears `subject_types` and removes any degraded raw `"subjectTypes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_types(&mut self) {
+        self.subject_types = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectTypes");
+    }
+
+    /// Clears `subject_collections` and removes any degraded raw `"subjectCollections"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_collections(&mut self) {
+        self.subject_collections = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectCollections");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("creator", &self.creator)?;
+        writer.field("policies", &self.policies)?;
+        writer.optional("likeCount", &self.like_count)?;
+        writer.optional("viewer", &self.viewer)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("reasonTypes", &self.reason_types)?;
+        writer.optional("subjectTypes", &self.subject_types)?;
+        writer.optional("subjectCollections", &self.subject_collections)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for LabelerViewDetailed {
@@ -156,7 +273,7 @@ impl petrel_core::ToValue for LabelerViewDetailed {
         writer.optional("reasonTypes", &self.reason_types)?;
         writer.optional("subjectTypes", &self.subject_types)?;
         writer.optional("subjectCollections", &self.subject_collections)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -177,7 +294,7 @@ impl LabelerViewDetailed {
             reason_types: reader.optional("reasonTypes")?,
             subject_types: reader.optional("subjectTypes")?,
             subject_collections: reader.optional("subjectCollections")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -228,12 +345,38 @@ pub struct LabelerViewerState {
 
 impl LabelerViewerState {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.labeler.defs#labelerViewerState";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["like"];
 
     pub fn new() -> Self {
         Self {
             like: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `like` and removes any degraded raw `"like"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_like(&mut self) {
+        self.like = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "like");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("like", &self.like)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -247,7 +390,7 @@ impl petrel_core::ToValue for LabelerViewerState {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("like", &self.like)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -258,7 +401,7 @@ impl LabelerViewerState {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             like: reader.optional("like")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -312,6 +455,7 @@ pub struct LabelerPolicies {
 
 impl LabelerPolicies {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.labeler.defs#labelerPolicies";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["labelValues", "labelValueDefinitions"];
 
     pub fn new(label_values: Vec<crate::generated::com::atproto::label::defs::LabelValue>) -> Self {
         Self {
@@ -320,6 +464,32 @@ impl LabelerPolicies {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `label_value_definitions` and removes any degraded raw `"labelValueDefinitions"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_label_value_definitions(&mut self) {
+        self.label_value_definitions = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labelValueDefinitions");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("labelValues", &self.label_values)?;
+        writer.optional("labelValueDefinitions", &self.label_value_definitions)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for LabelerPolicies {
@@ -327,7 +497,7 @@ impl petrel_core::ToValue for LabelerPolicies {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("labelValues", &self.label_values)?;
         writer.optional("labelValueDefinitions", &self.label_value_definitions)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -339,7 +509,7 @@ impl LabelerPolicies {
         Ok(Self {
             label_values: reader.required("labelValues")?,
             label_value_definitions: reader.optional("labelValueDefinitions")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -84,7 +84,7 @@ async fn full_public_and_confidential_oauth_flows_rotation_and_revocation() {
                 OAuthResourceVerificationMode::Stateless {
                     issuer: TEST_ISSUER.into(),
                     jwks,
-                    expected_audience: Some(TEST_ISSUER.into()),
+                    expected_audience: TEST_ISSUER.into(),
                 },
                 petrel_server::dpop::OAuthDpopNonceService::with_defaults(
                     petrel_server::support::OAuthKeyedDigest::new(vec![7_u8; 32]).unwrap(),
@@ -1442,8 +1442,45 @@ async fn path_bearing_issuer_sets_matching_csrf_cookie_path_and_completes_author
             .contains("\"issuer\":\"https://auth.example.com/auth\"")
     );
 
+    // Unprefixed /oauth/* paths MUST NOT fall through when the issuer carries a path prefix (SV-17).
+    let unprefixed_par = client
+        .send_post(
+            "/oauth/par",
+            &[
+                ("response_type", "code"),
+                ("code_challenge", &challenge),
+                ("code_challenge_method", "S256"),
+                ("state", &state),
+                ("redirect_uri", &redirect),
+                ("scope", "atproto transition:generic"),
+            ],
+        )
+        .await;
+    assert_eq!(unprefixed_par.status, 404);
+
     // Axum Router::nest("/auth", oauth_router(...)) also emits matching cookie path and submits
-    let request_uri_2 = client.push_request("atproto transition:generic").await;
+    let par_resp_2 = client
+        .send_post(
+            "/auth/oauth/par",
+            &[
+                ("response_type", "code"),
+                ("code_challenge", &challenge),
+                ("code_challenge_method", "S256"),
+                ("state", &state),
+                ("redirect_uri", &redirect),
+                ("scope", "atproto transition:generic"),
+            ],
+        )
+        .await;
+    assert_eq!(
+        par_resp_2.status,
+        201,
+        "PAR 2 failed: {}",
+        par_resp_2.text()
+    );
+    let par_parsed_2: common::ParResponse =
+        serde_json::from_slice(&par_resp_2.body).expect("PAR 2 json");
+    let request_uri_2 = par_parsed_2.request_uri;
     let nested_query = format!(
         "client_id={}&request_uri={}",
         OAuthForm::encode_component(&client.client_id),
@@ -1508,7 +1545,26 @@ async fn path_bearing_issuer_sets_matching_csrf_cookie_path_and_completes_author
         TestServer::new_with_issuer("http://127.0.0.1:8080/auth", OAuthAccessTokenFormat::Opaque)
             .await;
     let mut http_client = TestClient::web(&http_harness);
-    let http_uri = http_client.push_request("atproto transition:generic").await;
+    let http_challenge = http_client.challenge();
+    let http_redirect = http_client.redirect_uri.clone();
+    let http_state = http_client.state.clone();
+    let http_par = http_client
+        .send_post(
+            "/auth/oauth/par",
+            &[
+                ("response_type", "code"),
+                ("code_challenge", &http_challenge),
+                ("code_challenge_method", "S256"),
+                ("state", &http_state),
+                ("redirect_uri", &http_redirect),
+                ("scope", "atproto transition:generic"),
+            ],
+        )
+        .await;
+    assert_eq!(http_par.status, 201, "HTTP PAR failed: {}", http_par.text());
+    let http_uri = serde_json::from_slice::<common::ParResponse>(&http_par.body)
+        .expect("HTTP PAR json")
+        .request_uri;
     let http_query = format!(
         "client_id={}&request_uri={}",
         OAuthForm::encode_component(&http_client.client_id),
@@ -1542,12 +1598,11 @@ async fn revoke_enforces_client_ownership_and_confidential_authentication() {
         .sign_in(ALICE_HANDLE, "alice-password", "atproto transition:generic")
         .await;
 
-    // 1. Omitted client_id cannot revoke a confidential client's token
+    // 1. Omitted client_id cannot revoke a confidential client's token; returns uniform 200 (SV-09)
     let omitted_client = harness
         .post_form("/oauth/revoke", &[("token", &c_tok.refresh_token)], &[])
         .await;
-    assert_eq!(omitted_client.status, 401);
-    assert!(omitted_client.text().contains("invalid_client"));
+    assert_eq!(omitted_client.status, 200);
 
     // 2. Unrelated public client_id cannot bypass confidential auth or revoke confidential session
     let wrong_public_for_conf = harness
@@ -1575,7 +1630,7 @@ async fn revoke_enforces_client_ownership_and_confidential_authentication() {
         .await;
     assert_eq!(wrong_public_for_web.status, 200);
 
-    // 4. Confidential client with valid assertion + wrong DPoP key cannot revoke its session
+    // 4. Confidential client with valid assertion + wrong DPoP key cannot revoke its session (uniform 200)
     let wrong_dpop_key = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
     let conf_assertion = conf.make_client_assertion();
     let wrong_dpop_proof = make_dpop_proof(
@@ -1602,7 +1657,7 @@ async fn revoke_enforces_client_ownership_and_confidential_authentication() {
             &[("DPoP", &wrong_dpop_proof)],
         )
         .await;
-    assert_eq!(conf_wrong_dpop.status, 401);
+    assert_eq!(conf_wrong_dpop.status, 200);
 
     // Both sessions remain active and can still refresh
     let c_refreshed = conf
@@ -1637,9 +1692,43 @@ async fn revoke_enforces_client_ownership_and_confidential_authentication() {
     let w_tok2: common::TokenResponse =
         serde_json::from_slice(&w_refreshed.body).expect("refresh json");
 
-    // 5. Public client session can still be revoked without client_id (RFC 7009 / ATProto parity)
-    let web_revoked = harness
+    // 5a. DPoP-bound public client session CANNOT be revoked without matching DPoP proof (SV-09)
+    let web_no_dpop = harness
         .post_form("/oauth/revoke", &[("token", &w_tok2.access_token)], &[])
+        .await;
+    assert_eq!(web_no_dpop.status, 200);
+    let web_still_active = web
+        .send_post(
+            "/oauth/token",
+            &[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", &w_tok2.refresh_token),
+            ],
+        )
+        .await;
+    assert_eq!(
+        web_still_active.status, 200,
+        "DPoP-bound public session must remain active after unauthenticated revoke"
+    );
+    let w_tok3: common::TokenResponse =
+        serde_json::from_slice(&web_still_active.body).expect("refresh json");
+
+    // 5b. Public client session IS revoked when presenting matching DPoP proof (even without client_id)
+    let web_dpop_proof = make_dpop_proof(
+        &web.dpop_key,
+        "POST",
+        &format!("{TEST_ISSUER}/oauth/revoke"),
+        web.nonce.as_deref(),
+        None,
+        harness.clock.now_secs(),
+        "web-rev-dpop-1",
+    );
+    let web_revoked = harness
+        .post_form(
+            "/oauth/revoke",
+            &[("token", &w_tok3.access_token)],
+            &[("DPoP", &web_dpop_proof)],
+        )
         .await;
     assert_eq!(web_revoked.status, 200);
     let web_after = web
@@ -1647,7 +1736,7 @@ async fn revoke_enforces_client_ownership_and_confidential_authentication() {
             "/oauth/token",
             &[
                 ("grant_type", "refresh_token"),
-                ("refresh_token", &w_tok2.refresh_token),
+                ("refresh_token", &w_tok3.refresh_token),
             ],
         )
         .await;
@@ -1709,6 +1798,7 @@ async fn spent_refresh_token_from_wrong_client_or_dpop_key_does_not_revoke_legit
             next_session_expires_at_secs: harness.clock.now_secs() + 3600,
             now_secs: harness.clock.now_secs(),
             access_token_minter: None,
+            refreshed_scope_update: None,
         })
         .await
         .unwrap();
@@ -1729,6 +1819,7 @@ async fn spent_refresh_token_from_wrong_client_or_dpop_key_does_not_revoke_legit
             next_session_expires_at_secs: harness.clock.now_secs() + 3600,
             now_secs: harness.clock.now_secs(),
             access_token_minter: None,
+            refreshed_scope_update: None,
         })
         .await
         .unwrap();
@@ -1933,6 +2024,8 @@ async fn opportunistic_purging_skips_static_routes_and_throttles_per_interval() 
             client_id: WEB_CLIENT_ID.into(),
             redirect_uri: common::WEB_REDIRECT.into(),
             scope: "atproto".into(),
+            expanded_scope: None,
+            permission_sets: Vec::new(),
             state: None,
             code_challenge: "c".into(),
             dpop_jkt: Some("j".into()),
@@ -2745,7 +2838,7 @@ async fn refresh_and_initial_grant_cap_jwt_exp_and_expires_in_at_session_hard_ex
         OAuthResourceVerificationMode::Stateless {
             issuer: TEST_ISSUER.into(),
             jwks,
-            expected_audience: Some(TEST_ISSUER.into()),
+            expected_audience: TEST_ISSUER.into(),
         },
         petrel_server::dpop::OAuthDpopNonceService::with_defaults(
             petrel_server::support::OAuthKeyedDigest::new(vec![7_u8; 32]).unwrap(),
@@ -3440,4 +3533,635 @@ async fn authorize_preserves_flow_on_rejected_credentials_and_consumes_on_succes
             .status,
         400
     );
+}
+
+/// SV-05: consent page CSP `form-action` pins exact redirect path and HTML renders `Redirect host:`
+/// whenever the redirect host differs from the `client_id` host (and omits it when identical).
+#[tokio::test]
+async fn sv05_consent_page_pins_form_action_and_displays_cross_origin_redirect_host() {
+    use petrel_server::clients::{
+        OAuthApplicationType, OAuthClientKind, OAuthClientMetadata, OAuthResolvedClientMetadata,
+        OAuthTokenEndpointAuthMethod,
+    };
+    let harness = TestServer::new(OAuthAccessTokenFormat::Opaque).await;
+    let multi_cid = "https://client.example.com/oauth/client.json";
+    let cross_redirect = "https://callback.other.example/oauth/done";
+    let same_redirect = "https://client.example.com/oauth/done";
+    harness
+        .clients
+        .register(OAuthResolvedClientMetadata {
+            kind: OAuthClientKind::Discoverable,
+            metadata: OAuthClientMetadata {
+                client_id: multi_cid.into(),
+                client_name: Some("Cross Host App".into()),
+                client_uri: None,
+                logo_uri: None,
+                tos_uri: None,
+                policy_uri: None,
+                application_type: OAuthApplicationType::Web,
+                grant_types: vec!["authorization_code".into()],
+                response_types: vec!["code".into()],
+                redirect_uris: vec![cross_redirect.into(), same_redirect.into()],
+                scope: Some("atproto".into()),
+                token_endpoint_auth_method: OAuthTokenEndpointAuthMethod::None,
+                token_endpoint_auth_signing_alg: None,
+                dpop_bound_access_tokens: true,
+                jwks_uri: None,
+                jwks: None,
+            },
+            key_set: None,
+        })
+        .await;
+
+    // 1. Cross-host redirect displays Redirect host notice & pins exact redirect path in CSP form-action
+    let mut cross_client = TestClient::web(&harness);
+    cross_client.client_id = multi_cid.into();
+    cross_client.redirect_uri = cross_redirect.into();
+    let req_uri_cross = cross_client.push_request("atproto").await;
+    let q_cross = format!(
+        "client_id={}&request_uri={}",
+        OAuthForm::encode_component(multi_cid),
+        OAuthForm::encode_component(&req_uri_cross)
+    );
+    let page_cross = harness.get("/oauth/authorize", Some(&q_cross)).await;
+    assert_eq!(page_cross.status, 200);
+    let csp_cross = page_cross
+        .headers
+        .get("Content-Security-Policy")
+        .expect("CSP header");
+    assert!(
+        csp_cross.contains(&format!("form-action 'self' {cross_redirect};")),
+        "expected exact redirect path in CSP form-action, got: {csp_cross}"
+    );
+    assert!(
+        page_cross
+            .text()
+            .contains("Redirect host: <code>callback.other.example</code>"),
+        "expected cross-host redirect notice in HTML: {}",
+        page_cross.text()
+    );
+
+    // 2. Same-host redirect omits Redirect host notice while still pinning CSP form-action
+    let mut same_client = TestClient::web(&harness);
+    same_client.client_id = multi_cid.into();
+    same_client.redirect_uri = same_redirect.into();
+    let req_uri_same = same_client.push_request("atproto").await;
+    let q_same = format!(
+        "client_id={}&request_uri={}",
+        OAuthForm::encode_component(multi_cid),
+        OAuthForm::encode_component(&req_uri_same)
+    );
+    let page_same = harness.get("/oauth/authorize", Some(&q_same)).await;
+    assert_eq!(page_same.status, 200);
+    assert!(!page_same.text().contains("Redirect host:"));
+}
+
+/// SV-09: `/oauth/revoke` looks up the token BEFORE resolving any remote `client_id`, making
+/// zero `resolve` calls for unknown tokens or mismatched `client_id`s, while returning uniform 200.
+#[tokio::test]
+async fn sv09_revoke_does_not_resolve_remote_client_id_for_unknown_or_mismatched_tokens() {
+    use common::{TestClock, TestRandom};
+    use petrel::rt::BoxFuture;
+    use petrel_server::OAuthServerError;
+    use petrel_server::clients::{
+        OAuthClientResolving, OAuthResolvedClientMetadata, StaticOAuthClientResolver,
+    };
+    use petrel_server::http::OAuthHttpRequest;
+    use petrel_server::oauth::OAuthAuthorizationServer;
+    use petrel_server::oauth::interface::DefaultOAuthHtmlRenderer;
+    use petrel_server::store::OAuthServerStores;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct CountingClientResolver {
+        inner: Arc<StaticOAuthClientResolver>,
+        resolve_calls: Arc<AtomicUsize>,
+    }
+
+    impl OAuthClientResolving for CountingClientResolver {
+        fn resolve(
+            &self,
+            client_id: &str,
+        ) -> BoxFuture<'_, Result<OAuthResolvedClientMetadata, OAuthServerError>> {
+            self.resolve_calls.fetch_add(1, Ordering::SeqCst);
+            let id = client_id.to_owned();
+            Box::pin(async move { self.inner.resolve(&id).await })
+        }
+    }
+
+    let inner = Arc::new(StaticOAuthClientResolver::new());
+    let resolve_calls = Arc::new(AtomicUsize::new(0));
+    let clock = Arc::new(TestClock::new(1_700_000_000));
+    let store = Arc::new(InMemoryOAuthStore::new());
+    let cfg = OAuthAuthorizationServerConfiguration::new(TEST_ISSUER, vec![7_u8; 32]).unwrap();
+    let server = OAuthAuthorizationServer::with_dependencies(
+        cfg,
+        OAuthServerStores::from_unified(store),
+        Arc::new(common::TestAccounts::with_alice_and_bob()),
+        Arc::new(CountingClientResolver {
+            inner,
+            resolve_calls: resolve_calls.clone(),
+        }),
+        None,
+        Arc::new(DefaultOAuthHtmlRenderer),
+        clock,
+        Arc::new(TestRandom::new()),
+    )
+    .unwrap();
+
+    // Unknown token with attacker-controlled remote client_id -> 200 OK and 0 resolve calls!
+    let mut headers = OAuthHttpHeaders::default();
+    headers.set("Content-Type", "application/x-www-form-urlencoded");
+    let resp = server
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/revoke")
+                .with_headers(headers)
+                .with_body(
+                    b"token=unknown-token-xyz&client_id=https%3A%2F%2Fssrf-probe.example%2Fc.json"
+                        .to_vec(),
+                ),
+        )
+        .await;
+    assert_eq!(resp.status, 200);
+    assert_eq!(
+        resolve_calls.load(Ordering::SeqCst),
+        0,
+        "unknown token revoke must NOT trigger remote client_id resolution"
+    );
+}
+
+/// SV-08 + SV-15 + SV-17 + VA-01:
+/// - `OAuthHttpHeaders` rejects CR/LF/control bytes (`try_new`/`try_add`/`try_set`/`validate`)
+/// - `WWW-Authenticate` `error_description` strips quotes/backslashes/CR/LF
+/// - Auth code invalidated after failed binding attempts; `create_or_get_device_account` rejects DID mismatch
+/// - `Stateless` resource verifier rejects empty `expected_audience`; issuer URL canonicalized
+/// - All 9+ secret-bearing public structs redact secrets in `fmt::Debug`
+/// - `OAuthAccountAuthenticateRequest.form_fields` strips `csrf_token` and `flow_id`
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn sv08_sv15_sv17_va01_headers_www_auth_store_limits_stateless_aud_and_debug_redaction() {
+    use common::{TestClock, TestRandom, WEB_REDIRECT};
+    use petrel::rt::BoxFuture;
+    use petrel_server::OAuthServerError;
+    use petrel_server::clients::{ClientAuthCredentials, OAuthClientResolving as _};
+    use petrel_server::dpop::{DpopValidationContext, OAuthDpopNonceService};
+    use petrel_server::http::{OAuthHttpRequest, OAuthHttpResponse};
+    use petrel_server::oauth::OAuthAuthorizationServer;
+    use petrel_server::oauth::interface::{
+        DefaultOAuthHtmlRenderer, OAuthAccountAuthenticateRequest, OAuthAccountAuthenticating,
+        OAuthAuthenticatedAccount, OAuthAuthorizationPageRequest,
+    };
+    use petrel_server::oauth::tokens::MintedTokenPair;
+    use petrel_server::store::{
+        ConsumeAuthorizationCodeParams, OAuthAuthorizationCode, OAuthCodeConsumeResult,
+        OAuthCodeStore as _, OAuthDeviceAccountStore as _, OAuthGrantBinding,
+        OAuthIssuedTokenDigests, OAuthMintedAccessToken, OAuthRefreshRotationResult,
+        OAuthServerStores, OAuthSession,
+    };
+    use petrel_server::support::{OAuthKeyedDigest, OAuthPkce};
+
+    struct InspectingAccounts {
+        captured_keys: Arc<std::sync::Mutex<Vec<String>>>,
+    }
+    impl OAuthAccountAuthenticating for InspectingAccounts {
+        fn authenticate(
+            &self,
+            request: OAuthAccountAuthenticateRequest,
+        ) -> BoxFuture<'_, Result<Option<OAuthAuthenticatedAccount>, OAuthServerError>> {
+            let keys: Vec<String> = request.form_fields.keys().cloned().collect();
+            *self.captured_keys.lock().unwrap() = keys;
+            Box::pin(async {
+                Ok(Some(OAuthAuthenticatedAccount {
+                    binding: OAuthGrantBinding::Subject {
+                        did: ALICE_DID.into(),
+                    },
+                    handle: Some(ALICE_HANDLE.into()),
+                }))
+            })
+        }
+    }
+
+    // 1. SV-08: OAuthHttpHeaders rejects CR/LF/NUL/control bytes
+    assert!(OAuthHttpHeaders::try_new([("X-Bad", "ok\r\nEvil: 1")]).is_err());
+    assert!(OAuthHttpHeaders::try_new([("X-Bad\nName", "ok")]).is_err());
+    let mut poisoned = OAuthHttpHeaders::default();
+    poisoned.set("X-Inject", "foo\r\nbar");
+    assert!(poisoned.validate().is_err());
+    let harness = TestServer::new(OAuthAccessTokenFormat::Opaque).await;
+    let bad_hdr_resp = harness
+        .server
+        .handle(
+            OAuthHttpRequest::new("GET", "/.well-known/oauth-authorization-server")
+                .with_headers(poisoned),
+        )
+        .await;
+    assert_eq!(bad_hdr_resp.status, 400);
+
+    // 2. SV-08: WWW-Authenticate error_description sanitizes quotes/CR/LF/backslashes
+    let verifier = harness.server.resource_verifier();
+    let bad_alg_header =
+        petrel_server::support::base64url_encode(br#"{"alg":"HS256\"\\\r\nX","typ":"dpop+jwt"}"#);
+    let bad_dpop = format!("{bad_alg_header}.e30.AAAA");
+    let chal = verifier
+        .authenticate(
+            "GET",
+            "https://api.example.com/xrpc/test",
+            &OAuthHttpHeaders::new([
+                ("Authorization", "DPoP fake-token"),
+                ("DPoP", bad_dpop.as_str()),
+            ]),
+        )
+        .await
+        .unwrap_err();
+    assert!(!chal.www_authenticate.contains('\r'));
+    assert!(!chal.www_authenticate.contains('\n'));
+    assert!(!chal.www_authenticate.contains("HS256"));
+
+    // 3. SV-15: Auth code invalidated after 3 wrong-binding attempts from matching client_id
+    let store = InMemoryOAuthStore::new();
+    let code_digest = vec![99_u8; 32];
+    let pkce_verifier = "sv15-verifier-01234567890123456789012345678901234567890";
+    let pkce_challenge = OAuthPkce::s256_challenge(pkce_verifier);
+    store
+        .store_authorization_code(OAuthAuthorizationCode {
+            code_digest: code_digest.clone(),
+            client_id: WEB_CLIENT_ID.into(),
+            redirect_uri: WEB_REDIRECT.into(),
+            scope: "atproto".into(),
+            expanded_scope: Some("atproto".into()),
+            permission_sets: Vec::new(),
+            code_challenge: pkce_challenge,
+            dpop_jkt: Some("jkt-ok".into()),
+            binding: OAuthGrantBinding::Subject {
+                did: ALICE_DID.into(),
+            },
+            session_id: "sess-sv15".into(),
+            created_at_secs: 1_700_000_000,
+            expires_at_secs: 1_700_000_060,
+        })
+        .await
+        .unwrap();
+    for _ in 0..3 {
+        let wrong = store
+            .consume_authorization_code(ConsumeAuthorizationCodeParams {
+                code_digest: &code_digest,
+                client_id: WEB_CLIENT_ID,
+                redirect_uri: WEB_REDIRECT,
+                dpop_jkt: "jkt-WRONG",
+                code_verifier: pkce_verifier,
+                now_secs: 1_700_000_010,
+            })
+            .await
+            .unwrap();
+        assert_eq!(wrong, OAuthCodeConsumeResult::BindingMismatch);
+    }
+    // After 3 failed binding attempts, even the legitimate caller can no longer consume the code!
+    let valid_after_cap = store
+        .consume_authorization_code(ConsumeAuthorizationCodeParams {
+            code_digest: &code_digest,
+            client_id: WEB_CLIENT_ID,
+            redirect_uri: WEB_REDIRECT,
+            dpop_jkt: "jkt-ok",
+            code_verifier: pkce_verifier,
+            now_secs: 1_700_000_010,
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        valid_after_cap,
+        OAuthCodeConsumeResult::NotFound,
+        "auth code must be invalidated after failed binding cap"
+    );
+
+    // 4. SV-15: create_or_get_device_account rejects mismatched DID for same (device_id, account_id)
+    let first_da = store
+        .create_or_get_device_account(
+            "dev-a".to_owned(),
+            "acct-1".to_owned(),
+            ALICE_DID.to_owned(),
+            1_700_000_000,
+        )
+        .await
+        .unwrap();
+    assert_eq!(first_da.did, ALICE_DID);
+    let same_da = store
+        .create_or_get_device_account(
+            "dev-a".to_owned(),
+            "acct-1".to_owned(),
+            ALICE_DID.to_owned(),
+            1_700_000_005,
+        )
+        .await
+        .unwrap();
+    assert_eq!(same_da.did, ALICE_DID);
+    let conflict_da = store
+        .create_or_get_device_account(
+            "dev-a".to_owned(),
+            "acct-1".to_owned(),
+            common::BOB_DID.to_owned(),
+            1_700_000_010,
+        )
+        .await;
+    assert!(
+        matches!(conflict_da, Err(OAuthServerError::Unauthorized(_))),
+        "conflicting DID on existing device_account must fail with Unauthorized, got {conflict_da:?}"
+    );
+
+    // 5. SV-17 + SV-05: issuer canonicalization, empty-userinfo `@` rejection, & Stateless verifier rejects empty expected_audience
+    let canon_cfg = OAuthAuthorizationServerConfiguration::new(
+        "HTTPS://AUTH.EXAMPLE.COM:443/auth/",
+        vec![7_u8; 32],
+    )
+    .unwrap();
+    assert_eq!(canon_cfg.issuer, "https://auth.example.com/auth");
+    assert!(
+        OAuthAuthorizationServerConfiguration::new("https://@auth.example.com", vec![7_u8; 32])
+            .is_err()
+    );
+    assert!(
+        OAuthDpopProofValidator::normalize_htu("https://@auth.example.com/oauth/token").is_err()
+    );
+
+    let empty_aud_verifier = OAuthResourceServerVerifier::new(
+        OAuthResourceVerificationMode::Stateless {
+            issuer: TEST_ISSUER.into(),
+            expected_audience: String::new(),
+            jwks: harness.server.jwks().unwrap(),
+        },
+        OAuthDpopNonceService::new([7_u8; 32], 180, 2).unwrap(),
+        OAuthKeyedDigest::new(vec![7_u8; 32]).unwrap(),
+        harness.store.clone(),
+        harness.clock.clone(),
+    )
+    .with_require_dpop_nonce(false);
+    let empty_aud_err = empty_aud_verifier
+        .authenticate(
+            "GET",
+            "https://api.example.com/xrpc/test",
+            &OAuthHttpHeaders::new([("Authorization", "DPoP tok"), ("DPoP", "proof")]),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(empty_aud_err.status, 401);
+
+    // 6. VA-01: Manual redacting fmt::Debug on all 9+ public secret-bearing server structs
+    let mut form_fields = std::collections::HashMap::new();
+    form_fields.insert("password".to_owned(), "SENTINEL_PW_1".to_owned());
+    let auth_req = OAuthAccountAuthenticateRequest {
+        client_id: WEB_CLIENT_ID.into(),
+        scope: "atproto".into(),
+        login_hint: None,
+        form_fields,
+    };
+    let s1 = format!("{auth_req:?}");
+    assert!(
+        s1.contains("<redacted>") && !s1.contains("SENTINEL_PW_1"),
+        "{s1}"
+    );
+
+    let page_req = OAuthAuthorizationPageRequest {
+        flow_id: "SENTINEL_FLOW_2".into(),
+        csrf_token: "SENTINEL_CSRF_3".into(),
+        action_url: "/oauth/authorize".into(),
+        client: harness.clients.resolve(WEB_CLIENT_ID).await.unwrap(),
+        redirect_uri: WEB_REDIRECT.into(),
+        requested_scope: "atproto".into(),
+        scope_descriptions: Vec::new(),
+        permission_sets: Vec::new(),
+        login_hint: None,
+        error_message: None,
+    };
+    let s2 = format!("{page_req:?}");
+    assert!(
+        s2.contains("<redacted>")
+            && !s2.contains("SENTINEL_FLOW_2")
+            && !s2.contains("SENTINEL_CSRF_3"),
+        "{s2}"
+    );
+
+    let pair = MintedTokenPair {
+        access_token: "SENTINEL_AT_4".into(),
+        refresh_token: "SENTINEL_RT_5".into(),
+        digests: OAuthIssuedTokenDigests {
+            access_token_digest: vec![1, 2, 3],
+            refresh_token_digest: vec![4, 5, 6],
+            refresh_token_generation: 1,
+        },
+    };
+    let s3 = format!("{pair:?}");
+    assert!(
+        s3.contains("<redacted>") && !s3.contains("SENTINEL_AT_4") && !s3.contains("SENTINEL_RT_5"),
+        "{s3}"
+    );
+
+    let minted_at = OAuthMintedAccessToken {
+        token: "SENTINEL_MAT_6".into(),
+        digest: vec![7, 8, 9],
+    };
+    let s4 = format!("{minted_at:?}");
+    assert!(
+        s4.contains("<redacted>") && !s4.contains("SENTINEL_MAT_6"),
+        "{s4}"
+    );
+
+    let rot = OAuthRefreshRotationResult::Rotated {
+        session: Box::new(OAuthSession {
+            session_id: "s1".into(),
+            client_id: WEB_CLIENT_ID.into(),
+            binding: OAuthGrantBinding::Subject {
+                did: ALICE_DID.into(),
+            },
+            scope: "atproto".into(),
+            expanded_scope: Some("atproto".into()),
+            permission_sets: Vec::new(),
+            pending_scope_upgrade: None,
+            permissions_updated_at_secs: None,
+            dpop_jkt: Some("jkt".into()),
+            access_token_digest: vec![1],
+            access_token_expires_at_secs: 100,
+            refresh_token_digest: None,
+            previous_refresh_token_digest: None,
+            refresh_token_generation: 2,
+            created_at_secs: 1,
+            expires_at_secs: 100,
+            hard_expires_at_secs: None,
+            revoked_at_secs: None,
+        }),
+        issued_access_token: Some("SENTINEL_ROT_AT_7".into()),
+    };
+    let s5 = format!("{rot:?}");
+    assert!(
+        s5.contains("<redacted>") && !s5.contains("SENTINEL_ROT_AT_7"),
+        "{s5}"
+    );
+
+    let consume_params = ConsumeAuthorizationCodeParams {
+        code_digest: b"SENTINEL_CODE_DIGEST_9",
+        client_id: WEB_CLIENT_ID,
+        redirect_uri: WEB_REDIRECT,
+        dpop_jkt: "jkt",
+        code_verifier: "SENTINEL_VERIFIER_10",
+        now_secs: 10,
+    };
+    let s6 = format!("{consume_params:?}");
+    assert!(
+        s6.contains("<redacted>") && !s6.contains("SENTINEL_VERIFIER_10"),
+        "{s6}"
+    );
+
+    let creds = ClientAuthCredentials {
+        client_id: CONFIDENTIAL_CLIENT_ID,
+        client_assertion_type: Some("jwt-bearer"),
+        client_assertion: Some("SENTINEL_ASSERTION_11"),
+    };
+    let s7 = format!("{creds:?}");
+    assert!(
+        s7.contains("<redacted>") && !s7.contains("SENTINEL_ASSERTION_11"),
+        "{s7}"
+    );
+
+    let dpop_ctx = DpopValidationContext {
+        method: "POST",
+        url: "https://auth.example.com/oauth/token",
+        expected_access_token: Some("SENTINEL_ATH_12"),
+        require_nonce: true,
+        expected_jkt: None,
+    };
+    let s8 = format!("{dpop_ctx:?}");
+    assert!(
+        s8.contains("<redacted>") && !s8.contains("SENTINEL_ATH_12"),
+        "{s8}"
+    );
+
+    let http_req = OAuthHttpRequest::new("POST", "/oauth/token")
+        .with_headers(OAuthHttpHeaders::new([(
+            "Authorization",
+            "Bearer SENTINEL_HDR_13",
+        )]))
+        .with_body(b"password=SENTINEL_BODY_14".to_vec());
+    let s9 = format!("{http_req:?}");
+    assert!(
+        !s9.contains("SENTINEL_HDR_13") && !s9.contains("SENTINEL_BODY_14"),
+        "{s9}"
+    );
+
+    let http_resp = OAuthHttpResponse::new(
+        200,
+        OAuthHttpHeaders::new([("Set-Cookie", "sid=SENTINEL_COOKIE_15")]),
+        b"access_token=SENTINEL_RESP_16".to_vec(),
+    );
+    let s10 = format!("{http_resp:?}");
+    assert!(
+        !s10.contains("SENTINEL_COOKIE_15") && !s10.contains("SENTINEL_RESP_16"),
+        "{s10}"
+    );
+
+    // 7. VA-01: OAuthAccountAuthenticateRequest.form_fields strips csrf_token and flow_id
+    let captured_keys = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let clock = Arc::new(TestClock::new(1_700_000_000));
+    let store2 = Arc::new(InMemoryOAuthStore::new());
+    let clients2 = harness.clients.clone();
+    let server2 = OAuthAuthorizationServer::with_dependencies(
+        OAuthAuthorizationServerConfiguration::new(TEST_ISSUER, vec![7_u8; 32]).unwrap(),
+        OAuthServerStores::from_unified(store2),
+        Arc::new(InspectingAccounts {
+            captured_keys: captured_keys.clone(),
+        }),
+        clients2,
+        None,
+        Arc::new(DefaultOAuthHtmlRenderer),
+        clock.clone(),
+        Arc::new(TestRandom::new()),
+    )
+    .unwrap();
+    let dpop_key2 = OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, None).unwrap();
+    let par_url = format!("{TEST_ISSUER}/oauth/par");
+    let chal_proof = make_dpop_proof(
+        &dpop_key2,
+        "POST",
+        &par_url,
+        None,
+        None,
+        clock.now_secs(),
+        "va01-p1",
+    );
+    let mut par_hdrs = OAuthHttpHeaders::new([("DPoP", chal_proof.as_str())]);
+    par_hdrs.set("Content-Type", "application/x-www-form-urlencoded");
+    let par_body = format!(
+        "client_id={}&response_type=code&code_challenge={}&code_challenge_method=S256&state=s1&redirect_uri={}&scope=atproto",
+        OAuthForm::encode_component(WEB_CLIENT_ID),
+        OAuthPkce::s256_challenge("verifier-va01-0123456789012345678901234567890123456"),
+        OAuthForm::encode_component(WEB_REDIRECT),
+    );
+    let par_chal = server2
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/par")
+                .with_headers(par_hdrs)
+                .with_body(par_body.as_bytes().to_vec()),
+        )
+        .await;
+    let nonce = par_chal.headers.get("DPoP-Nonce").unwrap().to_owned();
+    let ok_proof = make_dpop_proof(
+        &dpop_key2,
+        "POST",
+        &par_url,
+        Some(&nonce),
+        None,
+        clock.now_secs(),
+        "va01-p2",
+    );
+    let mut par_hdrs2 = OAuthHttpHeaders::new([("DPoP", ok_proof.as_str())]);
+    par_hdrs2.set("Content-Type", "application/x-www-form-urlencoded");
+    let par_ok = server2
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/par")
+                .with_headers(par_hdrs2)
+                .with_body(par_body.into_bytes()),
+        )
+        .await;
+    assert_eq!(par_ok.status, 201);
+    let req_uri = serde_json::from_slice::<common::ParResponse>(&par_ok.body)
+        .unwrap()
+        .request_uri;
+    let get_page = server2
+        .handle(
+            OAuthHttpRequest::new("GET", "/oauth/authorize").with_query(format!(
+                "client_id={}&request_uri={}",
+                OAuthForm::encode_component(WEB_CLIENT_ID),
+                OAuthForm::encode_component(&req_uri)
+            )),
+        )
+        .await;
+    let cookie = get_page
+        .headers
+        .get("Set-Cookie")
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_owned();
+    let html = get_page.text();
+    let flow_id = common::extract_hidden_input(&html, "flow_id");
+    let csrf_token = common::extract_hidden_input(&html, "csrf_token");
+    let mut post_hdrs = OAuthHttpHeaders::new([("Cookie", cookie.as_str())]);
+    post_hdrs.set("Content-Type", "application/x-www-form-urlencoded");
+    let post_body = format!(
+        "flow_id={}&csrf_token={}&identifier={}&password=alice-password&decision=approve",
+        OAuthForm::encode_component(&flow_id),
+        OAuthForm::encode_component(&csrf_token),
+        OAuthForm::encode_component(ALICE_HANDLE)
+    );
+    let approved = server2
+        .handle(
+            OAuthHttpRequest::new("POST", "/oauth/authorize")
+                .with_headers(post_hdrs)
+                .with_body(post_body.into_bytes()),
+        )
+        .await;
+    assert_eq!(approved.status, 303);
+    let keys = captured_keys.lock().unwrap().clone();
+    assert!(
+        !keys.iter().any(|k| k == "csrf_token" || k == "flow_id"),
+        "csrf_token and flow_id must be stripped from form_fields before authenticate(): {keys:?}"
+    );
+    assert!(keys.iter().any(|k| k == "identifier"));
 }

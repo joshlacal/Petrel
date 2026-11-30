@@ -13,6 +13,7 @@ pub struct Record {
 
 impl Record {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.record";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["record"];
 
     pub fn new(record: crate::generated::com::atproto::repo::strong_ref::StrongRef) -> Self {
         Self {
@@ -20,13 +21,31 @@ impl Record {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("record", &self.record)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Record {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("record", &self.record)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -37,7 +56,7 @@ impl Record {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             record: reader.required("record")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -88,6 +107,7 @@ pub struct View {
 
 impl View {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.record#view";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["record"];
 
     pub fn new(record: ViewRecordUnion) -> Self {
         Self {
@@ -95,13 +115,31 @@ impl View {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("record", &self.record)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for View {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("record", &self.record)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -112,7 +150,7 @@ impl View {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             record: reader.required("record")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -178,6 +216,7 @@ pub struct ViewRecord {
 
 impl ViewRecord {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.record#viewRecord";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "author", "value", "labels", "replyCount", "repostCount", "likeCount", "quoteCount", "opThreadPostIndex", "opThreadPostCount", "embeds", "indexedAt"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, author: crate::generated::app::bsky::actor::defs::ProfileViewBasic, value: petrel_core::Value, indexed_at: petrel_core::Datetime) -> Self {
         Self {
@@ -197,6 +236,92 @@ impl ViewRecord {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `reply_count` and removes any degraded raw `"replyCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reply_count(&mut self) {
+        self.reply_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "replyCount");
+    }
+
+    /// Clears `repost_count` and removes any degraded raw `"repostCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_repost_count(&mut self) {
+        self.repost_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "repostCount");
+    }
+
+    /// Clears `like_count` and removes any degraded raw `"likeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_like_count(&mut self) {
+        self.like_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "likeCount");
+    }
+
+    /// Clears `quote_count` and removes any degraded raw `"quoteCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_quote_count(&mut self) {
+        self.quote_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "quoteCount");
+    }
+
+    /// Clears `op_thread_post_index` and removes any degraded raw `"opThreadPostIndex"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_op_thread_post_index(&mut self) {
+        self.op_thread_post_index = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "opThreadPostIndex");
+    }
+
+    /// Clears `op_thread_post_count` and removes any degraded raw `"opThreadPostCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_op_thread_post_count(&mut self) {
+        self.op_thread_post_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "opThreadPostCount");
+    }
+
+    /// Clears `embeds` and removes any degraded raw `"embeds"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_embeds(&mut self) {
+        self.embeds = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "embeds");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("cid", &self.cid)?;
+        writer.field("author", &self.author)?;
+        writer.field("value", &self.value)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("replyCount", &self.reply_count)?;
+        writer.optional("repostCount", &self.repost_count)?;
+        writer.optional("likeCount", &self.like_count)?;
+        writer.optional("quoteCount", &self.quote_count)?;
+        writer.optional("opThreadPostIndex", &self.op_thread_post_index)?;
+        writer.optional("opThreadPostCount", &self.op_thread_post_count)?;
+        writer.optional("embeds", &self.embeds)?;
+        writer.field("indexedAt", &self.indexed_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewRecord {
@@ -215,7 +340,7 @@ impl petrel_core::ToValue for ViewRecord {
         writer.optional("opThreadPostCount", &self.op_thread_post_count)?;
         writer.optional("embeds", &self.embeds)?;
         writer.field("indexedAt", &self.indexed_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -238,7 +363,7 @@ impl ViewRecord {
             op_thread_post_count: reader.optional("opThreadPostCount")?,
             embeds: reader.optional("embeds")?,
             indexed_at: reader.required("indexedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -290,6 +415,7 @@ pub struct ViewNotFound {
 
 impl ViewNotFound {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.record#viewNotFound";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "notFound"];
 
     pub fn new(uri: petrel_core::AtUri, not_found: bool) -> Self {
         Self {
@@ -298,6 +424,25 @@ impl ViewNotFound {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("notFound", &self.not_found)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewNotFound {
@@ -305,7 +450,7 @@ impl petrel_core::ToValue for ViewNotFound {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("uri", &self.uri)?;
         writer.field("notFound", &self.not_found)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -317,7 +462,7 @@ impl ViewNotFound {
         Ok(Self {
             uri: reader.required("uri")?,
             not_found: reader.required("notFound")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -370,6 +515,7 @@ pub struct ViewBlocked {
 
 impl ViewBlocked {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.record#viewBlocked";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "blocked", "author"];
 
     pub fn new(uri: petrel_core::AtUri, blocked: bool, author: crate::generated::app::bsky::feed::defs::BlockedAuthor) -> Self {
         Self {
@@ -379,6 +525,26 @@ impl ViewBlocked {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("blocked", &self.blocked)?;
+        writer.field("author", &self.author)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewBlocked {
@@ -387,7 +553,7 @@ impl petrel_core::ToValue for ViewBlocked {
         writer.field("uri", &self.uri)?;
         writer.field("blocked", &self.blocked)?;
         writer.field("author", &self.author)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -400,7 +566,7 @@ impl ViewBlocked {
             uri: reader.required("uri")?,
             blocked: reader.required("blocked")?,
             author: reader.required("author")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -452,6 +618,7 @@ pub struct ViewDetached {
 
 impl ViewDetached {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.record#viewDetached";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "detached"];
 
     pub fn new(uri: petrel_core::AtUri, detached: bool) -> Self {
         Self {
@@ -460,6 +627,25 @@ impl ViewDetached {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("uri", &self.uri)?;
+        writer.field("detached", &self.detached)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewDetached {
@@ -467,7 +653,7 @@ impl petrel_core::ToValue for ViewDetached {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("uri", &self.uri)?;
         writer.field("detached", &self.detached)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -479,7 +665,7 @@ impl ViewDetached {
         Ok(Self {
             uri: reader.required("uri")?,
             detached: reader.required("detached")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

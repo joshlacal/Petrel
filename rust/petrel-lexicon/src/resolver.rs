@@ -2,16 +2,18 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use async_lock::RwLock;
 use bytes::Bytes;
 use petrel::identity::SigningKey;
 use petrel::net::{SendOptions, SharedTransport};
-use petrel::rt::{BoxFuture, MaybeSend, MaybeSync, SystemTime};
+use petrel::rt::{BoxFuture, MaybeSend, MaybeSync};
 use petrel_core::{Cid, Did, Nsid, RecordKey, Value};
 use thiserror::Error;
 use url::Url;
+use web_time::Instant;
 
 use crate::doc::LexiconDoc;
 use crate::proof::DefaultLexiconRepoProofVerifier;
@@ -500,16 +502,28 @@ pub fn lexicon_doc_from_record_value(
     Ok(doc)
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct CachedLexicon {
     doc: LexiconDoc,
-    expires_at: SystemTime,
+    expires_at: Option<Instant>,
+    last_accessed: AtomicU64,
+}
+
+impl CachedLexicon {
+    fn is_fresh(&self, now: Instant) -> bool {
+        self.expires_at.is_none_or(|exp| now <= exp)
+    }
 }
 
 /// Thread-safe, TTL-bounded in-memory cache of resolved [`LexiconDoc`] schemas.
+///
+/// Uses a monotonic [`web_time::Instant`] clock (immune to backward wall-clock jumps) and
+/// evicts expired entries first, then the least-recently-used entry (breaking ties by
+/// earliest expiry).
 #[derive(Debug)]
 pub struct LexiconResolutionCache {
     entries: RwLock<BTreeMap<String, CachedLexicon>>,
+    access_seq: AtomicU64,
     ttl: Duration,
     max_entries: usize,
 }
@@ -519,36 +533,64 @@ impl LexiconResolutionCache {
     pub fn new(ttl: Duration, max_entries: usize) -> Self {
         Self {
             entries: RwLock::new(BTreeMap::new()),
+            access_seq: AtomicU64::new(0),
             ttl,
             max_entries: max_entries.max(1),
         }
     }
 
+    fn next_access_seq(&self) -> u64 {
+        self.access_seq
+            .fetch_add(1, Ordering::Relaxed)
+            .wrapping_add(1)
+    }
+
     /// Look up a fresh cached [`LexiconDoc`] for `nsid`.
     pub async fn get(&self, nsid: &str) -> Option<LexiconDoc> {
-        let now = SystemTime::now();
+        let now = Instant::now();
         let guard = self.entries.read().await;
         let entry = guard.get(nsid)?;
-        if now <= entry.expires_at {
+        if entry.is_fresh(now) {
+            entry
+                .last_accessed
+                .store(self.next_access_seq(), Ordering::Relaxed);
             Some(entry.doc.clone())
         } else {
             None
         }
     }
 
-    /// Insert a resolved [`LexiconDoc`] into the cache, evicting expired or oldest entries when full.
+    /// Insert a resolved [`LexiconDoc`] into the cache, evicting expired or least-recently-used
+    /// entries when full.
     pub async fn insert(&self, nsid: String, doc: LexiconDoc) {
-        let now = SystemTime::now();
-        let expires_at = now + self.ttl;
+        let now = Instant::now();
+        let expires_at = now.checked_add(self.ttl);
+        let seq = self.next_access_seq();
         let mut guard = self.entries.write().await;
-        guard.retain(|_, v| now <= v.expires_at);
+        guard.retain(|_, v| v.is_fresh(now));
         if guard.len() >= self.max_entries
             && !guard.contains_key(&nsid)
-            && let Some(first_key) = guard.keys().next().cloned()
+            && let Some(victim_key) = guard
+                .iter()
+                .min_by_key(|(_, entry)| {
+                    (
+                        entry.last_accessed.load(Ordering::Relaxed),
+                        entry.expires_at.is_none(),
+                        entry.expires_at,
+                    )
+                })
+                .map(|(k, _)| k.clone())
         {
-            guard.remove(&first_key);
+            guard.remove(&victim_key);
         }
-        guard.insert(nsid, CachedLexicon { doc, expires_at });
+        guard.insert(
+            nsid,
+            CachedLexicon {
+                doc,
+                expires_at,
+                last_accessed: AtomicU64::new(seq),
+            },
+        );
     }
 
     /// Evict a single NSID from the cache.

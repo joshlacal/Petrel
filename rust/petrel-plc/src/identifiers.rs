@@ -54,6 +54,14 @@ impl AccountIdentifiers {
         if !Self::is_valid_hostname(&canonical) {
             return Err(PlcError::invalid_identifier("account handle"));
         }
+        if Self::DISALLOWED_TLDS
+            .iter()
+            .any(|tld| canonical.ends_with(tld))
+        {
+            return Err(PlcError::invalid_identifier(
+                "account handle uses a reserved top-level domain",
+            ));
+        }
         Ok(canonical)
     }
 

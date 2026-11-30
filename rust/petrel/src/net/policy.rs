@@ -84,6 +84,14 @@ pub(crate) fn is_loopback_host(host: &str) -> bool {
     matches!(host, "localhost" | "127.0.0.1" | "[::1]" | "::1")
 }
 
+fn is_non_canonical_localhost(host: &str) -> bool {
+    let trimmed = host.trim_end_matches('.');
+    (trimmed.eq_ignore_ascii_case("localhost") && host != "localhost")
+        || trimmed
+            .rsplit_once('.')
+            .is_some_and(|(_, suffix)| suffix.eq_ignore_ascii_case("localhost"))
+}
+
 /// Validate a URL's scheme, authority and literal IP, if any. A native transport
 /// validates DNS answers separately, on the path that supplies them to its connector.
 pub fn validate_url(url: &Url) -> Result<Origin, PolicyError> {
@@ -106,6 +114,9 @@ fn validate_url_with_options(
     let origin = Origin::from_url(url)?;
     if !url.username().is_empty() || url.password().is_some() || url.fragment().is_some() {
         return Err(PolicyError::InvalidAuthority);
+    }
+    if is_non_canonical_localhost(origin.host()) {
+        return Err(PolicyError::DisallowedAddress);
     }
     let local = is_loopback_host(origin.host());
     if local && !allow_loopback {
@@ -277,11 +288,25 @@ mod tests {
             "https://127.0.0.2",
             "https://[::ffff:127.0.0.1]",
             "https://10.1.2.3",
+            "https://sub.localhost",
+            "https://localhost.",
+            "https://sub.localhost.",
             "https://user:password@example.com",
             "https://example.com/#secret",
             "file:///some-path",
         ] {
             assert!(validate_url(&Url::parse(url).unwrap()).is_err(), "{url}");
+        }
+        for url in [
+            "https://sub.localhost",
+            "https://localhost.",
+            "https://sub.localhost.",
+        ] {
+            assert_eq!(
+                validate_url_with_development(&Url::parse(url).unwrap(), true),
+                Err(PolicyError::DisallowedAddress),
+                "{url}"
+            );
         }
         for url in ["https://example.com", "wss://example.com"] {
             assert!(validate_url(&Url::parse(url).unwrap()).is_ok(), "{url}");

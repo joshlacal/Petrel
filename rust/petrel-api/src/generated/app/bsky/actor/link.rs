@@ -21,6 +21,7 @@ pub struct Link {
 
 impl Link {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.actor.link";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["url", "title", "icon", "createdAt", "labels"];
 
     pub fn new(url: petrel_core::Uri, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -31,6 +32,49 @@ impl Link {
             labels: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `title` and removes any degraded raw `"title"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_title(&mut self) {
+        self.title = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "title");
+    }
+
+    /// Clears `icon` and removes any degraded raw `"icon"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_icon(&mut self) {
+        self.icon = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "icon");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("app.bsky.actor.link");
+        writer.field("url", &self.url)?;
+        writer.optional("title", &self.title)?;
+        writer.optional("icon", &self.icon)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("labels", &self.labels)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -62,7 +106,7 @@ impl Link {
             icon: reader.optional("icon")?,
             created_at: reader.required("createdAt")?,
             labels: reader.optional("labels")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

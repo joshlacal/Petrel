@@ -1,6 +1,7 @@
 //! Pure-Rust zstd compression/decompression via `ruzstd` (works identically on native and `wasm32`).
 
 use std::io::Read;
+use std::sync::{Arc, Mutex};
 
 use ruzstd::decoding::{Dictionary, FrameDecoder};
 use ruzstd::encoding::{CompressionLevel, FrameCompressor};
@@ -117,6 +118,16 @@ impl JetstreamZstd {
             out.extend_from_slice(&chunk[..n]);
         }
 
+        if let (Some(expected), Some(actual)) = (
+            decoder.get_checksum_from_data(),
+            decoder.get_calculated_checksum(),
+        ) && expected != actual
+        {
+            return Err(JetstreamZstdError::DecompressionFailed(format!(
+                "zstd frame checksum mismatch: expected {expected:#010x}, actual {actual:#010x}"
+            )));
+        }
+
         Ok(out)
     }
 
@@ -141,12 +152,31 @@ impl JetstreamZstd {
     }
 }
 
-/// Parses a dictionary blob (either structured zstd dictionary or raw-content dictionary).
-#[derive(Debug, Clone)]
+/// Parses a dictionary blob once (either structured zstd dictionary or raw-content dictionary)
+/// and reuses a persistent `FrameDecoder` across frames.
 pub struct JetstreamZstdDictionaryDecoder {
     dict_id: u32,
-    normalized_dict_bytes: Vec<u8>,
+    decoder: Arc<Mutex<FrameDecoder>>,
     max_decompressed_size: usize,
+}
+
+impl Clone for JetstreamZstdDictionaryDecoder {
+    fn clone(&self) -> Self {
+        Self {
+            dict_id: self.dict_id,
+            decoder: Arc::clone(&self.decoder),
+            max_decompressed_size: self.max_decompressed_size,
+        }
+    }
+}
+
+impl std::fmt::Debug for JetstreamZstdDictionaryDecoder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JetstreamZstdDictionaryDecoder")
+            .field("dict_id", &self.dict_id)
+            .field("max_decompressed_size", &self.max_decompressed_size)
+            .finish_non_exhaustive()
+    }
 }
 
 impl JetstreamZstdDictionaryDecoder {
@@ -165,38 +195,45 @@ impl JetstreamZstdDictionaryDecoder {
             return Err(JetstreamZstdError::DictionaryLoadFailed);
         }
 
-        let (normalized_dict_bytes, dict_id) =
-            if dictionary.len() >= 4 && dictionary[..4] == ZSTD_DICT_MAGIC {
-                let parsed = Dictionary::decode_dict(dictionary)
-                    .map_err(|_| JetstreamZstdError::DictionaryLoadFailed)?;
-                (dictionary.to_vec(), parsed.id)
-            } else {
-                // Raw-content dictionary: wrap with minimal valid zstd dictionary header + content so
-                // `ruzstd` loads `dict_content` cleanly on both native and wasm32.
-                const RAW_FALLBACK_DICT_ID: u32 = 1;
-                let mut wrapped = Vec::with_capacity(28 + dictionary.len());
-                wrapped.extend_from_slice(&ZSTD_DICT_MAGIC);
-                wrapped.extend_from_slice(&RAW_FALLBACK_DICT_ID.to_le_bytes());
-                // Minimal valid 2-byte Huffman direct-weights table (2 symbols, weights [1, 1]):
-                wrapped.extend_from_slice(&[128, 0x10]);
-                // Minimal valid 2-byte FSE table (accuracy_log = 5, 1 symbol prob = 32) for OF, ML, LL:
-                wrapped.extend_from_slice(&[0xf0, 0x03]);
-                wrapped.extend_from_slice(&[0xf0, 0x03]);
-                wrapped.extend_from_slice(&[0xf0, 0x03]);
-                // Default zstd repeat offsets (1, 4, 8):
-                wrapped.extend_from_slice(&1_u32.to_le_bytes());
-                wrapped.extend_from_slice(&4_u32.to_le_bytes());
-                wrapped.extend_from_slice(&8_u32.to_le_bytes());
-                wrapped.extend_from_slice(dictionary);
+        let (parsed_dict, dict_id) = if dictionary.len() >= 4 && dictionary[..4] == ZSTD_DICT_MAGIC
+        {
+            let parsed = Dictionary::decode_dict(dictionary)
+                .map_err(|_| JetstreamZstdError::DictionaryLoadFailed)?;
+            let id = parsed.id;
+            (parsed, id)
+        } else {
+            // Raw-content dictionary: wrap with minimal valid zstd dictionary header + content so
+            // `ruzstd` loads `dict_content` cleanly on both native and wasm32.
+            const RAW_FALLBACK_DICT_ID: u32 = 1;
+            let mut wrapped = Vec::with_capacity(28 + dictionary.len());
+            wrapped.extend_from_slice(&ZSTD_DICT_MAGIC);
+            wrapped.extend_from_slice(&RAW_FALLBACK_DICT_ID.to_le_bytes());
+            // Minimal valid 2-byte Huffman direct-weights table (2 symbols, weights [1, 1]):
+            wrapped.extend_from_slice(&[128, 0x10]);
+            // Minimal valid 2-byte FSE table (accuracy_log = 5, 1 symbol prob = 32) for OF, ML, LL:
+            wrapped.extend_from_slice(&[0xf0, 0x03]);
+            wrapped.extend_from_slice(&[0xf0, 0x03]);
+            wrapped.extend_from_slice(&[0xf0, 0x03]);
+            // Default zstd repeat offsets (1, 4, 8):
+            wrapped.extend_from_slice(&1_u32.to_le_bytes());
+            wrapped.extend_from_slice(&4_u32.to_le_bytes());
+            wrapped.extend_from_slice(&8_u32.to_le_bytes());
+            wrapped.extend_from_slice(dictionary);
 
-                let _ = Dictionary::decode_dict(&wrapped)
-                    .map_err(|_| JetstreamZstdError::DictionaryLoadFailed)?;
-                (wrapped, RAW_FALLBACK_DICT_ID)
-            };
+            let parsed = Dictionary::decode_dict(&wrapped)
+                .map_err(|_| JetstreamZstdError::DictionaryLoadFailed)?;
+            (parsed, RAW_FALLBACK_DICT_ID)
+        };
+
+        let mut decoder = FrameDecoder::new();
+        decoder.set_max_window_size(max_decompressed_size as u64);
+        decoder
+            .add_dict(parsed_dict)
+            .map_err(|_| JetstreamZstdError::DictionaryLoadFailed)?;
 
         Ok(Self {
             dict_id,
-            normalized_dict_bytes,
+            decoder: Arc::new(Mutex::new(decoder)),
             max_decompressed_size,
         })
     }
@@ -216,17 +253,14 @@ impl JetstreamZstdDictionaryDecoder {
 
         check_window_size(frame, self.max_decompressed_size)?;
 
-        let dict = Dictionary::decode_dict(&self.normalized_dict_bytes)
-            .map_err(|_| JetstreamZstdError::DictionaryLoadFailed)?;
-        let mut decoder = FrameDecoder::new();
-        decoder.set_max_window_size(self.max_decompressed_size as u64);
-        decoder
-            .add_dict(dict)
-            .map_err(|e| JetstreamZstdError::DecompressionFailed(e.to_string()))?;
+        let mut decoder = self
+            .decoder
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         let mut slice = frame;
         decoder
-            .init(&mut slice)
+            .reset(&mut slice)
             .map_err(|e| JetstreamZstdError::DecompressionFailed(e.to_string()))?;
 
         // Frames compressed with a raw-content dictionary omit Dictionary_ID_flag (`frame[4] & 3 == 0`).
@@ -281,6 +315,16 @@ impl JetstreamZstdDictionaryDecoder {
                 });
             }
             out.extend_from_slice(&chunk[..n]);
+        }
+
+        if let (Some(expected), Some(actual)) = (
+            decoder.get_checksum_from_data(),
+            decoder.get_calculated_checksum(),
+        ) && expected != actual
+        {
+            return Err(JetstreamZstdError::DecompressionFailed(format!(
+                "zstd frame checksum mismatch: expected {expected:#010x}, actual {actual:#010x}"
+            )));
         }
 
         Ok(out)

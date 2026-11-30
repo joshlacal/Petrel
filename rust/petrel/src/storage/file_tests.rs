@@ -201,6 +201,62 @@ async fn insecure_permissions_and_symlinks_fail_closed() {
     assert!(FileSecretStore::open(alias.join("nested"), &KEY).is_err());
 }
 
+#[cfg(windows)]
+#[tokio::test]
+async fn windows_insecure_acl_and_junctions_fail_closed() {
+    use std::process::Command;
+
+    let root = tempfile::tempdir().unwrap();
+    let base = root.path().canonicalize().unwrap();
+    let path = base.join("store");
+    let store = FileSecretStore::open(&path, &KEY).unwrap();
+    store
+        .put("interop", "swift-token", b"credential")
+        .await
+        .unwrap();
+
+    let strip_verbatim = |p: &Path| {
+        let s = p.to_str().unwrap();
+        s.strip_prefix(r"\\?\").unwrap_or(s).to_owned()
+    };
+
+    // NTFS junction to the store directory (and paths through it) must fail closed.
+    let junction = base.join("junction");
+    let mklink = Command::new("cmd")
+        .args([
+            "/C",
+            "mklink",
+            "/J",
+            &strip_verbatim(&junction),
+            &strip_verbatim(&path),
+        ])
+        .status()
+        .unwrap();
+    assert!(mklink.success());
+    assert!(FileSecretStore::open(&junction, &KEY).is_err());
+    assert!(FileSecretStore::open(junction.join("nested"), &KEY).is_err());
+    let _ = fs::remove_dir(&junction);
+
+    // Granting Everyone (*S-1-1-0) read access on an entry file must fail closed.
+    let credential = path.join("aW50ZXJvcC5zd2lmdC10b2tlbg");
+    let widen_file = Command::new("icacls")
+        .args([&strip_verbatim(&credential), "/grant", "*S-1-1-0:R"])
+        .status()
+        .unwrap();
+    assert!(widen_file.success());
+    assert!(store.get("interop", "swift-token").await.is_err());
+    assert!(FileSecretStore::open(&path, &KEY).is_err());
+
+    // Granting Everyone (*S-1-1-0) read access on the store directory itself must fail closed.
+    let widen_dir = Command::new("icacls")
+        .args([&strip_verbatim(&path), "/grant", "*S-1-1-0:R"])
+        .status()
+        .unwrap();
+    assert!(widen_dir.success());
+    assert!(store.put("interop", "other", b"blocked").await.is_err());
+    assert!(FileSecretStore::open(&path, &KEY).is_err());
+}
+
 #[tokio::test]
 async fn reads_swift_file_encrypted_store_fixture() {
     // The owning Swift FileEncryptedStore generated these bytes with KEY.
@@ -362,4 +418,101 @@ async fn v2_envelope_binds_namespace_and_key_as_aad_while_v1_remains_readable() 
 
 fn encode_entry_filename(input: &str) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(input)
+}
+
+#[tokio::test]
+async fn strict_v2_rejects_v1_and_migration_upgrades_legacy_entries_in_place() {
+    let root = tempfile::tempdir().unwrap();
+    let path = store_path(&root);
+    let compat = FileSecretStore::open(&path, &KEY).unwrap();
+    compat.put("ns", "v2-key", b"already-v2").await.unwrap();
+
+    // Seed a legacy v1 (no-AAD Swift-format) entry.
+    let v1_name = encode_entry_filename("interop.swift-token");
+    fs::write(
+        path.join(&v1_name),
+        STANDARD
+            .decode("DSfyUqYH7i0a0Bgzwxchx19LUAqUN5sZvqp0zddzlOhI4+aGG6r2tlE=")
+            .unwrap(),
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(path.join(&v1_name), fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    drop(compat);
+
+    // OA-11: Strict v2 rejects v1 ciphertexts while still reading v2 entries.
+    let strict = FileSecretStore::open_v2_strict(&path, &KEY).unwrap();
+    assert_eq!(
+        strict
+            .get_zeroizing("ns", "v2-key")
+            .await
+            .unwrap()
+            .as_deref()
+            .map(Vec::as_slice),
+        Some(b"already-v2".as_slice())
+    );
+    assert!(matches!(
+        strict.get("interop", "swift-token").await,
+        Err(StoreError::Corrupt(_))
+    ));
+    drop(strict);
+
+    // Explicit bulk migration rewrites v1 entries as PTLSECv2 with AAD.
+    let compat = FileSecretStore::open(&path, &KEY).unwrap();
+    assert_eq!(compat.migrate_v1_to_v2().await.unwrap(), 1);
+    assert_eq!(compat.migrate_v1_to_v2().await.unwrap(), 0);
+    drop(compat);
+
+    let migrated_raw = fs::read(path.join(&v1_name)).unwrap();
+    assert!(migrated_raw.starts_with(b"PTLSECv2"));
+
+    // After migration, strict v2 reads the migrated entry cleanly.
+    let strict = FileSecretStore::open_v2_strict(&path, &KEY).unwrap();
+    assert_eq!(
+        strict
+            .take_zeroizing("interop", "swift-token")
+            .await
+            .unwrap()
+            .as_deref()
+            .map(Vec::as_slice),
+        Some(b"Swift to Rust".as_slice())
+    );
+    assert!(
+        strict
+            .get("interop", "swift-token")
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    // Migrate-on-read policy upgrades a freshly seeded v1 entry automatically on first read.
+    fs::write(
+        path.join(&v1_name),
+        STANDARD
+            .decode("DSfyUqYH7i0a0Bgzwxchx19LUAqUN5sZvqp0zddzlOhI4+aGG6r2tlE=")
+            .unwrap(),
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(path.join(&v1_name), fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    drop(strict);
+
+    let auto_migrate = FileSecretStore::open_migrating_v1_to_v2(&path, &KEY).unwrap();
+    assert_eq!(
+        auto_migrate
+            .get_zeroizing("interop", "swift-token")
+            .await
+            .unwrap()
+            .as_deref()
+            .map(Vec::as_slice),
+        Some(b"Swift to Rust".as_slice())
+    );
+    let after_read_raw = fs::read(path.join(&v1_name)).unwrap();
+    assert!(after_read_raw.starts_with(b"PTLSECv2"));
 }

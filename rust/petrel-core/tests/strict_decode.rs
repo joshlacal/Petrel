@@ -107,11 +107,23 @@ fn a_strict_reader_rejects_a_malformed_optional_field() {
 }
 
 #[test]
-fn a_strict_reader_reads_absent_and_null_like_a_lenient_one() {
+fn a_strict_reader_reads_absent_as_none_and_rejects_null_in_a_non_nullable_field() {
     let mut reader = ObjectReader::new_strict(parse(r#"{"null":null,"future":7}"#)).unwrap();
     assert_eq!(reader.optional::<i64>("absent"), Ok(None));
-    assert_eq!(reader.optional::<i64>("null"), Ok(None));
+    // `null` is not "absent": an optional field that is not nullable rejects it,
+    // as the reference TypeScript and Go validators do.
+    let error = reader.optional::<i64>("null").unwrap_err();
+    assert!(
+        matches!(&error, DecodeError::Field { field, .. } if field == "null"),
+        "{error:?}"
+    );
     assert_eq!(reader.finish().unwrap()["future"], Value::Integer(7));
+}
+
+#[test]
+fn a_lenient_reader_reads_null_in_an_optional_field_as_none() {
+    let mut reader = ObjectReader::new(parse(r#"{"null":null}"#)).unwrap();
+    assert_eq!(reader.optional::<i64>("null"), Ok(None));
 }
 
 #[test]

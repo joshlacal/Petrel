@@ -85,6 +85,18 @@ impl FirehoseBackoffConfiguration {
         }
     }
 
+    /// Longest server-requested `Retry-After` honored when
+    /// [`max_delay`](Self::max_delay) is shorter.
+    pub const MAX_RETRY_AFTER: Duration = Duration::from_secs(300);
+
+    /// Bounds a server-supplied `Retry-After`. The header is server-controlled,
+    /// so without a bound one `429`/`503` could stall a consumer for as long as
+    /// the server asks. The bound is the larger of [`max_delay`](Self::max_delay)
+    /// and [`MAX_RETRY_AFTER`](Self::MAX_RETRY_AFTER).
+    pub fn bounded_retry_after(&self, retry_after: Duration) -> Duration {
+        retry_after.min(self.max_delay.max(Self::MAX_RETRY_AFTER))
+    }
+
     /// Deterministic exponential delay before jitter.
     pub fn next_delay(&self, current_delay: Option<Duration>) -> Duration {
         let Some(current) = current_delay else {
@@ -555,7 +567,9 @@ impl<Output> PumpInner<Output> {
                 if *status == 429 || (*status >= 500 && *status != 501) {
                     let backoff = self.next_backoff();
                     Some(match err.retry_after() {
-                        Some(retry_after) => backoff.max(retry_after),
+                        Some(retry_after) => {
+                            backoff.max(self.configuration.backoff.bounded_retry_after(retry_after))
+                        }
                         None => backoff,
                     })
                 } else {
@@ -878,6 +892,22 @@ pub use channel::{
 mod tests {
     use super::*;
     use crate::transport::{FirehoseWebSocketOptions, default_websocket_factory};
+
+    #[test]
+    fn retry_after_is_bounded() {
+        let mut backoff = FirehoseBackoffConfiguration::new();
+        let year = Duration::from_secs(86_400 * 365);
+        assert_eq!(
+            backoff.bounded_retry_after(year),
+            FirehoseBackoffConfiguration::MAX_RETRY_AFTER
+        );
+        assert_eq!(
+            backoff.bounded_retry_after(Duration::from_secs(120)),
+            Duration::from_secs(120)
+        );
+        backoff.max_delay = Duration::from_secs(900);
+        assert_eq!(backoff.bounded_retry_after(year), Duration::from_secs(900));
+    }
 
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]

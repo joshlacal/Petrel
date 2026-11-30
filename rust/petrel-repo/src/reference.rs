@@ -67,12 +67,21 @@ impl ReferenceSurface {
         .await?;
 
         let mut records = BTreeMap::new();
+        let mut total_materialized_bytes: usize = 0;
         for entry in entries {
             let path = RepositoryPath::from_mst_key(&entry.key)?;
             let bytes = store
                 .get_block(&entry.value)
                 .await?
                 .ok_or_else(|| RepositoryError::MissingBlock(entry.value.clone()))?;
+            total_materialized_bytes = total_materialized_bytes.saturating_add(bytes.len());
+            if total_materialized_bytes > limits.max_import_car_bytes {
+                return Err(RepositoryError::Limit(crate::error::LimitError::Exceeded {
+                    kind: crate::error::LimitKind::ImportCarBytes,
+                    observed: total_materialized_bytes,
+                    limit: limits.max_import_car_bytes,
+                }));
+            }
             let _ = RecordCodec::validate_record_bytes(&bytes, Some(path.collection()), policy)?;
             records.insert(entry.key, (entry.value, bytes));
         }

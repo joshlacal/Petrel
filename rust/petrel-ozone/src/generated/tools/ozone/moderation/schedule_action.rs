@@ -86,7 +86,7 @@ impl serde::Serialize for Input {
 
 impl<'de> serde::Deserialize<'de> for Input {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        petrel_core::serde_bridge::deserialize(deserializer)
+        petrel_core::serde_bridge::deserialize_strict(deserializer)
     }
 }
 
@@ -131,6 +131,7 @@ pub struct Takedown {
 
 impl Takedown {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.scheduleAction#takedown";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["comment", "durationInHours", "acknowledgeAccountSubjects", "policies", "severityLevel", "strikeCount", "strikeExpiresAt", "emailContent", "emailSubject"];
 
     pub fn new() -> Self {
         Self {
@@ -145,6 +146,95 @@ impl Takedown {
             email_subject: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Clears `duration_in_hours` and removes any degraded raw `"durationInHours"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_duration_in_hours(&mut self) {
+        self.duration_in_hours = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "durationInHours");
+    }
+
+    /// Clears `acknowledge_account_subjects` and removes any degraded raw `"acknowledgeAccountSubjects"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_acknowledge_account_subjects(&mut self) {
+        self.acknowledge_account_subjects = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "acknowledgeAccountSubjects");
+    }
+
+    /// Clears `policies` and removes any degraded raw `"policies"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_policies(&mut self) {
+        self.policies = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "policies");
+    }
+
+    /// Clears `severity_level` and removes any degraded raw `"severityLevel"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_severity_level(&mut self) {
+        self.severity_level = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "severityLevel");
+    }
+
+    /// Clears `strike_count` and removes any degraded raw `"strikeCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_strike_count(&mut self) {
+        self.strike_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "strikeCount");
+    }
+
+    /// Clears `strike_expires_at` and removes any degraded raw `"strikeExpiresAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_strike_expires_at(&mut self) {
+        self.strike_expires_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "strikeExpiresAt");
+    }
+
+    /// Clears `email_content` and removes any degraded raw `"emailContent"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_email_content(&mut self) {
+        self.email_content = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "emailContent");
+    }
+
+    /// Clears `email_subject` and removes any degraded raw `"emailSubject"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_email_subject(&mut self) {
+        self.email_subject = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "emailSubject");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("comment", &self.comment)?;
+        writer.optional("durationInHours", &self.duration_in_hours)?;
+        writer.optional("acknowledgeAccountSubjects", &self.acknowledge_account_subjects)?;
+        writer.optional("policies", &self.policies)?;
+        writer.optional("severityLevel", &self.severity_level)?;
+        writer.optional("strikeCount", &self.strike_count)?;
+        writer.optional("strikeExpiresAt", &self.strike_expires_at)?;
+        writer.optional("emailContent", &self.email_content)?;
+        writer.optional("emailSubject", &self.email_subject)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -166,7 +256,7 @@ impl petrel_core::ToValue for Takedown {
         writer.optional("strikeExpiresAt", &self.strike_expires_at)?;
         writer.optional("emailContent", &self.email_content)?;
         writer.optional("emailSubject", &self.email_subject)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -185,7 +275,7 @@ impl Takedown {
             strike_expires_at: reader.optional("strikeExpiresAt")?,
             email_content: reader.optional("emailContent")?,
             email_subject: reader.optional("emailSubject")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -242,6 +332,7 @@ pub struct SchedulingConfig {
 
 impl SchedulingConfig {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.scheduleAction#schedulingConfig";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["executeAt", "executeAfter", "executeUntil"];
 
     pub fn new() -> Self {
         Self {
@@ -250,6 +341,47 @@ impl SchedulingConfig {
             execute_until: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `execute_at` and removes any degraded raw `"executeAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_execute_at(&mut self) {
+        self.execute_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "executeAt");
+    }
+
+    /// Clears `execute_after` and removes any degraded raw `"executeAfter"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_execute_after(&mut self) {
+        self.execute_after = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "executeAfter");
+    }
+
+    /// Clears `execute_until` and removes any degraded raw `"executeUntil"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_execute_until(&mut self) {
+        self.execute_until = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "executeUntil");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("executeAt", &self.execute_at)?;
+        writer.optional("executeAfter", &self.execute_after)?;
+        writer.optional("executeUntil", &self.execute_until)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -265,7 +397,7 @@ impl petrel_core::ToValue for SchedulingConfig {
         writer.optional("executeAt", &self.execute_at)?;
         writer.optional("executeAfter", &self.execute_after)?;
         writer.optional("executeUntil", &self.execute_until)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -278,7 +410,7 @@ impl SchedulingConfig {
             execute_at: reader.optional("executeAt")?,
             execute_after: reader.optional("executeAfter")?,
             execute_until: reader.optional("executeUntil")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -330,6 +462,7 @@ pub struct ScheduledActionResults {
 
 impl ScheduledActionResults {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.scheduleAction#scheduledActionResults";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["succeeded", "failed"];
 
     pub fn new(succeeded: Vec<petrel_core::Did>, failed: Vec<FailedScheduling>) -> Self {
         Self {
@@ -338,6 +471,25 @@ impl ScheduledActionResults {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("succeeded", &self.succeeded)?;
+        writer.field("failed", &self.failed)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ScheduledActionResults {
@@ -345,7 +497,7 @@ impl petrel_core::ToValue for ScheduledActionResults {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("succeeded", &self.succeeded)?;
         writer.field("failed", &self.failed)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -357,7 +509,7 @@ impl ScheduledActionResults {
         Ok(Self {
             succeeded: reader.required("succeeded")?,
             failed: reader.required("failed")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -410,6 +562,7 @@ pub struct FailedScheduling {
 
 impl FailedScheduling {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.scheduleAction#failedScheduling";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["subject", "error", "errorCode"];
 
     pub fn new(subject: petrel_core::Did, error: String) -> Self {
         Self {
@@ -419,6 +572,33 @@ impl FailedScheduling {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `error_code` and removes any degraded raw `"errorCode"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_error_code(&mut self) {
+        self.error_code = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "errorCode");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("subject", &self.subject)?;
+        writer.field("error", &self.error)?;
+        writer.optional("errorCode", &self.error_code)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for FailedScheduling {
@@ -427,7 +607,7 @@ impl petrel_core::ToValue for FailedScheduling {
         writer.field("subject", &self.subject)?;
         writer.field("error", &self.error)?;
         writer.optional("errorCode", &self.error_code)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -440,7 +620,7 @@ impl FailedScheduling {
             subject: reader.required("subject")?,
             error: reader.required("error")?,
             error_code: reader.optional("errorCode")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

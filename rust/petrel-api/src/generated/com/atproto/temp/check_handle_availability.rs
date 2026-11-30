@@ -176,11 +176,29 @@ pub struct ResultAvailable {
 
 impl ResultAvailable {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.temp.checkHandleAvailability#resultAvailable";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &[];
 
     pub fn new() -> Self {
         Self {
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -193,7 +211,7 @@ impl Default for ResultAvailable {
 impl petrel_core::ToValue for ResultAvailable {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -203,7 +221,7 @@ impl ResultAvailable {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -256,6 +274,7 @@ pub struct ResultUnavailable {
 
 impl ResultUnavailable {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.temp.checkHandleAvailability#resultUnavailable";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["suggestions"];
 
     pub fn new(suggestions: Vec<Suggestion>) -> Self {
         Self {
@@ -263,13 +282,31 @@ impl ResultUnavailable {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("suggestions", &self.suggestions)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ResultUnavailable {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("suggestions", &self.suggestions)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -280,7 +317,7 @@ impl ResultUnavailable {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             suggestions: reader.required("suggestions")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -333,6 +370,7 @@ pub struct Suggestion {
 
 impl Suggestion {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.temp.checkHandleAvailability#suggestion";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["handle", "method"];
 
     pub fn new(handle: petrel_core::Handle, method: String) -> Self {
         Self {
@@ -341,6 +379,25 @@ impl Suggestion {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("handle", &self.handle)?;
+        writer.field("method", &self.method)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Suggestion {
@@ -348,7 +405,7 @@ impl petrel_core::ToValue for Suggestion {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("handle", &self.handle)?;
         writer.field("method", &self.method)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -360,7 +417,7 @@ impl Suggestion {
         Ok(Self {
             handle: reader.required("handle")?,
             method: reader.required("method")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

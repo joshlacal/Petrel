@@ -4,7 +4,79 @@
 
 pub const NSID: &str = "io.my-site.4ever.deep.nested.ns.submitThing";
 
-pub type Input = Thing;
+#[derive(Debug, Clone, PartialEq)]
+pub struct Input(pub Thing);
+
+impl Input {
+    pub fn into_inner(self) -> Thing {
+        self.0
+    }
+}
+
+impl From<Thing> for Input {
+    fn from(value: Thing) -> Self {
+        Self(value)
+    }
+}
+
+impl From<Input> for Thing {
+    fn from(value: Input) -> Self {
+        value.0
+    }
+}
+
+impl core::ops::Deref for Input {
+    type Target = Thing;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl core::ops::DerefMut for Input {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl petrel_core::ToValue for Input {
+    fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        self.0.to_value()
+    }
+}
+
+impl petrel_core::FromValue for Input {
+    // An XRPC input: strict however it is reached.
+    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        <Thing as petrel_core::FromValue>::from_value_strict(value).map(Self)
+    }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        <Thing as petrel_core::FromValue>::from_value_strict(value).map(Self)
+    }
+}
+
+impl petrel_core::XrpcInput for Input {
+    fn into_body(self) -> Result<Option<Vec<u8>>, petrel_core::EncodeError> {
+        petrel_core::xrpc::json_body(&self)
+    }
+
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json_strict(body)
+    }
+}
+
+impl serde::Serialize for Input {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        petrel_core::serde_bridge::serialize(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Input {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_strict(deserializer)
+    }
+}
 
 pub type Output = OutputUnion;
 
@@ -31,6 +103,7 @@ pub struct Thing {
 
 impl Thing {
     pub const TYPE_IDENTIFIER: &'static str = "io.my-site.4ever.deep.nested.ns.submitThing#thing";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["name", "count"];
 
     pub fn new(name: String) -> Self {
         Self {
@@ -39,6 +112,32 @@ impl Thing {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `count` and removes any degraded raw `"count"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_count(&mut self) {
+        self.count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "count");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("name", &self.name)?;
+        writer.optional("count", &self.count)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Thing {
@@ -46,7 +145,7 @@ impl petrel_core::ToValue for Thing {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("name", &self.name)?;
         writer.optional("count", &self.count)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -58,7 +157,7 @@ impl Thing {
         Ok(Self {
             name: reader.required("name")?,
             count: reader.optional("count")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -74,7 +74,7 @@ impl serde::Serialize for Input {
 
 impl<'de> serde::Deserialize<'de> for Input {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        petrel_core::serde_bridge::deserialize(deserializer)
+        petrel_core::serde_bridge::deserialize_strict(deserializer)
     }
 }
 
@@ -105,6 +105,7 @@ pub struct CancellationResults {
 
 impl CancellationResults {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.cancelScheduledActions#cancellationResults";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["succeeded", "failed"];
 
     pub fn new(succeeded: Vec<petrel_core::Did>, failed: Vec<FailedCancellation>) -> Self {
         Self {
@@ -113,6 +114,25 @@ impl CancellationResults {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("succeeded", &self.succeeded)?;
+        writer.field("failed", &self.failed)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for CancellationResults {
@@ -120,7 +140,7 @@ impl petrel_core::ToValue for CancellationResults {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("succeeded", &self.succeeded)?;
         writer.field("failed", &self.failed)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -132,7 +152,7 @@ impl CancellationResults {
         Ok(Self {
             succeeded: reader.required("succeeded")?,
             failed: reader.required("failed")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -185,6 +205,7 @@ pub struct FailedCancellation {
 
 impl FailedCancellation {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.cancelScheduledActions#failedCancellation";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "error", "errorCode"];
 
     pub fn new(did: petrel_core::Did, error: String) -> Self {
         Self {
@@ -194,6 +215,33 @@ impl FailedCancellation {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `error_code` and removes any degraded raw `"errorCode"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_error_code(&mut self) {
+        self.error_code = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "errorCode");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.field("error", &self.error)?;
+        writer.optional("errorCode", &self.error_code)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for FailedCancellation {
@@ -202,7 +250,7 @@ impl petrel_core::ToValue for FailedCancellation {
         writer.field("did", &self.did)?;
         writer.field("error", &self.error)?;
         writer.optional("errorCode", &self.error_code)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -215,7 +263,7 @@ impl FailedCancellation {
             did: reader.required("did")?,
             error: reader.required("error")?,
             error_code: reader.optional("errorCode")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

@@ -17,6 +17,7 @@ pub struct InviteCode {
 
 impl InviteCode {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.server.defs#inviteCode";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["code", "available", "disabled", "forAccount", "createdBy", "createdAt", "uses"];
 
     pub fn new(code: String, available: i64, disabled: bool, for_account: String, created_by: String, created_at: petrel_core::Datetime, uses: Vec<InviteCodeUse>) -> Self {
         Self {
@@ -30,6 +31,30 @@ impl InviteCode {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("code", &self.code)?;
+        writer.field("available", &self.available)?;
+        writer.field("disabled", &self.disabled)?;
+        writer.field("forAccount", &self.for_account)?;
+        writer.field("createdBy", &self.created_by)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("uses", &self.uses)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for InviteCode {
@@ -42,7 +67,7 @@ impl petrel_core::ToValue for InviteCode {
         writer.field("createdBy", &self.created_by)?;
         writer.field("createdAt", &self.created_at)?;
         writer.field("uses", &self.uses)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -59,7 +84,7 @@ impl InviteCode {
             created_by: reader.required("createdBy")?,
             created_at: reader.required("createdAt")?,
             uses: reader.required("uses")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -111,6 +136,7 @@ pub struct InviteCodeUse {
 
 impl InviteCodeUse {
     pub const TYPE_IDENTIFIER: &'static str = "com.atproto.server.defs#inviteCodeUse";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["usedBy", "usedAt"];
 
     pub fn new(used_by: petrel_core::Did, used_at: petrel_core::Datetime) -> Self {
         Self {
@@ -119,6 +145,25 @@ impl InviteCodeUse {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("usedBy", &self.used_by)?;
+        writer.field("usedAt", &self.used_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for InviteCodeUse {
@@ -126,7 +171,7 @@ impl petrel_core::ToValue for InviteCodeUse {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("usedBy", &self.used_by)?;
         writer.field("usedAt", &self.used_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -138,7 +183,7 @@ impl InviteCodeUse {
         Ok(Self {
             used_by: reader.required("usedBy")?,
             used_at: reader.required("usedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

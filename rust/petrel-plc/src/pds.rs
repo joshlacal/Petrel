@@ -18,6 +18,7 @@ use crate::{
     audit_log::PlcVerifiedAuditLog,
     error::PlcError,
     operation::{PlcOperation, PlcOperationCodec, PlcService},
+    strict_json::PlcStrictJson,
 };
 
 /// The four `com.atproto.identity` procedures offered by an ATProto PDS for PLC updates.
@@ -67,6 +68,12 @@ impl PlcPdsIdentityApi for XrpcClient {
             if !(200..=299).contains(&status) {
                 return Ok((status, None));
             }
+            PlcStrictJson::validate(resp.body()).map_err(|err| {
+                PlcPdsFlowError::MalformedResponse {
+                    procedure: GetRecommendedDidCredentials::NSID.to_owned(),
+                    detail: err.to_string(),
+                }
+            })?;
             let out: get_recommended_did_credentials::Output = serde_json::from_slice(resp.body())
                 .map_err(|err| PlcPdsFlowError::MalformedResponse {
                     procedure: GetRecommendedDidCredentials::NSID.to_owned(),
@@ -123,6 +130,12 @@ impl PlcPdsIdentityApi for XrpcClient {
             if !(200..=299).contains(&status) {
                 return Ok((status, None));
             }
+            PlcStrictJson::validate(resp.body()).map_err(|err| {
+                PlcPdsFlowError::MalformedResponse {
+                    procedure: SignPlcOperation::NSID.to_owned(),
+                    detail: err.to_string(),
+                }
+            })?;
             let out: sign_plc_operation::Output =
                 serde_json::from_slice(resp.body()).map_err(|err| {
                     PlcPdsFlowError::MalformedResponse {

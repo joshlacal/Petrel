@@ -134,7 +134,6 @@ async fn htu_normalization_ignores_query_fragment_case_and_default_port() {
         "https://server.example.com/token",
         "HTTPS://SERVER.EXAMPLE.COM/token",
         "https://server.example.com:443/token",
-        "https://server.example.com/token?ignored=1#frag",
     ]
     .iter()
     .enumerate()
@@ -153,7 +152,7 @@ async fn htu_normalization_ignores_query_fragment_case_and_default_port() {
                 &proof,
                 DpopValidationContext {
                     method: "POST",
-                    url: "https://server.example.com/token?actual=1",
+                    url: "https://server.example.com/token?actual=1#frag",
                     expected_access_token: None,
                     expected_jkt: None,
                     require_nonce: true,
@@ -163,6 +162,43 @@ async fn htu_normalization_ignores_query_fragment_case_and_default_port() {
             .await
             .expect("normalized htu must pass");
         assert_eq!(validated.jkt, key.thumbprint().unwrap());
+    }
+
+    // RFC 9449 §4.2: claims.htu MUST NOT contain query or fragment parts.
+    for (idx, bad_htu) in [
+        "https://server.example.com/token?ignored=1",
+        "https://server.example.com/token#frag",
+        "https://server.example.com/token?ignored=1#frag",
+        "https://server.example.com/token?",
+        "https://server.example.com/token#",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let proof = make_dpop_proof(
+            &key,
+            "POST",
+            bad_htu,
+            Some(&nonce),
+            None,
+            clock.now_secs(),
+            &format!("jti-bad-htu-{idx}"),
+        );
+        let err = validator
+            .validate_proof(
+                &proof,
+                DpopValidationContext {
+                    method: "POST",
+                    url: "https://server.example.com/token?actual=1",
+                    expected_access_token: None,
+                    expected_jkt: None,
+                    require_nonce: true,
+                },
+                &replay,
+            )
+            .await
+            .expect_err("claims.htu with query or fragment must be rejected");
+        assert!(matches!(err, OAuthDpopError::InvalidDpopProof(_)));
     }
 }
 

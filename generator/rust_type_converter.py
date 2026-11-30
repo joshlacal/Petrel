@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple
 
-from base_code_generator import BaseTypeConverter
+from base_code_generator import BaseTypeConverter, NSID_PATTERN, PROPERTY_NAME_PATTERN
 
 # Rust 2024 strict & reserved keywords that can be escaped with `r#<kw>`.
 RUST_RAWABLE_KEYWORDS: FrozenSet[str] = frozenset({
@@ -486,6 +486,168 @@ def compute_rust_boxed_fields(
     return boxed
 
 
+_RUST_IDENT_SEGMENT_RE = re.compile(r"\A(?:r#)?[A-Za-z_][A-Za-z0-9_]*\Z")
+_RUST_OVERRIDE_KEY_RE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*\.[a-zA-Z0-9_$-]+\Z")
+_MAX_RUST_TYPE_EXPR_LEN = 256
+_MAX_RUST_TYPE_DEPTH = 8
+
+
+def _validate_rust_path_segment(segment: str, *, field_name: str, is_first: bool) -> None:
+    if not _RUST_IDENT_SEGMENT_RE.fullmatch(segment):
+        raise ValueError(f"Invalid {field_name}: illegal Rust path segment {segment!r}")
+    if segment.startswith("r#"):
+        raw = segment[2:]
+        if raw == "_" or raw in RUST_NON_RAWABLE_KEYWORDS:
+            raise ValueError(f"Invalid {field_name}: illegal raw Rust identifier {segment!r}")
+        return
+    if segment == "_":
+        raise ValueError(f"Invalid {field_name}: '_' is not a valid path segment")
+    if segment in RUST_RAWABLE_KEYWORDS:
+        raise ValueError(f"Invalid {field_name}: keyword {segment!r} must be raw-escaped or avoided")
+    if segment in ("crate", "self", "super") and not is_first:
+        raise ValueError(
+            f"Invalid {field_name}: path keyword {segment!r} is only valid as the leading segment"
+        )
+    if segment == "Self":
+        raise ValueError(f"Invalid {field_name}: 'Self' is not allowed in configured Rust paths")
+
+
+def validate_rust_path(
+    path: Any,
+    *,
+    field_name: str = "rust path",
+    allow_leading_colon: bool = False,
+) -> str:
+    """Validate a Rust module or type path (`a::b::c`) from manifest/API config."""
+    if not isinstance(path, str) or not path or len(path) > _MAX_RUST_TYPE_EXPR_LEN:
+        raise ValueError(f"Invalid {field_name}: expected non-empty Rust path string, got {path!r}")
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch.isspace() for ch in path):
+        raise ValueError(f"Invalid {field_name}: whitespace or control characters in {path!r}")
+    trimmed = path
+    leading_colon = False
+    if trimmed.startswith("::"):
+        if not allow_leading_colon:
+            raise ValueError(f"Invalid {field_name}: leading '::' is not allowed in {path!r}")
+        leading_colon = True
+        trimmed = trimmed[2:]
+    if not trimmed or trimmed.endswith("::") or ":::" in trimmed:
+        raise ValueError(f"Invalid {field_name}: malformed path separator in {path!r}")
+    segments = trimmed.split("::")
+    for idx, seg in enumerate(segments):
+        _validate_rust_path_segment(
+            seg,
+            field_name=field_name,
+            is_first=(idx == 0 and not leading_colon),
+        )
+    return path
+
+
+def _validate_rust_type_inner(expr: str, *, field_name: str, depth: int) -> None:
+    if depth > _MAX_RUST_TYPE_DEPTH:
+        raise ValueError(f"Invalid {field_name}: generic nesting exceeds {_MAX_RUST_TYPE_DEPTH}")
+    if not expr:
+        raise ValueError(f"Invalid {field_name}: empty Rust type expression")
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch in "\t\n\r\v\f" for ch in expr):
+        raise ValueError(f"Invalid {field_name}: control characters in {expr!r}")
+
+    lt = expr.find("<")
+    if lt == -1:
+        if ">" in expr or "," in expr:
+            raise ValueError(f"Invalid {field_name}: unexpected delimiter in {expr!r}")
+        validate_rust_path(expr, field_name=field_name, allow_leading_colon=True)
+        return
+
+    if not expr.endswith(">"):
+        raise ValueError(f"Invalid {field_name}: trailing tokens after '>' in {expr!r}")
+    head = expr[:lt]
+    validate_rust_path(head, field_name=field_name, allow_leading_colon=True)
+
+    inner = expr[lt + 1 : -1]
+    if not inner:
+        raise ValueError(f"Invalid {field_name}: empty generic argument list in {expr!r}")
+
+    # Split top-level comma-separated generic type arguments.
+    args: List[str] = []
+    bracket_depth = 0
+    start = 0
+    for idx, ch in enumerate(inner):
+        if ch == "<":
+            bracket_depth += 1
+        elif ch == ">":
+            bracket_depth -= 1
+            if bracket_depth < 0:
+                raise ValueError(f"Invalid {field_name}: unbalanced '>' in {expr!r}")
+        elif ch == "," and bracket_depth == 0:
+            args.append(inner[start:idx])
+            start = idx + 1
+    if bracket_depth != 0:
+        raise ValueError(f"Invalid {field_name}: unbalanced '<' in {expr!r}")
+    args.append(inner[start:])
+
+    for raw_arg in args:
+        arg = raw_arg.strip(" ")
+        if not arg:
+            raise ValueError(f"Invalid {field_name}: empty generic argument in {expr!r}")
+        _validate_rust_type_inner(arg, field_name=field_name, depth=depth + 1)
+
+
+def validate_rust_type(type_expr: Any, *, field_name: str = "rust type") -> str:
+    """Validate a restricted Rust type expression (`Path` or `Path<Type, ...>`)."""
+    if (
+        not isinstance(type_expr, str)
+        or not type_expr
+        or len(type_expr) > _MAX_RUST_TYPE_EXPR_LEN
+    ):
+        raise ValueError(
+            f"Invalid {field_name}: expected non-empty Rust type string, got {type_expr!r}"
+        )
+    if type_expr != type_expr.strip(" "):
+        raise ValueError(f"Invalid {field_name}: leading/trailing spaces in {type_expr!r}")
+    _validate_rust_type_inner(type_expr, field_name=field_name, depth=0)
+    return type_expr
+
+
+def validate_rust_property_type_overrides(
+    overrides: Any,
+    *,
+    lexicon_scoped: bool = False,
+) -> Dict[str, Any]:
+    """Validate `rust.property_type_overrides` keys and target Rust type expressions."""
+    if overrides is None:
+        return {}
+    if not isinstance(overrides, dict):
+        raise ValueError(
+            f"Invalid rust.property_type_overrides: expected object, got {type(overrides).__name__}"
+        )
+    if lexicon_scoped:
+        validated_scoped: Dict[str, Dict[str, str]] = {}
+        for lex_id, mapping in overrides.items():
+            if not isinstance(lex_id, str) or not NSID_PATTERN.fullmatch(lex_id):
+                raise ValueError(
+                    f"Invalid rust.property_type_overrides lexicon NSID: {lex_id!r}"
+                )
+            validated_scoped[lex_id] = validate_rust_property_type_overrides(
+                mapping, lexicon_scoped=False
+            )
+        return validated_scoped
+
+    validated: Dict[str, str] = {}
+    for prop_key, rust_type in overrides.items():
+        if not isinstance(prop_key, str) or not _RUST_OVERRIDE_KEY_RE.fullmatch(prop_key):
+            raise ValueError(
+                f"Invalid rust.property_type_overrides key {prop_key!r}: expected '<StructName>.<property>'"
+            )
+        _, prop_name = prop_key.split(".", 1)
+        if not PROPERTY_NAME_PATTERN.fullmatch(prop_name):
+            raise ValueError(
+                f"Invalid rust.property_type_overrides property name in {prop_key!r}"
+            )
+        validated[prop_key] = validate_rust_type(
+            rust_type, field_name=f"rust.property_type_overrides[{prop_key!r}]"
+        )
+    return validated
+
+
 class RustTypeConverter(BaseTypeConverter):
     """Converts AT Protocol Lexicon schemas to Rust types."""
 
@@ -501,9 +663,13 @@ class RustTypeConverter(BaseTypeConverter):
     ):
         super().__init__(code_generator)
         self.emit_ids = set(emit_ids) if emit_ids is not None else None
-        self.crate_path = crate_path
-        self.reference_crate = reference_crate
-        self.property_type_overrides = dict(property_type_overrides or {})
+        self.crate_path = validate_rust_path(crate_path, field_name="rust.crate_path")
+        self.reference_crate = validate_rust_path(
+            reference_crate, field_name="rust.reference_crate"
+        )
+        self.property_type_overrides = validate_rust_property_type_overrides(
+            property_type_overrides, lexicon_scoped=False
+        )
         self.used_property_type_overrides: Set[str] = set()
         self._boxed_fields = boxed_fields
 

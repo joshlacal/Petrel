@@ -4,7 +4,79 @@
 
 pub const NSID: &str = "tools.ozone.set.upsertSet";
 
-pub type Input = crate::generated::tools::ozone::set::defs::Set;
+#[derive(Debug, Clone, PartialEq)]
+pub struct Input(pub crate::generated::tools::ozone::set::defs::Set);
+
+impl Input {
+    pub fn into_inner(self) -> crate::generated::tools::ozone::set::defs::Set {
+        self.0
+    }
+}
+
+impl From<crate::generated::tools::ozone::set::defs::Set> for Input {
+    fn from(value: crate::generated::tools::ozone::set::defs::Set) -> Self {
+        Self(value)
+    }
+}
+
+impl From<Input> for crate::generated::tools::ozone::set::defs::Set {
+    fn from(value: Input) -> Self {
+        value.0
+    }
+}
+
+impl core::ops::Deref for Input {
+    type Target = crate::generated::tools::ozone::set::defs::Set;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl core::ops::DerefMut for Input {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl petrel_core::ToValue for Input {
+    fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        self.0.to_value()
+    }
+}
+
+impl petrel_core::FromValue for Input {
+    // An XRPC input: strict however it is reached.
+    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        <crate::generated::tools::ozone::set::defs::Set as petrel_core::FromValue>::from_value_strict(value).map(Self)
+    }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        <crate::generated::tools::ozone::set::defs::Set as petrel_core::FromValue>::from_value_strict(value).map(Self)
+    }
+}
+
+impl petrel_core::XrpcInput for Input {
+    fn into_body(self) -> Result<Option<Vec<u8>>, petrel_core::EncodeError> {
+        petrel_core::xrpc::json_body(&self)
+    }
+
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json_strict(body)
+    }
+}
+
+impl serde::Serialize for Input {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        petrel_core::serde_bridge::serialize(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Input {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_strict(deserializer)
+    }
+}
 
 pub type Output = crate::generated::tools::ozone::set::defs::SetView;
 

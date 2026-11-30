@@ -126,6 +126,7 @@ impl SessionRecord {
 /// State consumed exactly once by the callback handler.
 #[derive(Deserialize, Serialize)]
 pub(super) struct OAuthFlowState {
+    pub state: String,
     pub code_verifier: String,
     pub nonce: String,
     pub expected_issuer: String,
@@ -139,6 +140,7 @@ pub(super) struct OAuthFlowState {
 
 impl Drop for OAuthFlowState {
     fn drop(&mut self) {
+        self.state.zeroize();
         self.code_verifier.zeroize();
         self.nonce.zeroize();
     }

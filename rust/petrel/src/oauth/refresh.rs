@@ -1,4 +1,8 @@
-use std::{collections::VecDeque, future::Future, sync::Arc};
+use std::{
+    collections::{HashSet, VecDeque},
+    future::Future,
+    sync::Arc,
+};
 
 use async_lock::MutexGuardArc;
 use futures_util::future::{Either, select};
@@ -11,6 +15,7 @@ use super::{
     protocol::{AsEndpoint, OAuthProtocol, retry_delay, unix_now},
 };
 use crate::{
+    account::RemoteRevocation,
     auth::background::{HAS_TIMER, run_detached},
     crypto::{DpopSigner, random_bytes, sha256},
     storage::{
@@ -205,11 +210,11 @@ impl OAuthClient {
         Ok((session, changed))
     }
 
-    /// Debug-only helper simulating an ambiguous refresh timeout: performs one real token
+    /// Test-only helper simulating an ambiguous refresh timeout: performs one real token
     /// exchange and stores the replacement only in durable `PENDING_SESSION` storage (clearing
     /// in-memory `pending`), leaving the old committed `SESSION` intact so subsequent calls
     /// exercise `PendingRefresh` crash/timeout recovery.
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, feature = "test-support"))]
     pub async fn simulate_ambiguous_refresh_timeout(&self, did: &Did) -> Result<(), OAuthError> {
         let observed = self
             .storage
@@ -435,30 +440,179 @@ impl OAuthClient {
     }
 
     /// Tries upstream revocation, then clears local tokens, nonces and the DPoP key.
+    ///
+    /// Returns `Ok(true)` when the upstream revocation succeeded. Local state is always erased
+    /// first; if a stored session record was undecodable it is deleted anyway and this returns
+    /// [`StoreError::Corrupt`] afterwards, since a DPoP key it referenced may be orphaned.
     pub async fn logout(&self, did: &Did) -> Result<bool, OAuthError> {
+        let outcome = self.logout_inner(did, true).await?;
+        if outcome.unreadable {
+            return Err(OAuthError::Store(StoreError::Corrupt(
+                "an OAuth session record was unreadable and was deleted; its DPoP key may be orphaned"
+                    .to_owned(),
+            )));
+        }
+        Ok(outcome.remote == RemoteRevocation::Revoked)
+    }
+
+    /// Tries upstream revocation and clears local OAuth tokens, nonces, refresh state, and all
+    /// referenced DPoP keys without modifying active account selection (which
+    /// [`crate::account::AccountManager::remove_account`] updates atomically in the catalog).
+    pub(crate) async fn logout_preserving_selection(
+        &self,
+        did: &Did,
+    ) -> Result<OAuthLogoutOutcome, OAuthError> {
+        self.logout_inner(did, false).await
+    }
+
+    async fn logout_inner(
+        &self,
+        did: &Did,
+        clear_selection: bool,
+    ) -> Result<OAuthLogoutOutcome, OAuthError> {
         let lock = self.account_lock(did);
         let mut state = lock.lock().await;
-        let Some(record) = self.read_record(did, &mut state).await? else {
-            return Ok(false);
-        };
-        let revoked = self.revoke_record(&record).await;
 
-        let pending_result = self.storage.delete_pending_session(did).await;
-        let session_result = self.storage.delete_session(did).await;
-        let key_result = self.keys.delete(&record.dpop_key_id).await;
-        self.protocol.nonces.clear_key(&record.dpop_jkt);
-        self.resource_nonces.clear_key(&record.dpop_jkt);
+        // An undecodable record must never make logout/removal fail before local erasure: treat
+        // it as absent (so its key is deleted below) and report it once erasure completes.
+        let mut unreadable = false;
+        let committed = tolerate_corrupt(self.storage.get_session(did).await, &mut unreadable)?;
+        let durable_pending =
+            tolerate_corrupt(self.storage.get_pending_refresh(did).await, &mut unreadable)?;
+        let mem_pending = state.pending.clone();
+
+        let (dpop_key_ids, dpop_jkts) = collect_key_bindings([
+            committed.as_ref(),
+            durable_pending.as_ref().map(|p| &p.record),
+            mem_pending.as_ref().map(|p| &p.record),
+        ]);
+
+        let active_record = if let Some(ref curr) = committed {
+            mem_pending
+                .as_ref()
+                .filter(|p| p.based_on == curr.generation())
+                .or_else(|| {
+                    durable_pending
+                        .as_ref()
+                        .filter(|p| p.based_on == curr.generation())
+                })
+                .map_or(Some(curr), |p| Some(&p.record))
+        } else {
+            mem_pending
+                .as_ref()
+                .or(durable_pending.as_ref())
+                .map(|p| &p.record)
+        };
+        if active_record.is_none() && !unreadable {
+            *state = RefreshState::default();
+            return Ok(OAuthLogoutOutcome {
+                remote: RemoteRevocation::NoRemoteSession,
+                unreadable: false,
+            });
+        }
+
+        let remote = match active_record {
+            Some(record) if self.revoke_record(record).await => RemoteRevocation::Revoked,
+            // Revocation failed, or the only record was unreadable so no token could be sent.
+            _ => RemoteRevocation::NotRevoked,
+        };
+
+        if unreadable && !dpop_key_ids.iter().any(|id| id == did.as_str()) {
+            // Best effort: the legacy DID-named key is the only other id recoverable for an
+            // undecodable record. A missing key is not an error.
+            let _ = self.keys.delete(did.as_str()).await;
+        }
+
+        let mut first_error: Option<StoreError> = None;
+        let mut deleted_keys = HashSet::with_capacity(dpop_key_ids.len());
+        for key_id in &dpop_key_ids {
+            match self.keys.delete(key_id).await {
+                Ok(()) => {
+                    deleted_keys.insert(key_id.as_str());
+                }
+                Err(err) => {
+                    if first_error.is_none() {
+                        first_error = Some(err);
+                    }
+                }
+            }
+        }
+
+        let pending_key_cleared = durable_pending.as_ref().is_none_or(|p| {
+            p.record.dpop_key_id.is_empty() || deleted_keys.contains(p.record.dpop_key_id.as_str())
+        });
+        if pending_key_cleared
+            && let Err(err) = self.storage.delete_pending_session(did).await
+            && first_error.is_none()
+        {
+            first_error = Some(err);
+        }
+
+        let session_key_cleared = committed.as_ref().is_none_or(|r| {
+            r.dpop_key_id.is_empty() || deleted_keys.contains(r.dpop_key_id.as_str())
+        });
+        if session_key_cleared
+            && let Err(err) = self.storage.delete_session(did).await
+            && first_error.is_none()
+        {
+            first_error = Some(err);
+        }
+
+        for jkt in &dpop_jkts {
+            self.protocol.nonces.clear_key(jkt);
+            self.resource_nonces.clear_key(jkt);
+        }
         *state = RefreshState::default();
-        pending_result?;
-        session_result?;
-        key_result?;
-        let selection_result = self.storage.clear_current_did_if_selected(did).await;
+
+        if let Some(err) = first_error {
+            return Err(err.into());
+        }
+        let selection_result = if clear_selection {
+            self.storage.clear_current_did_if_selected(did).await
+        } else {
+            Ok(())
+        };
         drop(state);
         self.storage
             .emit_auth_event(&AuthEvent::Logout { did: did.clone() });
         selection_result?;
-        Ok(revoked)
+        Ok(OAuthLogoutOutcome { remote, unreadable })
     }
+}
+
+/// Collects the distinct nonempty DPoP key ids and thumbprints referenced by `records`.
+fn collect_key_bindings(records: [Option<&SessionRecord>; 3]) -> (Vec<String>, Vec<String>) {
+    let mut key_ids: Vec<String> = Vec::new();
+    let mut jkts: Vec<String> = Vec::new();
+    for record in records.into_iter().flatten() {
+        if !record.dpop_key_id.is_empty() && !key_ids.contains(&record.dpop_key_id) {
+            key_ids.push(record.dpop_key_id.clone());
+        }
+        if !record.dpop_jkt.is_empty() && !jkts.contains(&record.dpop_jkt) {
+            jkts.push(record.dpop_jkt.clone());
+        }
+    }
+    (key_ids, jkts)
+}
+
+/// Maps an undecodable stored record to `None` (setting `unreadable`); other errors propagate.
+fn tolerate_corrupt<T>(
+    read: Result<Option<T>, StoreError>,
+    unreadable: &mut bool,
+) -> Result<Option<T>, StoreError> {
+    match read {
+        Err(StoreError::Corrupt(_)) => {
+            *unreadable = true;
+            Ok(None)
+        }
+        other => other,
+    }
+}
+
+/// Outcome of an OAuth logout performed during account removal.
+pub(crate) struct OAuthLogoutOutcome {
+    pub(crate) remote: RemoteRevocation,
+    pub(crate) unreadable: bool,
 }
 
 /// Everything a refresh exchange needs, owned so the exchange can outlive the

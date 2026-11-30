@@ -32,6 +32,9 @@ pub struct FirehoseWebSocketOptions {
     pub connect_timeout: Option<Duration>,
     /// Interval between keep-alive pings (`None` disables keep-alive pings).
     pub ping_interval: Option<Duration>,
+    /// Permits loopback (`localhost`, `127.0.0.1`, `[::1]`) and cleartext `ws://` loopback
+    /// connections. Defaults to `false`; enable explicitly for local development or tests.
+    pub allow_loopback: bool,
 }
 
 impl FirehoseWebSocketOptions {
@@ -43,6 +46,7 @@ impl FirehoseWebSocketOptions {
             additional_headers: BTreeMap::new(),
             connect_timeout: Some(Duration::from_secs(30)),
             ping_interval: Some(Duration::from_secs(30)),
+            allow_loopback: false,
         }
     }
 
@@ -165,6 +169,7 @@ pub trait FirehoseWebSocketSessionFactory: MaybeSend + MaybeSync + std::fmt::Deb
     }
 }
 
+#[cfg(all(not(target_arch = "wasm32"), feature = "native"))]
 pub(crate) fn is_loopback_host_str(host: &str) -> bool {
     let lower = host.to_ascii_lowercase();
     matches!(lower.as_str(), "localhost" | "127.0.0.1" | "[::1]" | "::1")
@@ -252,8 +257,7 @@ mod native {
                         FirehoseSubscriptionError::SecurityViolation("URL has no host".to_owned())
                     })?
                     .to_owned();
-                let allow_loopback = is_loopback_host_str(&host);
-                let origin = validate_url_with_development(&url, allow_loopback)
+                let origin = validate_url_with_development(&url, options.allow_loopback)
                     .map_err(|e| FirehoseSubscriptionError::SecurityViolation(e.to_string()))?;
 
                 let connect_fut = async {
@@ -690,7 +694,7 @@ mod browser {
 
     use super::{
         FirehoseSubscriptionError, FirehoseWebSocketOptions, FirehoseWebSocketSession,
-        FirehoseWebSocketSessionFactory, TextFrameHandling, is_loopback_host_str,
+        FirehoseWebSocketSessionFactory, TextFrameHandling,
     };
 
     const BROWSER_CHANNEL_CAPACITY: usize = 256;
@@ -740,14 +744,12 @@ mod browser {
         {
             let options = self.options.clone();
             Box::pin(async move {
-                let host = url
-                    .host_str()
-                    .ok_or_else(|| {
-                        FirehoseSubscriptionError::SecurityViolation("URL has no host".to_owned())
-                    })?
-                    .to_owned();
-                let allow_loopback = is_loopback_host_str(&host);
-                validate_url_with_development(&url, allow_loopback)
+                if url.host_str().is_none() {
+                    return Err(FirehoseSubscriptionError::SecurityViolation(
+                        "URL has no host".to_owned(),
+                    ));
+                }
+                validate_url_with_development(&url, options.allow_loopback)
                     .map_err(|e| FirehoseSubscriptionError::SecurityViolation(e.to_string()))?;
 
                 let ws = if subprotocols.is_empty() {

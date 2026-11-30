@@ -1,5 +1,7 @@
 #![cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
 
+use std::sync::Arc;
+
 use bytes::Bytes;
 use http::{Method, Request};
 use petrel::net::{RequestKey, ServerSentEvent, ServerSentEventParser, SseError};
@@ -7,10 +9,7 @@ use petrel::net::{RequestKey, ServerSentEvent, ServerSentEventParser, SseError};
 #[cfg(not(target_arch = "wasm32"))]
 use std::{
     future::ready,
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    },
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -171,6 +170,42 @@ fn request_key_redacts_debug_and_isolates_auth_states() {
     assert_ne!(alice_pre, alice_authed);
     assert_ne!(alice_authed, bob_authed);
     assert_ne!(alice_pre, anon);
+
+    // NI-05: Same explicit `auth_identity` with distinct `Authorization` tokens never coalesce.
+    let alice_scope_b_req = get_request(&[
+        ("Authorization", "Bearer different-token-456"),
+        ("atproto-proxy", "did:web:api.bsky.app#bsky_appview"),
+    ]);
+    let alice_scope_b =
+        RequestKey::from_request(&alice_scope_b_req, Some("did:plc:alice"), &[]).unwrap();
+    assert_ne!(alice_authed, alice_scope_b);
+
+    // NI-05: Caller-supplied `auth_identity` starting with `auth-sha256:` cannot collide with
+    // unlabelled authenticated requests.
+    let forged_identity = RequestKey::from_request(
+        &pre_auth_req,
+        Some("auth-sha256:0000000000000000000000000000000000000000000000000000000000000000"),
+        &[],
+    )
+    .unwrap();
+    assert_ne!(forged_identity, authed_key);
+
+    // NI-05: Non-UTF-8 header values (valid RFC obs-text bytes) are retained as raw bytes rather
+    // than silently dropped via `to_str().ok()`.
+    let mut raw_req_a = get_request(&[]);
+    raw_req_a.headers_mut().insert(
+        "x-binary-tag",
+        http::HeaderValue::from_bytes(&[0xFF, 0xFE]).unwrap(),
+    );
+    let mut raw_req_b = get_request(&[]);
+    raw_req_b.headers_mut().insert(
+        "x-binary-tag",
+        http::HeaderValue::from_bytes(&[0xFF, 0xFD]).unwrap(),
+    );
+    let raw_key_a = RequestKey::from_request(&raw_req_a, Some("did:plc:alice"), &[]).unwrap();
+    let raw_key_b = RequestKey::from_request(&raw_req_b, Some("did:plc:alice"), &[]).unwrap();
+    assert_ne!(raw_key_a, raw_key_b);
+    assert_ne!(raw_key_a, alice_pre);
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
@@ -194,12 +229,12 @@ fn sse_parser_whatwg_parity() {
             ServerSentEvent {
                 event_type: "message".to_owned(),
                 data: "{\"a\":1}".to_owned(),
-                last_event_id: String::new(),
+                last_event_id: Arc::from(""),
             },
             ServerSentEvent {
                 event_type: "tick".to_owned(),
                 data: "first\nsecond".to_owned(),
-                last_event_id: "7".to_owned(),
+                last_event_id: Arc::from("7"),
             },
         ]
     );
@@ -233,6 +268,157 @@ fn sse_parser_whatwg_parity() {
         small.consume(b"data: 0123456789\ndata: 0123456789\n\n"),
         Err(SseError::EventTooLarge { limit: 16 })
     ));
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn sse_parser_blocks_utf8_expansion_and_last_event_id_amplification() {
+    use petrel::net::sse::{
+        DEFAULT_MAXIMUM_BATCH_EVENTS, DEFAULT_MAXIMUM_EVENT_ID_BYTES,
+        DEFAULT_MAXIMUM_EVENT_TYPE_BYTES,
+    };
+
+    // 1. Oversized `id:` (> 4 KiB) is rejected even under the 8 MiB event ceiling.
+    let mut oversized_id = Vec::from(&b"id: "[..]);
+    oversized_id.extend(std::iter::repeat_n(
+        b'a',
+        DEFAULT_MAXIMUM_EVENT_ID_BYTES + 1,
+    ));
+    oversized_id.extend_from_slice(b"\ndata:\r\r");
+    let mut parser = ServerSentEventParser::default();
+    assert_eq!(
+        parser.consume(&oversized_id),
+        Err(SseError::EventTooLarge {
+            limit: DEFAULT_MAXIMUM_EVENT_ID_BYTES
+        })
+    );
+
+    // 2. Invalid UTF-8 `id:` whose raw bytes fit under 4 KiB expands 3x under lossy decoding
+    //    (1366 * 3 = 4098 > 4096) and must be rejected against post-UTF-8 length.
+    let mut lossy_id = Vec::from(&b"id: "[..]);
+    lossy_id.extend(std::iter::repeat_n(
+        0xFF_u8,
+        (DEFAULT_MAXIMUM_EVENT_ID_BYTES / 3) + 1,
+    ));
+    lossy_id.extend_from_slice(b"\ndata:\r\r");
+    let mut parser = ServerSentEventParser::default();
+    assert_eq!(
+        parser.consume(&lossy_id),
+        Err(SseError::EventTooLarge {
+            limit: DEFAULT_MAXIMUM_EVENT_ID_BYTES
+        })
+    );
+
+    // 3. Invalid UTF-8 `event:` expanding past 4 KiB is rejected against post-UTF-8 length.
+    let mut lossy_event = Vec::from(&b"event: "[..]);
+    lossy_event.extend(std::iter::repeat_n(
+        0xFF_u8,
+        (DEFAULT_MAXIMUM_EVENT_TYPE_BYTES / 3) + 1,
+    ));
+    lossy_event.extend_from_slice(b"\ndata:\r\r");
+    let mut parser = ServerSentEventParser::default();
+    assert_eq!(
+        parser.consume(&lossy_event),
+        Err(SseError::EventTooLarge {
+            limit: DEFAULT_MAXIMUM_EVENT_TYPE_BYTES
+        })
+    );
+
+    // 4. Invalid UTF-8 `data:` expanding 3x past `maximum_event_bytes` is rejected.
+    //    6 invalid bytes -> 18 UTF-8 replacement bytes (+ '\n' = 19) > 16.
+    let mut parser = ServerSentEventParser::new(16);
+    assert_eq!(
+        parser.consume(b"data: \xFF\xFF\xFF\xFF\xFF\xFF\n\n"),
+        Err(SseError::EventTooLarge { limit: 16 })
+    );
+
+    // 5. Max-size valid `id:` (4 KiB) followed by dense `data:\r\r` events shares one `Arc<str>`
+    //    without deep-cloning, and `consume()` bounds total materialized events per batch.
+    let mut dense = Vec::from(&b"id: "[..]);
+    dense.extend(std::iter::repeat_n(b'x', DEFAULT_MAXIMUM_EVENT_ID_BYTES));
+    dense.push(b'\n');
+    for _ in 0..=DEFAULT_MAXIMUM_BATCH_EVENTS {
+        dense.extend_from_slice(b"data:\r\r");
+    }
+    let mut batch_parser = ServerSentEventParser::default();
+    assert_eq!(
+        batch_parser.consume(&dense),
+        Err(SseError::TooManyEvents {
+            limit: DEFAULT_MAXIMUM_BATCH_EVENTS
+        })
+    );
+
+    // Incremental `consume_next` processes the entire burst one event at a time while sharing
+    // the exact same `Arc<str>` allocation for `last_event_id`.
+    let mut inc_parser = ServerSentEventParser::default();
+    let mut offset = 0;
+    let mut first_id: Option<Arc<str>> = None;
+    let mut count = 0usize;
+    while offset < dense.len() {
+        let (event, consumed) = inc_parser.consume_next(&dense[offset..]).unwrap();
+        assert!(consumed > 0);
+        offset += consumed;
+        if let Some(ev) = event {
+            assert_eq!(ev.last_event_id.len(), DEFAULT_MAXIMUM_EVENT_ID_BYTES);
+            if let Some(ref shared) = first_id {
+                assert!(Arc::ptr_eq(shared, &ev.last_event_id));
+            } else {
+                first_id = Some(Arc::clone(&ev.last_event_id));
+            }
+            count += 1;
+        }
+    }
+    assert_eq!(count, DEFAULT_MAXIMUM_BATCH_EVENTS + 1);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[tokio::test]
+async fn native_sse_stream_parses_dense_burst_incrementally_and_shares_last_event_id() {
+    use petrel::net::sse::{DEFAULT_MAXIMUM_BATCH_EVENTS, DEFAULT_MAXIMUM_EVENT_ID_BYTES};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let mut payload = Vec::from(
+        &b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\nid: "[..],
+    );
+    payload.extend(std::iter::repeat_n(b'k', DEFAULT_MAXIMUM_EVENT_ID_BYTES));
+    payload.push(b'\n');
+    // Exceed `DEFAULT_MAXIMUM_BATCH_EVENTS` in one TCP burst: `NativeSseStream` must parse
+    // strictly one event per `next_event()` without hitting a batch-materialization limit or OOM.
+    let total_events = DEFAULT_MAXIMUM_BATCH_EVENTS + 64;
+    for _ in 0..total_events {
+        payload.extend_from_slice(b"data:\r\r");
+    }
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (mut sock, _) = listener.accept().await.unwrap();
+        let mut req_buf = [0_u8; 1024];
+        let _ = sock.read(&mut req_buf).await;
+        sock.write_all(&payload).await.unwrap();
+    });
+
+    let sse = petrel::net::sse::NativeSseClient::system().unwrap();
+    let req = Request::builder()
+        .uri(format!("http://{addr}/events"))
+        .body(Bytes::new())
+        .unwrap();
+    let mut opts = SendOptions::new();
+    opts.allow_loopback = true;
+    let mut stream = sse
+        .connect(req, &opts, petrel::net::sse::DEFAULT_MAXIMUM_EVENT_BYTES)
+        .await
+        .unwrap();
+
+    let first = stream.next_event().await.unwrap().unwrap();
+    assert_eq!(first.last_event_id.len(), DEFAULT_MAXIMUM_EVENT_ID_BYTES);
+    let mut seen = 1usize;
+    while let Some(ev) = stream.next_event().await.unwrap() {
+        assert!(Arc::ptr_eq(&first.last_event_id, &ev.last_event_id));
+        seen += 1;
+    }
+    assert_eq!(seen, total_events);
+    server.await.unwrap();
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -700,23 +886,68 @@ async fn labelers_empty_list_sends_empty_header_and_upload_blob_checks_mime_and_
     assert_eq!(ImageMetadataStripper::strip_sniffed(b"not-an-image"), None);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "debug-fixture"))]
 mod debug_fixture_tests {
-    use petrel::net::debug_fixture::{DebugFixtureTransport, FixtureTunnel, HostPolicy};
+    use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
+    use petrel::net::debug_fixture::{
+        DebugFixtureError, DebugFixtureTransport, FixtureTunnel, HostPolicy,
+    };
+    use sha2::{Digest, Sha256};
     use url::Url;
 
+    fn der_tlv(tag: u8, body: &[u8]) -> Vec<u8> {
+        let mut out = vec![tag];
+        if body.len() < 0x80 {
+            out.push(u8::try_from(body.len()).unwrap());
+        } else if body.len() <= 0xFF {
+            out.push(0x81);
+            out.push(u8::try_from(body.len()).unwrap());
+        } else {
+            out.push(0x82);
+            out.extend_from_slice(&u16::try_from(body.len()).unwrap().to_be_bytes());
+        }
+        out.extend_from_slice(body);
+        out
+    }
+
+    fn build_test_cert_der(include_v3_version: bool, key_byte: u8) -> (Vec<u8>, String) {
+        let alg_id = der_tlv(0x30, &[0x06, 0x03, 0x55, 0x04, 0x03]);
+        let spki_key = der_tlv(0x03, &[0x00, key_byte, 0x02, 0x03, 0x04]);
+        let mut spki_body = alg_id.clone();
+        spki_body.extend_from_slice(&spki_key);
+        let spki = der_tlv(0x30, &spki_body);
+        let spki_sha256 = BASE64_STANDARD.encode(Sha256::digest(&spki));
+
+        let mut tbs_body = Vec::new();
+        if include_v3_version {
+            tbs_body.extend_from_slice(&der_tlv(0xA0, &der_tlv(0x02, &[0x02])));
+        }
+        tbs_body.extend_from_slice(&der_tlv(0x02, &[0x01]));
+        tbs_body.extend_from_slice(&alg_id);
+        tbs_body.extend_from_slice(&der_tlv(0x30, &[]));
+        tbs_body.extend_from_slice(&der_tlv(0x30, &[]));
+        tbs_body.extend_from_slice(&der_tlv(0x30, &[]));
+        tbs_body.extend_from_slice(&spki);
+
+        let mut cert_body = der_tlv(0x30, &tbs_body);
+        cert_body.extend_from_slice(&alg_id);
+        cert_body.extend_from_slice(&der_tlv(0x03, &[0x00, 0xAA, 0xBB]));
+        (der_tlv(0x30, &cert_body), spki_sha256)
+    }
+
     fn sample_cert() -> Vec<u8> {
-        vec![0x30, 0x82, 0x01, 0x00]
+        build_test_cert_der(true, 0x42).0
     }
 
     fn sample_manifest() -> serde_json::Value {
+        let (_, spki_sha256) = build_test_cert_der(true, 0x42);
         serde_json::json!({
             "fixtureOnly": true,
             "origin": "https://gateway-test.request-fixture.catbird.blue",
             "corsOrigin": "http://127.0.0.1:5173",
             "caPem": "/fixture/ca.pem",
             "tlsCertificatePem": "/fixture/server.pem",
-            "tlsSpkiSha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "tlsSpkiSha256": spki_sha256,
             "hosts": {
                 "gateway-test.request-fixture.catbird.blue": "127.0.0.1:34567",
                 "alice-test.request-fixture.catbird.blue": "127.0.0.1:34567",
@@ -856,5 +1087,47 @@ mod debug_fixture_tests {
         ] {
             assert!(FixtureTunnel::authority(rejected).is_err());
         }
+    }
+
+    #[test]
+    fn certificate_der_must_match_manifest_tls_spki_sha256() {
+        let policy = legacy_policy();
+        let manifest_bytes = serde_json::to_vec(&sample_manifest()).unwrap();
+
+        // X.509 v1 certificate (no [0] version) with matching SPKI hash succeeds.
+        let (v1_cert, v1_spki) = build_test_cert_der(false, 0x99);
+        let mut v1_manifest = sample_manifest();
+        v1_manifest["tlsSpkiSha256"] = serde_json::json!(v1_spki);
+        assert!(
+            DebugFixtureTransport::from_manifest(
+                &serde_json::to_vec(&v1_manifest).unwrap(),
+                &v1_cert,
+                &policy,
+            )
+            .is_ok()
+        );
+
+        // Mismatched certificate SPKI is rejected.
+        let (wrong_cert, _) = build_test_cert_der(true, 0x43);
+        assert!(matches!(
+            DebugFixtureTransport::from_manifest(&manifest_bytes, &wrong_cert, &policy),
+            Err(DebugFixtureError::InvalidConfiguration(_))
+        ));
+
+        // Truncated / non-X.509 DER or trailing bytes are rejected.
+        assert!(matches!(
+            DebugFixtureTransport::from_manifest(
+                &manifest_bytes,
+                &[0x30, 0x82, 0x01, 0x00],
+                &policy
+            ),
+            Err(DebugFixtureError::InvalidConfiguration(_))
+        ));
+        let mut with_trailing = sample_cert();
+        with_trailing.push(0x00);
+        assert!(matches!(
+            DebugFixtureTransport::from_manifest(&manifest_bytes, &with_trailing, &policy),
+            Err(DebugFixtureError::InvalidConfiguration(_))
+        ));
     }
 }

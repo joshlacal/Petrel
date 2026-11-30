@@ -33,12 +33,14 @@ pub enum LexStringFormat {
     Tid,
     /// Repository record key (`rkey`).
     RecordKey,
-    /// Any non-v1 string format name (e.g. `"space-ref"` in permissioned-spaces drafts).
+    /// ATProto Space reference (`at:space/{spaceDid}/{spaceType}/{skey}`).
+    SpaceRef,
+    /// Any unrecognized string format name.
     Custom(String),
 }
 
 impl LexStringFormat {
-    /// The 11 string formats defined in Lexicon version 1.
+    /// The 12 standard string formats supported in Lexicon schemas (v1 + `space-ref`).
     pub const STANDARD: &'static [Self] = &[
         Self::Did,
         Self::Handle,
@@ -51,6 +53,7 @@ impl LexStringFormat {
         Self::Language,
         Self::Tid,
         Self::RecordKey,
+        Self::SpaceRef,
     ];
 
     /// Parse a wire `"format"` string into a [`LexStringFormat`].
@@ -67,6 +70,7 @@ impl LexStringFormat {
             "language" => Self::Language,
             "tid" => Self::Tid,
             "record-key" => Self::RecordKey,
+            "space-ref" => Self::SpaceRef,
             other => Self::Custom(other.to_owned()),
         }
     }
@@ -85,11 +89,12 @@ impl LexStringFormat {
             Self::Language => "language",
             Self::Tid => "tid",
             Self::RecordKey => "record-key",
+            Self::SpaceRef => "space-ref",
             Self::Custom(name) => name.as_str(),
         }
     }
 
-    /// Returns `true` if this format is one of the 11 standard Lexicon v1 string formats.
+    /// Returns `true` if this format is a standard Lexicon string format.
     pub const fn is_standard(&self) -> bool {
         !matches!(self, Self::Custom(_))
     }
@@ -108,7 +113,7 @@ impl LexStringFormat {
             Self::Language => Language::parse_validated(value).is_ok(),
             Self::Tid => Tid::parse(value).is_ok(),
             Self::RecordKey => RecordKey::parse(value).is_ok(),
-            Self::Custom(name) if name == "space-ref" => SpaceRef::parse(value).is_ok(),
+            Self::SpaceRef => SpaceRef::parse(value).is_ok(),
             Self::Custom(_) => true,
         }
     }

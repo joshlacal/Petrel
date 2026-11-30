@@ -7,17 +7,17 @@ from abc import ABC, abstractmethod
 from typing import Dict, List, Any, Optional
 
 NSID_PATTERN = re.compile(
-    r"^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(\.([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))+\.[a-zA-Z][a-zA-Z0-9]{0,62}$"
+    r"\A([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(\.([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))+\.[a-zA-Z][a-zA-Z0-9]{0,62}\Z"
 )
-DEF_NAME_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]{0,63}$")
+DEF_NAME_PATTERN = re.compile(r"\A[a-zA-Z][a-zA-Z0-9_-]{0,63}\Z")
 # Property names end up in identifiers and string literals of generated source, so
 # the accepted alphabet is explicit. Hyphens are legal (the official interop catalog
 # uses `cid-link`); the generators camel-case them into identifiers and keep the
 # wire name in CodingKeys / @SerialName.
-PROPERTY_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_$-]+$")
-ERROR_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_]+$")
+PROPERTY_NAME_PATTERN = re.compile(r"\A[a-zA-Z0-9_$-]+\Z")
+ERROR_NAME_PATTERN = re.compile(r"\A[a-zA-Z0-9_]+\Z")
 REF_PATTERN = re.compile(
-    r"^#([a-zA-Z][a-zA-Z0-9_-]{0,63})$|^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(\.([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))+\.[a-zA-Z][a-zA-Z0-9]{0,62}(#[a-zA-Z][a-zA-Z0-9_-]{0,63})?$"
+    r"\A(?:#([a-zA-Z][a-zA-Z0-9_-]{0,63})|([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(\.([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))+\.[a-zA-Z][a-zA-Z0-9]{0,62}(#[a-zA-Z][a-zA-Z0-9_-]{0,63})?)\Z"
 )
 
 
@@ -27,7 +27,7 @@ PRIMARY_DEFINITION_TYPES = frozenset({"record", "query", "procedure", "subscript
 def validate_lexicon_schema(lexicon: Dict[str, Any]) -> None:
     """Validate that lexicon ID, definition names, and properties adhere to grammar."""
     lexicon_id = lexicon.get("id")
-    if not isinstance(lexicon_id, str) or not NSID_PATTERN.match(lexicon_id):
+    if not isinstance(lexicon_id, str) or not NSID_PATTERN.fullmatch(lexicon_id):
         raise ValueError(f"Invalid lexicon NSID: {lexicon_id!r}")
 
     # Lexicon language version. Only version 1 exists; anything else is a document
@@ -44,7 +44,7 @@ def validate_lexicon_schema(lexicon: Dict[str, Any]) -> None:
         raise ValueError(f"Lexicon {lexicon_id!r} has no definitions")
 
     for def_name, def_schema in defs.items():
-        if not isinstance(def_name, str) or not DEF_NAME_PATTERN.match(def_name):
+        if not isinstance(def_name, str) or not DEF_NAME_PATTERN.fullmatch(def_name):
             raise ValueError(f"Invalid definition name {def_name!r} in {lexicon_id!r}")
         # A primary type describes the lexicon itself: at most one, and it is `main`.
         if (
@@ -76,7 +76,7 @@ def _validate_def_schema_properties_and_errors(lexicon_id: str, node: Any) -> No
 
     if "ref" in node:
         ref_val = node.get("ref")
-        if not isinstance(ref_val, str) or not REF_PATTERN.match(ref_val):
+        if not isinstance(ref_val, str) or not REF_PATTERN.fullmatch(ref_val):
             raise ValueError(f"Invalid ref {ref_val!r} in {lexicon_id!r}")
 
     if "refs" in node:
@@ -84,12 +84,12 @@ def _validate_def_schema_properties_and_errors(lexicon_id: str, node: Any) -> No
         if not isinstance(refs_val, list):
             raise ValueError(f"Invalid refs list {refs_val!r} in {lexicon_id!r}")
         for r in refs_val:
-            if not isinstance(r, str) or not REF_PATTERN.match(r):
+            if not isinstance(r, str) or not REF_PATTERN.fullmatch(r):
                 raise ValueError(f"Invalid ref {r!r} in {lexicon_id!r}")
     properties = node.get("properties")
     if isinstance(properties, dict):
         for prop_name, prop_schema in properties.items():
-            if not isinstance(prop_name, str) or not PROPERTY_NAME_PATTERN.match(prop_name):
+            if not isinstance(prop_name, str) or not PROPERTY_NAME_PATTERN.fullmatch(prop_name):
                 raise ValueError(f"Invalid property name {prop_name!r} in {lexicon_id!r}")
             _validate_def_schema_properties_and_errors(lexicon_id, prop_schema)
 
@@ -98,7 +98,7 @@ def _validate_def_schema_properties_and_errors(lexicon_id: str, node: Any) -> No
         for error_item in errors:
             if isinstance(error_item, dict):
                 error_name = error_item.get("name")
-                if not isinstance(error_name, str) or not ERROR_NAME_PATTERN.match(error_name):
+                if not isinstance(error_name, str) or not ERROR_NAME_PATTERN.fullmatch(error_name):
                     raise ValueError(f"Invalid error name {error_name!r} in {lexicon_id!r}")
 
     for key in ("input", "output", "parameters", "message", "record", "items"):

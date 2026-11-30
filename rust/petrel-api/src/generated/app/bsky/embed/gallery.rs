@@ -14,6 +14,7 @@ pub struct Gallery {
 
 impl Gallery {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.gallery";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["items"];
 
     pub fn new(items: Vec<GalleryItems>) -> Self {
         Self {
@@ -21,13 +22,31 @@ impl Gallery {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("items", &self.items)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Gallery {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("items", &self.items)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -38,7 +57,7 @@ impl Gallery {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             items: reader.required("items")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -92,6 +111,7 @@ pub struct Image {
 
 impl Image {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.gallery#image";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["image", "alt", "aspectRatio"];
 
     pub fn new(image: petrel_core::Blob, alt: String, aspect_ratio: crate::generated::app::bsky::embed::defs::AspectRatio) -> Self {
         Self {
@@ -101,6 +121,26 @@ impl Image {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("image", &self.image)?;
+        writer.field("alt", &self.alt)?;
+        writer.field("aspectRatio", &self.aspect_ratio)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Image {
@@ -109,7 +149,7 @@ impl petrel_core::ToValue for Image {
         writer.field("image", &self.image)?;
         writer.field("alt", &self.alt)?;
         writer.field("aspectRatio", &self.aspect_ratio)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -122,7 +162,7 @@ impl Image {
             image: reader.required("image")?,
             alt: reader.required("alt")?,
             aspect_ratio: reader.required("aspectRatio")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -173,6 +213,7 @@ pub struct View {
 
 impl View {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.gallery#view";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["items"];
 
     pub fn new(items: Vec<ViewItems>) -> Self {
         Self {
@@ -180,13 +221,31 @@ impl View {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("items", &self.items)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for View {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("items", &self.items)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -197,7 +256,7 @@ impl View {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             items: reader.required("items")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -254,6 +313,7 @@ pub struct ViewImage {
 
 impl ViewImage {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.gallery#viewImage";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["thumbnail", "fullsize", "alt", "aspectRatio"];
 
     pub fn new(thumbnail: petrel_core::Uri, fullsize: petrel_core::Uri, alt: String, aspect_ratio: crate::generated::app::bsky::embed::defs::AspectRatio) -> Self {
         Self {
@@ -264,6 +324,27 @@ impl ViewImage {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("thumbnail", &self.thumbnail)?;
+        writer.field("fullsize", &self.fullsize)?;
+        writer.field("alt", &self.alt)?;
+        writer.field("aspectRatio", &self.aspect_ratio)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ViewImage {
@@ -273,7 +354,7 @@ impl petrel_core::ToValue for ViewImage {
         writer.field("fullsize", &self.fullsize)?;
         writer.field("alt", &self.alt)?;
         writer.field("aspectRatio", &self.aspect_ratio)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -287,7 +368,7 @@ impl ViewImage {
             fullsize: reader.required("fullsize")?,
             alt: reader.required("alt")?,
             aspect_ratio: reader.required("aspectRatio")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

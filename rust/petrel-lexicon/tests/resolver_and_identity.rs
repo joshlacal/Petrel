@@ -509,11 +509,11 @@ impl TestSigner {
     fn public_signing_key(&self, did: &str) -> SigningKey {
         match self {
             Self::P256(sk) => {
-                let sec1 = sk.verifying_key().to_encoded_point(true);
+                let sec1 = sk.verifying_key().to_sec1_point(true);
                 signing_key_from_multikey(did, [0x80, 0x24], sec1.as_bytes())
             }
             Self::K256(sk) => {
-                let sec1 = sk.verifying_key().to_encoded_point(true);
+                let sec1 = sk.verifying_key().to_sec1_point(true);
                 signing_key_from_multikey(did, [0xe7, 0x01], sec1.as_bytes())
             }
         }
@@ -524,13 +524,13 @@ impl TestSigner {
             Self::P256(sk) => {
                 use p256::ecdsa::{Signature, signature::Signer as _};
                 let sig: Signature = sk.sign(msg);
-                let normalized = sig.normalize_s().unwrap_or(sig);
+                let normalized = sig.normalize_s();
                 normalized.to_bytes().into()
             }
             Self::K256(sk) => {
                 use k256::ecdsa::{Signature, signature::Signer as _};
                 let sig: Signature = sk.sign(msg);
-                let normalized = sig.normalize_s().unwrap_or(sig);
+                let normalized = sig.normalize_s();
                 normalized.to_bytes().into()
             }
         }
@@ -1055,4 +1055,86 @@ fn default_proof_verifier_enforces_mst_entry_node_and_zero_bounds() {
             Err(LexiconResolutionError::ProofVerificationFailed { .. })
         ));
     }
+
+    // 4) LB-16: monotonic min_rev enforcement rejects rollback to older signed commit.rev.
+    let verifier = DefaultLexiconRepoProofVerifier::new();
+    let (_verified, rev) = verifier
+        .verify_record_proof_with_min_rev(
+            &single_node_car,
+            &did,
+            &collection,
+            &rkey,
+            &p256_pub,
+            None,
+        )
+        .expect("initial proof with no min_rev");
+    // Exact current rev is accepted (idempotent re-verification).
+    assert!(
+        verifier
+            .verify_record_proof_with_min_rev(
+                &single_node_car,
+                &did,
+                &collection,
+                &rkey,
+                &p256_pub,
+                Some(&rev),
+            )
+            .is_ok()
+    );
+    // Higher floor rejects rollback to older commit.rev.
+    let higher_rev = petrel_core::Tid::from_parts(rev.timestamp_micros() + 1, 0).unwrap();
+    assert!(matches!(
+        verifier.verify_record_proof_with_min_rev(
+            &single_node_car,
+            &did,
+            &collection,
+            &rkey,
+            &p256_pub,
+            Some(&higher_rev),
+        ),
+        Err(LexiconResolutionError::ProofVerificationFailed { .. })
+    ));
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn lb13_resolution_cache_evicts_lru_not_lexicographical_first() {
+    use petrel_lexicon::{LexiconDoc, LexiconResolutionCache};
+    use std::time::Duration;
+
+    let make_doc = |id: &str| {
+        let json = serde_json::json!({
+            "lexicon": 1,
+            "id": id,
+            "defs": { "main": { "type": "token" } }
+        })
+        .to_string();
+        LexiconDoc::from_json_bytes(json.as_bytes()).unwrap()
+    };
+
+    block_on_ready(async {
+        let cache = LexiconResolutionCache::new(Duration::from_secs(300), 2);
+        cache
+            .insert(
+                "app.bsky.feed.post".to_owned(),
+                make_doc("app.bsky.feed.post"),
+            )
+            .await;
+        cache
+            .insert("com.example.cold".to_owned(), make_doc("com.example.cold"))
+            .await;
+
+        // Touch `app.bsky.feed.post` so `com.example.cold` becomes LRU.
+        assert!(cache.get("app.bsky.feed.post").await.is_some());
+
+        // Inserting `z.example.new` must evict `com.example.cold` (LRU), NOT `app.bsky.feed.post`
+        // (which is lexicographically smallest).
+        cache
+            .insert("z.example.new".to_owned(), make_doc("z.example.new"))
+            .await;
+
+        assert!(cache.get("app.bsky.feed.post").await.is_some());
+        assert!(cache.get("z.example.new").await.is_some());
+        assert!(cache.get("com.example.cold").await.is_none());
+    });
 }

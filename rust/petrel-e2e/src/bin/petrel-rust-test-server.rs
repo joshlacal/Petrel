@@ -368,6 +368,7 @@ async fn main() {
 
     let cab_key_store = CabKeyStore::new(vec![cab_signing_key], "cab-e2e-1").expect("cab keystore");
     let mut cab_cfg = CabServerConfig::new(&base_url, &cab_client_id);
+    cab_cfg.allow_loopback_http_for_testing = true;
     cab_cfg.allowed_audiences = vec![base_url.clone()];
     cab_cfg.client_metadata = Some(serde_json::json!({
         "client_id": cab_client_id,

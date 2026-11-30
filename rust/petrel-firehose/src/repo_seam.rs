@@ -1057,7 +1057,39 @@ pub async fn verify_mst_inversion(
         return Err(RepositoryCommitDiffError::IncompleteProof);
     }
 
-    let mut tree = RepositoryMst::open_with_options(data_cid.clone(), Arc::new(store), mst_options);
+    let store = Arc::new(store);
+    if operations.is_empty() {
+        petrel_repo::mst::MstProof::verify_root(data_cid, store.as_ref(), &mst_options)
+            .await
+            .map_err(|e| map_mst_diff_error(&e))?;
+    } else {
+        for op in operations {
+            let key = op.path();
+            let proved = petrel_repo::mst::MstProof::verify_membership(
+                data_cid,
+                key,
+                store.as_ref(),
+                &mst_options,
+            )
+            .await
+            .map_err(|e| map_mst_diff_error(&e))?;
+            match op {
+                RepositoryCommitOperation::Create { cid, .. }
+                | RepositoryCommitOperation::Update { cid, .. } => {
+                    if proved.as_ref() != Some(cid) {
+                        return Err(RepositoryCommitDiffError::OperationMismatch(key.to_owned()));
+                    }
+                }
+                RepositoryCommitOperation::Delete { .. } => {
+                    if proved.is_some() {
+                        return Err(RepositoryCommitDiffError::OperationMismatch(key.to_owned()));
+                    }
+                }
+            }
+        }
+    }
+
+    let mut tree = RepositoryMst::open_with_options(data_cid.clone(), store, mst_options);
     apply_reverse_ops(&mut tree, operations).await?;
 
     let computed_prev = tree.root_cid().clone();

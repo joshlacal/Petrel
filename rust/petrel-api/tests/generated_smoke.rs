@@ -9,6 +9,9 @@ use petrel_api::generated::com::atproto::repo::strong_ref::StrongRef;
 use petrel_api::generated::com::atproto::server::get_service_auth::{
     GetServiceAuth, Output as GetServiceAuthOutput, Parameters as GetServiceAuthParams,
 };
+use petrel_api::generated::com::atproto::server::reserve_kem_key::{
+    Input as ReserveKemKeyInput, Output as ReserveKemKeyOutput, ReserveKemKey,
+};
 use petrel_core::xrpc::{CursorOutput, CursorParams};
 use petrel_core::{
     Collection, DeclaredXrpcError, Nullable, RecordKeyType, ToQueryParams, Value, XrpcMethod,
@@ -86,4 +89,32 @@ fn get_timeline_implements_cursor_params_and_cursor_output() {
 
     let out = GetTimelineOutput::from_body(br#"{"cursor":"page-3","feed":[]}"#).unwrap();
     assert_eq!(CursorOutput::cursor(&out), Some("page-3"));
+}
+
+#[test]
+fn reserve_kem_key_xrpc_surface() {
+    assert_eq!(ReserveKemKey::NSID, "com.atproto.server.reserveKemKey");
+    assert_eq!(ReserveKemKey::METHOD, XrpcMethod::Procedure);
+
+    let empty = ReserveKemKeyInput::new();
+    assert_eq!(to_json(&empty).unwrap(), br"{}");
+
+    let mut with_did = ReserveKemKeyInput::new();
+    with_did.did = Some("did:plc:ewvi7nxzyoun6zhxrhs64oiz".parse().unwrap());
+    let encoded = to_json(&with_did).unwrap();
+    let decoded: ReserveKemKeyInput = from_json(&encoded).unwrap();
+    assert_eq!(decoded, with_did);
+
+    let out = ReserveKemKeyOutput::from_body(
+        br#"{"kemKey":"did:key:zDnaerDaTF5BXEavCrfRZEk316dpbLsfPDZ3WJ5hRTPFU2169"}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        out.kem_key,
+        "did:key:zDnaerDaTF5BXEavCrfRZEk316dpbLsfPDZ3WJ5hRTPFU2169"
+    );
+    assert_eq!(
+        to_json(&out).unwrap(),
+        br#"{"kemKey":"did:key:zDnaerDaTF5BXEavCrfRZEk316dpbLsfPDZ3WJ5hRTPFU2169"}"#
+    );
 }

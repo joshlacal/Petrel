@@ -24,6 +24,10 @@ def verify_tree(root, manifest):
         for namespace in manifest["namespaces"]
         for path in sorted((root / namespace).rglob("*.json"))
     }
+    for rel in manifest.get("extra_files", []):
+        path = root / rel
+        if path.is_file():
+            actual[rel] = digest(path.read_bytes())
     if actual != manifest["files"]:
         missing = sorted(manifest["files"].keys() - actual.keys())
         extra = sorted(actual.keys() - manifest["files"].keys())
@@ -39,13 +43,16 @@ def archive_corpus(archive, manifest):
     if digest(archive.read_bytes()) != manifest["archive_sha256"]:
         raise ValueError("Upstream archive SHA-256 differs from reviewed provenance")
     prefix = f"atproto-{manifest['commit']}/lexicons/"
+    extra_files = set(manifest.get("extra_files", []))
     corpus = {}
     with tarfile.open(archive, "r:gz") as source:
         for member in source.getmembers():
             if not member.name.startswith(prefix):
                 continue
             relative = member.name[len(prefix):]
-            if not any(relative.startswith(ns + "/") for ns in manifest["namespaces"]):
+            if relative not in extra_files and not any(
+                relative.startswith(ns + "/") for ns in manifest["namespaces"]
+            ):
                 continue
             if member.isdir():
                 continue
@@ -75,6 +82,14 @@ def vendor(root, manifest, corpus):
             shutil.move(str(target), str(previous))
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(staging / "new" / namespace), str(target))
+    for rel in manifest.get("extra_files", []):
+        target = root / rel
+        if target.exists():
+            previous = staging / "previous" / rel
+            previous.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(target), str(previous))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(staging / "new" / rel), str(target))
     print(f"Previous schemas retained at {staging / 'previous'}")
 
 

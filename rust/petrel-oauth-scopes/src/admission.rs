@@ -168,10 +168,18 @@ impl OAuthScopeAdmissionPolicy {
         declared: &ScopeSet,
         unknown: OAuthUnknownScopePolicy,
     ) -> Result<ScopeSet, Error> {
-        if unknown == OAuthUnknownScopePolicy::Reject
-            && let Some(error) = requested.rejected().values().next()
-        {
-            return Err(Error::UnparseableScope(error.clone()));
+        if requested.raw_scopes().contains("openid") {
+            return Err(Error::ForbiddenScope);
+        }
+        for (token, error) in requested.rejected() {
+            if !is_scope_token(token) {
+                return Err(Error::NotAScopeToken);
+            }
+            if *error != ScopeParseError::UnknownPrefix
+                || unknown == OAuthUnknownScopePolicy::Reject
+            {
+                return Err(Error::UnparseableScope(error.clone()));
+            }
         }
         if !Self::recognized_are_declared(requested, declared) {
             return Err(Error::NotRegistered);
@@ -188,14 +196,17 @@ impl OAuthScopeAdmissionPolicy {
         Ok(ScopeSet::from_raw_scopes(raw))
     }
 
-    /// Compare the meanings of the typed grants. Opaque tokens are declared
-    /// only by an exact token match.
+    /// Compare the meanings of the typed grants. Opaque unknown-prefix tokens
+    /// are declared only by an exact token match; malformed known-prefix scopes
+    /// and `openid` are never considered declared.
     pub fn is_declared(requested: &ScopeSet, declared: &ScopeSet) -> bool {
         Self::recognized_are_declared(requested, declared)
-            && requested
-                .rejected()
-                .keys()
-                .all(|scope| declared.raw_scopes().contains(scope))
+            && requested.rejected().iter().all(|(scope, error)| {
+                scope != "openid"
+                    && *error == ScopeParseError::UnknownPrefix
+                    && is_scope_token(scope)
+                    && declared.raw_scopes().contains(scope)
+            })
     }
 
     fn recognized_are_declared(requested: &ScopeSet, declared: &ScopeSet) -> bool {

@@ -23,6 +23,7 @@ pub struct ProfileViewBasic {
 
 impl ProfileViewBasic {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.actor.defs#profileViewBasic";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "handle", "displayName", "avatar", "associated", "viewer", "labels", "createdAt", "chatDisabled", "verification", "kind"];
 
     pub fn new(did: petrel_core::Did, handle: petrel_core::Handle) -> Self {
         Self {
@@ -40,6 +41,97 @@ impl ProfileViewBasic {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `display_name` and removes any degraded raw `"displayName"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_display_name(&mut self) {
+        self.display_name = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "displayName");
+    }
+
+    /// Clears `avatar` and removes any degraded raw `"avatar"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avatar(&mut self) {
+        self.avatar = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avatar");
+    }
+
+    /// Clears `associated` and removes any degraded raw `"associated"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_associated(&mut self) {
+        self.associated = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associated");
+    }
+
+    /// Clears `viewer` and removes any degraded raw `"viewer"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_viewer(&mut self) {
+        self.viewer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewer");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Clears `chat_disabled` and removes any degraded raw `"chatDisabled"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_chat_disabled(&mut self) {
+        self.chat_disabled = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "chatDisabled");
+    }
+
+    /// Clears `verification` and removes any degraded raw `"verification"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_verification(&mut self) {
+        self.verification = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "verification");
+    }
+
+    /// Clears `kind` and removes any degraded raw `"kind"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_kind(&mut self) {
+        self.kind = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "kind");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.field("handle", &self.handle)?;
+        writer.optional("displayName", &self.display_name)?;
+        writer.optional("avatar", &self.avatar)?;
+        writer.optional("associated", &self.associated)?;
+        writer.optional("viewer", &self.viewer)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.optional("chatDisabled", &self.chat_disabled)?;
+        writer.optional("verification", &self.verification)?;
+        writer.optional("kind", &self.kind)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ProfileViewBasic {
@@ -56,7 +148,7 @@ impl petrel_core::ToValue for ProfileViewBasic {
         writer.optional("chatDisabled", &self.chat_disabled)?;
         writer.optional("verification", &self.verification)?;
         writer.optional("kind", &self.kind)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -77,7 +169,7 @@ impl ProfileViewBasic {
             chat_disabled: reader.optional("chatDisabled")?,
             verification: reader.optional("verification")?,
             kind: reader.optional("kind")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -127,11 +219,29 @@ pub struct DirectConvoMember {
 
 impl DirectConvoMember {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.actor.defs#directConvoMember";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &[];
 
     pub fn new() -> Self {
         Self {
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -144,7 +254,7 @@ impl Default for DirectConvoMember {
 impl petrel_core::ToValue for DirectConvoMember {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -154,7 +264,7 @@ impl DirectConvoMember {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -209,6 +319,7 @@ pub struct GroupConvoMember {
 
 impl GroupConvoMember {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.actor.defs#groupConvoMember";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["addedBy", "role"];
 
     pub fn new(role: MemberRole) -> Self {
         Self {
@@ -217,6 +328,32 @@ impl GroupConvoMember {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `added_by` and removes any degraded raw `"addedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_added_by(&mut self) {
+        self.added_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "addedBy");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("addedBy", &self.added_by)?;
+        writer.field("role", &self.role)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for GroupConvoMember {
@@ -224,7 +361,7 @@ impl petrel_core::ToValue for GroupConvoMember {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("addedBy", &self.added_by)?;
         writer.field("role", &self.role)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -236,7 +373,7 @@ impl GroupConvoMember {
         Ok(Self {
             added_by: reader.optional("addedBy")?,
             role: reader.required("role")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -287,11 +424,29 @@ pub struct PastGroupConvoMember {
 
 impl PastGroupConvoMember {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.actor.defs#pastGroupConvoMember";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &[];
 
     pub fn new() -> Self {
         Self {
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -304,7 +459,7 @@ impl Default for PastGroupConvoMember {
 impl petrel_core::ToValue for PastGroupConvoMember {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -314,7 +469,7 @@ impl PastGroupConvoMember {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

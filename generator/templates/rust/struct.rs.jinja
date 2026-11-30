@@ -16,6 +16,9 @@ pub struct {{ name }} {
 
 impl {{ name }} {
     pub const TYPE_IDENTIFIER: &'static str = {{ type_identifier | escape_str_literal }};
+{% if has_extra %}
+    pub const DECLARED_FIELDS: &'static [&'static str] = &[{% for prop in properties %}{{ prop.wire_literal }}{% if not loop.last %}, {% endif %}{% endfor %}];
+{% endif %}
 
     pub fn new({% for p in required_params %}{{ p.ident }}: {{ p.rust_type }}{% if not loop.last %}, {% endif %}{% endfor %}) -> Self {
         Self {
@@ -31,6 +34,51 @@ impl {{ name }} {
 {% endif %}
         }
     }
+{% if has_extra %}
+
+    /// Drops any degraded declared fields retained in `{{ extra_name }}` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.{{ extra_name }},
+            Self::DECLARED_FIELDS,
+        );
+    }
+{% for prop in properties %}
+{% if prop.wire_optional %}
+
+    /// Clears `{{ prop.ident }}` and removes any degraded raw `"{{ prop.name }}"`
+    /// entry from `{{ extra_name }}` so re-encoding will not resurrect it.
+    pub fn {{ prop.clear_ident }}(&mut self) {
+        self.{{ prop.ident }} = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.{{ extra_name }}, {{ prop.wire_literal }});
+    }
+{% endif %}
+{% endfor %}
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `{{ extra_name }}` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = {% if encodes_type %}petrel_core::ObjectWriter::with_type({{ lexicon_id | escape_str_literal }}){% else %}petrel_core::ObjectWriter::new(){% endif %};
+{% for prop in properties %}
+{% if prop.required_nullable %}
+        writer.required_nullable({{ prop.wire_literal }}, &self.{{ prop.ident }})?;
+{% elif prop.tri_state %}
+        writer.optional_nullable({{ prop.wire_literal }}, &self.{{ prop.ident }})?;
+{% elif prop.wire_optional %}
+        writer.optional({{ prop.wire_literal }}, &self.{{ prop.ident }})?;
+{% else %}
+        writer.field({{ prop.wire_literal }}, &self.{{ prop.ident }})?;
+{% endif %}
+{% endfor %}
+{% if encodes_type %}
+        writer.extra_unknown_only(self.{{ extra_name }}.as_ref());
+{% else %}
+        writer.extra_unknown_only_for_type(self.{{ extra_name }}.as_ref(), Self::TYPE_IDENTIFIER);
+{% endif %}
+        Ok(writer.finish())
+    }
+{% endif %}
 }
 {% if all_optional %}
 
@@ -63,7 +111,11 @@ impl petrel_core::ToValue for {{ name }} {
 {% endif %}
 {% endfor %}
 {% if has_extra %}
+{% if encodes_type %}
         writer.extra(self.{{ extra_name }}.as_ref());
+{% else %}
+        writer.extra_for_type(self.{{ extra_name }}.as_ref(), Self::TYPE_IDENTIFIER);
+{% endif %}
 {% endif %}
         Ok(writer.finish())
     }
@@ -78,12 +130,25 @@ impl {{ name }} {
 {% if prop.required_nullable %}
         let {{ prop.ident }} = reader
             .required_nullable::<petrel_core::Value>({{ prop.wire_literal }})?
-            .map(|raw| decode_strict_ref::<{{ prop.strict_target_type }}>(raw, &[{{ prop.strict_allowed_keys }}], {{ prop.strict_type_id_literal }}, {{ prop.wire_literal }}, reader.is_strict()))
+            .map(|raw| decode_strict_ref::<{{ prop.strict_target_type }}>(raw, &[{{ prop.strict_allowed_keys }}], {{ prop.strict_type_id_literal }}, {{ prop.wire_literal }}))
             .transpose()?;
+{% elif prop.tri_state %}
+        let {{ prop.ident }} = match reader.optional_nullable::<petrel_core::Value>({{ prop.wire_literal }})? {
+            None => None,
+            Some(petrel_core::Nullable::Null) => Some(petrel_core::Nullable::Null),
+            Some(petrel_core::Nullable::Value(raw)) => Some(petrel_core::Nullable::Value(
+                decode_strict_ref::<{{ prop.strict_target_type }}>(
+                    raw,
+                    &[{{ prop.strict_allowed_keys }}],
+                    {{ prop.strict_type_id_literal }},
+                    {{ prop.wire_literal }},
+                )?,
+            )),
+        };
 {% elif prop.wire_optional %}
         let {{ prop.ident }} = reader
-            .optional::<petrel_core::Value>({{ prop.wire_literal }})?
-            .map(|raw| decode_strict_ref::<{{ prop.strict_target_type }}>(raw, &[{{ prop.strict_allowed_keys }}], {{ prop.strict_type_id_literal }}, {{ prop.wire_literal }}, reader.is_strict()))
+            .optional_raw({{ prop.wire_literal }})
+            .map(|raw| decode_strict_ref::<{{ prop.strict_target_type }}>(raw, &[{{ prop.strict_allowed_keys }}], {{ prop.strict_type_id_literal }}, {{ prop.wire_literal }}))
             .transpose()?;
 {% else %}
         let {{ prop.ident }} = decode_strict_ref::<{{ prop.strict_target_type }}>(
@@ -91,7 +156,6 @@ impl {{ name }} {
             &[{{ prop.strict_allowed_keys }}],
             {{ prop.strict_type_id_literal }},
             {{ prop.wire_literal }},
-            reader.is_strict(),
         )?;
 {% endif %}
 {% endif %}
@@ -111,7 +175,7 @@ impl {{ name }} {
 {% endif %}
 {% endfor %}
 {% if has_extra %}
-            {{ extra_name }}: reader.{% if encodes_type %}finish(){% else %}finish_preserving_type(){% endif %},
+            {{ extra_name }}: reader.{% if encodes_type %}finish_for_type(Self::TYPE_IDENTIFIER)?{% else %}finish_preserving_type_for(Self::TYPE_IDENTIFIER)?{% endif %},
 {% endif %}
         })
     }
@@ -166,6 +230,6 @@ impl serde::Serialize for {{ name }} {
 
 impl<'de> serde::Deserialize<'de> for {{ name }} {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        petrel_core::serde_bridge::deserialize(deserializer)
+        petrel_core::serde_bridge::{% if lenient %}deserialize{% else %}deserialize_strict{% endif %}(deserializer)
     }
 }

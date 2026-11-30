@@ -413,3 +413,165 @@ async fn expired_oauth_states_are_swept_when_saving_or_sweeping() {
             .is_some()
     );
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn oauth_state_sweep_deletes_dpop_keys_and_propagates_index_read_errors() {
+    let (backend, sessions) = in_memory();
+    sessions
+        .save_dpop_key("orphaned-key-1", &[7_u8; 32])
+        .await
+        .unwrap();
+    sessions
+        .save_oauth_state(
+            "abandoned-with-key",
+            1000,
+            &json!({"dpop_key_id": "orphaned-key-1"}),
+        )
+        .await
+        .unwrap();
+    assert!(
+        sessions
+            .get_dpop_key("orphaned-key-1")
+            .await
+            .unwrap()
+            .is_some()
+    );
+
+    // OA-18: Sweeping the expired state deletes both `oauthState.*` and `dpopKey.<id>`.
+    assert_eq!(sessions.sweep_expired_oauth_states(1700).await.unwrap(), 1);
+    assert!(
+        backend
+            .get("petrel", "oauthState.abandoned-with-key")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        sessions
+            .get_dpop_key("orphaned-key-1")
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    // OA-18: Backend read failure on `oauthStates` propagates instead of wiping the index.
+    let failing = Arc::new(FailingGetStore {
+        inner: MemorySecretStore::new(),
+        fail_key: "oauthStates",
+    });
+    let failing_sessions = SessionStore::new(failing, "petrel").unwrap();
+    assert!(matches!(
+        failing_sessions
+            .save_oauth_state("state-x", 2000, &"payload")
+            .await,
+        Err(StoreError::Unavailable(_))
+    ));
+    assert!(matches!(
+        failing_sessions.sweep_expired_oauth_states(2000).await,
+        Err(StoreError::Unavailable(_))
+    ));
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn oauth_save_session_updates_stale_legacy_profile_in_catalog() {
+    use crate::oauth::Account;
+    use petrel_core::Did;
+
+    let (_backend, sessions) = in_memory();
+    let did: Did = FIRST.parse().unwrap();
+    let legacy_profile = Account {
+        did: did.clone(),
+        handle: Some("old.example".parse().unwrap()),
+        pds: "https://old-pds.example".to_owned(),
+        authorization_server: None,
+        expected_issuer: None,
+    };
+    sessions.save_account(&legacy_profile).await.unwrap();
+    assert_eq!(
+        sessions.get_account(&did).await.unwrap().unwrap().pds,
+        "https://old-pds.example"
+    );
+
+    // OA-08: Subsequent OAuth session save for the same DID must update the catalog
+    // so `get_account` returns the new PDS/issuer rather than the stale legacy profile.
+    let mut record = session(FIRST, "oauth-access");
+    record.account.pds = "https://new-pds.example".to_owned();
+    record.account.handle = Some("new.example".parse().unwrap());
+    record.account.expected_issuer = Some("https://issuer.example".to_owned());
+    sessions.save_session(&record).await.unwrap();
+
+    let resolved = sessions.get_account(&did).await.unwrap().unwrap();
+    assert_eq!(resolved.pds, "https://new-pds.example");
+    assert_eq!(
+        resolved.handle.as_ref().map(petrel_core::Handle::as_str),
+        Some("new.example")
+    );
+    assert_eq!(
+        resolved.expected_issuer.as_deref(),
+        Some("https://issuer.example")
+    );
+}
+
+struct FailingGetStore {
+    inner: MemorySecretStore,
+    fail_key: &'static str,
+}
+
+impl SecretStore for FailingGetStore {
+    fn get<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> crate::rt::BoxFuture<'a, Result<Option<Vec<u8>>, StoreError>> {
+        if key == self.fail_key {
+            return Box::pin(std::future::ready(Err(StoreError::Unavailable(
+                "injected index read failure".to_owned(),
+            ))));
+        }
+        self.inner.get(namespace, key)
+    }
+
+    fn put<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+        value: &'a [u8],
+    ) -> crate::rt::BoxFuture<'a, Result<(), StoreError>> {
+        self.inner.put(namespace, key, value)
+    }
+
+    fn delete<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> crate::rt::BoxFuture<'a, Result<(), StoreError>> {
+        self.inner.delete(namespace, key)
+    }
+
+    fn take<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+    ) -> crate::rt::BoxFuture<'a, Result<Option<Vec<u8>>, StoreError>> {
+        self.inner.take(namespace, key)
+    }
+
+    fn delete_namespace<'a>(
+        &'a self,
+        namespace: &'a str,
+    ) -> crate::rt::BoxFuture<'a, Result<(), StoreError>> {
+        self.inner.delete_namespace(namespace)
+    }
+
+    fn compare_and_swap<'a>(
+        &'a self,
+        namespace: &'a str,
+        key: &'a str,
+        expected: Option<&'a [u8]>,
+        new: Option<&'a [u8]>,
+    ) -> crate::rt::BoxFuture<'a, Result<bool, StoreError>> {
+        self.inner.compare_and_swap(namespace, key, expected, new)
+    }
+}

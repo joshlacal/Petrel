@@ -22,6 +22,7 @@ pub struct Note {
 
 impl Note {
     pub const TYPE_IDENTIFIER: &'static str = "com.example.widget.note";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["text", "created-at", "default", "extraFields", "container", "gadgets"];
 
     pub fn new(text: String, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -33,6 +34,57 @@ impl Note {
             gadgets: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `default` and removes any degraded raw `"default"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_default(&mut self) {
+        self.default = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "default");
+    }
+
+    /// Clears `extra_fields` and removes any degraded raw `"extraFields"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_extra_fields(&mut self) {
+        self.extra_fields = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "extraFields");
+    }
+
+    /// Clears `container` and removes any degraded raw `"container"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_container(&mut self) {
+        self.container = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "container");
+    }
+
+    /// Clears `gadgets` and removes any degraded raw `"gadgets"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_gadgets(&mut self) {
+        self.gadgets = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "gadgets");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("com.example.widget.note");
+        writer.field("text", &self.text)?;
+        writer.field("created-at", &self.created_at)?;
+        writer.optional("default", &self.default)?;
+        writer.optional("extraFields", &self.extra_fields)?;
+        writer.optional("container", &self.container)?;
+        writer.optional("gadgets", &self.gadgets)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -66,7 +118,7 @@ impl Note {
             extra_fields: reader.optional("extraFields")?,
             container: reader.optional("container")?,
             gadgets: reader.optional("gadgets")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

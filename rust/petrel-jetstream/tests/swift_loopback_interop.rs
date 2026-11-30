@@ -79,8 +79,10 @@ async fn verify_rust_firehose_from_swift(f_port: u16) {
         "ws://127.0.0.1:{f_port}/xrpc/com.atproto.sync.subscribeRepos"
     ))
     .unwrap();
+    let mut f_ws_opts = FirehoseWebSocketOptions::new();
+    f_ws_opts.allow_loopback = true;
     let mut f_cfg = FirehoseSubscriptionConfiguration::new(f_url);
-    f_cfg.session_factory = Arc::new(TungsteniteWebSocketFactory::new());
+    f_cfg.session_factory = Arc::new(TungsteniteWebSocketFactory::with_options(f_ws_opts));
     let f_sub = FirehoseSubscription::new(f_cfg);
     let mut f_stream = f_sub.events();
 
@@ -114,9 +116,14 @@ async fn verify_rust_jetstream_from_swift(j_port: u16) {
         multiplier: 2.0,
         jitter: 0.0,
     };
-    j_cfg.session_factory = Arc::new(TungsteniteWebSocketFactory::with_options(
-        FirehoseWebSocketOptions::jetstream(),
-    ));
+    let mut j_ws_opts = FirehoseWebSocketOptions::jetstream();
+    j_ws_opts.allow_loopback = true;
+    j_cfg.session_factory = Arc::new(TungsteniteWebSocketFactory::with_options(j_ws_opts));
+    let reqwest_transport = petrel::net::ReqwestTransport::new().unwrap();
+    j_cfg.http_transport = Arc::new(
+        petrel_jetstream::PetrelJetstreamHttpTransport::new(Arc::new(reqwest_transport))
+            .with_allow_loopback(true),
+    );
     let j_sub = JetstreamSubscription::new(j_cfg);
     let mut j_stream = j_sub.events();
 

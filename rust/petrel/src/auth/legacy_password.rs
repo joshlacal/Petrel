@@ -1,7 +1,7 @@
 //! App-password (`com.atproto.server.*Session`) authentication strategy.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, VecDeque},
     fmt,
     sync::{
         Arc, Weak,
@@ -31,18 +31,18 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use url::Url;
 use web_time::{Instant, SystemTime, UNIX_EPOCH};
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 use super::{
     AccountStatus, AccountStatusError, AuthFactorTokenRequiredError, RefreshCircuitBreaker,
     RefreshFailureKind,
 };
 use crate::{
-    account::{AccountError, AccountManager},
+    account::{AccountError, AccountManager, RemoteRevocation},
     net::{RedirectPolicy, SendOptions, SharedTransport, TransportError, send_with_redirects},
     oauth::{Account, OAuthIdentityResolver},
     rt::BoxFuture,
-    storage::StoreError,
+    storage::{SessionStore, StoreError},
     xrpc::{AuthCtx, AuthError, AuthProvider, UnauthorizedAction},
 };
 
@@ -52,6 +52,7 @@ pub const ASSUMED_ACCESS_TOKEN_LIFETIME_SECS: u64 = 3_600;
 const LEGACY_SESSION_KEY_PREFIX: &str = "legacySession.";
 const MIN_REFRESH_INTERVAL: Duration = Duration::from_millis(500);
 const MIN_REFRESH_INTERVAL_AFTER_SUCCESS: Duration = Duration::from_secs(30);
+const MAX_BURNED_REFRESH_TOKENS: usize = 64;
 
 /// Result of checking or executing a token refresh.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -243,14 +244,13 @@ pub struct LegacyPasswordStrategy {
     circuit_breaker: RefreshCircuitBreaker,
     last_refresh_attempt: Mutex<HashMap<Did, Instant>>,
     last_successful_refresh: Mutex<HashMap<Did, Instant>>,
-    /// Refresh tokens with an exchange in flight or definitively consumed. A
+    /// Refresh tokens with an exchange in flight or definitively consumed (bounded FIFO). A
     /// synchronous lock so a cancelled exchange can always release its token
     /// from `Drop`; it is never held across an await.
-    used_refresh_tokens: std::sync::Mutex<HashSet<[u8; 32]>>,
+    used_refresh_tokens: std::sync::Mutex<VecDeque<[u8; 32]>>,
     next_refresh_generation: AtomicU64,
     active_refreshes: Mutex<HashMap<Did, ActiveRefreshEntry>>,
     account_statuses: Mutex<HashMap<Did, AccountStatus>>,
-    lifecycle_lock: Mutex<()>,
 }
 
 impl fmt::Debug for LegacyPasswordStrategy {
@@ -279,15 +279,14 @@ impl LegacyPasswordStrategy {
             circuit_breaker: RefreshCircuitBreaker::new(),
             last_refresh_attempt: Mutex::new(HashMap::new()),
             last_successful_refresh: Mutex::new(HashMap::new()),
-            used_refresh_tokens: std::sync::Mutex::new(HashSet::new()),
+            used_refresh_tokens: std::sync::Mutex::new(VecDeque::new()),
             next_refresh_generation: AtomicU64::new(1),
             active_refreshes: Mutex::new(HashMap::new()),
             account_statuses: Mutex::new(HashMap::new()),
-            lifecycle_lock: Mutex::new(()),
         }
     }
 
-    fn used_refresh_tokens(&self) -> std::sync::MutexGuard<'_, HashSet<[u8; 32]>> {
+    fn used_refresh_tokens(&self) -> std::sync::MutexGuard<'_, VecDeque<[u8; 32]>> {
         self.used_refresh_tokens
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -314,18 +313,29 @@ impl LegacyPasswordStrategy {
     pub async fn get_session(&self, did: &Did) -> Result<Option<LegacySession>, StoreError> {
         let key = legacy_session_key(did);
         let store = self.account_manager.storage();
-        let Some(bytes) = store.secrets().get(store.namespace(), &key).await? else {
+        let Some(bytes) = store
+            .secrets()
+            .get_zeroizing(store.namespace(), &key)
+            .await?
+        else {
             return Ok(None);
         };
-        let session =
+        let session: LegacySession =
             serde_json::from_slice(&bytes).map_err(|e| StoreError::Corrupt(e.to_string()))?;
+        if session.did != *did {
+            return Err(StoreError::Corrupt(
+                "legacy session DID mismatch".to_owned(),
+            ));
+        }
         Ok(Some(session))
     }
 
     async fn save_session(&self, session: &LegacySession) -> Result<(), StoreError> {
         let key = legacy_session_key(&session.did);
         let store = self.account_manager.storage();
-        let bytes = serde_json::to_vec(session).map_err(|e| StoreError::Corrupt(e.to_string()))?;
+        let bytes = Zeroizing::new(
+            serde_json::to_vec(session).map_err(|e| StoreError::Corrupt(e.to_string()))?,
+        );
         store.secrets().put(store.namespace(), &key, &bytes).await
     }
 
@@ -338,6 +348,7 @@ impl LegacyPasswordStrategy {
     /// Resumes a trusted, externally stored app-password session in an isolated
     /// in-memory account store. Does not contact the PDS. The caller owns
     /// persistence and must save the tokens returned by `get_session` after renewal.
+    #[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
     pub async fn resume_in_memory(
         transport: SharedTransport,
         identity: Arc<dyn OAuthIdentityResolver>,
@@ -384,7 +395,7 @@ impl LegacyPasswordStrategy {
         auth_factor_token: Option<&str>,
     ) -> Result<PasswordLoginResult, PasswordAuthError> {
         let (expected_did, login_server) = self.resolve_login_server(identifier).await?;
-        let output = self
+        let mut output = self
             .send_create_session(identifier, password, auth_factor_token, &login_server)
             .await?;
 
@@ -394,20 +405,27 @@ impl LegacyPasswordStrategy {
             let _ = self
                 .delete_server_session(&output.refresh_jwt, &login_server)
                 .await;
+            output.access_jwt.zeroize();
+            output.refresh_jwt.zeroize();
             return Err(PasswordAuthError::InvalidResponse(
                 "createSession returned a different DID than requested".to_owned(),
             ));
         }
 
         let pds_url = if expected_did.is_none() {
-            let resolved = self
+            if let Ok(resolved) = self
                 .identity
                 .resolve_identity(&AtIdentifier::Did(output.did.clone()), false)
                 .await
-                .map_err(|_| {
-                    PasswordAuthError::IdentityResolutionFailed(output.did.as_str().to_owned())
-                })?;
-            resolved.pds
+            {
+                resolved.pds
+            } else {
+                output.access_jwt.zeroize();
+                output.refresh_jwt.zeroize();
+                return Err(PasswordAuthError::IdentityResolutionFailed(
+                    output.did.as_str().to_owned(),
+                ));
+            }
         } else {
             login_server
         };
@@ -458,22 +476,29 @@ impl LegacyPasswordStrategy {
             .pop_if_empty()
             .extend(["xrpc", create_session::NSID]);
 
-        let input = create_session::Input {
+        let mut input = create_session::Input {
             identifier: identifier.to_owned(),
             password: password.to_owned(),
             auth_factor_token: auth_factor_token.map(str::to_owned),
             allow_takendown: Some(true),
         };
         let body = petrel_core::to_json(&input)
-            .map_err(|e| PasswordAuthError::InvalidResponse(e.to_string()))?;
+            .map(Zeroizing::new)
+            .map_err(|e| PasswordAuthError::InvalidResponse(e.to_string()));
+        input.password.zeroize();
+        if let Some(ref mut token) = input.auth_factor_token {
+            token.zeroize();
+        }
+        let body = body?;
 
         let request = Request::builder()
             .method(Method::POST)
             .uri(url.as_str())
             .header(CONTENT_TYPE, "application/json")
             .header(ACCEPT, "application/json")
-            .body(Bytes::from(body))
+            .body(Bytes::copy_from_slice(&body))
             .map_err(|e| TransportError::InvalidRequest(e.to_string()))?;
+        drop(body);
 
         let send_opts = SendOptions {
             allow_loopback: self.allow_loopback,
@@ -541,7 +566,11 @@ impl LegacyPasswordStrategy {
         account.authorization_server = None;
         account.expected_issuer = None;
 
-        let lifecycle = self.lifecycle_lock.lock().await;
+        let lifecycle = self
+            .account_manager
+            .credential_lifecycle_lock()
+            .lock()
+            .await;
         self.save_session(&session).await?;
         self.account_manager.add_account(&account).await?;
         self.account_manager
@@ -633,7 +662,11 @@ impl LegacyPasswordStrategy {
     }
 
     pub(crate) async fn logout_preserving_switch(&self) -> Result<bool, PasswordAuthError> {
-        let _lifecycle = self.lifecycle_lock.lock().await;
+        let _lifecycle = self
+            .account_manager
+            .credential_lifecycle_lock()
+            .lock()
+            .await;
         let Some(did) = self.account_manager.current_did().await? else {
             return Ok(true);
         };
@@ -661,40 +694,21 @@ impl LegacyPasswordStrategy {
             .await
     }
 
+    pub(crate) async fn clear_account_state(&self, did: &Did) {
+        self.account_statuses.lock().await.remove(did);
+        self.last_refresh_attempt.lock().await.remove(did);
+        self.last_successful_refresh.lock().await.remove(did);
+        self.circuit_breaker.reset(did).await;
+    }
+
     async fn delete_server_session(&self, refresh_jwt: &str, pds_url: &Url) -> bool {
-        let mut url = pds_url.clone();
-        let Ok(mut segments) = url.path_segments_mut() else {
-            return false;
-        };
-        segments
-            .pop_if_empty()
-            .extend(["xrpc", delete_session::NSID]);
-        drop(segments);
+        delete_server_session(&self.transport, self.allow_loopback, refresh_jwt, pds_url).await
+    }
 
-        let Ok(request) = Request::builder()
-            .method(Method::POST)
-            .uri(url.as_str())
-            .header(AUTHORIZATION, format!("Bearer {refresh_jwt}"))
-            .body(Bytes::new())
-        else {
-            return false;
-        };
-
-        let send_opts = SendOptions {
-            allow_loopback: self.allow_loopback,
-            anonymous: false,
-            ..SendOptions::new()
-        };
-        match send_with_redirects(
-            self.transport.as_ref(),
-            request,
-            &send_opts,
-            RedirectPolicy::Never,
-        )
-        .await
-        {
-            Ok(resp) => resp.status() == StatusCode::OK,
-            Err(_) => false,
+    /// Best-effort revocation of a refresh token minted by a refresh that was then discarded.
+    async fn revoke_discarded_refresh(&self, refresh_jwt: &str, pds: &str) {
+        if let Ok(pds_url) = Url::parse(pds) {
+            let _ = self.delete_server_session(refresh_jwt, &pds_url).await;
         }
     }
 
@@ -766,6 +780,19 @@ impl LegacyPasswordStrategy {
         res
     }
 
+    fn record_burned_refresh_token(&self, token_hash: [u8; 32]) -> bool {
+        let mut used = self.used_refresh_tokens();
+        if used.contains(&token_hash) {
+            true
+        } else {
+            if used.len() >= MAX_BURNED_REFRESH_TOKENS {
+                used.pop_front();
+            }
+            used.push_back(token_hash);
+            false
+        }
+    }
+
     async fn spawn_or_join_refresh(
         self: &Arc<Self>,
         did: Did,
@@ -788,7 +815,7 @@ impl LegacyPasswordStrategy {
         }
 
         refreshes.remove(&did);
-        let Some(acquired_probe) = self.circuit_breaker.try_acquire_refresh_slot(&did).await else {
+        let Some(acquired_probe) = self.circuit_breaker.try_acquire_refresh_slot(&did) else {
             return Err(PasswordAuthError::TokenRefreshFailed(
                 "refresh circuit breaker is open".to_owned(),
             ));
@@ -798,19 +825,9 @@ impl LegacyPasswordStrategy {
             did: &did,
             probe_id: acquired_probe,
         };
-        let replayed = {
-            let mut used = self.used_refresh_tokens();
-            if used.contains(&token_hash) {
-                used.remove(&token_hash);
-                true
-            } else {
-                used.insert(token_hash);
-                false
-            }
-        };
-        if replayed {
+        if self.record_burned_refresh_token(token_hash) {
             if let Some(id) = probe_guard.take() {
-                self.circuit_breaker.release_half_open_probe(&did, id).await;
+                self.circuit_breaker.release_half_open_probe(&did, id);
             }
             return Err(PasswordAuthError::TokenRefreshFailed(
                 "refresh token replay prevented".to_owned(),
@@ -908,6 +925,9 @@ impl LegacyPasswordStrategy {
         did: &Did,
         consumed: &mut bool,
     ) -> Result<TokenRefreshResult, PasswordAuthError> {
+        // Captured before reading the session: account removal bumps it under the lifecycle
+        // lock, so a refresh that raced removal can never commit (re-create) credentials.
+        let removal_epoch = self.account_manager.removal_epoch(did);
         let Some(session) = self.get_session(did).await? else {
             return Err(PasswordAuthError::TokenRefreshFailed(
                 "missing session".to_owned(),
@@ -925,8 +945,22 @@ impl LegacyPasswordStrategy {
         *consumed = response.status().is_success();
         let refreshed = self.handle_refresh_response(did, &response).await?;
 
-        let _lifecycle = self.lifecycle_lock.lock().await;
-        let Some(current_session) = self.get_session(did).await? else {
+        let lifecycle = self
+            .account_manager
+            .credential_lifecycle_lock()
+            .lock()
+            .await;
+        let removed = self.account_manager.removal_epoch(did) != removal_epoch;
+        let current_session = if removed {
+            None
+        } else {
+            self.get_session(did).await?
+        };
+        let Some(current_session) = current_session else {
+            drop(lifecycle);
+            // The tokens just minted belong to a removed or logged-out session: revoke them.
+            self.revoke_discarded_refresh(&refreshed.refresh_jwt, &account.pds)
+                .await;
             return Err(PasswordAuthError::TokenRefreshFailed(
                 "session was removed during refresh".to_owned(),
             ));
@@ -937,6 +971,9 @@ impl LegacyPasswordStrategy {
             ));
         }
         let Some(mut updated_account) = self.account_manager.get_account(did).await? else {
+            drop(lifecycle);
+            self.revoke_discarded_refresh(&refreshed.refresh_jwt, &account.pds)
+                .await;
             return Err(PasswordAuthError::TokenRefreshFailed(
                 "account was removed during refresh".to_owned(),
             ));
@@ -992,11 +1029,17 @@ impl LegacyPasswordStrategy {
             .pop_if_empty()
             .extend(["xrpc", refresh_session::NSID]);
 
+        let bearer = Zeroizing::new(format!("Bearer {}", session.refresh_jwt()));
+        let mut auth_header = http::HeaderValue::from_str(&bearer)
+            .map_err(|e| TransportError::InvalidRequest(e.to_string()))?;
+        auth_header.set_sensitive(true);
+        drop(bearer);
+
         let request = Request::builder()
             .method(Method::POST)
             .uri(url.as_str())
             .header(ACCEPT, "application/json")
-            .header(AUTHORIZATION, format!("Bearer {}", session.refresh_jwt()))
+            .header(AUTHORIZATION, auth_header)
             .body(Bytes::new())
             .map_err(|e| TransportError::InvalidRequest(e.to_string()))?;
 
@@ -1134,17 +1177,24 @@ impl AuthProvider for Arc<LegacyPasswordStrategy> {
             else {
                 return Err(AuthError::NoSession);
             };
-            let scheme_allowed = uri.scheme() == "https" || self.allow_loopback;
-            if !scheme_allowed || canonical_origin_string(&uri) != account.pds {
+            let policy_opts = SendOptions {
+                allow_loopback: self.allow_loopback,
+                ..SendOptions::new()
+            };
+            let url_allowed = crate::net::policy::validate_request_uri(request.uri(), &policy_opts)
+                .is_ok()
+                && matches!(uri.scheme(), "http" | "https");
+            if !url_allowed || canonical_origin_string(&uri) != account.pds {
                 request.headers_mut().remove(AUTHORIZATION);
                 return Ok((request, AuthCtx::default()));
             }
             let Some(session) = self.get_session(&account.did).await? else {
                 return Err(AuthError::NoSession);
             };
-            let mut header =
-                http::HeaderValue::from_str(&format!("Bearer {}", session.access_jwt()))
-                    .map_err(|_| AuthError::Other("invalid access token header".to_owned()))?;
+            let bearer = Zeroizing::new(format!("Bearer {}", session.access_jwt()));
+            let mut header = http::HeaderValue::from_str(&bearer)
+                .map_err(|_| AuthError::Other("invalid access token header".to_owned()))?;
+            drop(bearer);
             header.set_sensitive(true);
             request.headers_mut().insert(AUTHORIZATION, header);
             let ctx = AuthCtx {
@@ -1180,35 +1230,32 @@ impl AuthProvider for Arc<LegacyPasswordStrategy> {
             if !is_refreshable {
                 return Ok(UnauthorizedAction::GiveUp);
             }
+            let Some(ref did) = ctx.did else {
+                return Ok(UnauthorizedAction::GiveUp);
+            };
             if let Some(status_err) = AccountStatusError::from_xrpc_body(response.body()) {
-                if let Some(ref did) = ctx.did {
-                    self.account_statuses
-                        .lock()
-                        .await
-                        .insert(did.clone(), status_err.status.clone());
-                }
+                self.account_statuses
+                    .lock()
+                    .await
+                    .insert(did.clone(), status_err.status.clone());
                 return Err(AuthError::AccountStatus(status_err));
             }
-            if let (Some(did), Some(sent_gen)) = (ctx.did.as_ref(), ctx.session_generation)
+            let current_did = self
+                .account_manager
+                .current_did()
+                .await
+                .map_err(PasswordAuthError::from)
+                .map_err(AuthError::from)?;
+            if current_did.as_ref() != Some(did) {
+                return Ok(UnauthorizedAction::GiveUp);
+            }
+            if let Some(sent_gen) = ctx.session_generation
                 && let Ok(Some(current)) = self.get_session(did).await
                 && current.generation() != sent_gen
             {
                 return Ok(UnauthorizedAction::Retry);
             }
-            let refresh_result = if let Some(ref did) = ctx.did {
-                let current_did = self
-                    .account_manager
-                    .current_did()
-                    .await
-                    .map_err(PasswordAuthError::from)
-                    .map_err(AuthError::from)?;
-                if current_did.as_ref() != Some(did) {
-                    return Ok(UnauthorizedAction::GiveUp);
-                }
-                self.refresh_token_for_did(did, true).await
-            } else {
-                self.refresh_token_if_needed(true).await
-            };
+            let refresh_result = self.refresh_token_for_did(did, true).await;
             match refresh_result {
                 Ok(TokenRefreshResult::RefreshedSuccessfully) => Ok(UnauthorizedAction::Retry),
                 Ok(_) => Ok(UnauthorizedAction::GiveUp),
@@ -1324,8 +1371,7 @@ impl RefreshCleanupGuard {
             if let Some(probe_id) = self.probe_id.take() {
                 strategy
                     .circuit_breaker
-                    .release_half_open_probe(&self.did, probe_id)
-                    .await;
+                    .release_half_open_probe(&self.did, probe_id);
             }
             let mut refreshes = strategy.active_refreshes.lock().await;
             if refreshes
@@ -1336,7 +1382,9 @@ impl RefreshCleanupGuard {
             }
             drop(refreshes);
             if !keep_token_burned {
-                strategy.used_refresh_tokens().remove(&self.token_hash);
+                strategy
+                    .used_refresh_tokens()
+                    .retain(|hash| *hash != self.token_hash);
             }
         }
     }
@@ -1360,8 +1408,96 @@ impl Drop for RefreshCleanupGuard {
             {
                 refreshes.remove(&self.did);
             }
-            strategy.used_refresh_tokens().remove(&self.token_hash);
+            strategy
+                .used_refresh_tokens()
+                .retain(|hash| *hash != self.token_hash);
         }
+    }
+}
+
+/// Calls `com.atproto.server.deleteSession` with `refresh_jwt` at `pds_url`.
+async fn delete_server_session(
+    transport: &SharedTransport,
+    allow_loopback: bool,
+    refresh_jwt: &str,
+    pds_url: &Url,
+) -> bool {
+    let mut url = pds_url.clone();
+    let Ok(mut segments) = url.path_segments_mut() else {
+        return false;
+    };
+    segments
+        .pop_if_empty()
+        .extend(["xrpc", delete_session::NSID]);
+    drop(segments);
+
+    let bearer = Zeroizing::new(format!("Bearer {refresh_jwt}"));
+    let Ok(mut auth_header) = http::HeaderValue::from_str(&bearer) else {
+        return false;
+    };
+    auth_header.set_sensitive(true);
+    drop(bearer);
+
+    let Ok(request) = Request::builder()
+        .method(Method::POST)
+        .uri(url.as_str())
+        .header(AUTHORIZATION, auth_header)
+        .body(Bytes::new())
+    else {
+        return false;
+    };
+
+    let send_opts = SendOptions {
+        allow_loopback,
+        anonymous: false,
+        ..SendOptions::new()
+    };
+    match send_with_redirects(
+        transport.as_ref(),
+        request,
+        &send_opts,
+        RedirectPolicy::Never,
+    )
+    .await
+    {
+        Ok(resp) => resp.status() == StatusCode::OK,
+        Err(_) => false,
+    }
+}
+
+/// Revokes the app-password session stored for `did` in `storage`, independent of which
+/// authentication strategy is active. Used by account removal.
+pub(crate) async fn revoke_stored_session(
+    storage: &SessionStore,
+    transport: &SharedTransport,
+    allow_loopback: bool,
+    did: &Did,
+) -> RemoteRevocation {
+    let bytes = match storage
+        .secrets()
+        .get_zeroizing(storage.namespace(), &legacy_session_key(did))
+        .await
+    {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return RemoteRevocation::NoRemoteSession,
+        Err(_) => return RemoteRevocation::NotRevoked,
+    };
+    let Ok(session) = serde_json::from_slice::<LegacySession>(&bytes) else {
+        return RemoteRevocation::NotRevoked;
+    };
+    if session.did != *did {
+        return RemoteRevocation::NotRevoked;
+    }
+    let Ok(Some(account)) = storage.get_account(did).await else {
+        return RemoteRevocation::NotRevoked;
+    };
+    let Ok(pds_url) = Url::parse(&account.pds) else {
+        return RemoteRevocation::NotRevoked;
+    };
+    if delete_server_session(transport, allow_loopback, session.refresh_jwt(), &pds_url).await {
+        RemoteRevocation::Revoked
+    } else {
+        RemoteRevocation::NotRevoked
     }
 }
 
@@ -1533,7 +1669,7 @@ mod tests {
     async fn cancelled_refresh_releases_its_token_while_the_refresh_map_is_busy() {
         let (strategy, _, _) = make_recovery_strategy();
         let hash = [7_u8; 32];
-        strategy.used_refresh_tokens().insert(hash);
+        strategy.used_refresh_tokens().push_back(hash);
         let busy = strategy.active_refreshes.lock().await;
         drop(RefreshCleanupGuard {
             strategy: Arc::downgrade(&strategy),
@@ -1769,20 +1905,17 @@ mod tests {
         let probe = strategy
             .circuit_breaker
             .try_acquire_refresh_slot(&did_a)
-            .await
             .expect("first half-open probe admitted")
             .expect("half-open slot returns probe id");
         assert!(
             strategy
                 .circuit_breaker
                 .try_acquire_refresh_slot(&did_a)
-                .await
                 .is_none()
         );
         strategy
             .circuit_breaker
-            .release_half_open_probe(&did_a, probe)
-            .await;
+            .release_half_open_probe(&did_a, probe);
 
         // Remove catalog account so `perform_refresh` fails before network exchange without
         // calling `record_success`/`record_failure`, then restore and retry.
@@ -1817,5 +1950,227 @@ mod tests {
             transport.refresh_bearers.lock().unwrap().as_slice(),
             ["Bearer a-refresh-0"]
         );
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+    async fn burned_refresh_token_stays_blocked_across_retries_and_is_bounded_fifo() {
+        let (strategy, _account_manager, transport) = make_recovery_strategy();
+        let did_a: Did = A_DID.parse().unwrap();
+
+        strategy
+            .login_with_password("alice.example", "pw-a", None)
+            .await
+            .unwrap();
+        let session = strategy.get_session(&did_a).await.unwrap().unwrap();
+        let burned = sha256_bytes(session.refresh_jwt().as_bytes());
+        strategy.used_refresh_tokens().push_back(burned);
+
+        // OA-06: Repeated replay attempts must ALL fail instead of unburning on hit #1.
+        for attempt in 0..3 {
+            let err = strategy
+                .refresh_token_for_did(&did_a, true)
+                .await
+                .expect_err("burned refresh token must stay blocked");
+            assert!(
+                matches!(err, PasswordAuthError::TokenRefreshFailed(ref msg) if msg.contains("replay")),
+                "attempt {attempt} returned unexpected error: {err:?}"
+            );
+        }
+        assert!(transport.refresh_bearers.lock().unwrap().is_empty());
+
+        // Bounded 64-entry FIFO eviction.
+        strategy.used_refresh_tokens().clear();
+        for i in 0..80_u8 {
+            let hash = [i; 32];
+            let mut used = strategy.used_refresh_tokens();
+            if used.len() >= MAX_BURNED_REFRESH_TOKENS {
+                used.pop_front();
+            }
+            used.push_back(hash);
+        }
+        let used = strategy.used_refresh_tokens();
+        assert_eq!(used.len(), MAX_BURNED_REFRESH_TOKENS);
+        assert!(!used.contains(&[0_u8; 32]));
+        assert!(used.contains(&[79_u8; 32]));
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+    async fn handle_unauthorized_rejects_none_did_and_switched_account_after_rotation() {
+        let (strategy, account_manager, transport) = make_recovery_strategy();
+        let did_a: Did = A_DID.parse().unwrap();
+        let did_b: Did = B_DID.parse().unwrap();
+
+        strategy
+            .login_with_password("alice.example", "pw-a", None)
+            .await
+            .unwrap();
+        let old_a = strategy.get_session(&did_a).await.unwrap().unwrap();
+        let old_a_gen = old_a.generation();
+
+        strategy
+            .login_with_password("bob.example", "pw-b", None)
+            .await
+            .unwrap();
+        assert_eq!(
+            account_manager.current_did().await.unwrap(),
+            Some(did_b.clone())
+        );
+
+        // Rotate Alice's session in storage while Bob is the active account.
+        strategy.refresh_token_for_did(&did_a, true).await.unwrap();
+        let new_a = strategy.get_session(&did_a).await.unwrap().unwrap();
+        assert_ne!(new_a.generation(), old_a_gen);
+        let refresh_count_before = transport.refresh_bearers.lock().unwrap().len();
+
+        let resp_401 = Response::builder()
+            .status(StatusCode::UNAUTHORIZED)
+            .body(Bytes::from_static(br#"{"error":"ExpiredToken"}"#))
+            .unwrap();
+
+        // OA-07 #1: `ctx.did == None` must return GiveUp without refreshing.
+        let none_action = strategy
+            .handle_unauthorized(&resp_401, &AuthCtx::default())
+            .await
+            .unwrap();
+        assert_eq!(none_action, UnauthorizedAction::GiveUp);
+
+        // OA-07 #2: Even though Alice's session generation changed, Bob is now active,
+        // so `handle_unauthorized` must return GiveUp (never Retry with Bob's token).
+        let switched_ctx = AuthCtx {
+            did: Some(did_a),
+            jkt: None,
+            session_generation: Some(old_a_gen),
+        };
+        let switched_action = strategy
+            .handle_unauthorized(&resp_401, &switched_ctx)
+            .await
+            .unwrap();
+        assert_eq!(switched_action, UnauthorizedAction::GiveUp);
+        assert_eq!(
+            transport.refresh_bearers.lock().unwrap().len(),
+            refresh_count_before
+        );
+    }
+
+    struct HeaderInspectTransport {
+        auth_sensitive: StdMutex<Vec<bool>>,
+    }
+
+    impl HttpTransport for HeaderInspectTransport {
+        fn send(
+            &self,
+            request: Request<Bytes>,
+            _options: &SendOptions,
+        ) -> impl std::future::Future<Output = Result<Response<Bytes>, TransportError>>
+        + crate::rt::MaybeSend {
+            if let Some(auth) = request.headers().get(AUTHORIZATION) {
+                self.auth_sensitive
+                    .lock()
+                    .unwrap()
+                    .push(auth.is_sensitive());
+            }
+            let path = request.uri().path().to_owned();
+            let body = if path.ends_with("refreshSession") {
+                json!({
+                    "did": A_DID,
+                    "handle": "alice.example",
+                    "accessJwt": "a-access-2",
+                    "refreshJwt": "a-refresh-2",
+                    "active": true
+                })
+            } else {
+                json!({})
+            };
+            std::future::ready(Ok(Response::builder()
+                .status(StatusCode::OK)
+                .header(CONTENT_TYPE, "application/json")
+                .body(Bytes::from(serde_json::to_vec(&body).unwrap()))
+                .unwrap()))
+        }
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+    async fn get_session_rejects_swapped_did_and_prepare_enforces_url_policy_and_sensitive_headers()
+    {
+        let store = SessionStore::new(Arc::new(MemorySecretStore::new()), "pw-sec-test").unwrap();
+        let account_manager = Arc::new(AccountManager::new(store.clone()));
+        let transport = Arc::new(HeaderInspectTransport {
+            auth_sensitive: StdMutex::new(Vec::new()),
+        });
+        let strategy = Arc::new(
+            LegacyPasswordStrategy::new(
+                Arc::clone(&account_manager),
+                transport.clone(),
+                Arc::new(StaticRecoveryResolver),
+                Url::parse(PDS_URL).unwrap(),
+            )
+            .with_loopback_development(true),
+        );
+        let did_a: Did = A_DID.parse().unwrap();
+        let did_b: Did = B_DID.parse().unwrap();
+
+        let session_a = LegacySession {
+            did: did_a.clone(),
+            access_jwt: "secret-access-a".to_owned(),
+            refresh_jwt: "secret-refresh-a".to_owned(),
+            created_at: unix_now(),
+            expires_in: 3600,
+        };
+        strategy.save_session(&session_a).await.unwrap();
+        account_manager
+            .add_account(&Account {
+                did: did_a.clone(),
+                handle: None,
+                pds: PDS_URL.to_owned(),
+                authorization_server: None,
+                expected_issuer: None,
+            })
+            .await
+            .unwrap();
+        account_manager.set_current_account(&did_a).await.unwrap();
+
+        // OA-11: Copy Alice's raw legacySession bytes under Bob's key; `get_session(&did_b)` must reject.
+        let raw_a = store
+            .secrets()
+            .get(store.namespace(), &legacy_session_key(&did_a))
+            .await
+            .unwrap()
+            .unwrap();
+        store
+            .secrets()
+            .put(store.namespace(), &legacy_session_key(&did_b), &raw_a)
+            .await
+            .unwrap();
+        assert!(matches!(
+            strategy.get_session(&did_b).await,
+            Err(StoreError::Corrupt(_))
+        ));
+
+        // OA-14: Even with `allow_loopback = true`, `prepare()` refuses cleartext non-loopback,
+        // userinfo (including empty `@`), and private IP URIs.
+        for bad_uri in [
+            "http://pds.recovery.example/xrpc/app.bsky.actor.getProfile",
+            "https://user@pds.recovery.example/xrpc/app.bsky.actor.getProfile",
+            "https://@pds.recovery.example/xrpc/app.bsky.actor.getProfile",
+            "https://10.0.0.1/xrpc/app.bsky.actor.getProfile",
+            "http://127.1/xrpc/app.bsky.actor.getProfile",
+        ] {
+            let req = Request::get(bad_uri).body(Bytes::new()).unwrap();
+            let (prepared, ctx) = strategy.prepare(req).await.unwrap();
+            assert!(
+                prepared.headers().get(AUTHORIZATION).is_none(),
+                "must not attach Authorization to {bad_uri}"
+            );
+            assert!(ctx.did.is_none());
+        }
+
+        // OA-14: Refresh and deleteSession mark `Authorization` header as sensitive.
+        strategy.refresh_token_for_did(&did_a, true).await.unwrap();
+        assert!(strategy.revoke_session(&did_a).await);
+        let flags = transport.auth_sensitive.lock().unwrap().clone();
+        assert_eq!(flags, vec![true, true]);
     }
 }

@@ -28,6 +28,7 @@ pub struct Post {
 
 impl Post {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.post";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["text", "entities", "facets", "reply", "embed", "langs", "labels", "tags", "createdAt"];
 
     pub fn new(text: String, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -42,6 +43,81 @@ impl Post {
             created_at,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `entities` and removes any degraded raw `"entities"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_entities(&mut self) {
+        self.entities = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "entities");
+    }
+
+    /// Clears `facets` and removes any degraded raw `"facets"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_facets(&mut self) {
+        self.facets = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "facets");
+    }
+
+    /// Clears `reply` and removes any degraded raw `"reply"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reply(&mut self) {
+        self.reply = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "reply");
+    }
+
+    /// Clears `embed` and removes any degraded raw `"embed"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_embed(&mut self) {
+        self.embed = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "embed");
+    }
+
+    /// Clears `langs` and removes any degraded raw `"langs"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_langs(&mut self) {
+        self.langs = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "langs");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `tags` and removes any degraded raw `"tags"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_tags(&mut self) {
+        self.tags = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "tags");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("app.bsky.feed.post");
+        writer.field("text", &self.text)?;
+        writer.optional("entities", &self.entities)?;
+        writer.optional("facets", &self.facets)?;
+        writer.optional("reply", &self.reply)?;
+        writer.optional("embed", &self.embed)?;
+        writer.optional("langs", &self.langs)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("tags", &self.tags)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -81,7 +157,7 @@ impl Post {
             labels: reader.optional("labels")?,
             tags: reader.optional("tags")?,
             created_at: reader.required("createdAt")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -133,6 +209,7 @@ pub struct ReplyRef {
 
 impl ReplyRef {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.post#replyRef";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["root", "parent"];
 
     pub fn new(root: crate::generated::com::atproto::repo::strong_ref::StrongRef, parent: crate::generated::com::atproto::repo::strong_ref::StrongRef) -> Self {
         Self {
@@ -141,6 +218,25 @@ impl ReplyRef {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("root", &self.root)?;
+        writer.field("parent", &self.parent)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for ReplyRef {
@@ -148,7 +244,7 @@ impl petrel_core::ToValue for ReplyRef {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("root", &self.root)?;
         writer.field("parent", &self.parent)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -160,7 +256,7 @@ impl ReplyRef {
         Ok(Self {
             root: reader.required("root")?,
             parent: reader.required("parent")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -215,6 +311,7 @@ pub struct Entity {
 
 impl Entity {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.post#entity";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["index", "type", "value"];
 
     pub fn new(index: TextSlice, r#type: String, value: String) -> Self {
         Self {
@@ -224,6 +321,26 @@ impl Entity {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("index", &self.index)?;
+        writer.field("type", &self.r#type)?;
+        writer.field("value", &self.value)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Entity {
@@ -232,7 +349,7 @@ impl petrel_core::ToValue for Entity {
         writer.field("index", &self.index)?;
         writer.field("type", &self.r#type)?;
         writer.field("value", &self.value)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -245,7 +362,7 @@ impl Entity {
             index: reader.required("index")?,
             r#type: reader.required("type")?,
             value: reader.required("value")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -298,6 +415,7 @@ pub struct TextSlice {
 
 impl TextSlice {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.post#textSlice";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["start", "end"];
 
     pub fn new(start: i64, end: i64) -> Self {
         Self {
@@ -306,6 +424,25 @@ impl TextSlice {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("start", &self.start)?;
+        writer.field("end", &self.end)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for TextSlice {
@@ -313,7 +450,7 @@ impl petrel_core::ToValue for TextSlice {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("start", &self.start)?;
         writer.field("end", &self.end)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -325,7 +462,7 @@ impl TextSlice {
         Ok(Self {
             start: reader.required("start")?,
             end: reader.required("end")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

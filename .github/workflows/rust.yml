@@ -74,6 +74,24 @@ jobs:
           rustup toolchain install 1.88.0 --profile minimal
           cargo +1.88.0 check --locked --workspace --all-features
 
+  windows:
+    name: Windows ACL and FileSecretStore tests
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Lint Windows ACL and file-store targets
+        run: cargo clippy --locked -p petrel-win-acl -p petrel --features file-store --all-targets -- -D warnings
+      - name: Run petrel-win-acl tests
+        run: cargo test --locked -p petrel-win-acl
+      - name: Run FileSecretStore Windows tests
+        run: cargo test --locked -p petrel --features file-store -- storage::file
+
   wasm32:
     name: Browser-target SDK build and Node tests
     runs-on: ubuntu-24.04
@@ -104,7 +122,7 @@ jobs:
           set -euo pipefail
           tree=$(cargo tree --locked --target wasm32-unknown-unknown --no-default-features --features wasm \
             -p petrel-core -p petrel-crypto -p petrel-oauth-scopes -p petrel-api -p petrel-ozone -p petrel-lexicon -p petrel -p petrel-bsky -p petrel-repo -p petrel-server -p petrel-plc -p petrel-spaces -p petrel-firehose -p petrel-jetstream --edges normal --prefix none)
-          if grep -E '^(tokio|mio|socket2|hickory-[^ ]+|aws-lc[^ ]*|axum[^ ]*|reqwest[^ ]*|rusqlite[^ ]*) v' <<< "$tree"; then
+          if grep -E '^(tokio|mio|socket2|hickory-[^ ]+|aws-lc[^ ]*|axum[^ ]*|reqwest[^ ]*|rusqlite[^ ]*|petrel-win-acl|windows-sys) v' <<< "$tree"; then
             echo 'Native-only dependencies found in the wasm SDK' >&2
             exit 1
           fi

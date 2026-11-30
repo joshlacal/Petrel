@@ -22,10 +22,14 @@ class SpaceLexiconProvenanceTests(unittest.TestCase):
     def copy_corpus(self, destination):
         for namespace in self.manifest["namespaces"]:
             shutil.copytree(ROOT / "generator/lexicons" / namespace, destination / namespace)
+        for rel in self.manifest.get("extra_files", []):
+            target = destination / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / "generator/lexicons" / rel, target)
 
     def test_committed_corpus_matches_reviewed_bytes(self):
         PROVENANCE.verify_tree(ROOT / "generator/lexicons", self.manifest)
-        self.assertEqual(len(self.manifest["files"]), 39)
+        self.assertEqual(len(self.manifest["files"]), 40)
 
     def test_pin_alone_cannot_hide_changed_added_or_missing_schema(self):
         for mutation in ["changed", "extra", "missing"]:

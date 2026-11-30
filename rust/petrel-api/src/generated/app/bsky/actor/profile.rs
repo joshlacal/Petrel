@@ -30,6 +30,7 @@ pub struct Profile {
 
 impl Profile {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.actor.profile";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["displayName", "description", "pronouns", "website", "avatar", "banner", "labels", "joinedViaStarterPack", "pinnedPost", "links", "createdAt"];
 
     pub fn new() -> Self {
         Self {
@@ -46,6 +47,111 @@ impl Profile {
             created_at: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `display_name` and removes any degraded raw `"displayName"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_display_name(&mut self) {
+        self.display_name = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "displayName");
+    }
+
+    /// Clears `description` and removes any degraded raw `"description"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_description(&mut self) {
+        self.description = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "description");
+    }
+
+    /// Clears `pronouns` and removes any degraded raw `"pronouns"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_pronouns(&mut self) {
+        self.pronouns = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "pronouns");
+    }
+
+    /// Clears `website` and removes any degraded raw `"website"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_website(&mut self) {
+        self.website = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "website");
+    }
+
+    /// Clears `avatar` and removes any degraded raw `"avatar"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_avatar(&mut self) {
+        self.avatar = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avatar");
+    }
+
+    /// Clears `banner` and removes any degraded raw `"banner"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_banner(&mut self) {
+        self.banner = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "banner");
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `joined_via_starter_pack` and removes any degraded raw `"joinedViaStarterPack"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_joined_via_starter_pack(&mut self) {
+        self.joined_via_starter_pack = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "joinedViaStarterPack");
+    }
+
+    /// Clears `pinned_post` and removes any degraded raw `"pinnedPost"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_pinned_post(&mut self) {
+        self.pinned_post = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "pinnedPost");
+    }
+
+    /// Clears `links` and removes any degraded raw `"links"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_links(&mut self) {
+        self.links = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "links");
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("app.bsky.actor.profile");
+        writer.optional("displayName", &self.display_name)?;
+        writer.optional("description", &self.description)?;
+        writer.optional("pronouns", &self.pronouns)?;
+        writer.optional("website", &self.website)?;
+        writer.optional("avatar", &self.avatar)?;
+        writer.optional("banner", &self.banner)?;
+        writer.optional("labels", &self.labels)?;
+        writer.optional("joinedViaStarterPack", &self.joined_via_starter_pack)?;
+        writer.optional("pinnedPost", &self.pinned_post)?;
+        writer.optional("links", &self.links)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -95,7 +201,7 @@ impl Profile {
             pinned_post: reader.optional("pinnedPost")?,
             links: reader.optional("links")?,
             created_at: reader.optional("createdAt")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

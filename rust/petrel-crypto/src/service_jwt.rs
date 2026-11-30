@@ -55,12 +55,13 @@ pub struct ServiceJWTInspection {
 impl ServiceJWTInspection {
     /// Issuer DID with any legacy `#fragment` removed.
     pub fn issuer_did(&self) -> &str {
-        syntax::split_did_reference(&self.issuer).map_or(self.issuer.as_str(), |(did, _)| did)
+        syntax::split_did_reference_with_options(&self.issuer, true)
+            .map_or(self.issuer.as_str(), |(did, _)| did)
     }
 
     /// Fragment a legacy token appended to `iss`, without `#`.
     pub fn issuer_fragment(&self) -> Option<&str> {
-        syntax::split_did_reference(&self.issuer).and_then(|(_, frag)| frag)
+        syntax::split_did_reference_with_options(&self.issuer, true).and_then(|(_, frag)| frag)
     }
 
     /// Key ID the token claims to be signed with (`key_id`, or `"#atproto"` if absent).
@@ -216,6 +217,14 @@ impl Default for ServiceJWTVerifyOptions<'_> {
     }
 }
 
+fn deserialize_present<'de, D>(deserializer: D) -> Result<Option<()>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let _ = serde::de::IgnoredAny::deserialize(deserializer)?;
+    Ok(Some(()))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct ServiceJWTHeader {
     pub(crate) alg: String,
@@ -223,10 +232,12 @@ pub(crate) struct ServiceJWTHeader {
     pub(crate) kid: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) typ: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) crit: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) b64: Option<bool>,
+    /// Records raw key presence of `"crit"` (even when `null`) so it is always rejected.
+    #[serde(default, deserialize_with = "deserialize_present", skip_serializing)]
+    pub(crate) crit: Option<()>,
+    /// Records raw key presence of `"b64"` (even when `null`) so it is always rejected.
+    #[serde(default, deserialize_with = "deserialize_present", skip_serializing)]
+    pub(crate) b64: Option<()>,
 }
 
 pub(crate) struct ParsedServiceJWT {
@@ -241,6 +252,7 @@ pub(crate) enum TimeFailure {
     Expired,
     ExcessiveLifetime,
     ExpiresBeforeIssued,
+    IssuedInFuture,
 }
 
 /// AT Protocol inter-service authentication JWTs: minting, inspection, and verification.
@@ -339,9 +351,22 @@ impl ServiceJWT {
         syntax::is_nsid(value)
     }
 
-    /// Returns `true` iff `value` is a syntactically valid AT Protocol DID.
+    /// Returns `true` iff `value` is a syntactically valid AT Protocol service-auth DID
+    /// (`did:plc`, `did:web` with non-reserved public TLD, or `did:key`).
     pub fn is_did(value: &str) -> bool {
         syntax::is_did(value)
+    }
+
+    /// Returns `true` iff `value` is a valid service-auth DID, optionally allowing
+    /// development `did:web` hosts (`localhost`, `localhost%3A<port>`, and `.test` TLDs).
+    pub fn is_did_with_development_hosts(value: &str, allow_development_hosts: bool) -> bool {
+        syntax::is_did_with_options(value, allow_development_hosts)
+    }
+
+    /// Returns `true` iff `value` matches the generic W3C/ATProto DID grammar
+    /// (`did:<method>:<id>`), without restricting DID methods or `did:web` host policy.
+    pub fn is_generic_did(value: &str) -> bool {
+        syntax::is_generic_did(value)
     }
 
     /// Decodes a compact service JWT without verifying its signature.
@@ -366,6 +391,10 @@ impl ServiceJWT {
     /// requests MUST verify both `aud` and `lxm` via [`Self::verify_for_service`],
     /// [`Self::verify_with_public_key`] with [`ServiceJWTVerifyOptions::for_service`], or
     /// [`crate::ServiceAuthVerifier`].
+    #[deprecated(
+        since = "0.0.0",
+        note = "skips `aud` and `lxm` checks; use `ServiceJWT::verify_for_service`, `ServiceJWT::verify_with_public_key` with `ServiceJWTVerifyOptions::for_service`, or `ServiceAuthVerifier`"
+    )]
     pub fn verify(
         compact: &str,
         public_key: &PublicKey,
@@ -454,11 +483,13 @@ impl ServiceJWT {
                 "service authentication current time is invalid".into(),
             )),
             Some(TimeFailure::Expired) => Err(PetrelCryptoError::Expired),
-            Some(TimeFailure::ExcessiveLifetime | TimeFailure::ExpiresBeforeIssued) => {
-                Err(PetrelCryptoError::Unauthorized(
-                    "service authentication time claims are invalid".into(),
-                ))
-            }
+            Some(
+                TimeFailure::ExcessiveLifetime
+                | TimeFailure::ExpiresBeforeIssued
+                | TimeFailure::IssuedInFuture,
+            ) => Err(PetrelCryptoError::Unauthorized(
+                "service authentication time claims are invalid".into(),
+            )),
         }
     }
 
@@ -647,10 +678,20 @@ impl ServiceJWT {
         })
     }
 
-    pub(crate) fn is_disallowed_type(typ: &str) -> bool {
-        ["at+jwt", "refresh+jwt", "dpop+jwt"]
-            .iter()
-            .any(|disallowed| disallowed.eq_ignore_ascii_case(typ))
+    /// RFC 8725 §3.11 allowlist for service-auth JWT `typ` values.
+    ///
+    /// Accepts only `"jwt"` or `"application/jwt"` (ASCII case-insensitive after stripping any
+    /// `;` media-type parameters). Absent `typ` (`None`) is allowed by callers unless
+    /// `ServiceAuthRequiredClaims::TYPE` is configured.
+    pub(crate) fn is_allowed_type(typ: &str) -> bool {
+        if typ.bytes().any(|b| b < 0x20 || b == 0x7F) {
+            return false;
+        }
+        let media_type = match typ.split_once(';') {
+            Some((before, _)) => before.trim_end_matches([' ', '\t']),
+            None => typ,
+        };
+        media_type.eq_ignore_ascii_case("jwt") || media_type.eq_ignore_ascii_case("application/jwt")
     }
 
     pub(crate) fn is_allowed_algorithm(alg: &str) -> bool {
@@ -661,17 +702,32 @@ impl ServiceJWT {
         header: &ServiceJWTHeader,
         claims: &ServiceJWTClaims,
     ) -> Option<ServiceAuthError> {
+        Self::shape_failure_with_options(header, claims, false)
+    }
+
+    pub(crate) fn shape_failure_with_options(
+        header: &ServiceJWTHeader,
+        claims: &ServiceJWTClaims,
+        allow_development_dids: bool,
+    ) -> Option<ServiceAuthError> {
         if header.crit.is_some() || header.b64.is_some() {
             return Some(ServiceAuthError::MalformedToken(
                 "unsupported critical header parameters".into(),
             ));
         }
+        if let Some(kid) = header.kid.as_deref()
+            && !syntax::is_key_id(kid)
+        {
+            return Some(ServiceAuthError::MalformedToken(
+                "kid is not a DID document fragment starting with #".into(),
+            ));
+        }
         if let Some(typ) = header.typ.as_deref()
-            && Self::is_disallowed_type(typ)
+            && !Self::is_allowed_type(typ)
         {
             return Some(ServiceAuthError::DisallowedTokenType(typ.to_owned()));
         }
-        if syntax::split_did_reference(&claims.iss).is_none() {
+        if syntax::split_did_reference_with_options(&claims.iss, allow_development_dids).is_none() {
             return Some(ServiceAuthError::InvalidIssuer(claims.iss.clone()));
         }
         if !syntax::is_printable_ascii(&claims.aud, 4096) {
@@ -756,6 +812,14 @@ impl ServiceJWT {
             return Some(TimeFailure::ExcessiveLifetime);
         }
         if let Some(issued_at) = claims.iat {
+            // A token issued later than the verifier's clock (beyond skew) was
+            // pre-signed for future use and is not valid yet.
+            if now_secs
+                .checked_add(skew)
+                .is_none_or(|limit| issued_at > limit)
+            {
+                return Some(TimeFailure::IssuedInFuture);
+            }
             if claims.exp < issued_at {
                 return Some(TimeFailure::ExpiresBeforeIssued);
             }
@@ -779,11 +843,20 @@ impl ProxyServiceJWT {
     /// Maximum/default lifetime (60 seconds).
     pub const MAXIMUM_LIFETIME: Duration = Duration::from_secs(60);
 
-    /// Mints a P-256 (`ES256`) proxy service JWT.
+    /// Mints a P-256 (`ES256`) proxy service JWT with lifetime capped at [`Self::MAXIMUM_LIFETIME`] (60s).
     pub fn create(
         options: &ServiceJWTMintOptions<'_>,
         key: &P256Keypair,
     ) -> Result<String, PetrelCryptoError> {
+        if options.lifetime.subsec_nanos() != 0
+            || options.lifetime < Duration::from_secs(1)
+            || options.lifetime > Self::MAXIMUM_LIFETIME
+        {
+            return Err(PetrelCryptoError::Malformed(format!(
+                "proxy service authentication lifetime must be a whole number of seconds from 1 to {}",
+                Self::MAXIMUM_LIFETIME.as_secs()
+            )));
+        }
         ServiceJWT::mint_sync(options, ServiceJWTSigningKey::P256(key))
     }
 
@@ -885,10 +958,69 @@ fn system_time_to_unix_secs(time: SystemTime) -> Option<i64> {
     }
 }
 
+/// Converts UNIX seconds to a [`SystemTime`] without panicking.
+///
+/// The value comes from an unverified token, so it can be any `i64`. `SystemTime`
+/// arithmetic panics outside the platform's range (notably Windows and
+/// `wasm32`), so out-of-range values clamp to the UNIX epoch or to
+/// 9999-12-31T23:59:59Z, which every supported platform represents.
 fn unix_secs_to_system_time(secs: i64) -> SystemTime {
+    const MAX_SECS: u64 = 253_402_300_799;
     if secs >= 0 {
-        UNIX_EPOCH + Duration::from_secs(secs.cast_unsigned())
+        UNIX_EPOCH + Duration::from_secs(secs.cast_unsigned().min(MAX_SECS))
     } else {
-        UNIX_EPOCH - Duration::from_secs(secs.unsigned_abs())
+        UNIX_EPOCH
+            .checked_sub(Duration::from_secs(secs.unsigned_abs()))
+            .unwrap_or(UNIX_EPOCH)
+    }
+}
+
+#[cfg(test)]
+mod time_claim_tests {
+    use super::*;
+
+    fn claims(exp: i64, iat: Option<i64>) -> ServiceJWTClaims {
+        let mut value = serde_json::json!({
+            "aud": "did:web:service.example",
+            "iss": "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa",
+            "exp": exp,
+        });
+        if let Some(iat) = iat {
+            value["iat"] = iat.into();
+        }
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn a_token_issued_in_the_future_is_rejected() {
+        let now = UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+        let skew = Duration::from_secs(30);
+        let lifetime = Duration::from_secs(300);
+        let check = |exp, iat| ServiceJWT::time_failure(&claims(exp, iat), now, skew, lifetime);
+
+        assert!(check(1_800_000_060, Some(1_800_000_000)).is_none());
+        // Within skew of the verifier's clock is still accepted.
+        assert!(check(1_800_000_090, Some(1_800_000_030)).is_none());
+        // Pre-signed for later use: `iat` beyond skew, even though `exp` is in range.
+        assert!(matches!(
+            check(1_800_000_200, Some(1_800_000_031)),
+            Some(TimeFailure::IssuedInFuture)
+        ));
+        assert!(matches!(
+            check(1_800_000_200, Some(i64::MAX)),
+            Some(TimeFailure::IssuedInFuture)
+        ));
+    }
+
+    #[test]
+    fn extreme_timestamps_convert_without_panicking() {
+        let latest = UNIX_EPOCH + Duration::from_secs(253_402_300_799);
+        assert_eq!(unix_secs_to_system_time(i64::MAX), latest);
+        assert_eq!(unix_secs_to_system_time(253_402_300_800), latest);
+        assert!(unix_secs_to_system_time(i64::MIN) <= UNIX_EPOCH);
+        assert_eq!(
+            unix_secs_to_system_time(1_700_000_060),
+            UNIX_EPOCH + Duration::from_secs(1_700_000_060)
+        );
     }
 }

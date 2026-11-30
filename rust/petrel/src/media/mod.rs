@@ -18,20 +18,22 @@ pub enum ImageMetadataStrippingError {
     MalformedImage,
 }
 
-const CONTAINER_TYPES: &[&str] = &[
-    "image/jpeg",
-    "image/jpg",
-    "image/pjpeg",
-    "image/png",
-    "image/apng",
-    "image/webp",
-    "image/gif",
-];
+fn expected_container(normalized_mime: &str) -> Option<Container> {
+    match normalized_mime {
+        "image/jpeg" | "image/jpg" | "image/pjpeg" => Some(Container::Jpeg),
+        "image/png" | "image/apng" => Some(Container::Png),
+        "image/webp" => Some(Container::WebP),
+        "image/gif" => Some(Container::Gif),
+        _ => None,
+    }
+}
 
 /// Lossless metadata remover matching Swift `ImageMetadataStripper`.
 ///
 /// - JPEG, PNG, WebP, and GIF are rewritten losslessly by stripping EXIF (retaining only
 ///   display orientation 2..=8 when needed), XMP, IPTC, comments, text chunks, and trailing bytes.
+/// - Declared `image/*` media types must match the sniffed container; mismatches fail closed
+///   with [`ImageMetadataStrippingError::MalformedImage`].
 /// - Other `image/*` media types fail closed with [`ImageMetadataStrippingError::UnsupportedImageFormat`].
 /// - Non-`image/*` data is returned unchanged.
 #[derive(Debug, Clone, Copy, Default)]
@@ -47,15 +49,18 @@ impl ImageMetadataStripper {
         if !normalized.starts_with("image/") {
             return Ok(Bytes::copy_from_slice(data));
         }
-        if let Some(container) = ImageContainerSurgery::sniff(data) {
-            return ImageContainerSurgery::strip(data, container).map(Bytes::from);
-        }
-        if CONTAINER_TYPES.contains(&normalized.as_str()) {
+        let Some(expected) = expected_container(&normalized) else {
+            return Err(ImageMetadataStrippingError::UnsupportedImageFormat(
+                normalized,
+            ));
+        };
+        let Some(sniffed) = ImageContainerSurgery::sniff(data) else {
+            return Err(ImageMetadataStrippingError::MalformedImage);
+        };
+        if sniffed != expected {
             return Err(ImageMetadataStrippingError::MalformedImage);
         }
-        Err(ImageMetadataStrippingError::UnsupportedImageFormat(
-            normalized,
-        ))
+        ImageContainerSurgery::strip(data, sniffed).map(Bytes::from)
     }
 
     /// Strips metadata when container format is recognized purely from leading bytes.

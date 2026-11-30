@@ -5,6 +5,10 @@ pub mod server;
 pub mod tokens;
 pub mod verifier;
 
+pub use crate::lexicon::{
+    IncludeRefreshGrowthPolicy, OAuthPendingScopeUpgrade, OAuthPermissionChangeEvent,
+    OAuthPermissionChangeObserver, OAuthPinnedPermissionSet,
+};
 pub use config::{OAuthAccessTokenFormat, OAuthAuthorizationServerConfiguration};
 pub use interface::{
     DefaultOAuthHtmlRenderer, OAuthAccountAuthenticateRequest, OAuthAccountAuthenticating,

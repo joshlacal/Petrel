@@ -21,6 +21,7 @@ pub struct Service {
 
 impl Service {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.labeler.service";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["policies", "labels", "createdAt", "reasonTypes", "subjectTypes", "subjectCollections"];
 
     pub fn new(policies: crate::generated::app::bsky::labeler::defs::LabelerPolicies, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -32,6 +33,57 @@ impl Service {
             subject_collections: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `labels` and removes any degraded raw `"labels"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_labels(&mut self) {
+        self.labels = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `reason_types` and removes any degraded raw `"reasonTypes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_reason_types(&mut self) {
+        self.reason_types = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "reasonTypes");
+    }
+
+    /// Clears `subject_types` and removes any degraded raw `"subjectTypes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_types(&mut self) {
+        self.subject_types = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectTypes");
+    }
+
+    /// Clears `subject_collections` and removes any degraded raw `"subjectCollections"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_collections(&mut self) {
+        self.subject_collections = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectCollections");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("app.bsky.labeler.service");
+        writer.field("policies", &self.policies)?;
+        writer.optional("labels", &self.labels)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("reasonTypes", &self.reason_types)?;
+        writer.optional("subjectTypes", &self.subject_types)?;
+        writer.optional("subjectCollections", &self.subject_collections)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -65,7 +117,7 @@ impl Service {
             reason_types: reader.optional("reasonTypes")?,
             subject_types: reader.optional("subjectTypes")?,
             subject_collections: reader.optional("subjectCollections")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

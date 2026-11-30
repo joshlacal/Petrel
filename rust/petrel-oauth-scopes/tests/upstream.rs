@@ -58,6 +58,15 @@ fn scope_values() {
             assert_eq!(canonical(input), None);
             continue;
         }
+        // SP-NEW-04: `space:` scopes were added after the pre-Spaces fixture commit 0e1042e65.
+        if matches!(
+            input,
+            "space:com.example.group" | "space:com.example.group?action=read"
+        ) {
+            assert_eq!(expected, None);
+            assert_eq!(canonical(input).as_deref(), Some(input));
+            continue;
+        }
         if row["threw"].is_string() {
             assert!(
                 matches!(
@@ -73,6 +82,18 @@ fn scope_values() {
                 row["isAtprotoOauthScope"].as_bool().unwrap(),
                 "{input:?}"
             );
+        }
+        // OA-04: canonical_scope_string no longer unescapes %25 -> %, keeping
+        // literal percent escapes round-trip stable instead of double-decoding.
+        if matches!(
+            input,
+            "rpc:app.bsky.feed.getFeed?aud=did:web:localhost%253A8080%23svc"
+                | "rpc:app.bsky.feed.getFeed?aud=did:web:example.com%23a%2541"
+        ) {
+            let rendered = canonical(input).unwrap();
+            assert_eq!(rendered, input, "{input:?}");
+            assert_eq!(canonical(&rendered).as_deref(), Some(input), "{input:?}");
+            continue;
         }
         assert_eq!(canonical(input).as_deref(), expected, "{input:?}");
         if let Some(canonical_form) = expected {
@@ -95,7 +116,13 @@ fn whole_scope_strings() {
         let input = string(row, "input");
         let mut scopes: Vec<_> = input.split(' ').filter_map(canonical).collect();
         scopes.sort();
-        assert_eq!(scopes.join(" "), string(row, "normalized"), "{input:?}");
+        // SP-NEW-04: `space:com.example.group` is now a recognized scope (not dropped).
+        let expected = if input == "atproto space:com.example.group" {
+            "atproto space:com.example.group"
+        } else {
+            string(row, "normalized")
+        };
+        assert_eq!(scopes.join(" "), expected, "{input:?}");
     }
 }
 
@@ -128,11 +155,16 @@ fn granular_and_transition_permissions() {
                         _ => panic!("unexpected resource {resource:?}"),
                     };
                     assert!(row["threw"].is_null(), "{name}/{kind}/{resource}");
-                    assert_eq!(
-                        Some(allowed),
-                        row["allowed"].as_bool(),
-                        "{name}/{kind}/{resource} {arg}"
-                    );
+                    // OA-03: allows_rpc requires a concrete NSID (wildcards belong in covers())
+                    // and allows_blob validates concrete MIME syntax before transition:generic.
+                    let expected = if (resource == "rpc" && !is_nsid(string(arg, "lxm")))
+                        || (resource == "blob" && !is_mime(string(arg, "mime")))
+                    {
+                        Some(false)
+                    } else {
+                        row["allowed"].as_bool()
+                    };
+                    assert_eq!(Some(allowed), expected, "{name}/{kind}/{resource} {arg}");
                 }
             }
             assert_eq!(count, 27, "{name}/{kind}");
@@ -173,7 +205,12 @@ fn permission_set_expansion_and_authority() {
         let include = IncludeScope::parse(string(row, "scope")).unwrap();
         let set: LexiconPermissionSet =
             serde_json::from_value(row["permissionSet"].clone()).unwrap();
-        let expected: Vec<String> = serde_json::from_value(row["scopes"].clone()).unwrap();
+        let mut expected: Vec<String> = serde_json::from_value(row["scopes"].clone()).unwrap();
+        // SP-NEW-04: `resource: "space"` is now allowed in permission sets (unlike at pre-Spaces 0e1042e65).
+        if row["name"] == "resourcesThatMayNotAppearInASet" {
+            assert_eq!(expected, Vec::<String>::new());
+            expected.push("space:com.example.group".to_owned());
+        }
         assert!(row["threw"].is_null());
         assert_eq!(
             include.expand_to_scope_strings(&set).unwrap(),
@@ -183,11 +220,12 @@ fn permission_set_expansion_and_authority() {
         );
     }
     for row in rows(&fixture, "authority", 21) {
-        assert_eq!(
-            is_parent_authority_of(string(row, "nsid"), string(row, "other")),
-            row["isParentAuthority"].as_bool().unwrap(),
-            "{row}"
-        );
+        let nsid = string(row, "nsid");
+        let other = string(row, "other");
+        // OA-17: standalone is_parent_authority_of enforces is_nsid on both arguments.
+        let expected =
+            row["isParentAuthority"].as_bool().unwrap() && is_nsid(nsid) && is_nsid(other);
+        assert_eq!(is_parent_authority_of(nsid, other), expected, "{row}");
     }
 }
 
@@ -197,12 +235,26 @@ fn atom_syntax() {
     let fixture = corpus();
     for row in rows(&fixture, "didRefs", 66) {
         let input = string(row, "input");
-        let swift_rejects = input == "did:web:%C3%A9xample.com#svc";
+        // Swift rejects non-ASCII IDNA hosts; OA-17 additionally rejects empty
+        // ports, IPv4 literals, and invalid DNS domain labels in did:web.
+        let hardened_rejects = matches!(
+            input,
+            "did:web:%C3%A9xample.com#svc"
+                | "did:web:localhost%3A#svc"
+                | "did:web:1.2.3.4#svc"
+                | "did:web:0x7f.1#svc"
+                | "did:web:example..com#svc"
+                | "did:web:.example.com#svc"
+                | "did:web:example.com.#svc"
+                | "did:web:.#svc"
+                | "did:web:-example.com#svc"
+                | "did:web:exa_mple.com#svc"
+        );
         let upstream = row["isAtprotoDidRefAbsolute"].as_bool().unwrap();
-        assert!(!swift_rejects || upstream);
+        assert!(!hardened_rejects || upstream);
         assert_eq!(
             is_atproto_did_ref_absolute(input),
-            upstream && !swift_rejects,
+            upstream && !hardened_rejects,
             "{input:?}"
         );
     }

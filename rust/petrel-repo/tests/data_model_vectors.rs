@@ -297,3 +297,118 @@ fn record_codec_enforces_safe_integers_depth_type_and_blessed_links() {
 
     let _ = dagcbor::encode(&Value::Null);
 }
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn record_codec_rejects_reserved_cbor_map_keys_and_gates_raw_blob_cids_rs07() {
+    let collection = Nsid::parse("app.bsky.feed.post").unwrap();
+    let limits = RepositoryLimits::standard();
+    let raw_cid = Cid::for_raw(b"blob-bytes");
+    let cbor_cid = Cid::for_dag_cbor(&dagcbor::encode(&Value::Integer(1)));
+
+    // Part A (unconditional): CBOR maps containing reserved `"$link"` or `"$bytes"` keys must be
+    // rejected under BOTH strict AND data_model policies, and in `to_json_bytes`.
+    for (reserved_key, reserved_val) in [
+        ("$link", Value::String(raw_cid.to_string())),
+        ("$bytes", Value::String("AQID".to_owned())),
+    ] {
+        let mut inner = BTreeMap::new();
+        inner.insert(reserved_key.to_owned(), reserved_val.clone());
+        let nested_rec = Value::Object(BTreeMap::from([
+            (
+                "$type".to_owned(),
+                Value::String("app.bsky.feed.post".to_owned()),
+            ),
+            ("nested".to_owned(), Value::Object(inner)),
+        ]));
+        let cbor_bytes = dagcbor::encode(&nested_rec);
+
+        assert!(
+            Record::from_dag_cbor_with_policy(&cbor_bytes, &RepositoryReadPolicy::strict())
+                .is_err(),
+            "strict policy must reject reserved CBOR map key {reserved_key}"
+        );
+        assert!(
+            Record::from_dag_cbor_with_policy(&cbor_bytes, &RepositoryReadPolicy::data_model())
+                .is_err(),
+            "data_model policy must unconditionally reject reserved CBOR map key {reserved_key}"
+        );
+        assert!(
+            RecordCodec::prepare_for_write(
+                &nested_rec,
+                &collection,
+                &limits,
+                &RepositoryReadPolicy::data_model()
+            )
+            .is_err(),
+            "prepare_for_write must unconditionally reject reserved CBOR map key {reserved_key}"
+        );
+
+        // Top-level reserved key must also be rejected.
+        let top_rec = Value::Object(BTreeMap::from([
+            (
+                "$type".to_owned(),
+                Value::String("app.bsky.feed.post".to_owned()),
+            ),
+            (reserved_key.to_owned(), reserved_val),
+        ]));
+        let top_bytes = dagcbor::encode(&top_rec);
+        assert!(
+            Record::from_dag_cbor_with_policy(&top_bytes, &RepositoryReadPolicy::data_model())
+                .is_err(),
+            "top-level reserved CBOR map key {reserved_key} must be rejected"
+        );
+    }
+
+    // Part B (policy-gated): `RepositoryReadPolicy::strict()` requires `raw` (0x55) blob CIDs
+    // (`requires_raw_blob_cids: true`), while `data_model()` / historical replay policies with
+    // `requires_raw_blob_cids: false` accept historical `dag-cbor` (`bafyrei...`) blob CIDs.
+    assert!(RepositoryReadPolicy::strict().requires_raw_blob_cids);
+    assert!(!RepositoryReadPolicy::data_model().requires_raw_blob_cids);
+
+    let make_blob_record = |blob_cid: &Cid| {
+        let blob = Value::Object(BTreeMap::from([
+            ("$type".to_owned(), Value::String("blob".to_owned())),
+            ("ref".to_owned(), Value::Link(blob_cid.clone())),
+            ("mimeType".to_owned(), Value::String("image/png".to_owned())),
+            ("size".to_owned(), Value::Integer(128)),
+        ]));
+        Value::Object(BTreeMap::from([
+            (
+                "$type".to_owned(),
+                Value::String("app.bsky.feed.post".to_owned()),
+            ),
+            ("avatar".to_owned(), blob),
+        ]))
+    };
+
+    // Raw CID (`bafkrei...`) passes strict AND data_model.
+    let raw_blob_cbor = dagcbor::encode(&make_blob_record(&raw_cid));
+    assert!(Record::from_dag_cbor(&raw_blob_cbor).is_ok());
+
+    // `dag-cbor` CID (`bafyrei...`) fails strict (`requires_raw_blob_cids: true`)...
+    let cbor_blob_val = make_blob_record(&cbor_cid);
+    let cbor_blob_cbor = dagcbor::encode(&cbor_blob_val);
+    assert!(matches!(
+        Record::from_dag_cbor(&cbor_blob_cbor),
+        Err(RecordCodecError::InvalidBlob(_))
+    ));
+    assert!(matches!(
+        RecordCodec::prepare_for_write(
+            &cbor_blob_val,
+            &collection,
+            &limits,
+            &RepositoryReadPolicy::strict()
+        ),
+        Err(RecordCodecError::InvalidBlob(_))
+    ));
+
+    // ...and succeeds when `requires_raw_blob_cids: false` (e.g. `data_model()` or custom replay).
+    assert!(
+        Record::from_dag_cbor_with_policy(&cbor_blob_cbor, &RepositoryReadPolicy::data_model())
+            .is_ok()
+    );
+    let mut historical_policy = RepositoryReadPolicy::strict();
+    historical_policy.requires_raw_blob_cids = false;
+    assert!(Record::from_dag_cbor_with_policy(&cbor_blob_cbor, &historical_policy).is_ok());
+}

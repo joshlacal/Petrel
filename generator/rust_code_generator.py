@@ -184,6 +184,12 @@ class RustCodeGenerator(BaseCodeGenerator):
         nullable_set = set(nullable_fields or [])
         required_set = set(required_fields or [])
         used_idents: Set[str] = set()
+        used_clear_idents: Set[str] = {
+            "new",
+            "decode_fields",
+            "strip_degraded_fields",
+            "to_value_without_degraded",
+        }
         result: List[Dict[str, Any]] = []
 
         for name, prop_schema in properties.items():
@@ -205,6 +211,11 @@ class RustCodeGenerator(BaseCodeGenerator):
             )
 
             ident = rust_field_ident(name, used_idents)
+            clear_stem = ident[2:] if ident.startswith("r#") else ident
+            clear_ident = f"clear_{clear_stem}"
+            while clear_ident in used_clear_idents:
+                clear_ident += "_"
+            used_clear_idents.add(clear_ident)
             is_wire_optional = name not in required_set
             is_nullable = name in nullable_set
             tri_state = tri_state_nullable and is_wire_optional and is_nullable
@@ -229,6 +240,7 @@ class RustCodeGenerator(BaseCodeGenerator):
             result.append({
                 "name": name,
                 "ident": ident,
+                "clear_ident": clear_ident,
                 "wire_literal": rust_string_literal(name),
                 "rust_type": rust_type,
                 "description": prop_schema.get("description", ""),
@@ -432,12 +444,12 @@ class RustCodeGenerator(BaseCodeGenerator):
         schema_type = input_schema.get("type")
         if schema_type == "ref":
             ref_type = self.type_converter.convert_ref(input_schema["ref"])
-            alias = self.template_manager.type_alias_template.render(
+            wrapper = self.template_manager.strict_input_wrapper_template.render(
                 name="Input",
                 target=ref_type,
                 description=input_schema.get("description", ""),
             )
-            return alias, "Input", encoding_expr
+            return wrapper, "Input", encoding_expr
         if schema_type == "union":
             self.enum_generator.generate_enum_for_union_def(
                 "InputUnion",
@@ -704,7 +716,9 @@ class RustCodeGenerator(BaseCodeGenerator):
                 token_uri = rust_string_literal(f"{self.lexicon_id}#{def_name}")
                 doc = ""
                 if desc:
-                    doc = self.template_manager.env.filters["escape_doc"](desc) + "\n"
+                    rendered_doc = self.template_manager.env.filters["escape_doc"](desc)
+                    if rendered_doc:
+                        doc = rendered_doc + "\n"
                 chunks.append(f"{doc}pub const {const_name}: &str = {token_uri};")
             else:
                 raise ValueError(

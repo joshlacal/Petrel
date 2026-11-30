@@ -1,22 +1,28 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
-    ScopeParameterBag, ScopeParseError, ScopeStringSyntax, is_atproto_did_ref_absolute, is_nsid,
+    ScopeParameterBag, ScopeParseError, ScopeStringSyntax, SpacePermission,
+    is_atproto_did_ref_absolute, is_nsid,
+    space::{SPACE_ACTIONS, SPACE_MANAGE_OPS},
 };
 
 pub(crate) const REPO_ACTIONS: &[&str] = &["create", "update", "delete"];
 
 #[derive(Clone, Copy, Debug)]
-struct Parameter {
-    key: &'static str,
-    multiple: bool,
-    required: bool,
-    default: &'static [&'static str],
-    validate: fn(&str) -> bool,
+pub(crate) struct Parameter {
+    pub(crate) key: &'static str,
+    pub(crate) multiple: bool,
+    pub(crate) required: bool,
+    pub(crate) default: &'static [&'static str],
+    pub(crate) validate: fn(&str) -> bool,
 }
 
 impl Parameter {
-    const fn required(key: &'static str, multiple: bool, validate: fn(&str) -> bool) -> Self {
+    pub(crate) const fn required(
+        key: &'static str,
+        multiple: bool,
+        validate: fn(&str) -> bool,
+    ) -> Self {
         Self {
             key,
             multiple,
@@ -26,7 +32,7 @@ impl Parameter {
         }
     }
 
-    const fn optional(
+    pub(crate) const fn optional(
         key: &'static str,
         multiple: bool,
         default: &'static [&'static str],
@@ -69,24 +75,24 @@ impl ScopeParameterValues {
         self.slots.get(key).is_some_and(|slot| slot.stated)
     }
 
-    fn set(&mut self, key: &'static str, values: Vec<String>, stated: bool) {
+    pub(crate) fn set(&mut self, key: &'static str, values: Vec<String>, stated: bool) {
         self.slots.insert(key, Slot { values, stated });
     }
 
-    fn contains(&self, key: &str, value: &str) -> bool {
+    pub(crate) fn contains(&self, key: &str, value: &str) -> bool {
         self.multiple(key).iter().any(|item| item == value)
     }
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Schema {
-    prefix: &'static str,
-    positional: &'static str,
-    parameters: &'static [Parameter],
+pub(crate) struct Schema {
+    pub(crate) prefix: &'static str,
+    pub(crate) positional: &'static str,
+    pub(crate) parameters: &'static [Parameter],
 }
 
 impl Schema {
-    fn parse(self, input: &str) -> Result<ScopeParameterValues, ScopeParseError> {
+    pub(crate) fn parse(self, input: &str) -> Result<ScopeParameterValues, ScopeParseError> {
         if !ScopeStringSyntax::is_scope_string(input, self.prefix) {
             return Err(ScopeParseError::PrefixMismatch {
                 expected: self.prefix,
@@ -101,7 +107,7 @@ impl Schema {
         self.read(syntax.positional.as_deref(), named)
     }
 
-    fn read<'a>(
+    pub(crate) fn read<'a>(
         self,
         positional: Option<&str>,
         parameters: impl IntoIterator<Item = (&'a str, Vec<&'a str>)>,
@@ -155,7 +161,10 @@ impl Schema {
         Ok(result)
     }
 
-    fn build(self, params: &[(&str, &[&str])]) -> Result<ScopeParameterValues, ScopeParseError> {
+    pub(crate) fn build(
+        self,
+        params: &[(&str, &[&str])],
+    ) -> Result<ScopeParameterValues, ScopeParseError> {
         self.read(
             None,
             params
@@ -165,7 +174,11 @@ impl Schema {
         )
     }
 
-    fn format(self, values: &ScopeParameterValues, wire: bool) -> Result<String, ScopeParseError> {
+    pub(crate) fn format(
+        self,
+        values: &ScopeParameterValues,
+        wire: bool,
+    ) -> Result<String, ScopeParseError> {
         let mut syntax = ScopeStringSyntax {
             prefix: self.prefix.to_owned(),
             positional: None,
@@ -219,6 +232,16 @@ impl Schema {
                 .filter(|action| raw.iter().any(|value| value == **action))
                 .map(|action| (*action).to_owned())
                 .collect(),
+            "action" if self.prefix == "space" => SPACE_ACTIONS
+                .iter()
+                .filter(|action| raw.iter().any(|value| value == **action))
+                .map(|action| (*action).to_owned())
+                .collect(),
+            "manage" if self.prefix == "space" => SPACE_MANAGE_OPS
+                .iter()
+                .filter(|op| raw.iter().any(|value| value == **op))
+                .map(|op| (*op).to_owned())
+                .collect(),
             "accept" => normalize_accept(raw),
             _ => raw.to_vec(),
         }
@@ -232,7 +255,10 @@ impl Schema {
         self.format(&values, true)
     }
 
-    fn meaning(self, values: &ScopeParameterValues) -> BTreeMap<&'static str, BTreeSet<String>> {
+    pub(crate) fn meaning(
+        self,
+        values: &ScopeParameterValues,
+    ) -> BTreeMap<&'static str, BTreeSet<String>> {
         self.parameters
             .iter()
             .map(|parameter| {
@@ -243,6 +269,12 @@ impl Schema {
                     && values.contains(key, "manage")
                 {
                     vec!["manage".to_owned()]
+                } else if self.prefix == "space" && key == "action" && values.contains(key, "read")
+                {
+                    self.normalize(key, raw)
+                        .into_iter()
+                        .filter(|action| action != "read_self")
+                        .collect()
                 } else {
                     self.normalize(key, raw)
                 };
@@ -548,24 +580,33 @@ impl IncludeScope {
     }
 }
 
+fn is_mime_token(part: &str) -> bool {
+    let bytes = part.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 127
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes.iter().all(|&byte| {
+            byte.is_ascii_alphanumeric()
+                || matches!(
+                    byte,
+                    b'!' | b'#' | b'$' | b'&' | b'^' | b'_' | b'.' | b'+' | b'-'
+                )
+        })
+}
+
 fn media_parts(value: &str) -> Option<(&str, &str)> {
     let (kind, sub) = value.split_once('/')?;
-    (!kind.is_empty() && !sub.is_empty() && !sub.contains('/') && !value.contains(' '))
-        .then_some((kind, sub))
+    (is_mime_token(kind) && (sub == "*" || is_mime_token(sub))).then_some((kind, sub))
 }
 
 /// Whether a media type is concrete and contains no wildcard.
 pub fn is_mime(value: &str) -> bool {
-    media_parts(value).is_some() && !value.contains('*')
+    media_parts(value).is_some_and(|(_, sub)| sub != "*")
 }
 
 /// Whether a media type is a valid exact or wildcard blob pattern.
 pub fn is_accept(value: &str) -> bool {
-    if value == "*/*" {
-        return true;
-    }
-    media_parts(value)
-        .is_some_and(|(kind, sub)| !kind.contains('*') && (sub == "*" || !sub.contains('*')))
+    value == "*/*" || media_parts(value).is_some()
 }
 
 pub(crate) fn accept_covers(grant: &str, need: &str) -> bool {
@@ -608,6 +649,7 @@ pub enum AtProtoScope {
     Account(AccountPermission),
     Identity(IdentityPermission),
     Include(IncludeScope),
+    Space(SpacePermission),
     Unrecognized(String),
 }
 
@@ -629,6 +671,7 @@ impl AtProtoScope {
             "account" => AccountPermission::parse(value).map(Self::Account),
             "identity" => IdentityPermission::parse(value).map(Self::Identity),
             "include" => IncludeScope::parse(value).map(Self::Include),
+            "space" => SpacePermission::parse(value).map(Self::Space),
             _ => Err(ScopeParseError::UnknownPrefix),
         }
     }
@@ -643,7 +686,9 @@ impl AtProtoScope {
         }
     }
 
-    /// Return the reference implementation's canonical wire spelling.
+    /// Return the canonical scope spelling without unescaping `%25`.
+    /// Prefer [`Self::wire_scope_string`] when round-trip fidelity of `+` in
+    /// query parameters is required.
     pub fn canonical_scope_string(&self) -> Result<String, ScopeParseError> {
         self.format(false)
     }
@@ -669,6 +714,7 @@ impl AtProtoScope {
             Self::Account(p) => ACCOUNT.format(&p.0, wire),
             Self::Identity(p) => IDENTITY.format(&p.0, wire),
             Self::Include(p) => INCLUDE.format(&p.0, wire),
+            Self::Space(p) => p.format_scope(wire),
             Self::Unrecognized(raw) => {
                 if !crate::is_scope_token(raw) {
                     return Err(ScopeParseError::NotAScopeToken);
@@ -689,6 +735,7 @@ impl AtProtoScope {
             (Self::Account(a), Self::Account(b)) => a.same_grant(b),
             (Self::Identity(a), Self::Identity(b)) => a.same_grant(b),
             (Self::Include(a), Self::Include(b)) => a.same_grant(b),
+            (Self::Space(a), Self::Space(b)) => a.same_grant(b),
             _ => self == other,
         }
     }

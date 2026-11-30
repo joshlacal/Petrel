@@ -33,6 +33,7 @@ pub struct VerificationView {
 
 impl VerificationView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.verification.defs#verificationView";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["issuer", "uri", "subject", "handle", "displayName", "createdAt", "revokeReason", "revokedAt", "revokedBy", "subjectProfile", "issuerProfile", "subjectRepo", "issuerRepo"];
 
     pub fn new(issuer: petrel_core::Did, uri: petrel_core::AtUri, subject: petrel_core::Did, handle: petrel_core::Handle, display_name: String, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -52,6 +53,85 @@ impl VerificationView {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `revoke_reason` and removes any degraded raw `"revokeReason"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_revoke_reason(&mut self) {
+        self.revoke_reason = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "revokeReason");
+    }
+
+    /// Clears `revoked_at` and removes any degraded raw `"revokedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_revoked_at(&mut self) {
+        self.revoked_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "revokedAt");
+    }
+
+    /// Clears `revoked_by` and removes any degraded raw `"revokedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_revoked_by(&mut self) {
+        self.revoked_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "revokedBy");
+    }
+
+    /// Clears `subject_profile` and removes any degraded raw `"subjectProfile"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_profile(&mut self) {
+        self.subject_profile = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectProfile");
+    }
+
+    /// Clears `issuer_profile` and removes any degraded raw `"issuerProfile"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_issuer_profile(&mut self) {
+        self.issuer_profile = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "issuerProfile");
+    }
+
+    /// Clears `subject_repo` and removes any degraded raw `"subjectRepo"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_repo(&mut self) {
+        self.subject_repo = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectRepo");
+    }
+
+    /// Clears `issuer_repo` and removes any degraded raw `"issuerRepo"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_issuer_repo(&mut self) {
+        self.issuer_repo = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "issuerRepo");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("issuer", &self.issuer)?;
+        writer.field("uri", &self.uri)?;
+        writer.field("subject", &self.subject)?;
+        writer.field("handle", &self.handle)?;
+        writer.field("displayName", &self.display_name)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("revokeReason", &self.revoke_reason)?;
+        writer.optional("revokedAt", &self.revoked_at)?;
+        writer.optional("revokedBy", &self.revoked_by)?;
+        writer.optional("subjectProfile", &self.subject_profile)?;
+        writer.optional("issuerProfile", &self.issuer_profile)?;
+        writer.optional("subjectRepo", &self.subject_repo)?;
+        writer.optional("issuerRepo", &self.issuer_repo)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for VerificationView {
@@ -70,7 +150,7 @@ impl petrel_core::ToValue for VerificationView {
         writer.optional("issuerProfile", &self.issuer_profile)?;
         writer.optional("subjectRepo", &self.subject_repo)?;
         writer.optional("issuerRepo", &self.issuer_repo)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -93,7 +173,7 @@ impl VerificationView {
             issuer_profile: reader.optional("issuerProfile")?,
             subject_repo: reader.optional("subjectRepo")?,
             issuer_repo: reader.optional("issuerRepo")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

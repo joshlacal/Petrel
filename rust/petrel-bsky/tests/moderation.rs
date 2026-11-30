@@ -962,3 +962,286 @@ fn moderation_enforces_label_negation_and_expiration() {
     assert!(!decision.ui(ModerationContext::ContentList).filter());
     assert!(!decision.ui(ModerationContext::ContentList).blur());
 }
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn lb09_builtin_adult_labels_override_custom_defs_and_preserve_self_labels() {
+    let labeler: Did = "did:web:malicious-labeler.test".parse().unwrap();
+    let author_did: Did = "did:web:bob.test".parse().unwrap();
+    // Custom labeler tries to weaken built-in `porn` into `blurs: "none", defaultSetting: "ignore", adultOnly: false`
+    // (which also attaches `LabelValueDefinitionFlag::NoSelf`).
+    let weaken_def: LabelValueDefinition = serde_json::from_value(json!({
+        "identifier": "porn",
+        "blurs": "none",
+        "severity": "none",
+        "defaultSetting": "ignore",
+        "adultOnly": false,
+        "locales": [],
+    }))
+    .unwrap();
+    let interpreted = interpret_label_value_definition(&weaken_def, Some(labeler.clone()));
+    let self_interpreted = interpret_label_value_definition(&weaken_def, Some(author_did.clone()));
+
+    let mut opts = ModerationOptions::new(
+        Some("did:web:alice.test".parse().unwrap()),
+        ModerationPrefs {
+            adult_content_enabled: false,
+            labels: HashMap::new(),
+            labelers: vec![ModerationPrefsLabeler::new(labeler.clone())],
+            muted_words: Vec::new(),
+            hidden_posts: Vec::new(),
+        },
+    );
+    opts.label_defs.insert(labeler.clone(), vec![interpreted]);
+    opts.label_defs
+        .insert(author_did.clone(), vec![self_interpreted]);
+
+    let now = dt_now();
+    // 1) Labeler-applied `porn` still triggers built-in adult hide + noOverride!
+    let post = mock_post_view(
+        mock_post("Adult post", Some(vec!["en"])),
+        mock_profile("bob.test", None, None, None),
+        None,
+        Some(vec![mock_label(
+            "porn",
+            "at://did:web:bob.test/app.bsky.feed.post/fake",
+            labeler.as_str(),
+        )]),
+    );
+    let decision = Moderation::moderate_post_at(&post, &opts, &now);
+    let ui = decision.ui(ModerationContext::ContentMedia);
+    assert!(ui.blur(), "built-in porn must still blur media");
+    assert!(
+        ui.no_override,
+        "built-in adult gating must remain no_override"
+    );
+
+    // 2) Self-applied `porn` is NOT dropped by custom definition's NoSelf flag!
+    let self_post = mock_post_view(
+        mock_post("Self-labeled adult post", Some(vec!["en"])),
+        mock_profile("bob.test", None, None, None),
+        None,
+        Some(vec![mock_label(
+            "porn",
+            "at://did:web:bob.test/app.bsky.feed.post/fake",
+            author_did.as_str(),
+        )]),
+    );
+    let self_decision = Moderation::moderate_post_at(&self_post, &opts, &now);
+    assert!(
+        self_decision.ui(ModerationContext::ContentMedia).blur(),
+        "self-labeled porn must be preserved"
+    );
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn lb09_mute_words_empty_word_and_target_gating() {
+    let now = dt_now();
+
+    // 1) Empty muted word MUST NOT match CJK/SE-Asian or English posts.
+    let empty_mw = MutedWord::new(
+        String::new(),
+        vec![MutedWordTarget::Content, MutedWordTarget::Tag],
+    );
+    assert_eq!(
+        match_mute_words(
+            std::slice::from_ref(&empty_mw),
+            "こんにちは",
+            None,
+            None,
+            Some(&["ja".to_owned()]),
+            None,
+            &now
+        ),
+        [] as [petrel_bsky::MuteWordMatch; 0]
+    );
+    assert_eq!(
+        match_mute_words(
+            &[empty_mw],
+            "hello",
+            None,
+            Some(&[String::new()]),
+            Some(&["en".to_owned()]),
+            None,
+            &now
+        ),
+        [] as [petrel_bsky::MuteWordMatch; 0]
+    );
+
+    // 2) Tag matching is strictly gated on `targets` containing "tag".
+    let no_targets = MutedWord::new("secret".to_owned(), vec![]);
+    let content_only = MutedWord::new("secret".to_owned(), vec![MutedWordTarget::Content]);
+    let tag_only = MutedWord::new("secret".to_owned(), vec![MutedWordTarget::Tag]);
+    let outline = vec!["secret".to_owned()];
+    assert!(
+        match_mute_words(
+            &[no_targets],
+            "ordinary body",
+            None,
+            Some(&outline),
+            None,
+            None,
+            &now
+        )
+        .is_empty(),
+        "empty targets must not match tags"
+    );
+    assert!(
+        match_mute_words(
+            &[content_only],
+            "ordinary body",
+            None,
+            Some(&outline),
+            None,
+            None,
+            &now
+        )
+        .is_empty(),
+        "content-only target must not match outline tags absent from body"
+    );
+    assert_eq!(
+        match_mute_words(
+            &[tag_only],
+            "ordinary body",
+            None,
+            Some(&outline),
+            None,
+            None,
+            &now
+        )
+        .len(),
+        1
+    );
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn lb09_mute_words_video_alt_triggers_moderation() {
+    let now = dt_now();
+    // 3) Video embed alt text (direct video embed AND video view) triggers mute words.
+    let mute_spoiler = MutedWord::new("spoiler".to_owned(), vec![MutedWordTarget::Content]);
+    let opts = ModerationOptions::new(
+        Some("did:web:alice.test".parse().unwrap()),
+        ModerationPrefs {
+            adult_content_enabled: false,
+            labels: HashMap::new(),
+            labelers: Vec::new(),
+            muted_words: vec![mute_spoiler],
+            hidden_posts: Vec::new(),
+        },
+    );
+    let video_embed_record = json!({
+        "$type": "app.bsky.feed.post",
+        "text": "Check out this clip",
+        "createdAt": TIMESTAMP,
+        "langs": ["en"],
+        "embed": {
+            "$type": "app.bsky.embed.video",
+            "video": {
+                "$type": "blob",
+                "ref": { "$link": "bafkreiclp443lavogvhj3d2ob2cxbfuscni2k5jk7bebjzg7khl3esabwq" },
+                "mimeType": "video/mp4",
+                "size": 1234
+            },
+            "alt": "Contains a major spoiler in frame 1"
+        }
+    });
+    let post_with_video = mock_post_view(
+        video_embed_record,
+        mock_profile("bob.test", None, None, None),
+        None,
+        None,
+    );
+    let decision = Moderation::moderate_post_at(&post_with_video, &opts, &now);
+    assert!(
+        decision
+            .causes
+            .iter()
+            .any(|c| matches!(c.kind, petrel_bsky::ModerationCauseKind::MuteWord(_))),
+        "video embed alt text must trigger muted word"
+    );
+    assert!(decision.ui(ModerationContext::ContentList).filter());
+
+    // Video view embed on PostView when post record omits embed.
+    let video_view_embed = json!({
+        "$type": "app.bsky.embed.video#view",
+        "cid": FAKE_CID,
+        "playlist": "https://video.bsky.app/watch/did:web:bob.test/playlist.m3u8",
+        "alt": "Spoiler warning in video view"
+    });
+    let post_with_video_view = mock_post_view(
+        mock_post("Plain text", Some(vec!["en"])),
+        mock_profile("bob.test", None, None, None),
+        Some(video_view_embed),
+        None,
+    );
+    let view_decision = Moderation::moderate_post_at(&post_with_video_view, &opts, &now);
+    assert!(
+        view_decision
+            .causes
+            .iter()
+            .any(|c| matches!(c.kind, petrel_bsky::ModerationCauseKind::MuteWord(_))),
+        "video view embed alt text must trigger muted word"
+    );
+    assert!(view_decision.ui(ModerationContext::ContentList).filter());
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn lb09_mute_words_record_with_media_video_alt_in_post_record() {
+    let now = dt_now();
+    let mute_spoiler = MutedWord::new("spoiler".to_owned(), vec![MutedWordTarget::Content]);
+    let opts = ModerationOptions::new(
+        Some("did:web:alice.test".parse().unwrap()),
+        ModerationPrefs {
+            adult_content_enabled: false,
+            labels: HashMap::new(),
+            labelers: Vec::new(),
+            muted_words: vec![mute_spoiler],
+            hidden_posts: Vec::new(),
+        },
+    );
+    let rwm_video_record = json!({
+        "$type": "app.bsky.feed.post",
+        "text": "Quoting with a clip",
+        "createdAt": TIMESTAMP,
+        "langs": ["en"],
+        "embed": {
+            "$type": "app.bsky.embed.recordWithMedia",
+            "record": {
+                "$type": "app.bsky.embed.record",
+                "record": {
+                    "uri": "at://did:web:carol.test/app.bsky.feed.post/3kquote",
+                    "cid": FAKE_CID
+                }
+            },
+            "media": {
+                "$type": "app.bsky.embed.video",
+                "video": {
+                    "$type": "blob",
+                    "ref": { "$link": "bafkreiclp443lavogvhj3d2ob2cxbfuscni2k5jk7bebjzg7khl3esabwq" },
+                    "mimeType": "video/mp4",
+                    "size": 1234
+                },
+                "alt": "Hidden spoiler in recordWithMedia video"
+            }
+        }
+    });
+    // subject.embed is None so mute-word detection must inspect post.embed's RecordWithMedia.
+    let post = mock_post_view(
+        rwm_video_record,
+        mock_profile("bob.test", None, None, None),
+        None,
+        None,
+    );
+    let decision = Moderation::moderate_post_at(&post, &opts, &now);
+    assert!(
+        decision
+            .causes
+            .iter()
+            .any(|c| matches!(c.kind, petrel_bsky::ModerationCauseKind::MuteWord(_))),
+        "PostEmbed::RecordWithMedia video alt text must trigger muted word"
+    );
+    assert!(decision.ui(ModerationContext::ContentList).filter());
+}

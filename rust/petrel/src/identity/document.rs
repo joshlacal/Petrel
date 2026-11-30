@@ -544,7 +544,7 @@ impl SigningKey {
     }
 
     fn decode(method: &VerificationMethod) -> Option<Self> {
-        use p256::elliptic_curve::sec1::ToEncodedPoint as _;
+        use p256::elliptic_curve::sec1::ToSec1Point as _;
 
         let encoded = method.public_key_multibase.strip_prefix('z')?;
         if encoded.is_empty() || encoded.len() > 255 {
@@ -571,13 +571,13 @@ impl SigningKey {
         let compressed_sec1 = match curve {
             SigningCurve::P256 => p256::PublicKey::from_sec1_bytes(sec1)
                 .ok()?
-                .to_encoded_point(true)
+                .to_sec1_point(true)
                 .as_bytes()
                 .try_into()
                 .ok()?,
             SigningCurve::Secp256k1 => k256::PublicKey::from_sec1_bytes(sec1)
                 .ok()?
-                .to_encoded_point(true)
+                .to_sec1_point(true)
                 .as_bytes()
                 .try_into()
                 .ok()?,
@@ -632,11 +632,11 @@ mod tests {
 
     #[test]
     fn signing_key_skips_other_controllers_and_invalid_points() {
-        use p256::elliptic_curve::sec1::ToEncodedPoint as _;
+        use p256::elliptic_curve::sec1::ToSec1Point as _;
 
         let mut encoded = vec![0x80, 0x24];
         let key = p256::SecretKey::from_slice(&[1; 32]).unwrap();
-        let point = key.public_key().to_encoded_point(true);
+        let point = key.public_key().to_sec1_point(true);
         encoded.extend(point.as_bytes());
         let multibase = format!("z{}", bs58::encode(encoded).into_string());
         let document: DidDocument = serde_json::from_value(serde_json::json!({

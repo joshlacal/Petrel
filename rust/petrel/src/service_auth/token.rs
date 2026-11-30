@@ -103,7 +103,7 @@ impl ServiceAuthToken {
         if claims
             .jti
             .as_deref()
-            .is_some_and(|jti| !jti.is_empty() && !visible_ascii(jti, 256))
+            .is_some_and(|jti| !visible_ascii(jti, 256))
             || claims
                 .req
                 .as_deref()
@@ -111,8 +111,12 @@ impl ServiceAuthToken {
         {
             return Err(ServiceAuthRequestError::InvalidToken);
         }
+        let issuer = inspect_reference(&claims.iss)?;
+        if issuer.service_id().is_some() {
+            return Err(ServiceAuthRequestError::InvalidToken);
+        }
         let claims = ServiceAuthClaims {
-            issuer: inspect_reference(&claims.iss)?,
+            issuer,
             audience: inspect_reference(&claims.aud)?,
             issued_at: claims.iat,
             expires_at: claims.exp,
@@ -157,7 +161,8 @@ impl ServiceAuthToken {
         requested_lifetime: Option<Duration>,
     ) -> Result<(), ServiceAuthRequestError> {
         let issued = &self.claims;
-        if issued.issuer.did() != session_did
+        if issued.issuer.service_id().is_some()
+            || issued.issuer.did() != session_did
             || issued.audience.did() != audience.did()
             || (issued.audience.service_id().is_some()
                 && issued.audience.service_id() != audience.service_id())
@@ -170,7 +175,7 @@ impl ServiceAuthToken {
         let max_lifetime = requested_lifetime
             .and_then(|d| i64::try_from(d.as_secs()).ok())
             .map_or(DEFAULT_MAX_LIFETIME_SECS, |secs| {
-                secs.clamp(DEFAULT_MAX_LIFETIME_SECS, MAX_REQUESTED_LIFETIME_SECS)
+                secs.clamp(1, MAX_REQUESTED_LIFETIME_SECS)
             });
         let Some(latest_expiration) = now
             .checked_add(DEFAULT_CLOCK_SKEW_SECS)
@@ -182,6 +187,9 @@ impl ServiceAuthToken {
             return Err(ServiceAuthRequestError::UnexpectedClaims);
         }
         if let Some(iat) = issued.issued_at {
+            if iat > now.saturating_add(DEFAULT_CLOCK_SKEW_SECS) {
+                return Err(ServiceAuthRequestError::UnexpectedClaims);
+            }
             if issued.expires_at < iat {
                 return Err(ServiceAuthRequestError::UnexpectedClaims);
             }
@@ -508,6 +516,118 @@ mod tests {
                 Some(&method),
                 now,
                 requested,
+            ),
+            Err(ServiceAuthRequestError::UnexpectedClaims)
+        );
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+    async fn inspect_and_validate_reject_iss_fragment_empty_jti_future_iat_and_overlong_short_request()
+     {
+        let key = SoftwareDpopSigner::generate().unwrap();
+        let issuer = "did:plc:abcdefghijklmnopqrstuvwx";
+        let audience = "did:web:service.example";
+        let expected_audience: ServiceRef = format!("{audience}#atproto_service").parse().unwrap();
+        let issuer_did: Did = issuer.parse().unwrap();
+        let method: Nsid = "blue.example.service".parse().unwrap();
+        let now = 1_000_i64;
+
+        // `iss` with `#fragment` is rejected at inspection time.
+        let iss_frag_input = jws_signing_input(
+            &json!({"alg": "ES256", "typ": "JWT"}),
+            &json!({
+                "iss": format!("{issuer}#arbitrary"),
+                "aud": audience,
+                "lxm": method.as_str(),
+                "exp": now + 60,
+            }),
+        )
+        .unwrap();
+        let sig = key.sign(iss_frag_input.as_bytes()).await.unwrap();
+        let compact = finish_es256_jws(iss_frag_input, &sig).unwrap();
+        assert_eq!(
+            ServiceAuthToken::inspect(compact).unwrap_err(),
+            ServiceAuthRequestError::InvalidToken
+        );
+
+        // Empty `jti` is rejected at inspection time.
+        let empty_jti_input = jws_signing_input(
+            &json!({"alg": "ES256", "typ": "JWT"}),
+            &json!({
+                "iss": issuer,
+                "aud": audience,
+                "lxm": method.as_str(),
+                "jti": "",
+                "exp": now + 60,
+            }),
+        )
+        .unwrap();
+        let sig = key.sign(empty_jti_input.as_bytes()).await.unwrap();
+        let compact = finish_es256_jws(empty_jti_input, &sig).unwrap();
+        assert_eq!(
+            ServiceAuthToken::inspect(compact).unwrap_err(),
+            ServiceAuthRequestError::InvalidToken
+        );
+
+        // Future `iat > now + DEFAULT_CLOCK_SKEW_SECS` is rejected even when `exp > iat`.
+        let future_iat = sign_service_jwt(
+            &key,
+            json!({
+                "iss": issuer,
+                "aud": audience,
+                "lxm": method.as_str(),
+                "iat": now + DEFAULT_CLOCK_SKEW_SECS + 1,
+                "exp": now + 120,
+            }),
+        )
+        .await;
+        assert_eq!(
+            future_iat.validate_claims(&issuer_did, &expected_audience, Some(&method), now),
+            Err(ServiceAuthRequestError::UnexpectedClaims)
+        );
+
+        // Tight caller-requested lifetime (60s) is respected rather than clamped up to 3600s.
+        let short_req = Some(Duration::from_secs(60));
+        let ok_short = sign_service_jwt(
+            &key,
+            json!({
+                "iss": issuer,
+                "aud": audience,
+                "lxm": method.as_str(),
+                "iat": now,
+                "exp": now + 60,
+            }),
+        )
+        .await;
+        assert_eq!(
+            ok_short.validate_claims_for_lifetime(
+                &issuer_did,
+                &expected_audience,
+                Some(&method),
+                now,
+                short_req,
+            ),
+            Ok(())
+        );
+        let too_long_for_short_req = sign_service_jwt(
+            &key,
+            json!({
+                "iss": issuer,
+                "aud": audience,
+                "lxm": method.as_str(),
+                "iat": now,
+                "exp": now + 600,
+            }),
+        )
+        .await;
+        assert_eq!(
+            too_long_for_short_req.validate_claims_for_lifetime(
+                &issuer_did,
+                &expected_audience,
+                Some(&method),
+                now,
+                short_req,
             ),
             Err(ServiceAuthRequestError::UnexpectedClaims)
         );

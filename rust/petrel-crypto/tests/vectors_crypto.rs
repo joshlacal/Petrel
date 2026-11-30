@@ -187,7 +187,33 @@ fn service_auth_did_syntax_vectors() {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        assert!(ServiceJWT::is_did(line), "expected valid DID: {line}");
+        assert!(
+            ServiceJWT::is_generic_did(line),
+            "expected valid generic DID: {line}"
+        );
+        if line.starts_with("did:plc:")
+            || line.starts_with("did:key:")
+            || line == "did:web:example.com"
+        {
+            assert!(
+                ServiceJWT::is_did(line),
+                "expected valid strict DID: {line}"
+            );
+        } else if line.starts_with("did:web:localhost") {
+            assert!(
+                !ServiceJWT::is_did(line),
+                "localhost must be rejected by strict is_did: {line}"
+            );
+            assert!(
+                ServiceJWT::is_did_with_development_hosts(line, true),
+                "localhost must be accepted with explicit opt-in: {line}"
+            );
+        } else {
+            assert!(
+                !ServiceJWT::is_did(line),
+                "unknown DID method must be rejected by strict is_did: {line}"
+            );
+        }
     }
 
     let invalid = include_str!(
@@ -198,6 +224,10 @@ fn service_auth_did_syntax_vectors() {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
+        assert!(
+            !ServiceJWT::is_generic_did(line),
+            "expected invalid generic DID: {line}"
+        );
         assert!(!ServiceJWT::is_did(line), "expected invalid DID: {line}");
     }
 }

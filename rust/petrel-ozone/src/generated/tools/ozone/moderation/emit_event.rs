@@ -94,7 +94,7 @@ impl serde::Serialize for Input {
 
 impl<'de> serde::Deserialize<'de> for Input {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        petrel_core::serde_bridge::deserialize(deserializer)
+        petrel_core::serde_bridge::deserialize_strict(deserializer)
     }
 }
 
@@ -173,6 +173,7 @@ pub struct ReportAction {
 
 impl ReportAction {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.emitEvent#reportAction";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["ids", "types", "all", "allOwned", "note", "isAutomated"];
 
     pub fn new() -> Self {
         Self {
@@ -184,6 +185,71 @@ impl ReportAction {
             is_automated: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `ids` and removes any degraded raw `"ids"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_ids(&mut self) {
+        self.ids = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "ids");
+    }
+
+    /// Clears `types` and removes any degraded raw `"types"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_types(&mut self) {
+        self.types = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "types");
+    }
+
+    /// Clears `all` and removes any degraded raw `"all"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_all(&mut self) {
+        self.all = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "all");
+    }
+
+    /// Clears `all_owned` and removes any degraded raw `"allOwned"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_all_owned(&mut self) {
+        self.all_owned = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "allOwned");
+    }
+
+    /// Clears `note` and removes any degraded raw `"note"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_note(&mut self) {
+        self.note = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "note");
+    }
+
+    /// Clears `is_automated` and removes any degraded raw `"isAutomated"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_is_automated(&mut self) {
+        self.is_automated = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "isAutomated");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("ids", &self.ids)?;
+        writer.optional("types", &self.types)?;
+        writer.optional("all", &self.all)?;
+        writer.optional("allOwned", &self.all_owned)?;
+        writer.optional("note", &self.note)?;
+        writer.optional("isAutomated", &self.is_automated)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
     }
 }
 
@@ -202,7 +268,7 @@ impl petrel_core::ToValue for ReportAction {
         writer.optional("allOwned", &self.all_owned)?;
         writer.optional("note", &self.note)?;
         writer.optional("isAutomated", &self.is_automated)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -218,7 +284,7 @@ impl ReportAction {
             all_owned: reader.optional("allOwned")?,
             note: reader.optional("note")?,
             is_automated: reader.optional("isAutomated")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

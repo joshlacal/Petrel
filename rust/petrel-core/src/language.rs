@@ -61,6 +61,9 @@ pub struct LanguageTag {
 }
 
 impl LanguageTag {
+    /// Maximum allowed byte length of a BCP 47 language tag.
+    pub const MAX_BYTES: usize = 256;
+
     /// Parses a valid tag with a lowercase two- or three-letter primary subtag,
     /// or a whole grandfathered or private-use tag.
     pub fn parse(value: &str) -> Result<Self, SyntaxError> {
@@ -190,6 +193,9 @@ fn extensions(subtags: &mut Subtags<'_>) -> Result<Vec<String>, &'static str> {
 }
 
 fn parse_tag(raw: &str) -> Result<LanguageTag, &'static str> {
+    if raw.is_empty() || raw.len() > LanguageTag::MAX_BYTES {
+        return Err("language tag must be 1–256 bytes");
+    }
     if !raw.split('-').all(|subtag| {
         (1..=8).contains(&subtag.len()) && subtag.bytes().all(|b| b.is_ascii_alphanumeric())
     }) {
@@ -267,4 +273,29 @@ fn parse_tag(raw: &str) -> Result<LanguageTag, &'static str> {
     }
 
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn language_tag_caps_length_at_256_bytes() {
+        // Construct a valid 256-byte tag: "en-x" (4 bytes) + 42 * "-aaaaa" (252 bytes) = 256 bytes.
+        let mut exact = String::from("en-x");
+        for _ in 0..42 {
+            exact.push_str("-aaaaa");
+        }
+        assert_eq!(exact.len(), LanguageTag::MAX_BYTES);
+        assert!(Language::parse(&exact).is_ok());
+        assert!(LanguageTag::parse(&exact).is_ok());
+
+        // 257 bytes: "en-x" (4) + 42 * "-aaaaa" (252) + "a" (1) = 257 bytes (last subtag still 6 chars).
+        let mut over = exact;
+        over.push('a');
+        assert_eq!(over.len(), LanguageTag::MAX_BYTES + 1);
+        assert!(Language::parse(&over).is_err());
+        assert!(LanguageTag::parse(&over).is_err());
+        assert!(!LanguageTag::is_well_formed(&over));
+    }
 }

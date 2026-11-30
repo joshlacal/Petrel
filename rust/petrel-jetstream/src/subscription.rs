@@ -16,6 +16,7 @@ use petrel_firehose::{
 };
 use serde_json::{Value as JsonValue, json};
 use url::Url;
+use web_time::Instant;
 
 use crate::channel::TIMESTAMP_CURSOR_FLOOR;
 use crate::event::{JetstreamEvent, JetstreamFilter};
@@ -145,6 +146,14 @@ pub struct JetstreamSubscriptionConfiguration {
     pub require_hello: bool,
     pub legacy_zstd_dictionary: Option<Vec<u8>>,
     pub reconnects_on_consumer_too_slow: bool,
+    /// A connection that stayed open at least this long resets reconnect backoff when it ends
+    /// (default 30s).
+    pub backoff_reset_after: Duration,
+    /// A connection that delivered at least this many non-advisory events resets reconnect
+    /// backoff when it ends (default 100). Until a connection is stable by either measure,
+    /// backoff keeps growing, so a server that sends an `#info` frame and disconnects cannot
+    /// drive a tight reconnect loop at the initial delay.
+    pub backoff_reset_after_frames: u64,
 }
 
 impl JetstreamSubscriptionConfiguration {
@@ -168,6 +177,8 @@ impl JetstreamSubscriptionConfiguration {
             require_hello: false,
             legacy_zstd_dictionary: None,
             reconnects_on_consumer_too_slow: false,
+            backoff_reset_after: Duration::from_secs(30),
+            backoff_reset_after_frames: 100,
         }
     }
 
@@ -400,6 +411,8 @@ struct SubscriptionRunner {
     finished: bool,
     current_delay: Option<Duration>,
     pending_delay: Option<Duration>,
+    session_opened_at: Option<Instant>,
+    session_frames: u64,
     active_session: Option<(u64, Arc<dyn FirehoseWebSocketSession>)>,
     connect_url: Option<Url>,
     received_frames_count: usize,
@@ -432,6 +445,8 @@ impl SubscriptionRunner {
             finished: false,
             current_delay: None,
             pending_delay: None,
+            session_opened_at: None,
+            session_frames: 0,
             active_session: None,
             connect_url: None,
             received_frames_count: 0,
@@ -668,7 +683,9 @@ impl SubscriptionRunner {
                     }
                 }
                 JetstreamWireFrame::Message(event) => {
-                    self.current_delay = None;
+                    if !matches!(event, JetstreamEvent::Info(_)) {
+                        self.session_frames = self.session_frames.saturating_add(1);
+                    }
                     if let Some(seq) = event.seq() {
                         match self.api_version {
                             JetstreamApiVersion::V2 => {
@@ -872,6 +889,8 @@ impl SubscriptionRunner {
             id
         };
         self.active_session = Some((session_id, Arc::clone(&session)));
+        self.session_opened_at = Some(Instant::now());
+        self.session_frames = 0;
 
         if self.api_version == JetstreamApiVersion::V1 && self.configuration.require_hello {
             let current_update = self.live_options.lock().await.to_update();
@@ -895,6 +914,7 @@ impl SubscriptionRunner {
             {
                 self.schedule_retry();
                 if let (Some(retry_after), Some(delay)) = (err.retry_after(), self.pending_delay) {
+                    let retry_after = self.configuration.backoff.bounded_retry_after(retry_after);
                     self.pending_delay = Some(delay.max(retry_after));
                 }
                 return;
@@ -1023,6 +1043,14 @@ impl SubscriptionRunner {
     }
 
     fn schedule_retry(&mut self) {
+        if let Some(opened) = self.session_opened_at.take() {
+            let stable = self.session_frames >= self.configuration.backoff_reset_after_frames
+                || opened.elapsed() >= self.configuration.backoff_reset_after;
+            if stable {
+                self.current_delay = None;
+            }
+        }
+        self.session_frames = 0;
         let delay = self.configuration.backoff.next_delay(self.current_delay);
         self.current_delay = Some(delay);
         self.pending_delay = Some(self.configuration.backoff.jittered(delay));

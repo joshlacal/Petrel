@@ -1,119 +1,108 @@
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, ErrorKind};
-use std::os::windows::fs::{MetadataExt as _, OpenOptionsExt as _};
-use std::path::{Component, Path, PathBuf};
+//! Windows `FileSecretStore` directory backend backed by the workspace's
+//! internal `petrel-win-acl` Win32 wrapper crate (`OA-02`).
+//!
+//! `petrel` itself retains workspace-wide `unsafe_code = "forbid"`; all Win32
+//! security-descriptor and NT handle-relative FFI calls are isolated inside
+//! `petrel-win-acl` (which enforces `unsafe_code = "deny"` and
+//! `clippy::undocumented_unsafe_blocks = "deny"`).
+//!
+//! # Guarantees
+//! - **Local drive paths only**: accepts only `C:\...` or `\\?\C:\...` paths
+//!   and rejects UNC shares, device namespaces (`\\.\`), non-disk verbatim
+//!   prefixes (`\\?\GLOBALROOT\...`, `\\?\Volume{guid}\...`), drive-relative
+//!   paths, `..`, NULs, and NTFS Alternate Data Streams (ADS).
+//! - **Handle-relative traversal and ancestor pinning**: opens `\\?\X:\` and
+//!   walks every path component handle-relative via `NtCreateFile` with
+//!   `FILE_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT` and `SecurityAnonymous`,
+//!   holding every walked ancestor below the drive root without
+//!   `FILE_SHARE_DELETE` so no ancestor can be renamed, deleted, or swapped
+//!   with a junction while the store is open.
+//! - **Private `SE_DACL_PROTECTED` creation**: creates missing directory
+//!   components, entry files, and `.petrel-lock` with `SE_DACL_PROTECTED`
+//!   DACLs granting `FILE_ALL_ACCESS` exclusively to `TokenUser` (and
+//!   `TokenOwner` when distinct, such as elevated/CI tokens), blocking
+//!   inherited parent ACEs.
+//! - **Owner-SID, DACL, and handle-state verification**: re-checks the pinned
+//!   store directory handle and every opened/created child file handle via
+//!   `GetFileInformationByHandle`, `GetFileInformationByHandleEx(FileStandardInfo)`
+//!   (`!DeletePending`, non-reparse, non-device), and `GetSecurityInfo` (owner
+//!   must be `TokenUser` or `TokenOwner`; DACL must be present and non-null;
+//!   every allow ACE must name only `TokenUser`, `TokenOwner`,
+//!   `NT AUTHORITY\SYSTEM`, or `BUILTIN\Administrators`; unknown allow ACE
+//!   types fail closed).
+//! - **Zero path-based child operations**: `lock`, `names` (via a fresh
+//!   reopened directory handle so concurrent scans never share a cursor),
+//!   `read_file`, `create_file`, `rename` (`FileRenameInformationEx` with POSIX
+//!   replace semantics + `FileRenameInformation` fallback), `link`
+//!   (`FileLinkInformation`, `ReplaceIfExists = false`), and `remove`
+//!   (`FileDispositionInformationEx` with POSIX unlink semantics +
+//!   `FileDispositionInformation` fallback) all operate directly relative to
+//!   the pinned directory handle.
+//!
+//! # Platform note
+//! - File data is flushed before atomic rename, while Windows does not expose
+//!   an explicit directory metadata fsync.
+//! - End-to-end runtime verification on a live Windows host is covered by the
+//!   `windows` job in `.github/workflows/rust.yml` and must pass in CI prior to
+//!   publishing the Rust SDK for Windows.
 
-use super::optional;
+use std::fs::File;
+use std::io;
+use std::path::Path;
 
-// These Windows flags apply to file opens and metadata respectively.
-const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+use petrel_win_acl::PrivateDirectory;
 
-pub(super) struct Directory(PathBuf);
+use super::validate_entry_filename;
+
+pub(super) struct Directory(PrivateDirectory);
 
 impl Directory {
     pub(super) fn open(path: &Path) -> io::Result<Self> {
-        if path.as_os_str().is_empty() {
-            return Err(ErrorKind::InvalidInput.into());
-        }
-        let absolute = std::env::current_dir()?.join(path);
-        let mut directory = PathBuf::new();
-        for component in absolute.components() {
-            directory.push(component.as_os_str());
-            match component {
-                Component::ParentDir => return Err(ErrorKind::InvalidInput.into()),
-                Component::Normal(_) => {
-                    if optional(fs::symlink_metadata(&directory))?.is_none() {
-                        match fs::create_dir(&directory) {
-                            Ok(()) => {}
-                            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
-                            Err(error) => return Err(error),
-                        }
-                    }
-                    check_directory(&directory)?;
-                }
-                _ => {}
-            }
-        }
-        check_directory(&directory)?;
-        Ok(Self(directory))
+        PrivateDirectory::open(path).map(Self)
     }
 
     pub(super) fn lock(&self) -> io::Result<File> {
-        check_directory(&self.0)?;
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(self.0.join(".petrel-lock"))?;
-        check_file(&file)?;
+        let lock_name = ".petrel-lock";
+        validate_entry_filename(lock_name)?;
+        let file = self.0.open_lock_file(lock_name)?;
         fs4::FileExt::lock(&file)?;
         Ok(file)
     }
 
     pub(super) fn names(&self) -> io::Result<Vec<String>> {
-        let mut names = Vec::new();
-        for entry in fs::read_dir(&self.0)? {
-            if let Ok(name) = entry?.file_name().into_string() {
-                names.push(name);
-            }
-        }
-        Ok(names)
+        self.0.names()
     }
 
     pub(super) fn read_file(&self, name: &str) -> io::Result<Option<File>> {
-        let open = OpenOptions::new()
-            .read(true)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(self.0.join(name));
-        let Some(file) = optional(open)? else {
-            return Ok(None);
-        };
-        check_file(&file)?;
-        Ok(Some(file))
+        validate_entry_filename(name)?;
+        self.0.read_file(name)
     }
 
     pub(super) fn create_file(&self, name: &str) -> io::Result<File> {
-        OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(self.0.join(name))
+        validate_entry_filename(name)?;
+        self.0.create_file(name)
     }
 
     pub(super) fn rename(&self, source: &str, target: &str) -> io::Result<()> {
-        fs::rename(self.0.join(source), self.0.join(target))
+        validate_entry_filename(source)?;
+        validate_entry_filename(target)?;
+        self.0.rename(source, target)
     }
 
     pub(super) fn link(&self, source: &str, target: &str) -> io::Result<()> {
-        fs::hard_link(self.0.join(source), self.0.join(target))
+        validate_entry_filename(source)?;
+        validate_entry_filename(target)?;
+        self.0.link(source, target)
     }
 
     pub(super) fn remove(&self, name: &str) -> io::Result<bool> {
-        Ok(optional(fs::remove_file(self.0.join(name)))?.is_some())
+        validate_entry_filename(name)?;
+        self.0.remove(name)
     }
 
-    // File data is flushed before replacement. std has no Windows directory fsync.
+    // File data is flushed before replacement. Windows has no directory fsync API.
     #[allow(clippy::unnecessary_wraps, clippy::unused_self)]
     pub(super) fn sync(&self) -> io::Result<()> {
         Ok(())
     }
-}
-
-fn check_directory(directory: &Path) -> io::Result<()> {
-    let metadata = fs::symlink_metadata(directory)?;
-    if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-        return Err(ErrorKind::PermissionDenied.into());
-    }
-    Ok(())
-}
-
-fn check_file(file: &File) -> io::Result<()> {
-    let metadata = file.metadata()?;
-    if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-        return Err(ErrorKind::PermissionDenied.into());
-    }
-    Ok(())
 }

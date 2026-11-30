@@ -757,10 +757,6 @@ fn canonical_spellings_outside_the_upstream_corpus() {
             "blob:application/vnd.api+json",
         ),
         ("blob:image/svg%2Bxml", "blob:image/svg+xml"),
-        (
-            "blob:text/plain;charset=utf-8",
-            "blob:text/plain%3Bcharset%3Dutf-8",
-        ),
         ("account?attr=status&action=read", "account:status"),
         ("account:email?", "account:email"),
         ("include:com.example.bar", "include:com.example.bar"),
@@ -788,11 +784,11 @@ fn canonical_spellings_outside_the_upstream_corpus() {
         ),
         (
             "rpc:app.bsky.feed.getFeed?aud=did:web:localhost%253A8080%23svc",
-            "rpc:app.bsky.feed.getFeed?aud=did:web:localhost%3A8080%23svc",
+            "rpc:app.bsky.feed.getFeed?aud=did:web:localhost%253A8080%23svc",
         ),
         (
             "rpc:app.bsky.feed.getFeed?aud=did:web:example.com%23a%2541",
-            "rpc:app.bsky.feed.getFeed?aud=did:web:example.com%23a%41",
+            "rpc:app.bsky.feed.getFeed?aud=did:web:example.com%23a%2541",
         ),
         (
             "blob?accept=image/png&accept=image/png",
@@ -809,8 +805,6 @@ fn canonical_spellings_outside_the_upstream_corpus() {
         let loses_meaning_or_spelling = matches!(
             input,
             "blob?accept=image/svg%2Bxml&accept=image/png"
-                | "rpc:app.bsky.feed.getFeed?aud=did:web:localhost%253A8080%23svc"
-                | "rpc:app.bsky.feed.getFeed?aud=did:web:example.com%23a%2541"
                 | "rpc:app.bsky.feed.getFeed?aud=did:web:example.com%23a%2Bb"
                 | "blob?accept=image/png&accept=image/png"
         );

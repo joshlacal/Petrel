@@ -6,7 +6,7 @@ use base64::{
 };
 use p256::{
     SecretKey,
-    elliptic_curve::{rand_core::OsRng, sec1::ToEncodedPoint},
+    elliptic_curve::{Generate as _, sec1::ToSec1Point as _},
     pkcs8::{EncodePrivateKey, LineEnding},
 };
 use serde_json::{Value, json};
@@ -29,13 +29,13 @@ pub struct CabClient {
 impl CabClient {
     pub fn generate() -> Self {
         Self {
-            assertion_key: SecretKey::random(&mut OsRng),
+            assertion_key: SecretKey::generate(),
         }
     }
 
     /// Metadata to register with the Swift authorization server before it starts.
     pub fn metadata(&self) -> Value {
-        let point = self.assertion_key.public_key().to_encoded_point(false);
+        let point = self.assertion_key.public_key().to_sec1_point(false);
         let coordinates = point.as_bytes();
         let jwk = json!({
             "kty": "EC",

@@ -214,6 +214,16 @@ impl petrel_core::FromValue for ParametersSortBy {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "name" => Ok(Self::Name),
+            "createdAt" => Ok(Self::CreatedAt),
+            "updatedAt" => Ok(Self::UpdatedAt),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for ParametersSortBy"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for ParametersSortBy {
@@ -224,10 +234,12 @@ impl petrel_core::xrpc::QueryValue for ParametersSortBy {
 
 impl petrel_core::xrpc::FromQueryValue for ParametersSortBy {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "name" => Ok(Self::Name),
+            "createdAt" => Ok(Self::CreatedAt),
+            "updatedAt" => Ok(Self::UpdatedAt),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for ParametersSortBy"))),
+        }
     }
 }
 
@@ -310,6 +322,15 @@ impl petrel_core::FromValue for ParametersSortDirection {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "asc" => Ok(Self::Asc),
+            "desc" => Ok(Self::Desc),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for ParametersSortDirection"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for ParametersSortDirection {
@@ -320,10 +341,11 @@ impl petrel_core::xrpc::QueryValue for ParametersSortDirection {
 
 impl petrel_core::xrpc::FromQueryValue for ParametersSortDirection {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "asc" => Ok(Self::Asc),
+            "desc" => Ok(Self::Desc),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for ParametersSortDirection"))),
+        }
     }
 }
 

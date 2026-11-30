@@ -138,8 +138,9 @@ impl ScopeStringSyntax {
                 .is_some_and(|suffix| suffix.starts_with([':', '?']))
     }
 
-    /// Reproduce the upstream canonical form. Certain literal percent and plus
-    /// characters can change meaning if this form is parsed again.
+    /// Return a canonical scope string without unescaping `%25` so percent
+    /// escapes never double-decode on reparse. Use [`Self::wire_string`] when
+    /// query-parameter `+` characters must also round-trip unchanged.
     pub fn canonical_string(&self) -> Result<String, ScopeParseError> {
         self.format(true)
     }
@@ -153,17 +154,13 @@ impl ScopeStringSyntax {
         let mut result = self.prefix.clone();
         if let Some(positional) = &self.positional {
             result.push(':');
-            result.push_str(&unescape(encode_uri_component(positional), true, canonical));
+            result.push_str(&unescape(encode_uri_component(positional), true));
         }
         for (index, (key, value)) in self.parameters.0.iter().enumerate() {
             result.push(if index == 0 { '?' } else { '&' });
-            result.push_str(&unescape(encode_form_component(key), canonical, canonical));
+            result.push_str(&unescape(encode_form_component(key), canonical));
             result.push('=');
-            result.push_str(&unescape(
-                encode_form_component(value),
-                canonical,
-                canonical,
-            ));
+            result.push_str(&unescape(encode_form_component(value), canonical));
         }
         is_scope_token(&result)
             .then_some(result)
@@ -171,15 +168,12 @@ impl ScopeStringSyntax {
     }
 }
 
-fn unescape(mut encoded: String, plus: bool, percent: bool) -> String {
+fn unescape(mut encoded: String, plus: bool) -> String {
     for (escaped, raw) in [("%3A", ":"), ("%2F", "/"), ("%2C", ","), ("%40", "@")] {
         encoded = encoded.replace(escaped, raw);
     }
     if plus {
         encoded = encoded.replace("%2B", "+");
-    }
-    if percent {
-        encoded = encoded.replace("%25", "%");
     }
     encoded
 }

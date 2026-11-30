@@ -16,6 +16,7 @@ pub use legacy_password::{
     ASSUMED_ACCESS_TOKEN_LIFETIME_SECS, LegacyPasswordStrategy, LegacySession, PasswordAuthError,
     PasswordLoginResult, TokenRefreshResult,
 };
+pub(crate) use manager::cleanup_stored_sessions_for_removal;
 pub use manager::{AuthManager, AuthManagerError};
 pub use status::{
     AccountStatus, AccountStatusError, AccountStatusReason, AuthFactorTokenRequiredError,

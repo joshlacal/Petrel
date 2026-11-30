@@ -1,4 +1,7 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize as _;
 
 use crate::error::OAuthServerError;
 use crate::jose::{OAuthCompactJwt, OAuthSigningKey};
@@ -22,6 +25,9 @@ pub struct OAuthAccessTokenClaims {
     pub jti: String,
     pub client_id: String,
     pub scope: String,
+    /// Consent/refresh-time concrete expanded scopes when `scope` contains `include:` sets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expanded_scope: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cnf: Option<OAuthDpopCnf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -38,6 +44,7 @@ pub struct MintTokenPairInput<'a> {
     pub session_id: &'a str,
     pub client_id: &'a str,
     pub scope: &'a str,
+    pub expanded_scope: Option<&'a str>,
     pub dpop_jkt: &'a str,
     pub binding: &'a OAuthGrantBinding,
     pub now_secs: i64,
@@ -46,11 +53,33 @@ pub struct MintTokenPairInput<'a> {
 }
 
 /// Raw issued token strings paired with their storage digests.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct MintedTokenPair {
     pub access_token: String,
     pub refresh_token: String,
     pub digests: OAuthIssuedTokenDigests,
+}
+
+impl fmt::Debug for MintedTokenPair {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MintedTokenPair")
+            .field("access_token", &"<redacted>")
+            .field("refresh_token", &"<redacted>")
+            .field(
+                "refresh_token_generation",
+                &self.digests.refresh_token_generation,
+            )
+            .finish_non_exhaustive()
+    }
+}
+
+impl Drop for MintedTokenPair {
+    fn drop(&mut self) {
+        self.access_token.zeroize();
+        self.refresh_token.zeroize();
+        self.digests.access_token_digest.zeroize();
+        self.digests.refresh_token_digest.zeroize();
+    }
 }
 
 /// Mints opaque or `at+jwt` access tokens plus random refresh tokens and HMAC digests.
@@ -79,7 +108,7 @@ impl OAuthTokenMinter<'_> {
         &self,
         input: &MintTokenPairInput<'_>,
     ) -> Result<MintedTokenPair, OAuthServerError> {
-        let refresh_token = format!("rt_{}", self.random.opaque_value());
+        let refresh_token = format!("rt_{}", self.random.opaque_value()?);
         let access_token = if self.use_jwt_access_token {
             let (device_id, account_id) = match input.binding {
                 OAuthGrantBinding::Subject { .. } => (None, None),
@@ -95,9 +124,10 @@ impl OAuthTokenMinter<'_> {
                 aud: self.audience.to_owned(),
                 iat: input.now_secs,
                 exp: input.now_secs.saturating_add(input.access_ttl_secs),
-                jti: self.random.uuid_v4().to_string(),
+                jti: self.random.uuid_v4()?.to_string(),
                 client_id: input.client_id.to_owned(),
                 scope: input.scope.to_owned(),
+                expanded_scope: input.expanded_scope.map(str::to_owned),
                 cnf: Some(OAuthDpopCnf {
                     jkt: input.dpop_jkt.to_owned(),
                 }),
@@ -107,7 +137,7 @@ impl OAuthTokenMinter<'_> {
             };
             OAuthCompactJwt::sign(&claims, self.signing_key, Some("at+jwt"), false)?
         } else {
-            format!("at_{}", self.random.opaque_value())
+            format!("at_{}", self.random.opaque_value()?)
         };
 
         let access_token_digest = self

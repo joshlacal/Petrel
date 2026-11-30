@@ -31,7 +31,8 @@ impl PlcDocumentData {
     }
 
     /// Endpoint of the `atproto_pds` service when its type is `AtprotoPersonalDataServer`
-    /// and its URL uses a valid `https://` scheme without userinfo or fragments.
+    /// and its URL is a valid public `https://` origin without userinfo, paths, queries,
+    /// fragments, control/whitespace characters, or private/loopback IP addresses.
     pub fn pds_endpoint(&self) -> Option<&str> {
         self.services
             .get(PlcAtProfile::PDS_SERVICE_ID)
@@ -400,17 +401,41 @@ impl PlcAuditLogVerifier {
 }
 
 pub(crate) fn is_valid_https_pds_endpoint(endpoint: &str) -> bool {
-    if endpoint != endpoint.trim() {
+    // URL parsers normalize dot segments, userinfo, and interior/surrounding whitespace.
+    // Inspect the raw spelling first, matching `petrel::identity::document::parse_service_origin`.
+    if endpoint
+        .bytes()
+        .any(|byte| byte.is_ascii_whitespace() || byte.is_ascii_control())
+    {
+        return false;
+    }
+    let Some((scheme, authority)) = endpoint.split_once("://") else {
+        return false;
+    };
+    let authority = authority.strip_suffix('/').unwrap_or(authority);
+    if !scheme.eq_ignore_ascii_case("https")
+        || authority.is_empty()
+        || authority.contains(['/', '\\', '@', '?', '#'])
+    {
         return false;
     }
     let Ok(url) = url::Url::parse(endpoint) else {
         return false;
     };
-    url.scheme() == "https"
-        && url.host_str().is_some_and(|host| !host.is_empty())
-        && url.username().is_empty()
-        && url.password().is_none()
-        && url.fragment().is_none()
+    if url.scheme() != "https"
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || !(url.path().is_empty() || url.path() == "/")
+    {
+        return false;
+    }
+    if let Some(host) = url.host_str() {
+        let trimmed = host.trim_end_matches('.').to_ascii_lowercase();
+        if trimmed == "localhost" || trimmed.ends_with(".localhost") {
+            return false;
+        }
+    }
+    petrel::net::policy::validate_url(&url).is_ok()
 }
 
 /// Parses an ISO-8601 `YYYY-MM-DDTHH:mm:ss.sssZ` timestamp into Unix epoch milliseconds.

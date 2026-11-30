@@ -22,6 +22,9 @@ wasm = [
 ]
 # Server-side XRPC event-stream subscriptions (WebSocket) on `XrpcRouter`.
 ws = ["axum", "axum/ws", "tokio/macros", "futures-util/sink"]
+# Exposes local-loopback / insecure-HTTP test-only configuration escape hatches.
+# Never enable in production deployments.
+test-support = []
 
 [dependencies]
 petrel-core = { workspace = true }
@@ -57,6 +60,9 @@ tokio = { workspace = true, optional = true, features = ["sync", "time", "net"] 
 axum = { workspace = true, optional = true, features = ["original-uri"] }
 tower-layer = { workspace = true, optional = true }
 tower-service = { workspace = true, optional = true }
+
+[dev-dependencies]
+petrel-server = { path = ".", features = ["test-support"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 petrel-api = { workspace = true, features = ["com_atproto", "app_bsky"] }

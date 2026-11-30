@@ -17,6 +17,7 @@ pub struct Member {
 
 impl Member {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.team.defs#member";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "disabled", "profile", "createdAt", "updatedAt", "lastUpdatedBy", "role"];
 
     pub fn new(did: petrel_core::Did, role: String) -> Self {
         Self {
@@ -30,6 +31,65 @@ impl Member {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `disabled` and removes any degraded raw `"disabled"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_disabled(&mut self) {
+        self.disabled = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "disabled");
+    }
+
+    /// Clears `profile` and removes any degraded raw `"profile"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_profile(&mut self) {
+        self.profile = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "profile");
+    }
+
+    /// Clears `created_at` and removes any degraded raw `"createdAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_created_at(&mut self) {
+        self.created_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "createdAt");
+    }
+
+    /// Clears `updated_at` and removes any degraded raw `"updatedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_updated_at(&mut self) {
+        self.updated_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "updatedAt");
+    }
+
+    /// Clears `last_updated_by` and removes any degraded raw `"lastUpdatedBy"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_updated_by(&mut self) {
+        self.last_updated_by = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastUpdatedBy");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("did", &self.did)?;
+        writer.optional("disabled", &self.disabled)?;
+        writer.optional("profile", &self.profile)?;
+        writer.optional("createdAt", &self.created_at)?;
+        writer.optional("updatedAt", &self.updated_at)?;
+        writer.optional("lastUpdatedBy", &self.last_updated_by)?;
+        writer.field("role", &self.role)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Member {
@@ -42,7 +102,7 @@ impl petrel_core::ToValue for Member {
         writer.optional("updatedAt", &self.updated_at)?;
         writer.optional("lastUpdatedBy", &self.last_updated_by)?;
         writer.field("role", &self.role)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -59,7 +119,7 @@ impl Member {
             updated_at: reader.optional("updatedAt")?,
             last_updated_by: reader.optional("lastUpdatedBy")?,
             role: reader.required("role")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

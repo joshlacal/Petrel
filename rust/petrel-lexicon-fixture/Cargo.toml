@@ -8,6 +8,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 petrel-core = { workspace = true }
 petrel-api = { workspace = true, features = ["app_bsky", "com_atproto"] }

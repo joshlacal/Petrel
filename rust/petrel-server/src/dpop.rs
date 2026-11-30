@@ -165,7 +165,7 @@ struct DpopProofClaims {
 }
 
 /// Parameters controlling single-request DPoP proof validation.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct DpopValidationContext<'a> {
     /// Expected HTTP method (e.g. `"POST"`).
     pub method: &'a str,
@@ -177,6 +177,21 @@ pub struct DpopValidationContext<'a> {
     pub expected_jkt: Option<&'a str>,
     /// Override whether a valid server nonce is required for this request.
     pub require_nonce: bool,
+}
+
+impl fmt::Debug for DpopValidationContext<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DpopValidationContext")
+            .field("method", &self.method)
+            .field("url", &self.url)
+            .field(
+                "expected_access_token",
+                &self.expected_access_token.map(|_| "<redacted>"),
+            )
+            .field("expected_jkt", &self.expected_jkt)
+            .field("require_nonce", &self.require_nonce)
+            .finish()
+    }
 }
 
 /// Validates AT Protocol OAuth DPoP proofs (`RFC 9449`).
@@ -197,6 +212,32 @@ impl fmt::Debug for OAuthDpopProofValidator {
             .field("max_proof_age_secs", &self.max_proof_age_secs)
             .field("clock_skew_secs", &self.clock_skew_secs)
             .finish_non_exhaustive()
+    }
+}
+
+/// A signature-verified DPoP proof whose replay digest has not been recorded yet.
+#[must_use = "the replay digest must be recorded before the proof is accepted"]
+pub(crate) struct PendingDpopReplay {
+    digest: Vec<u8>,
+    expires_at: i64,
+}
+
+impl PendingDpopReplay {
+    /// Records the replay digest, failing if the proof's `jti` was already used.
+    pub(crate) async fn record(
+        self,
+        replay_checker: &dyn OAuthDpopReplayChecker,
+    ) -> Result<(), OAuthDpopError> {
+        let fresh = replay_checker
+            .record_if_fresh(self.digest, self.expires_at)
+            .await
+            .map_err(|err| OAuthDpopError::InvalidDpopProof(err.to_string()))?;
+        if !fresh {
+            return Err(OAuthDpopError::InvalidDpopProof(
+                "DPoP jti was replayed".into(),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -260,6 +301,14 @@ impl OAuthDpopProofValidator {
         ctx: DpopValidationContext<'_>,
         replay_checker: &dyn OAuthDpopReplayChecker,
     ) -> Result<OAuthValidatedDpopProof, OAuthDpopError> {
+        let proof = Self::single_dpop_header(headers)?;
+        self.validate_proof(proof, ctx, replay_checker).await
+    }
+
+    fn single_dpop_header(headers: &OAuthHttpHeaders) -> Result<&str, OAuthDpopError> {
+        headers
+            .validate()
+            .map_err(|err| OAuthDpopError::InvalidDpopProof(err.to_string()))?;
         let vals = headers.values("DPoP");
         if vals.is_empty() {
             return Err(OAuthDpopError::InvalidDpopProof(
@@ -271,8 +320,7 @@ impl OAuthDpopProofValidator {
                 "multiple DPoP headers are not allowed".into(),
             ));
         }
-        self.validate_proof(vals[0].trim(), ctx, replay_checker)
-            .await
+        Ok(vals[0].trim())
     }
 
     /// Validates a compact DPoP JWT string.
@@ -282,12 +330,36 @@ impl OAuthDpopProofValidator {
         ctx: DpopValidationContext<'_>,
         replay_checker: &dyn OAuthDpopReplayChecker,
     ) -> Result<OAuthValidatedDpopProof, OAuthDpopError> {
+        let (validated, pending) = self.verify_proof_without_replay(proof_jwt, &ctx)?;
+        pending.record(replay_checker).await?;
+        Ok(validated)
+    }
+
+    /// Like [`Self::validate_headers`] but stops before recording the replay digest, so callers
+    /// can apply rate limits between signature verification and replay-store insertion (a
+    /// rate-limited request then never consumes replay-store capacity).
+    pub(crate) fn verify_headers_without_replay(
+        &self,
+        headers: &OAuthHttpHeaders,
+        ctx: &DpopValidationContext<'_>,
+    ) -> Result<(OAuthValidatedDpopProof, PendingDpopReplay), OAuthDpopError> {
+        let proof = Self::single_dpop_header(headers)?;
+        self.verify_proof_without_replay(proof, ctx)
+    }
+
+    fn verify_proof_without_replay(
+        &self,
+        proof_jwt: &str,
+        ctx: &DpopValidationContext<'_>,
+    ) -> Result<(OAuthValidatedDpopProof, PendingDpopReplay), OAuthDpopError> {
         if proof_jwt.is_empty() {
             return Err(OAuthDpopError::InvalidDpopProof("empty DPoP header".into()));
         }
         let now_secs = self.clock.now_secs();
         let mut constraints = OAuthJwtVerificationConstraints::new(now_secs);
-        constraints.allowed_algorithms = self.allowed_algorithms.clone();
+        constraints
+            .allowed_algorithms
+            .clone_from(&self.allowed_algorithms);
         constraints.expected_type = Some("dpop+jwt".to_owned());
         constraints.require_issued_at = true;
         constraints.maximum_age_secs = Some(self.max_proof_age_secs);
@@ -312,7 +384,7 @@ impl OAuthDpopProofValidator {
             ));
         }
 
-        let validated = self.validate_claims_and_nonce(&jkt, verified.claims, &ctx, now_secs)?;
+        let validated = self.validate_claims_and_nonce(&jkt, verified.claims, ctx, now_secs)?;
 
         // Scope replay digest to `jkt` + `jti` so independent clients choosing colliding `jti` don't block each other.
         let replay_key = format!("{jkt}\0{}", validated.jti);
@@ -325,17 +397,13 @@ impl OAuthDpopProofValidator {
             .saturating_add(self.max_proof_age_secs)
             .saturating_add(self.clock_skew_secs)
             .saturating_add(1);
-        let fresh = replay_checker
-            .record_if_fresh(replay_digest, expires_at)
-            .await
-            .map_err(|err| OAuthDpopError::InvalidDpopProof(err.to_string()))?;
-        if !fresh {
-            return Err(OAuthDpopError::InvalidDpopProof(
-                "DPoP jti was replayed".into(),
-            ));
-        }
-
-        Ok(validated)
+        Ok((
+            validated,
+            PendingDpopReplay {
+                digest: replay_digest,
+                expires_at,
+            },
+        ))
     }
 
     fn validate_claims_and_nonce(
@@ -357,7 +425,7 @@ impl OAuthDpopProofValidator {
         }
         let expected_htu = Self::normalize_htu(ctx.url)
             .map_err(|err| OAuthDpopError::InvalidDpopProof(err.to_string()))?;
-        let actual_htu = Self::normalize_htu(&claims.htu)
+        let actual_htu = Self::validate_claim_htu(&claims.htu)
             .map_err(|err| OAuthDpopError::InvalidDpopProof(err.to_string()))?;
         if actual_htu != expected_htu {
             return Err(OAuthDpopError::InvalidDpopProof(
@@ -418,8 +486,29 @@ impl OAuthDpopProofValidator {
         base64url_encode(&sha256(access_token.as_bytes()))
     }
 
-    /// Normalizes a URL per RFC 9449 §4.2 / RFC 3986 (`scheme://host[:non_default_port]/path`, empty path -> `/`).
+    /// Validates a DPoP proof `htu` claim per RFC 9449 §4.2, rejecting query and fragment parts.
+    pub fn validate_claim_htu(raw: &str) -> Result<String, OAuthServerError> {
+        let parsed = Url::parse(raw)
+            .map_err(|_| OAuthServerError::Malformed("DPoP htu is not a valid URL".into()))?;
+        if parsed.query().is_some()
+            || parsed.fragment().is_some()
+            || raw.contains('?')
+            || raw.contains('#')
+        {
+            return Err(OAuthServerError::Malformed(
+                "DPoP htu must not contain query or fragment".into(),
+            ));
+        }
+        Self::normalize_htu(raw)
+    }
+
+    /// Normalizes a request URL per RFC 9449 §4.2 / RFC 3986 (`scheme://host[:non_default_port]/path`, empty path -> `/`, stripping query and fragment).
     pub fn normalize_htu(raw: &str) -> Result<String, OAuthServerError> {
+        if crate::support::raw_url_has_userinfo(raw) {
+            return Err(OAuthServerError::Malformed(
+                "DPoP htu must not contain userinfo".into(),
+            ));
+        }
         let mut parsed = Url::parse(raw)
             .map_err(|_| OAuthServerError::Malformed("DPoP htu is not a valid URL".into()))?;
         if !matches!(parsed.scheme(), "http" | "https") {

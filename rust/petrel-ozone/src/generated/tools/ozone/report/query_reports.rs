@@ -258,6 +258,15 @@ impl petrel_core::FromValue for ParametersSortField {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "createdAt" => Ok(Self::CreatedAt),
+            "updatedAt" => Ok(Self::UpdatedAt),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for ParametersSortField"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for ParametersSortField {
@@ -268,10 +277,11 @@ impl petrel_core::xrpc::QueryValue for ParametersSortField {
 
 impl petrel_core::xrpc::FromQueryValue for ParametersSortField {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "createdAt" => Ok(Self::CreatedAt),
+            "updatedAt" => Ok(Self::UpdatedAt),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for ParametersSortField"))),
+        }
     }
 }
 
@@ -354,6 +364,15 @@ impl petrel_core::FromValue for ParametersSortDirection {
             _ => Self::Unknown(raw),
         })
     }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "asc" => Ok(Self::Asc),
+            "desc" => Ok(Self::Desc),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for ParametersSortDirection"))),
+        }
+    }
 }
 
 impl petrel_core::xrpc::QueryValue for ParametersSortDirection {
@@ -364,10 +383,11 @@ impl petrel_core::xrpc::QueryValue for ParametersSortDirection {
 
 impl petrel_core::xrpc::FromQueryValue for ParametersSortDirection {
     fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
-        Ok(match value.parse::<Self>() {
-            Ok(parsed) => parsed,
-            Err(never) => match never {},
-        })
+        match value {
+            "asc" => Ok(Self::Asc),
+            "desc" => Ok(Self::Desc),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for ParametersSortDirection"))),
+        }
     }
 }
 

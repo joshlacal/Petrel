@@ -15,6 +15,7 @@ pub struct Declaration {
 
 impl Declaration {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.actor.declaration";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["allowIncoming", "allowGroupInvites"];
 
     pub fn new(allow_incoming: String) -> Self {
         Self {
@@ -22,6 +23,32 @@ impl Declaration {
             allow_group_invites: None,
             extra_data: None,
         }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `allow_group_invites` and removes any degraded raw `"allowGroupInvites"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_allow_group_invites(&mut self) {
+        self.allow_group_invites = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "allowGroupInvites");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::with_type("chat.bsky.actor.declaration");
+        writer.field("allowIncoming", &self.allow_incoming)?;
+        writer.optional("allowGroupInvites", &self.allow_group_invites)?;
+        writer.extra_unknown_only(self.extra_data.as_ref());
+        Ok(writer.finish())
     }
 }
 
@@ -47,7 +74,7 @@ impl Declaration {
         Ok(Self {
             allow_incoming: reader.required("allowIncoming")?,
             allow_group_invites: reader.optional("allowGroupInvites")?,
-            extra_data: reader.finish(),
+            extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

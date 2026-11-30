@@ -26,6 +26,7 @@ pub struct Event {
 
 impl Event {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.safelink.defs#event";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "eventType", "url", "pattern", "action", "reason", "source", "createdBy", "createdAt", "comment"];
 
     pub fn new(id: i64, event_type: EventType, url: String, pattern: PatternType, action: ActionType, reason: ReasonType, created_by: petrel_core::Did, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -42,6 +43,47 @@ impl Event {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `source` and removes any degraded raw `"source"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_source(&mut self) {
+        self.source = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "source");
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("id", &self.id)?;
+        writer.field("eventType", &self.event_type)?;
+        writer.field("url", &self.url)?;
+        writer.field("pattern", &self.pattern)?;
+        writer.field("action", &self.action)?;
+        writer.field("reason", &self.reason)?;
+        writer.optional("source", &self.source)?;
+        writer.field("createdBy", &self.created_by)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.optional("comment", &self.comment)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for Event {
@@ -57,7 +99,7 @@ impl petrel_core::ToValue for Event {
         writer.field("createdBy", &self.created_by)?;
         writer.field("createdAt", &self.created_at)?;
         writer.optional("comment", &self.comment)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -77,7 +119,7 @@ impl Event {
             created_by: reader.required("createdBy")?,
             created_at: reader.required("createdAt")?,
             comment: reader.optional("comment")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }
@@ -143,6 +185,7 @@ pub struct UrlRule {
 
 impl UrlRule {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.safelink.defs#urlRule";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["url", "pattern", "action", "reason", "source", "comment", "createdBy", "createdAt", "updatedAt"];
 
     pub fn new(url: String, pattern: PatternType, action: ActionType, reason: ReasonType, created_by: petrel_core::Did, created_at: petrel_core::Datetime, updated_at: petrel_core::Datetime) -> Self {
         Self {
@@ -158,6 +201,46 @@ impl UrlRule {
             extra_data: None,
         }
     }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `source` and removes any degraded raw `"source"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_source(&mut self) {
+        self.source = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "source");
+    }
+
+    /// Clears `comment` and removes any degraded raw `"comment"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_comment(&mut self) {
+        self.comment = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "comment");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("url", &self.url)?;
+        writer.field("pattern", &self.pattern)?;
+        writer.field("action", &self.action)?;
+        writer.field("reason", &self.reason)?;
+        writer.optional("source", &self.source)?;
+        writer.optional("comment", &self.comment)?;
+        writer.field("createdBy", &self.created_by)?;
+        writer.field("createdAt", &self.created_at)?;
+        writer.field("updatedAt", &self.updated_at)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
 }
 
 impl petrel_core::ToValue for UrlRule {
@@ -172,7 +255,7 @@ impl petrel_core::ToValue for UrlRule {
         writer.field("createdBy", &self.created_by)?;
         writer.field("createdAt", &self.created_at)?;
         writer.field("updatedAt", &self.updated_at)?;
-        writer.extra(self.extra_data.as_ref());
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
 }
@@ -191,7 +274,7 @@ impl UrlRule {
             created_by: reader.required("createdBy")?,
             created_at: reader.required("createdAt")?,
             updated_at: reader.required("updatedAt")?,
-            extra_data: reader.finish_preserving_type(),
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
 }

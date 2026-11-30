@@ -74,10 +74,10 @@ CORE_SWIFTFORMAT_ARGS: tuple[str, ...] = (
 )
 
 _NAMESPACE_PATTERN = re.compile(
-    r"^[a-zA-Z][a-zA-Z0-9-]*(\.[a-zA-Z][a-zA-Z0-9-]*)+$"
+    r"\A[a-zA-Z][a-zA-Z0-9-]*(\.[a-zA-Z][a-zA-Z0-9-]*)+\Z"
 )
-_RECORD_SEGMENT_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9-]*$")
-_PACKAGE_NAME_PATTERN = re.compile(r"^[A-Z][A-Za-z0-9_]*$")
+_RECORD_SEGMENT_PATTERN = re.compile(r"\A[a-zA-Z][a-zA-Z0-9-]*\Z")
+_PACKAGE_NAME_PATTERN = re.compile(r"\A[A-Z][A-Za-z0-9_]*\Z")
 
 
 def _loads_json_bytes(payload: bytes) -> Any:

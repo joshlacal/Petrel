@@ -37,6 +37,9 @@ pub struct ServiceAuthVerifierConfig {
     pub required_claims: ServiceAuthRequiredClaims,
     /// Which signature encodings are accepted (defaults to [`ATProtoSignatureVerificationOptions::JWT`]).
     pub signature_options: ATProtoSignatureVerificationOptions,
+    /// Whether to accept development `did:web` issuer DIDs (`localhost`, `localhost%3A<port>`,
+    /// and `.test` TLDs). Defaults to `false`.
+    pub allow_development_dids: bool,
 }
 
 impl ServiceAuthVerifierConfig {
@@ -52,6 +55,7 @@ impl ServiceAuthVerifierConfig {
             maximum_lifetime: ServiceJWT::DEFAULT_MAXIMUM_ACCEPTED_LIFETIME,
             required_claims: ServiceAuthRequiredClaims::REFERENCE,
             signature_options: ATProtoSignatureVerificationOptions::JWT,
+            allow_development_dids: false,
         }
     }
 }
@@ -203,7 +207,7 @@ impl ServiceAuthVerifier {
             ));
         }
         if let Some(typ) = header.typ.as_deref()
-            && ServiceJWT::is_disallowed_type(typ)
+            && !ServiceJWT::is_allowed_type(typ)
         {
             return Err(ServiceAuthError::DisallowedTokenType(typ.to_owned()));
         }
@@ -218,11 +222,18 @@ impl ServiceAuthVerifier {
 
         method.check(claims.lxm.as_deref())?;
 
-        let Some((issuer_did, issuer_fragment)) = syntax::split_did_reference(&claims.iss) else {
+        let Some((issuer_did, issuer_fragment)) = syntax::split_did_reference_with_options(
+            &claims.iss,
+            self.config.allow_development_dids,
+        ) else {
             return Err(ServiceAuthError::InvalidIssuer(claims.iss.clone()));
         };
 
-        if let Some(failure) = ServiceJWT::shape_failure(header, claims) {
+        if let Some(failure) = ServiceJWT::shape_failure_with_options(
+            header,
+            claims,
+            self.config.allow_development_dids,
+        ) {
             return Err(failure);
         }
 
@@ -283,7 +294,7 @@ impl ServiceAuthVerifier {
     fn replay_record_expiry(&self, exp: i64) -> SystemTime {
         let skew_secs = i64::try_from(self.effective_clock_skew().as_secs()).unwrap_or(0);
         let Some(last_accepted) = exp.checked_add(skew_secs).and_then(|v| v.checked_add(1)) else {
-            return UNIX_EPOCH + Duration::from_secs(u64::MAX / 2);
+            return unix_secs_to_system_time(i64::MAX);
         };
         unix_secs_to_system_time(last_accepted)
     }
@@ -306,6 +317,9 @@ impl ServiceAuthVerifier {
             }),
             Some(TimeFailure::ExpiresBeforeIssued) => Err(ServiceAuthError::MalformedToken(
                 "exp is earlier than iat".into(),
+            )),
+            Some(TimeFailure::IssuedInFuture) => Err(ServiceAuthError::MalformedToken(
+                "iat is in the future".into(),
             )),
             Some(TimeFailure::InvalidClock) => Err(ServiceAuthError::MalformedToken(
                 "verifier clock is out of range".into(),
@@ -410,10 +424,19 @@ impl ServiceAuthVerifier {
     }
 }
 
+/// Converts UNIX seconds to a [`SystemTime`] without panicking.
+///
+/// The value comes from an unverified token, so it can be any `i64`. `SystemTime`
+/// arithmetic panics outside the platform's range (notably Windows and
+/// `wasm32`), so out-of-range values clamp to the UNIX epoch or to
+/// 9999-12-31T23:59:59Z, which every supported platform represents.
 fn unix_secs_to_system_time(secs: i64) -> SystemTime {
+    const MAX_SECS: u64 = 253_402_300_799;
     if secs >= 0 {
-        UNIX_EPOCH + Duration::from_secs(secs.cast_unsigned())
+        UNIX_EPOCH + Duration::from_secs(secs.cast_unsigned().min(MAX_SECS))
     } else {
-        UNIX_EPOCH - Duration::from_secs(secs.unsigned_abs())
+        UNIX_EPOCH
+            .checked_sub(Duration::from_secs(secs.unsigned_abs()))
+            .unwrap_or(UNIX_EPOCH)
     }
 }

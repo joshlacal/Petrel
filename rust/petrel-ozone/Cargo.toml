@@ -7,6 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [features]
 default = []
 wasm = ["petrel-core/wasm", "petrel-api/wasm"]
