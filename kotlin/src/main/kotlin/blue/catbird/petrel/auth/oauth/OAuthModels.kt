@@ -234,17 +234,21 @@ fun interface OAuthIdentityResolver {
 }
 
 /** Resolves and verifies both directions of a handle binding through the SDK identity resolver. */
-class DefaultHttpOAuthIdentityResolver(
-    httpClient: HttpClient,
-    plcDirectoryUrl: String = "https://plc.directory",
-    allowLoopback: Boolean = false,
+class DefaultHttpOAuthIdentityResolver internal constructor(
+    private val resolver: IdentityResolver,
 ) : OAuthIdentityResolver {
-    private val resolver = IdentityResolver(
-        didResolver = DidResolver(plcDirectoryUrl, httpClient, allowDevelopmentHosts = allowLoopback),
-        handleResolver = HandleResolver(
-            dnsResolver = FallbackDnsTxtResolver(fallback = DohDnsTxtResolver(httpClient = httpClient)),
-            httpClient = httpClient,
-            allowDevelopmentHosts = allowLoopback,
+    constructor(
+        httpClient: HttpClient,
+        plcDirectoryUrl: String = "https://plc.directory",
+        allowLoopback: Boolean = false,
+    ) : this(
+        IdentityResolver(
+            didResolver = DidResolver(plcDirectoryUrl, httpClient, allowDevelopmentHosts = allowLoopback),
+            handleResolver = HandleResolver(
+                dnsResolver = FallbackDnsTxtResolver(fallback = DohDnsTxtResolver(httpClient = httpClient)),
+                httpClient = httpClient,
+                allowDevelopmentHosts = allowLoopback,
+            ),
         ),
     )
 
@@ -253,7 +257,7 @@ class DefaultHttpOAuthIdentityResolver(
         return OAuthIdentity(
             did = identity.did.value,
             handle = identity.handle.value.takeIf { identity.isHandleVerified },
-            pdsUrl = resolver.resolveDidToPdsUrl(identity.did.value),
+            pdsUrl = resolver.pdsUrl(identity.document),
         )
     }
 }

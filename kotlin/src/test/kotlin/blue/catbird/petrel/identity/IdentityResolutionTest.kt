@@ -38,6 +38,36 @@ class IdentityResolutionTest {
     }
 
     @Test
+    fun `large HTTP error bodies preserve definitive and transient resolution results`() = runTest {
+        var status = HttpStatusCode.NotFound
+        val requests = AtomicInteger()
+        val client = mockHttpClient {
+            requests.incrementAndGet()
+            respond("x".repeat(9 * 1024), status, headersOf(HttpHeaders.ContentType, "text/plain"))
+        }
+        val did = "did:plc:ewvi7nxzyoun6zhxrhs64oiz"
+        val resolver = IdentityResolver(
+            didResolver = DidResolver(httpClient = client, maxDocumentBytes = 8192),
+            handleResolver = HandleResolver(httpClient = client, dnsResolver = { emptyList() }),
+        )
+        repeat(2) {
+            assertFailsWith<IdentityException.HandleNotFound> { resolver.resolveHandle("missing.example.com") }
+            assertFailsWith<IdentityException.DidNotFound> { resolver.resolveDid(did) }
+        }
+        assertEquals(2, requests.get(), "Definitive responses should be served from the negative cache")
+
+        status = HttpStatusCode.Gone
+        assertFailsWith<IdentityException.DidTombstoned> { resolver.resolveDid(did, forceRefresh = true) }
+        status = HttpStatusCode.ServiceUnavailable
+        val failure = assertFailsWith<IdentityException.UnexpectedStatus> {
+            resolver.resolveHandle("retry.example.com")
+        }
+        assertEquals(503, failure.statusCode)
+        status = HttpStatusCode.NotFound
+        assertFailsWith<IdentityException.HandleNotFound> { resolver.resolveHandle("retry.example.com") }
+    }
+
+    @Test
     fun `malformed PLC identifiers fail before issuing a directory request`() = runTest {
         val resolver = DidResolver(httpClient = mockHttpClient { error("Unexpected network request") })
         for (suffix in listOf("abc", "a".repeat(23), "b".repeat(25), "0".repeat(24), "A".repeat(24))) {

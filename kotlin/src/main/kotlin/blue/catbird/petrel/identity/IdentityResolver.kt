@@ -326,7 +326,7 @@ class IdentityResolver(
      */
     suspend fun resolveDidToPdsUrl(did: String, forceRefresh: Boolean = false): String {
         val doc = resolveDid(did, forceRefresh)
-        return doc.pdsUrl(allowsDevServiceEndpoint(doc.id))
+        return pdsUrl(doc)
     }
 
     /**
@@ -338,8 +338,7 @@ class IdentityResolver(
     ): Pair<Handle, String> {
         val parsed = DidResolver.validateStrictAtprotoDid(did, allowDevelopmentHosts)
         val identity = resolveIdentity(parsed, forceRefresh)
-        val pdsUrl = identity.document.pdsUrl(allowsDevServiceEndpoint(parsed))
-        return identity.handle to pdsUrl
+        return identity.handle to pdsUrl(identity.document)
     }
 
     /**
@@ -395,6 +394,8 @@ class IdentityResolver(
             throw e
         }
     }
+
+    internal fun pdsUrl(document: DidDocument): String = document.pdsUrl(allowsDevServiceEndpoint(document.id))
 
     private fun allowsDevServiceEndpoint(did: DID): Boolean {
         if (!allowDevelopmentHosts) return false

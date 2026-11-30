@@ -35,6 +35,14 @@ url = "2.5"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
+After version 0.1.0 is published to crates.io, applications can use the registry
+dependency below and keep the same `petrel::` imports.
+
+```toml
+[dependencies]
+petrel = { package = "petrel-atproto", version = "0.1" }
+```
+
 For a browser or Web Worker, set `default-features = false` and `features = ["wasm"]`
 on the runtime dependency. Enable `wasm` alongside your selected namespaces in `petrel-api`.
 

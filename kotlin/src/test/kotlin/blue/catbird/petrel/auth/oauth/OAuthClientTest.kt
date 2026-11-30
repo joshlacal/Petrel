@@ -11,6 +11,10 @@ import blue.catbird.petrel.client.ATProtoClient
 import blue.catbird.petrel.core.crypto.ATProtoCrypto
 import blue.catbird.petrel.core.crypto.ATProtoCurve
 import blue.catbird.petrel.generated.getSession
+import blue.catbird.petrel.identity.BoundedTtlIdentityCache
+import blue.catbird.petrel.identity.DidResolver
+import blue.catbird.petrel.identity.IdentityCachePolicy
+import blue.catbird.petrel.identity.IdentityResolver
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -51,6 +55,28 @@ class OAuthClientTest {
         private const val CLIENT_ID = "https://app.example.com/client-metadata.json"
         private const val REDIRECT_URI = "https://app.example.com/callback"
         private const val NOW = 1_700_000_000L
+    }
+
+    @Test
+    fun `OAuth uses one validated DID document even when the identity cache has expired`() = runTest {
+        val requests = AtomicInteger()
+        val client = HttpClient(MockEngine {
+            val endpoint = if (requests.incrementAndGet() == 1) PDS else "https://other.example.com"
+            respond(
+                """{"id":"$USER_DID","service":[{"id":"#atproto_pds","type":"AtprotoPersonalDataServer","serviceEndpoint":"$endpoint"}]}""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        })
+        val clock = AtomicLong()
+        val resolver = DefaultHttpOAuthIdentityResolver(IdentityResolver(
+            didResolver = DidResolver(httpClient = client),
+            cache = BoundedTtlIdentityCache(IdentityCachePolicy(positiveTtlMillis = 0)),
+            clockMillis = clock::incrementAndGet,
+        ))
+        val identity = resolver.resolveIdentity(USER_DID, forceRefresh = true)
+        assertEquals(PDS, identity.pdsUrl)
+        assertEquals(1, requests.get())
     }
 
     private fun sampleAsMetadataJson(issuer: String = ISSUER, pds: String = PDS): String = """

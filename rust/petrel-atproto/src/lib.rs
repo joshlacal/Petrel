@@ -1,4 +1,4 @@
-//! `petrel`: the AT Protocol client runtime for Rust.
+//! `petrel-atproto` is the AT Protocol client runtime for Rust.
 //!
 //! This crate provides an SSRF-hardened HTTP transport seam, typed XRPC request
 //! execution and pagination, bidirectional handle/DID identity resolution,
@@ -6,6 +6,18 @@
 //! `private_key_jwt`, and Client Assertion Backends), multi-account session
 //! coordination, encrypted secret storage, image metadata stripping, and
 //! service-auth JWT minting/inspection.
+//!
+//! # Installation
+//!
+//! Version 0.1.0 is a release candidate. For a checkout, use `petrel` as the
+//! dependency name, set `package = "petrel-atproto"`, and point `path` at
+//! `rust/petrel-atproto`. After publication to crates.io, the following registry
+//! dependency will preserve the same `petrel::` imports.
+//!
+//! ```toml
+//! [dependencies]
+//! petrel = { package = "petrel-atproto", version = "0.1" }
+//! ```
 //!
 //! # Modules
 //!

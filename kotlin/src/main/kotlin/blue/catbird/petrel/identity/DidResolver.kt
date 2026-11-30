@@ -306,11 +306,10 @@ class DidResolver(
                     headers.remove("atproto-proxy")
                 }.execute { response ->
                     val status = response.status.value
-                    if (status in 300..399 || response.headers.contains(HttpHeaders.Location)) {
-                        if (status in 300..399) {
-                            throw IdentityException.RedirectBlocked(urlString, status)
-                        }
-                    }
+                    if (status in 300..399) throw IdentityException.RedirectBlocked(urlString, status)
+                    val contentType = response.headers[HttpHeaders.ContentType]
+                    // Callers classify error statuses without inspecting a response body.
+                    if (status !in 200..299) return@execute RawHttpResponse(status, contentType, byteArrayOf())
                     val declaredLen = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
                     if (declaredLen != null && declaredLen > maxBytes) {
                         throw IdentityException.ResponseTooLarge(urlString, maxBytes)
@@ -318,7 +317,7 @@ class DidResolver(
                     val bytes = readChannelBounded(response.bodyAsChannel(), maxBytes, urlString)
                     RawHttpResponse(
                         statusCode = status,
-                        contentType = response.headers[HttpHeaders.ContentType],
+                        contentType = contentType,
                         body = bytes,
                     )
                 }
