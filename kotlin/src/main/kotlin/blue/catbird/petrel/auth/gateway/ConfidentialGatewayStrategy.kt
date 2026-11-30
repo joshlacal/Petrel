@@ -301,9 +301,8 @@ class ConfidentialGatewayStrategy(
     }
 
     /**
-     * Restore an existing session (e.g. on app launch) and wire NetworkService.
-     * Returns the populated [GatewaySessionInfo]-style struct — but as a
-     * [GatewayCallbackResult] for symmetry with [handleOAuthCallback].
+     * Restores the saved gateway session for [did] and configures authenticated requests.
+     * Returns the saved session ID, or null if there is no session for this account.
      */
     suspend fun restoreSession(did: String): String? = mutex.withLock {
         val sessionId = storage.getSession(did) ?: return@withLock null

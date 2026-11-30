@@ -8,6 +8,12 @@ From this checkout, run `cd kotlin && ./gradlew test jar`. The SDK JAR is writte
 
 ```kotlin
 // settings.gradle.kts in the consuming application
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+        google()
+    }
+}
 includeBuild("../Petrel/kotlin")
 ```
 
@@ -17,6 +23,8 @@ dependencies {
     implementation("blue.catbird:petrel-kotlin")
 }
 ```
+
+For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:2.1.0")`. This version is the default for this source checkout. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
 
 ## Public XRPC query
 

@@ -85,10 +85,11 @@ class AuthenticationService(
     fun getActiveDid(): String? = activeDid
 
     /**
-     * Restores the persisted current account session (or a specific [did]) and synchronizes [NetworkService].
+     * Restores the current account from storage and synchronizes [NetworkService].
      */
     suspend fun restoreSession(): Boolean = restoreSession(null)
 
+    /** Restores [did], or the current account when [did] is null. */
     suspend fun restoreSession(did: String?): Boolean {
         val targetDid = did ?: storage.getCurrentDid() ?: return false
         val record = oauthClient.getSessionRecord(targetDid)
