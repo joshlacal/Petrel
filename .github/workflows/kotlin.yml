@@ -35,6 +35,8 @@ jobs:
       - name: Test & package JAR
         working-directory: kotlin
         run: ./gradlew test jar
+      - name: Verify Maven package and external Kotlin consumer
+        run: python3 kotlin/scripts/check-publication.py
 
   ts-client-interop:
     name: TypeScript @atproto/oauth-client-node against Kotlin OAuth server

@@ -1,0 +1,104 @@
+"""Stage the SDK locally and compile a consumer that only depends on Petrel."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+SDK = Path(__file__).resolve().parents[1]
+
+
+def verify_archives(repository):
+    pom, = repository.glob("blue/catbird/petrel-kotlin/*/*.pom")
+    model = ElementTree.parse(pom)
+    version = model.findtext("{*}version")
+    dependencies = {
+        dep.findtext("{*}artifactId")
+        for dep in model.findall("./{*}dependencies/{*}dependency")
+        if dep.findtext("{*}scope", "compile") == "compile"
+    }
+    required = {"kotlinx-coroutines-core-jvm", "kotlinx-serialization-json-jvm", "ktor-client-core-jvm"}
+    if not required <= dependencies:
+        raise ValueError(f"Maven compile dependencies missing: {required - dependencies}")
+    variants = json.loads(pom.with_suffix(".module").read_text())["variants"]
+    api = next(v for v in variants if v["name"] == "apiElements")
+    modules = {dep["module"] for dep in api["dependencies"]}
+    required_modules = {name.removesuffix("-jvm") for name in required}
+    if not required_modules <= modules:
+        raise ValueError(f"Gradle API dependencies missing: {required_modules - modules}")
+    license_text = (SDK.parent / "LICENSE").read_bytes()
+    archives = {
+        "": "blue/catbird/petrel/client/ATProtoClient.class",
+        "-sources": "blue/catbird/petrel/core/repo/RepositoryWriter.kt",
+        "-javadoc": "petrel-kotlin/blue.catbird.petrel.core.repo/-repository-writer/index.html",
+    }
+    for classifier, entry in archives.items():
+        jar = pom.parent / f"petrel-kotlin-{version}{classifier}.jar"
+        with ZipFile(jar) as archive:
+            if archive.read("META-INF/LICENSE") != license_text or not archive.read(entry):
+                raise ValueError(f"License or expected SDK content missing from {jar.name}")
+    return version
+
+
+def check():
+    with tempfile.TemporaryDirectory(prefix="petrel-publication-") as work:
+        root = Path(work)
+        repository = root / "maven"
+        gradle = str(SDK / "gradlew")
+        subprocess.run([gradle, f"-Dmaven.repo.local={repository}", "publishMavenPublicationToMavenLocal"],
+                       cwd=SDK, check=True)
+        version = verify_archives(repository)
+
+        # Reuse the SDK's Kotlin plugin version and dependency repositories.
+        shutil.copyfile(SDK / "settings.gradle.kts", root / "settings.gradle.kts")
+        with (root / "settings.gradle.kts").open("a") as settings:
+            settings.write('''
+rootProject.name = "external-package-check"
+dependencyResolutionManagement.repositories {
+    exclusiveContent {
+        forRepository { maven { url = uri("maven") } }
+        filter { includeGroup("blue.catbird") }
+    }
+}
+''')
+        (root / "build.gradle.kts").write_text(f'''
+plugins {{ kotlin("jvm"); application }}
+kotlin {{ jvmToolchain(17) }}
+application {{ mainClass.set("ConsumerKt") }}
+dependencies {{ implementation("blue.catbird:petrel-kotlin:{version}") }}
+''')
+        source = root / "src/main/kotlin/Consumer.kt"
+        source.parent.mkdir(parents=True)
+        source.write_text('''
+import blue.catbird.petrel.client.ATProtoClient
+import blue.catbird.petrel.core.cbor.AtprotoDataValue
+import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposMessageUnion
+import blue.catbird.petrel.generated.subscribeRepos
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+
+fun main() {
+    val client = ATProtoClient()
+    val transport = HttpClient()
+    try {
+        // Subscriptions are cold. Constructing one exercises the generated API without dialing a relay.
+        val events: Flow<ComAtprotoSyncSubscribeReposMessageUnion> =
+            client.com.atproto.sync.subscribeRepos(websocketClient = transport)
+        val json: JsonElement = AtprotoDataValue.Text("published SDK").toJsonElement()
+        check(json == JsonPrimitive("published SDK"))
+        println("Verified published SDK, including " + events.javaClass.simpleName)
+    } finally {
+        transport.close()
+        client.close()
+    }
+}
+''')
+        subprocess.run([gradle, "--offline", "run"], cwd=root, check=True)
+
+
+if __name__ == "__main__":
+    check()
