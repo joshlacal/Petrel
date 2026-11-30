@@ -579,3 +579,11 @@ fn successful_decodes_of_mutated_dag_cbor_reencode_identically() {
         }
     }
 }
+
+#[test]
+fn typed_json_arrays_handle_borrowed_escaped_and_invalid_utf8() {
+    let bytes = r#"["🦋","caf\u00e9"]"#.as_bytes();
+    assert_eq!(from_json::<Vec<String>>(bytes).unwrap(), ["🦋", "café"]);
+    assert!(from_json::<Vec<String>>(b"[\"\xff\"]").is_err());
+    assert!(from_json::<Vec<String>>(br#"["a"] []"#).is_err());
+}

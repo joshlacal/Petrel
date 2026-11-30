@@ -90,6 +90,13 @@ tasks.test {
     }
 }
 
+tasks.register<JavaExec>("runOAuthLoopbackServer") {
+    group = "verification"
+    description = "Start the Kotlin OAuth development server on loopback for interoperability tests"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("blue.catbird.petrel.oauth.server.JdkOAuthLoopbackServer")
+}
+
 publishing {
     publications {
         create<MavenPublication>("maven") {

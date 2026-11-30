@@ -237,7 +237,7 @@ fun interface OAuthIdentityResolver {
 class DefaultHttpOAuthIdentityResolver(
     httpClient: HttpClient,
     plcDirectoryUrl: String = "https://plc.directory",
-    private val allowLoopback: Boolean = false,
+    allowLoopback: Boolean = false,
 ) : OAuthIdentityResolver {
     private val resolver = IdentityResolver(
         didResolver = DidResolver(plcDirectoryUrl, httpClient, allowDevelopmentHosts = allowLoopback),
@@ -253,7 +253,7 @@ class DefaultHttpOAuthIdentityResolver(
         return OAuthIdentity(
             did = identity.did.value,
             handle = identity.handle.value.takeIf { identity.isHandleVerified },
-            pdsUrl = identity.document.pdsUrl(allowLoopback),
+            pdsUrl = resolver.resolveDidToPdsUrl(identity.did.value),
         )
     }
 }

@@ -448,7 +448,7 @@ open class NetworkService(
     val allowPrivateNetworks: Boolean = false,
 ) {
     @PublishedApi
-    internal val serviceDIDs = java.util.concurrent.ConcurrentHashMap<String, String>()
+    internal val serviceDIDs: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
     var authenticatedDID: String? = null
     var authorizationHeader: String? = null
     @Volatile internal var directOAuthSession: DirectOAuthSession? = null
@@ -692,7 +692,10 @@ open class NetworkService(
     }
 
     @PublishedApi
-    internal fun buildUrl(endpoint: String, queryParams: List<Pair<String, String>>?, origin: String = baseUrl): String {
+    internal fun buildUrl(endpoint: String, queryParams: List<Pair<String, String>>?): String =
+        buildUrl(endpoint, queryParams, baseUrl)
+
+    private fun buildUrl(endpoint: String, queryParams: List<Pair<String, String>>?, origin: String): String {
         if (!SsrfHostPolicy.isValidEndpointOrUrl(endpoint)) {
             throw InvalidEndpointPathException("Invalid XRPC endpoint: $endpoint")
         }

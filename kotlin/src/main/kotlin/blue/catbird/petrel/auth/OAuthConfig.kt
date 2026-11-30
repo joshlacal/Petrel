@@ -4,9 +4,9 @@ import blue.catbird.petrel.auth.dpop.DpopProof
 import blue.catbird.petrel.auth.oauth.OAuthException
 import blue.catbird.petrel.core.crypto.ATProtoCrypto
 import blue.catbird.petrel.core.crypto.ATProtoCurve
+import blue.catbird.petrel.oauth.scopes.ScopeEncoding
 import blue.catbird.petrel.oauth.scopes.ScopeSet
 import java.net.URI
-import java.net.URLEncoder
 
 /**
  * Signs OAuth 2.1 `private_key_jwt` client assertions (`ES256`).
@@ -185,8 +185,8 @@ data class OAuthConfig(
                 throw OAuthException.InvalidRedirectUri()
             }
             val redirect = "http://127.0.0.1:$port$path"
-            val encRedirect = URLEncoder.encode(redirect, Charsets.UTF_8)
-            val encScope = URLEncoder.encode(scope, Charsets.UTF_8)
+            val encRedirect = ScopeEncoding.encodeUriComponent(redirect)
+            val encScope = ScopeEncoding.encodeUriComponent(scope)
             val clientId = "http://localhost?redirect_uri=$encRedirect&scope=$encScope"
             return validated(
                 clientId = clientId,

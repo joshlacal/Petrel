@@ -180,4 +180,18 @@ The account is `demo.test` with password `petrel-demo`. Any `http://localhost` d
 
 `Tests/PetrelOAuthServerHummingbirdTests` drives the example through the whole flow (discovery, pushed authorization request, sign-in, consent, code exchange, a DPoP-protected resource request, refresh, revocation), once through the router and once over a real loopback TCP connection.
 
+The Swift client can also sign in to the Kotlin loopback example and fetch the authenticated account with its generated `getSession` endpoint. Start the Kotlin fixture from the repository root:
+
+```sh
+(cd kotlin && ./gradlew runOAuthLoopbackServer --args='--port 18787')
+```
+
+In another terminal, run the public-client check against that port:
+
+```sh
+PETREL_E2E_EXTERNAL_ISSUER_PORT=18787 swift test --package-path Server --filter externalIssuer
+```
+
+The check uses the demo account and a local DID resolver. The OAuth discovery documents, browser forms, token exchange and protected resource request go over HTTP to the running issuer.
+
 The tests in `PetrelCABIntegrationTests` that call deployed services run only when `PETREL_LIVE_NETWORK_TESTS=1`.

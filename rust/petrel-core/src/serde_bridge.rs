@@ -318,8 +318,14 @@ pub fn to_json<T: ToValue + ?Sized>(value: &T) -> Result<Vec<u8>, EncodeError> {
 /// and refused by every typed field; one that is an exact integer (`1.0`)
 /// reads as an integer.
 pub fn from_json<T: FromValue>(json: &[u8]) -> Result<T, DecodeError> {
+    // Validating once lets serde_json borrow keys and string values without
+    // validating UTF-8 again at every field. Keep the original JSON error
+    // reporting for malformed byte input.
+    let Ok(text) = std::str::from_utf8(json) else {
+        return from_json_fallback(json);
+    };
     let reset = StreamDepthReset::new();
-    let mut deserializer = serde_json::Deserializer::from_slice(json);
+    let mut deserializer = serde_json::Deserializer::from_str(text);
     if let Ok(typed) = T::deserialize_lenient(&mut deserializer)
         && deserializer.end().is_ok()
     {
@@ -1682,6 +1688,19 @@ impl<'de> Visitor<'de> for I64OptVisitor {
     }
 }
 
+// Returning unit from the seed avoids moving a large generated record through
+// SeqAccess's Option before placing it in its destination vector.
+struct AppendLenientElement<'a, T>(&'a mut Vec<T>);
+
+impl<'de, T: FromValue> DeserializeSeed<'de> for AppendLenientElement<'_, T> {
+    type Value = ();
+
+    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        self.0.push(T::deserialize_lenient(deserializer)?);
+        Ok(())
+    }
+}
+
 struct VecLenientVisitor<T>(std::marker::PhantomData<T>);
 
 impl<'de, T: FromValue> Visitor<'de> for VecLenientVisitor<T> {
@@ -1698,11 +1717,10 @@ impl<'de, T: FromValue> Visitor<'de> for VecLenientVisitor<T> {
         }
         let _depth = enter_stream_depth::<A::Error>()?;
         let mut out = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(64));
-        while let Some(item) =
-            seq.next_element_seed(DeserializeLenientSeed::<T>(std::marker::PhantomData))?
-        {
-            out.push(item);
-        }
+        while seq
+            .next_element_seed(AppendLenientElement(&mut out))?
+            .is_some()
+        {}
         Ok(out)
     }
 }

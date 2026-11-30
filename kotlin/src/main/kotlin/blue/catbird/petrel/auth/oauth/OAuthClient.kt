@@ -937,6 +937,7 @@ class OAuthClient(
             val nonce = runCatching {
                 DpopProof.extractNonceHeader(response.headers.getAll("DPoP-Nonce").orEmpty())
             }.getOrNull()
+            if (nonce == null && response.status.value in 200..299) throw OAuthException.MissingNonce()
             if (nonce != null) resourceNonces.put(record.dpopJkt, targetUrl, nonce)
             if (!retriedNonce && nonce != null && isUseDpopNonce(response, diagnostic)) {
                 retriedNonce = true

@@ -23,8 +23,7 @@ enum class SessionState {
  * High-level AT Protocol OAuth 2.1 service managing session state, PKCE + PAR + DPoP + CAB sign-in,
  * callback verification, single-flight token refresh, and revocation.
  *
- * Preserves full source and binary compatibility with [ATProtoClient]'s generated OAuth facade
- * while backing every operation with [OAuthClient].
+ * Backs the generated [ATProtoClient] authentication methods with [OAuthClient].
  */
 class AuthenticationService(
     private val baseUrl: String,
@@ -88,7 +87,9 @@ class AuthenticationService(
     /**
      * Restores the persisted current account session (or a specific [did]) and synchronizes [NetworkService].
      */
-    suspend fun restoreSession(did: String? = null): Boolean {
+    suspend fun restoreSession(): Boolean = restoreSession(null)
+
+    suspend fun restoreSession(did: String?): Boolean {
         val targetDid = did ?: storage.getCurrentDid() ?: return false
         val record = oauthClient.getSessionRecord(targetDid)
         if (record == null) {

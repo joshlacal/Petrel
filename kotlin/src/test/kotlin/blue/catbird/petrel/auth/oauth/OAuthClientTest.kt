@@ -194,6 +194,7 @@ class OAuthClientTest {
             val refreshCount = AtomicInteger(0)
             val revokedTokens = Collections.synchronizedList(ArrayList<String>())
             val seenAssertionJtis = Collections.synchronizedSet(HashSet<String>())
+            var includeResourceNonce = true
             var savedState: String? = null
             var savedCodeChallenge: String? = null
             var issuedRefreshCount = 0
@@ -382,7 +383,10 @@ class OAuthClientTest {
                                     respond(
                                         content = """{"did":"$USER_DID","handle":"$USER_HANDLE"}""",
                                         status = HttpStatusCode.OK,
-                                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                                        headers = if (includeResourceNonce) headersOf(
+                                            HttpHeaders.ContentType to listOf("application/json"),
+                                            "DPoP-Nonce" to listOf("pds-nonce-3"),
+                                        ) else headersOf(HttpHeaders.ContentType, "application/json"),
                                     )
                                 }
                             }
@@ -434,6 +438,12 @@ class OAuthClientTest {
             assertEquals(200, resource.responseCode, resource.errorBody)
             assertEquals(USER_DID, resource.data?.did?.value)
             assertEquals(1, refreshCount.get(), "401 should have triggered 1 single-flight refresh")
+
+            includeResourceNonce = false
+            val missingNonce = atprotoClient.com.atproto.server.getSession()
+            assertEquals(0, missingNonce.responseCode)
+            assertNull(missingNonce.data)
+            assertEquals(OAuthException.MissingNonce().message, missingNonce.errorBody)
 
             // Single-flight concurrent refresh: 10 concurrent callers when token is near expiry -> 1 HTTP call!
             clock.set(NOW + 260) // Within 60s refresh margin of 300s lifetime
