@@ -109,7 +109,8 @@ pub fn parse_accept_signature_for_profile(
 ) -> Result<NamedMacRequest> {
     let dict = parse_dictionary(header, DuplicatePolicy::Reject)
         .map_err(|e| SpaceError::InvalidAcceptSignature(e.to_string()))?;
-    let (label, profile, keyid) = parse_mac_signature_input(&dict, Some(expected))?;
+    let (label, profile, keyid) =
+        parse_mac_signature_input(&dict, Some(expected), MacHeaderRole::AcceptSignature)?;
     Ok(NamedMacRequest {
         label,
         request: AcceptSignatureRequest { profile, keyid },
@@ -159,7 +160,8 @@ pub fn format_accept_signature(profile: MacProfile, recipient_did_key: &str) -> 
 pub fn parse_accept_signature(header: &str) -> Result<AcceptSignatureRequest> {
     let dict = parse_dictionary(header, DuplicatePolicy::Reject)
         .map_err(|e| SpaceError::InvalidAcceptSignature(e.to_string()))?;
-    let (_lbl, profile, keyid) = parse_mac_signature_input(&dict, None)?;
+    let (_lbl, profile, keyid) =
+        parse_mac_signature_input(&dict, None, MacHeaderRole::AcceptSignature)?;
     Ok(AcceptSignatureRequest { profile, keyid })
 }
 
@@ -392,7 +394,11 @@ fn verify_mac_common(
 ) -> Result<(MacProfile, String, SfDictionary)> {
     let input_dict = parse_dictionary(signature_input, DuplicatePolicy::Reject)
         .map_err(|e| SpaceError::InvalidMacHeader(e.to_string()))?;
-    let (label, profile, keyid) = parse_mac_signature_input(&input_dict, Some(expected_profile))?;
+    let (label, profile, keyid) = parse_mac_signature_input(
+        &input_dict,
+        Some(expected_profile),
+        MacHeaderRole::ResponseSignatureInput,
+    )?;
 
     let sig_dict = parse_dictionary(signature, DuplicatePolicy::Reject)
         .map_err(|e| SpaceError::InvalidMacHeader(e.to_string()))?;
@@ -460,9 +466,18 @@ fn find_mac_member(
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MacHeaderRole {
+    /// Host-side `Accept-Signature` request negotiation (`keyid`, `alg`, `tag` only).
+    AcceptSignature,
+    /// Client-side `Signature-Input` response verification (also permits RFC 9421 `created`).
+    ResponseSignatureInput,
+}
+
 fn parse_mac_signature_input(
     dict: &SfDictionary,
     expected_profile: Option<MacProfile>,
+    role: MacHeaderRole,
 ) -> Result<(String, MacProfile, String)> {
     let (label, member) = find_mac_member(dict, expected_profile)?;
     let (items, params) = match member {
@@ -536,6 +551,16 @@ fn parse_mac_signature_input(
                     )));
                 }
                 tag_ok = true;
+            }
+            "created" if role == MacHeaderRole::ResponseSignatureInput => {
+                let ts = v.as_int().ok_or_else(|| {
+                    SpaceError::InvalidMacHeader("created parameter must be an integer".into())
+                })?;
+                if ts < 0 {
+                    return Err(SpaceError::InvalidMacHeader(
+                        "created parameter must be non-negative".into(),
+                    ));
+                }
             }
             other => {
                 return Err(SpaceError::InvalidMacHeader(format!(
