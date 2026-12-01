@@ -4,7 +4,12 @@
 //! `std::time::Instant`. Cases: a 50-post `getTimeline` page decoded into the
 //! generated output type with every `"$type"` first, in the middle, and last;
 //! `getProfile`; and floors (`serde_json::Value`, `petrel_core::Value`) on the
-//! same bytes.
+//! same bytes. The same three timeline decodes also run on the hosted sample
+//! page (`kotlin/src/benchmark/resources/sample_timeline_50_posts.json`, or
+//! the file named by `BENCH_HOSTED`) when it is present.
+//!
+//! The `serde_json` floor validates UTF-8 once and then parses a `&str`, as
+//! `petrel_core::from_json` does, so both sides pay for the same work.
 
 #[path = "../tests/support/timeline_fixture.rs"]
 mod fixture;
@@ -17,6 +22,23 @@ use petrel_api::generated::app::bsky::actor::get_profile;
 use petrel_api::generated::app::bsky::feed::get_timeline;
 
 const SAMPLES: usize = 7;
+
+/// The `serde_json::Value` floor: one UTF-8 check, then the `&str` parser.
+fn serde_floor(bytes: &[u8]) -> serde_json::Value {
+    serde_json::from_str(std::str::from_utf8(bytes).unwrap()).unwrap()
+}
+
+/// The hosted sample page, when it can be read.
+fn hosted_page() -> Option<String> {
+    let path = std::env::var("BENCH_HOSTED").unwrap_or_else(|_| {
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../kotlin/src/benchmark/resources/sample_timeline_50_posts.json"
+        )
+        .to_owned()
+    });
+    std::fs::read_to_string(path).ok()
+}
 
 #[allow(clippy::cast_precision_loss)]
 fn median_us(iters: usize, mut f: impl FnMut()) -> f64 {
@@ -67,12 +89,18 @@ fn main() {
     }
     assert_eq!(a.feed.len(), 50);
     let _: get_profile::Output = petrel_core::from_json(profile.as_bytes()).unwrap();
+    let hosted = hosted_page();
+    if let Some(hosted) = &hosted {
+        let page: get_timeline::Output = petrel_core::from_json(hosted.as_bytes()).unwrap();
+        assert_eq!(page.feed.len(), 50);
+    }
 
     if let Ok(case) = std::env::var("BENCH_ONLY") {
         run_only(
             &case,
             iters,
             [&first, &middle, &last, &profile, &profile_last],
+            hosted.as_deref(),
         );
         return;
     }
@@ -82,10 +110,9 @@ fn main() {
         first.len(),
         profile.len()
     );
+    print_sizes();
     let floor = median_us(iters, || {
-        black_box(
-            serde_json::from_slice::<serde_json::Value>(black_box(first.as_bytes())).unwrap(),
-        );
+        black_box(serde_floor(black_box(first.as_bytes())));
     });
     report(
         "timeline serde_json::Value (floor)",
@@ -112,9 +139,7 @@ fn main() {
         report(name, text.len(), us, floor);
     }
     let pfloor = median_us(iters * 20, || {
-        black_box(
-            serde_json::from_slice::<serde_json::Value>(black_box(profile.as_bytes())).unwrap(),
-        );
+        black_box(serde_floor(black_box(profile.as_bytes())));
     });
     report(
         "profile serde_json::Value (floor)",
@@ -133,17 +158,67 @@ fn main() {
         });
         report(name, text.len(), us, pfloor);
     }
+    hosted_rows(iters, hosted.as_deref());
+}
+
+/// Sizes of the types a timeline page is built from.
+fn print_sizes() {
+    use petrel_api::generated::app::bsky::actor::defs::ProfileViewBasic;
+    use petrel_api::generated::app::bsky::feed::defs::{FeedViewPost, PostView, ReplyRef};
+    println!(
+        "sizes in bytes: FeedViewPost {}, PostView {}, ReplyRef {}, ProfileViewBasic {}, petrel_core::Value {}",
+        size_of::<FeedViewPost>(),
+        size_of::<PostView>(),
+        size_of::<ReplyRef>(),
+        size_of::<ProfileViewBasic>(),
+        size_of::<petrel_core::Value>(),
+    );
+}
+
+/// The floor, `Value` and typed rows for the hosted sample page.
+fn hosted_rows(iters: usize, hosted: Option<&str>) {
+    let Some(hosted) = hosted else {
+        println!("hosted sample page not found; skipping its rows");
+        return;
+    };
+    let hfloor = median_us(iters, || {
+        black_box(serde_floor(black_box(hosted.as_bytes())));
+    });
+    report(
+        "hosted serde_json::Value (floor)",
+        hosted.len(),
+        hfloor,
+        hfloor,
+    );
+    let hv = median_us(iters, || {
+        black_box(
+            petrel_core::from_json::<petrel_core::Value>(black_box(hosted.as_bytes())).unwrap(),
+        );
+    });
+    report("hosted petrel_core::Value", hosted.len(), hv, hfloor);
+    let ht = median_us(iters, || {
+        black_box(
+            petrel_core::from_json::<get_timeline::Output>(black_box(hosted.as_bytes())).unwrap(),
+        );
+    });
+    report("hosted typed", hosted.len(), ht, hfloor);
 }
 
 /// Load-independent mode: run one case `iters` times, for `/usr/bin/time -l`
 /// (instructions retired, cycles); `none` measures setup only.
-fn run_only(case: &str, iters: usize, texts: [&String; 5]) {
+fn run_only(case: &str, iters: usize, texts: [&String; 5], hosted: Option<&str>) {
     let [first, middle, last, profile, profile_last] = texts;
+    let hosted = || hosted.expect("hosted sample page not found").as_bytes();
     for _ in 0..iters {
         match case {
             "none" => {}
-            "floor" => drop(black_box(
-                serde_json::from_slice::<serde_json::Value>(black_box(first.as_bytes())).unwrap(),
+            "floor" => drop(black_box(serde_floor(black_box(first.as_bytes())))),
+            "hosted_floor" => drop(black_box(serde_floor(black_box(hosted())))),
+            "hosted_value" => drop(black_box(
+                petrel_core::from_json::<petrel_core::Value>(black_box(hosted())).unwrap(),
+            )),
+            "hosted" => drop(black_box(
+                petrel_core::from_json::<get_timeline::Output>(black_box(hosted())).unwrap(),
             )),
             "value" => drop(black_box(
                 petrel_core::from_json::<petrel_core::Value>(black_box(first.as_bytes())).unwrap(),
