@@ -278,6 +278,8 @@ object CarRepo {
 
     /**
      * Walks an MST starting at [rootCid] in ascending key order, reconstructing full `collection/rkey` keys.
+     * Rejects non-canonical structure: unsorted keys, keys on the wrong layer, non-minimal prefix
+     * compression, empty non-root nodes, a root with no keys above a lone subtree, cycles, excess depth.
      */
     fun walkMst(
         rootCid: CidV1,
@@ -288,15 +290,28 @@ object CarRepo {
         val visitedNodes = HashSet<CidV1>()
         var lastGlobalKeyBytes: ByteArray? = null
 
-        fun visit(nodeCid: CidV1, depth: Int) {
+        // `layer` is null only for the root, whose layer is its first key's height.
+        fun visit(nodeCid: CidV1, depth: Int, expectedLayer: Int?) {
             require(depth <= MAX_MST_DEPTH) { "MST depth exceeded $MAX_MST_DEPTH" }
             require(visitedNodes.add(nodeCid)) { "Cycle detected in MST at $nodeCid" }
             val nodeBytes = blocks[nodeCid]
                 ?: throw IllegalArgumentException("Missing MST node block in CAR: $nodeCid")
 
-            val (leftCid, entries) = decodeMstNodeFast(nodeBytes)
+            val (leftCid, entries) = decodeMstNode(nodeBytes)
+            val layer = expectedLayer ?: when {
+                entries.isNotEmpty() -> keyHeight(entries[0].fullKeyBytes)
+                leftCid == null -> 0
+                else -> throw IllegalArgumentException("Non-canonical MST root: no keys above a single subtree")
+            }
+            require(expectedLayer == null || entries.isNotEmpty() || leftCid != null) { "Empty non-root MST node $nodeCid" }
+            for (rawEntry in entries) {
+                require(keyHeight(rawEntry.fullKeyBytes) == layer) { "MST key ${rawEntry.keyString} does not belong on layer $layer" }
+            }
+            require(layer > 0 || (leftCid == null && entries.all { it.rightSubtree == null })) {
+                "MST node $nodeCid at layer 0 has a subtree"
+            }
             if (leftCid != null) {
-                visit(leftCid, depth + 1)
+                visit(leftCid, depth + 1, layer - 1)
             }
             for (rawEntry in entries) {
                 val prevGlobal = lastGlobalKeyBytes
@@ -308,12 +323,12 @@ object CarRepo {
                 results.add(entry)
                 onEntry?.invoke(entry)
                 if (rawEntry.rightSubtree != null) {
-                    visit(rawEntry.rightSubtree, depth + 1)
+                    visit(rawEntry.rightSubtree, depth + 1, layer - 1)
                 }
             }
         }
 
-        visit(rootCid, depth = 0)
+        visit(rootCid, depth = 0, expectedLayer = null)
         return results
     }
 
@@ -349,14 +364,14 @@ object CarRepo {
         )
     }
 
-    private class RawExpandedMstEntry(
+    internal class RawExpandedMstEntry(
         val fullKeyBytes: ByteArray,
         val keyString: String,
         val valueCid: CidV1,
         val rightSubtree: CidV1?,
     )
 
-    private fun decodeMstNodeFast(nodeBytes: ByteArray): Pair<CidV1?, List<RawExpandedMstEntry>> {
+    internal fun decodeMstNode(nodeBytes: ByteArray): Pair<CidV1?, List<RawExpandedMstEntry>> {
         val nodeVal = DagCbor.decode(nodeBytes, DagCborLimits.REPOSITORY_BLOCK)
         val map = (nodeVal as? AtprotoDataValue.Map)?.entries
             ?: throw IllegalArgumentException("MST node must be a DAG-CBOR map")
@@ -399,6 +414,9 @@ object CarRepo {
             val fullBytes = ByteArray(pLen + suffix.size)
             if (pLen > 0) System.arraycopy(prevNodeKeyBytes, 0, fullBytes, 0, pLen)
             System.arraycopy(suffix, 0, fullBytes, pLen, suffix.size)
+            require(sharedPrefixLength(prevNodeKeyBytes, fullBytes) == pLen) {
+                "MST entry prefix length $pLen is not the canonical shared-prefix length"
+            }
             require(fullBytes.isNotEmpty() && fullBytes.size <= 1024) {
                 "MST reconstructed key byte length out of bounds: ${fullBytes.size}"
             }
@@ -410,6 +428,12 @@ object CarRepo {
             expanded.add(RawExpandedMstEntry(fullBytes, keyStr, valCid, treeCid))
         }
         return leftCid to expanded
+    }
+
+    private fun sharedPrefixLength(a: ByteArray, b: ByteArray): Int {
+        var i = 0
+        while (i < minOf(a.size, b.size) && a[i] == b[i]) i++
+        return i
     }
 
     private fun compareUnsignedLexicographical(a: ByteArray, b: ByteArray): Int {

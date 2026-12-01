@@ -37,6 +37,8 @@ jobs:
         run: ./gradlew test jar
       - name: Verify Maven package and external Kotlin consumer
         run: python3 kotlin/scripts/check-publication.py
+      - name: Verify Maven Central bundle layout (unsigned)
+        run: python3 kotlin/scripts/central-bundle.py stage --allow-unsigned
 
   ts-client-interop:
     name: TypeScript @atproto/oauth-client-node against Kotlin OAuth server
@@ -84,5 +86,57 @@ jobs:
         with:
           name: kotlin-ts-interop-transcript-${{ github.sha }}
           path: kotlin-ts-interop-transcript-${{ github.sha }}.log
+          if-no-files-found: error
+          retention-days: 90
+
+  ts-repo-interop:
+    name: TypeScript @atproto/repo against Kotlin-written repositories
+    runs-on: ubuntu-24.04
+    env:
+      NODE_VERSION: v22.23.5
+      NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: Install Node.js (checksum-pinned)
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="node-${NODE_VERSION}-linux-x64.tar.xz"
+          curl -fsSLo "/tmp/${archive}" "https://nodejs.org/dist/${NODE_VERSION}/${archive}"
+          echo "${NODE_SHA256}  /tmp/${archive}" | sha256sum -c -
+          node_dir=$(mktemp -d "${RUNNER_TEMP}/petrel-node.XXXXXX")
+          tar -xJf "/tmp/${archive}" -C "$node_dir"
+          echo "$node_dir/node-${NODE_VERSION}-linux-x64/bin" >> "$GITHUB_PATH"
+      - name: Install the reference repository packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/repo-ts-interop
+          cp Tests/PetrelRepoTests/Vectors/repo-ts-interop/package.json /tmp/repo-ts-interop/
+          npm install --ignore-scripts --prefix /tmp/repo-ts-interop --no-audit --no-fund
+      - name: Write repositories, diffs and proofs with Petrel Kotlin
+        working-directory: kotlin
+        run: ./gradlew test --tests 'blue.catbird.petrel.core.repo.RepositoryTsInteropExportTest'
+      - name: Verify them with the TypeScript reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/repo-ts-interop
+          node "$GITHUB_WORKSPACE/Tests/PetrelRepoTests/Vectors/repo-ts-interop/verify-petrel-repos.mjs" \
+            "$GITHUB_WORKSPACE/kotlin/build/repo-ts-interop/kotlin-repos.json" \
+            "$GITHUB_WORKSPACE/kotlin-repo-ts-interop-${GITHUB_SHA}.json"
+      - name: Upload the reference verdicts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kotlin-repo-ts-interop-${{ github.sha }}
+          path: kotlin-repo-ts-interop-${{ github.sha }}.json
           if-no-files-found: error
           retention-days: 90

@@ -8,14 +8,11 @@ import blue.catbird.petrel.network.NetworkSecurityException
 import blue.catbird.petrel.network.SsrfBlockedException
 import blue.catbird.petrel.network.SsrfHostPolicy
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.client.plugins.websocket.webSocket
-import io.ktor.websocket.Frame
-import io.ktor.websocket.readBytes
-import io.ktor.websocket.readText
+import kotlinx.coroutines.currentCoroutineContext
 import java.net.URLEncoder
 import java.util.logging.Logger
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Shared WebSocket transport for ATProto subscription endpoints.
@@ -25,6 +22,25 @@ private val transportLogger = Logger.getLogger("blue.catbird.petrel.runtime.subs
 
 const val DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE: Long = 5_000_000L
 
+/**
+ * Carries the resilient streams' [CborLimits] to [openSubscription] through the generated
+ * `subscribe*` functions, which do not take limits themselves.
+ */
+internal class SubscriptionLimitsElement(val limits: CborLimits) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<SubscriptionLimitsElement>
+}
+
+/**
+ * Opens a subscription and delivers each parsed binary frame to [onFrame] until the server closes
+ * the stream.
+ *
+ * Without [websocketClient] the SDK's own WebSocket client is used: it connects only to DNS
+ * answers that passed the SSRF address check, uses the platform TLS stack with hostname
+ * verification, and refuses a message over [CborLimits.maxFrameBytes] from its announced length
+ * with [CborLimitExceeded], before reading or allocating its body. With [websocketClient] that Ktor
+ * client's engine does the networking (its own DNS, TLS and buffering); each delivered message is
+ * then checked against the same limit.
+ */
 suspend fun ATProtoClient.openSubscription(
     endpoint: String,
     queryItems: List<Pair<String, String>>,
@@ -40,30 +56,17 @@ suspend fun ATProtoClient.openSubscription(
         hostOverride = hostOverride,
         allowPrivateNetworks = networkService.allowPrivateNetworks,
     )
-
-    val wsClient = websocketClient ?: createDefaultSubscriptionClient(
-        maxFrameSize = limits.maxFrameBytes.toLong().coerceAtLeast(1L),
+    val effectiveLimits = currentCoroutineContext()[SubscriptionLimitsElement]?.limits ?: limits
+    val config = NativeSocketConfig(
+        allowLoopback = NetworkOrigin.parse(networkService.getBaseUrl())?.isLoopback == true,
+        allowPrivateNetworks = networkService.allowPrivateNetworks,
     )
-    try {
-        wsClient.webSocket(wsUrl) {
-            for (frame in incoming) {
-                when (frame) {
-                    is Frame.Binary -> {
-                        val parsed = parseBinaryFrame(frame.readBytes(), limits)
-                        if (parsed != null) onFrame(parsed)
-                    }
-                    is Frame.Text -> {
-                        transportLogger.fine("Ignoring text frame: ${frame.readText()}")
-                    }
-                    else -> {
-                        // ping / pong / close — ktor handles these internally.
-                    }
-                }
+    withStreamSocket(wsUrl, websocketClient, config, effectiveLimits.maxFrameBytes, ::subscriptionFrameTooBig) { socket ->
+        while (true) {
+            when (val message = socket.receive() ?: break) {
+                is SocketMessage.Binary -> parseBinaryFrame(message.data, effectiveLimits)?.let { onFrame(it) }
+                is SocketMessage.Text -> transportLogger.fine("Ignoring text frame of ${message.text.length} chars")
             }
-        }
-    } finally {
-        if (websocketClient == null) {
-            wsClient.close()
         }
     }
 }
@@ -132,12 +135,23 @@ internal fun buildSubscriptionUrl(
     return fullUrl
 }
 
-internal fun createDefaultSubscriptionClient(
-    maxFrameSize: Long = DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE,
-): HttpClient =
-    HttpClient(CIO) {
-        install(WebSockets) {
-            pingIntervalMillis = 30_000
-            this.maxFrameSize = maxFrameSize
-        }
+/**
+ * Validates an absolute WebSocket URL: `ws`/`wss` only, cleartext only to loopback, no userinfo,
+ * and no private, link-local or loopback targets unless [allowLoopback] / [allowPrivateNetworks].
+ */
+internal fun validateWebSocketUrl(url: String, allowLoopback: Boolean, allowPrivateNetworks: Boolean): NetworkOrigin {
+    val origin = NetworkOrigin.parse(url)
+        ?: throw NetworkSecurityException("Malformed WebSocket URL: $url")
+    if (origin.scheme != "wss" && origin.scheme != "ws") {
+        throw NetworkSecurityException("Unsupported WebSocket scheme '${origin.scheme}' in $url")
     }
+    if (!origin.isSecure && !origin.isLoopback) {
+        throw CleartextNotPermittedException("Cleartext WebSocket (ws://) is not permitted for non-loopback origin: $url")
+    }
+    val userInfo = runCatching { java.net.URI(url).rawUserInfo }.getOrNull()
+    if (!userInfo.isNullOrEmpty()) throw NetworkSecurityException("WebSocket URL must not carry credentials")
+    if (!allowPrivateNetworks && SsrfHostPolicy.isBlockedTargetHost(origin.host, allowLoopback = allowLoopback)) {
+        throw SsrfBlockedException("Blocked private or loopback WebSocket SSRF target: $url")
+    }
+    return origin
+}

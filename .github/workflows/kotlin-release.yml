@@ -1,0 +1,60 @@
+name: Kotlin release
+
+# Stages blue.catbird:petrel-kotlin and uploads it to the Maven Central Publisher
+# Portal for validation. The upload is USER_MANAGED: the Portal holds the
+# deployment until a maintainer presses Publish. Nothing here publishes.
+# See kotlin/RELEASING.md.
+
+'on':
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, for example 2.1.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kotlin-release
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Stage and upload for validation
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    environment: maven-central
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: Validate the requested version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+      - name: Test
+        working-directory: kotlin
+        run: ./gradlew test
+      - name: Stage the signed bundle
+        working-directory: kotlin
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.MAVEN_SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.MAVEN_SIGNING_PASSWORD }}
+        run: python3 scripts/central-bundle.py stage --version "$RELEASE_VERSION"
+      - name: Upload for validation
+        working-directory: kotlin
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.MAVEN_CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.MAVEN_CENTRAL_TOKEN_PASSWORD }}
+        run: python3 scripts/central-bundle.py upload "build/central-bundle-$RELEASE_VERSION.zip"
