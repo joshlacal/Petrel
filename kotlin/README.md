@@ -86,12 +86,33 @@ For a hosted application, register client metadata and use `OAuthConfig.validate
 | Bluesky helpers | [Rich text, moderation and agent](src/main/kotlin/blue/catbird/petrel/bsky) | [Helper suites](src/test/kotlin/blue/catbird/petrel/bsky) |
 | Lexicon and XRPC | [Generator](../KOTLIN_GENERATOR.md) and [generated clients](src/main/kotlin/blue/catbird/petrel/generated) | [Wire compatibility](src/test/kotlin/blue/catbird/petrel/serialization/WireCompatibilityTest.kt) |
 | Identity | [Handle and DID resolution](src/main/kotlin/blue/catbird/petrel/identity) | [Identity resolution suite](src/test/kotlin/blue/catbird/petrel/identity/IdentityResolutionTest.kt) |
-| Streaming | [WebSocket subscriptions and CBOR frames](src/main/kotlin/blue/catbird/petrel/runtime/subscription) | [Frame suite](src/test/kotlin/blue/catbird/petrel/runtime/subscription/CborFramesTest.kt) |
+| Streaming | [Reconnecting firehose and label subscriptions, CBOR frames](src/main/kotlin/blue/catbird/petrel/runtime/subscription) and [Jetstream client](src/main/kotlin/blue/catbird/petrel/jetstream) | [Frame suite](src/test/kotlin/blue/catbird/petrel/runtime/subscription/CborFramesTest.kt), [loopback socket tests](src/test/kotlin/blue/catbird/petrel/runtime/subscription/ResilientFirehoseTest.kt), [Jetstream tests](src/test/kotlin/blue/catbird/petrel/jetstream/JetstreamClientTest.kt) and [live smoke tests](src/test/kotlin/blue/catbird/petrel/jetstream/StreamingLiveSmokeTest.kt) |
 | Service auth | [JWT signing and verification](src/main/kotlin/blue/catbird/petrel/auth/service) | [Service JWT vectors and policy tests](src/test/kotlin/blue/catbird/petrel/auth/service/ServiceAuthTest.kt) |
 | Cryptography | [P-256 and secp256k1 keys and signatures](src/main/kotlin/blue/catbird/petrel/core/crypto) | [Official vectors](src/test/kotlin/blue/catbird/petrel/interop/OfficialInteropVectorsTest.kt) |
 | Repositories | [CAR and Merkle search trees](src/main/kotlin/blue/catbird/petrel/core/repo) | [Official vectors](src/test/kotlin/blue/catbird/petrel/interop/OfficialInteropVectorsTest.kt) |
 | PLC directory | [Operations, audit logs and directory client](src/main/kotlin/blue/catbird/petrel/plc) | [PLC vectors and directory client tests](src/test/kotlin/blue/catbird/petrel/plc/PlcVectorsAndAuditTest.kt) |
 | OAuth server | [Embeddable authorization server](src/main/kotlin/blue/catbird/petrel/oauth/server) and [permission scopes](src/main/kotlin/blue/catbird/petrel/oauth/scopes) | [Server flows](src/test/kotlin/blue/catbird/petrel/oauth/server/OAuthAuthorizationServerTest.kt) and [upstream scope corpus](src/test/kotlin/blue/catbird/petrel/oauth/scopes/UpstreamOAuthScopesTest.kt) |
+
+## Subscribe to event streams
+
+`client.com.atproto.sync.subscribeReposResilient(cursor, hostOverride, options)` follows the repository firehose and `client.com.atproto.label.subscribeLabelsResilient(...)` follows a labeler. Both return a `ResilientSubscription`: collect `events` for typed messages, read `cursor` for the `seq` of the last event handed to your collector, and watch `connectionState` for connects, reconnects and failures.
+
+```kotlin
+val sync = ATProtoClient("https://bsky.network").com.atproto.sync
+val firehose = sync.subscribeReposResilient(cursor = savedCursor)
+firehose.events.collect { event ->
+    if (event is ComAtprotoSyncSubscribeReposMessageUnion.Commit) handle(event.value)
+    saveCursor(firehose.cursor.value)
+}
+```
+
+The stream reconnects after a socket error, a clean close, `ConsumerTooSlow`, or no frame for `StreamOptions.idleTimeout` (60 s for the firehose; off for labelers, which can be quiet). Each reconnect waits a capped exponential delay with jitter (`ReconnectPolicy`: 1 s doubling to 30 s, plus or minus 20 %, unlimited attempts unless `maxConsecutiveFailures` is set) and resumes with `cursor=<last seq>`. Events whose `seq` is not greater than the cursor are dropped, so a resume never repeats or reorders events. `#info` frames such as `OutdatedCursor` are delivered as `Info` events. The flow fails with `StreamErrorFrameException` on `FutureCursor` or any other error frame, with `CborLimitExceeded` on a frame over `CborLimits.maxFrameBytes` (5 MB by default) or over the decode budget, and with `StreamRetriesExhaustedException` when the policy gives up. Cancelling the collector closes the socket. If the collector throws while handling an event, the cursor reverts to the previous event. The non-reconnecting `subscribeRepos` and `subscribeLabels` functions remain for callers that manage their own connections.
+
+`JetstreamClient(JetstreamConfig(filter = JetstreamFilter(wantedCollections = listOf("app.bsky.feed.post"))))` follows a [Jetstream](https://github.com/bluesky-social/jetstream) `/subscribe` endpoint (default `wss://jetstream2.us-east.bsky.network/subscribe`). `subscribe(cursor)` returns a `JetstreamSubscription` with the same reconnect, cursor and duplicate rules, where the cursor is the event's `time_us`. Events are `JetstreamEvent.Commit` (operation, collection, rkey, rev, record JSON and CID), `Identity`, `Account`, or `Unrecognized` for kinds this client does not know. `JetstreamFilter` takes up to 100 collections (NSIDs or `prefix.*`), up to 10,000 DIDs and an optional server-side `maxMessageSizeBytes`. With `requireHello = true` the client sends an `options_update` message on every connect; `updateOptions(filter)` changes the filter on the live socket and for later reconnects. Frames over `maxFrameBytes` (2 MiB by default) or that are not Jetstream JSON end the stream.
+
+Both clients accept only `wss://` (or `ws://` to loopback), reject private and loopback targets unless allowed, and connect only to DNS answers that passed the same address check as the HTTP client. The OkHttp transport reads a whole WebSocket message before the size check runs, so the frame limit bounds what is decoded, not what is buffered.
+
+Not included: zstd-compressed Jetstream (`compress=true`), because no pure JVM decoder with custom-dictionary support also runs on Android; the Jetstream v2 segment API; and firehose commit verification (signatures, MST proofs, CAR diffs), which callers do with the repository modules.
 
 ## Create or edit a signed repository
 
