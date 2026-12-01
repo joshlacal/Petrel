@@ -302,18 +302,20 @@ class ConfidentialGatewayStrategy(
      */
     suspend fun logout(did: String) {
         logger.info("Gateway logout initiated for a named account")
-        val (session, currentGeneration) = mutex.withLock {
+        val session = mutex.withLock {
             val current = runCatching { currentAccount.getCurrentDid() }
                 .onFailure { logCleanupFailure("read current account", it) }
                 .getOrNull()
             val s = runCatching { storage.getSession(did) }
                 .onFailure { logCleanupFailure("read gateway session", it) }
                 .getOrNull()
-            // Only a logout of the current account ends the lifecycle
-            // generation. Bumping it for another account would abort the
-            // current account's unrelated in-flight sign-in or sign-out.
-            val generation = if (current == did) ++lifecycleGeneration else null
-            s to generation
+            // Only a logout of the current or authenticated account ends the
+            // lifecycle generation. Bumping it for another account would abort
+            // the active account's unrelated in-flight sign-in or sign-out.
+            if (current == did || networkService.authenticatedDID == did) {
+                lifecycleGeneration++
+            }
+            s
         }
         try {
             if (session != null) {
@@ -323,12 +325,10 @@ class ConfidentialGatewayStrategy(
             }
         } finally {
             // As in logout(): cleanup runs even when the caller was cancelled.
+            // Always compare-and-clear so pointer/credential ownership is
+            // re-checked even when [did] was current at entry.
             withContext(NonCancellable) {
-                if (currentGeneration != null) {
-                    clearLogoutState(did, session, currentGeneration)
-                } else {
-                    clearNamedLogoutState(did, session)
-                }
+                clearNamedLogoutState(did, session)
             }
         }
         logger.info("Gateway logout complete")
@@ -375,6 +375,9 @@ class ConfidentialGatewayStrategy(
         sessionId
     }
 
+    internal val gatewayOrigin: NetworkOrigin
+        get() = NetworkOrigin.fromUrl(gatewayUrl)
+
     /**
      * The `Authorization` header value for requests sent as [did], or null
      * when [did] has no stored session. Selects nothing: the current-account
@@ -386,7 +389,7 @@ class ConfidentialGatewayStrategy(
      */
     suspend fun authorizationHeader(did: String): String? = mutex.withLock {
         val sessionId = storage.getSession(did) ?: return@withLock null
-        networkService.authorizedOrigin = NetworkOrigin.fromUrl(gatewayUrl)
+        networkService.authorizedOrigin = gatewayOrigin
         "Bearer $sessionId"
     }
 
@@ -618,26 +621,26 @@ class ConfidentialGatewayStrategy(
     }
 
     /**
-     * Local cleanup for [logout] of a named account that was not current when
-     * the logout began. Everything here is compare-and-clear: only state that
-     * still belongs to [did] goes, so the current account keeps its session,
-     * the pointer and the client authorisation.
+     * Local cleanup for [logout] of a named account. Everything here is
+     * compare-and-clear: only state that still belongs to [did] goes, so
+     * another account's session, pointer, or client authorisation is never
+     * erased even when the pointer moved directly without [restoreSession].
      */
     private suspend fun clearNamedLogoutState(did: String, session: String?) = mutex.withLock {
         // Success(null) = known to have no stored session; a failed read leaves it unknown.
-        var remaining: Result<String?> = runCatching { storage.getSession(did) }
+        val readResult: Result<String?> = runCatching { storage.getSession(did) }
             .onFailure { logCleanupFailure("read gateway session during logout", it) }
+        val storedBeforeDelete = readResult.getOrNull()
+        val ownsStoredSession = readResult.isSuccess &&
+            (storedBeforeDelete == null || (session != null && storedBeforeDelete == session))
         try {
             // Delete only the session this logout revoked. One saved for the
             // same account while the request was on the wire is a new sign-in.
-            if (session != null && remaining.getOrNull() == session) {
-                remaining = runCatching<String?> {
-                    storage.deleteSession(did)
-                    null
-                }.onFailure { logCleanupFailure("delete gateway session", it) }
+            if (session != null && storedBeforeDelete == session) {
+                runCatching { storage.deleteSession(did) }
+                    .onFailure { logCleanupFailure("delete gateway session", it) }
             }
-            if (remaining.isSuccess && remaining.getOrNull() == null) {
-                // The pointer can have moved to [did] since the logout began.
+            if (ownsStoredSession) {
                 val current = runCatching { currentAccount.getCurrentDid() }
                     .onFailure { logCleanupFailure("read current account during logout", it) }
                     .getOrNull()
@@ -647,14 +650,13 @@ class ConfidentialGatewayStrategy(
                 }
             }
         } finally {
-            if (networkService.authenticatedDID == did) {
-                val hasNoSession = remaining.isSuccess && remaining.getOrNull() == null
-                val headerIsRevoked = session != null &&
-                    extractToken(networkService.authorizationHeader) == session
-                if (headerIsRevoked || hasNoSession) {
-                    networkService.authenticatedDID = null
-                    networkService.authorizationHeader = null
-                }
+            val headerIsRevoked = session != null &&
+                extractToken(networkService.authorizationHeader) == session
+            if (networkService.authenticatedDID == did && (headerIsRevoked || ownsStoredSession)) {
+                networkService.authenticatedDID = null
+                networkService.authorizationHeader = null
+            } else if (networkService.authenticatedDID == null && headerIsRevoked) {
+                networkService.authorizationHeader = null
             }
         }
     }

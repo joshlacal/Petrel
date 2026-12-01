@@ -5,6 +5,7 @@ import blue.catbird.petrel.auth.gateway.InMemoryGatewaySessionStorage
 import blue.catbird.petrel.core.types.DID
 import blue.catbird.petrel.generated.AppBskyNotificationUnregisterPushInput
 import blue.catbird.petrel.generated.unregisterPush
+import blue.catbird.petrel.network.NetworkOrigin
 import blue.catbird.petrel.network.NetworkService
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -183,5 +184,57 @@ class GatewayNamedRequestTest {
         }
 
         assertEquals(listOf<String?>("Bearer explicit"), f.bearers)
+    }
+
+    @Test
+    fun `gatewayAs does not leak its bearer to another NetworkService`() = runTest {
+        val f = fixture()
+        val otherOriginBearers = mutableListOf<String?>()
+        val sameOriginOtherClientBearers = mutableListOf<String?>()
+
+        val otherOriginNetwork = NetworkService(
+            "https://other.example",
+            client = HttpClient(MockEngine { request ->
+                otherOriginBearers += request.headers[HttpHeaders.Authorization]
+                ok(request)
+            }),
+        ).apply {
+            authorizedOrigin = NetworkOrigin.parse("https://other.example")
+            authorizationHeader = "Bearer other-token"
+        }
+
+        val sameOriginOtherNetwork = NetworkService(
+            "https://api.catbird.blue",
+            client = HttpClient(MockEngine { request ->
+                sameOriginOtherClientBearers += request.headers[HttpHeaders.Authorization]
+                ok(request)
+            }),
+        ).apply {
+            authorizedOrigin = NetworkOrigin.parse("https://api.catbird.blue")
+            authorizationHeader = "Bearer second-client-token"
+        }
+
+        f.client.gatewayAs(bobDid) {
+            otherOriginNetwork.performRequest<Map<String, String>>("GET", "app.bsky.actor.getProfile")
+            sameOriginOtherNetwork.performRequest<Map<String, String>>("GET", "app.bsky.actor.getProfile")
+            f.getProfile()
+        }
+
+        assertEquals(listOf<String?>("Bearer other-token"), otherOriginBearers)
+        assertEquals(listOf<String?>("Bearer second-client-token"), sameOriginOtherClientBearers)
+        assertEquals(listOf<String?>("Bearer $bobSession"), f.bearers)
+    }
+
+    @Test
+    fun `gatewayAs ignores the override if the service authorizedOrigin moves to another origin`() = runTest {
+        val f = fixture()
+
+        f.client.gatewayAs(bobDid) {
+            f.network.authorizedOrigin = NetworkOrigin.parse("https://other.example")
+            f.network.authorizationHeader = "Bearer other-origin-token"
+            f.network.performRequest<Map<String, String>>("GET", "https://other.example/xrpc/app.bsky.actor.getProfile")
+        }
+
+        assertEquals(listOf<String?>("Bearer other-origin-token"), f.bearers)
     }
 }

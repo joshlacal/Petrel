@@ -132,9 +132,12 @@ suspend fun ATProtoClient.gatewayLogoutViaStrategy(did: String) {
  *   session. [block] is not run.
  */
 suspend fun <R> ATProtoClient.gatewayAs(did: String, block: suspend () -> R): R {
-    val header = requireGateway().authorizationHeader(did)
+    val strategy = requireGateway()
+    val header = strategy.authorizationHeader(did)
         ?: throw GatewayException.MissingSession()
-    return withContext(RequestAuthorization(header)) { block() }
+    return withContext(RequestAuthorization(header, networkService, strategy.gatewayOrigin)) {
+        block()
+    }
 }
 
 /** See [ConfidentialGatewayStrategy.tokensExist]. */

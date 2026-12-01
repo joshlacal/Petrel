@@ -569,9 +569,13 @@ open class NetworkService(
         val shouldAttachAuth = isOriginAuthorized && (targetOrigin.isSecure || targetOrigin.isLoopback)
 
         // A caller's own header first, then one installed for this coroutine
-        // (see RequestAuthorization), then the shared header below.
+        // (see RequestAuthorization) when bound to this service and target
+        // origin, then the shared header below.
+        val contextAuthHeader = currentCoroutineContext()[RequestAuthorization]
+            ?.takeIf { it.appliesTo(this, targetUrl) }
+            ?.header
         val explicitAuthHeader = headers.entries.firstOrNull { it.key.equals(HttpHeaders.Authorization, ignoreCase = true) }?.value
-            ?: currentCoroutineContext()[RequestAuthorization]?.header
+            ?: contextAuthHeader
         val effectiveAuth = if (shouldAttachAuth) {
             explicitAuthHeader ?: authorizationHeader
         } else {

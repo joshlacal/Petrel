@@ -1419,6 +1419,55 @@ class ConfidentialGatewayLifecycleTest {
         assertEquals("Bearer $sessionId", network.authorizationHeader)
     }
 
+    @Test
+    fun `named logout when pointer moved without restoreSession preserves the authenticated account credentials`() = runTest {
+        val bearers = mutableListOf<String?>()
+        val fixture = authenticatedFixture(HttpClient(MockEngine { request ->
+            check(request.url.encodedPath == "/auth/logout") { "Unexpected request: ${request.url}" }
+            bearers += request.headers[HttpHeaders.Authorization]
+            respond("", HttpStatusCode.OK)
+        }))
+        fixture.storage.saveSession(bobDid, bobSession)
+        // Host moves the pointer directly without calling restoreSession: Alice is still
+        // authorised on networkService while the pointer names Bob.
+        fixture.storage.setCurrentDid(bobDid)
+
+        fixture.strategy.logout(bobDid)
+
+        assertEquals(listOf<String?>("Bearer $bobSession"), bearers)
+        assertNull(fixture.storage.getSession(bobDid))
+        assertNull(fixture.storage.getCurrentDid())
+        assertEquals(sessionId, fixture.storage.getSession(did))
+        assertEquals(did, fixture.network.authenticatedDID, "Alice's authenticated DID must be untouched")
+        assertEquals("Bearer $sessionId", fixture.network.authorizationHeader, "Alice's bearer must be untouched")
+    }
+
+    @Test
+    fun `named logout of current account preserves a pointer moved directly during revocation`() = runTest {
+        val logoutStarted = CompletableDeferred<Unit>()
+        val logoutRelease = CompletableDeferred<Unit>()
+        val fixture = authenticatedFixture(HttpClient(MockEngine { request ->
+            check(request.url.encodedPath == "/auth/logout") { "Unexpected request: ${request.url}" }
+            logoutStarted.complete(Unit)
+            logoutRelease.await()
+            respond("", HttpStatusCode.OK)
+        }))
+        fixture.storage.saveSession(bobDid, bobSession)
+
+        val logoutJob = launch { fixture.strategy.logout(did) }
+        logoutStarted.await()
+        // Host moves the pointer directly to Bob while Alice's logout request is in flight.
+        fixture.storage.setCurrentDid(bobDid)
+        logoutRelease.complete(Unit)
+        logoutJob.join()
+
+        assertNull(fixture.storage.getSession(did))
+        assertEquals(bobSession, fixture.storage.getSession(bobDid))
+        assertEquals(bobDid, fixture.storage.getCurrentDid(), "Bob's pointer must not be erased")
+        assertNull(fixture.network.authenticatedDID, "Alice's stale authenticated DID must be cleared")
+        assertNull(fixture.network.authorizationHeader, "Alice's stale bearer must be cleared")
+    }
+
     private suspend fun authenticatedFixture(client: HttpClient): Fixture {
         val fixture = fixture(client)
         fixture.storage.saveSession(did, sessionId)
