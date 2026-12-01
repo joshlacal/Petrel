@@ -1,5 +1,6 @@
 package blue.catbird.petrel.jetstream
 
+import blue.catbird.petrel.runtime.subscription.DeliveredAtCursor
 import blue.catbird.petrel.runtime.subscription.StreamConnectionState
 import blue.catbird.petrel.runtime.subscription.StreamOptions
 import blue.catbird.petrel.runtime.subscription.StreamStep
@@ -105,7 +106,10 @@ class JetstreamClient(
         validateWebSocketUrl(config.endpoint, config.allowLoopback, config.allowPrivateNetworks)
     }
 
-    /** Opens a reconnecting subscription that resumes from [cursor] (a `time_us` value) if given. */
+    /**
+     * Opens a reconnecting subscription that resumes from [cursor] (a `time_us` value) if given.
+     * Events at exactly that timestamp are delivered again; see [JetstreamSubscription.cursor].
+     */
     fun subscribe(cursor: Long? = null): JetstreamSubscription = JetstreamSubscription(this, cursor)
 
     internal fun url(filter: JetstreamFilter, cursor: Long?): String {
@@ -136,13 +140,19 @@ class JetstreamSubscription internal constructor(
     initialCursor: Long?,
 ) {
     private val cursorState = MutableStateFlow(initialCursor)
+    private val delivered = DeliveredAtCursor()
     private val connection = MutableStateFlow<StreamConnectionState>(StreamConnectionState.Idle)
     private val filterState = MutableStateFlow(client.config.filter)
 
     @Volatile
     private var session: StreamSocket? = null
 
-    /** `time_us` of the last delivered event; persist it and pass it to [JetstreamClient.subscribe] to resume. */
+    /**
+     * `time_us` of the last delivered event; persist it and pass it to [JetstreamClient.subscribe] to
+     * resume. `time_us` is a timestamp that several events can share, and a saved value does not say
+     * which of them were handled, so a new subscription delivers every event at that timestamp again.
+     * Within one subscription a reconnect repeats nothing.
+     */
     val cursor: StateFlow<Long?> = cursorState.asStateFlow()
 
     val connectionState: StateFlow<StreamConnectionState> = connection.asStateFlow()
@@ -167,7 +177,8 @@ class JetstreamSubscription internal constructor(
                 state = connection,
                 isTerminal = { it is blue.catbird.petrel.network.NetworkSecurityException },
                 connect = { c -> connectOnce(c) },
-                classify = { event: JetstreamEvent -> StreamStep.Deliver(event, event.timeUs) },
+                classify = { event: JetstreamEvent -> StreamStep.Deliver(event, event.timeUs, event.replayKey()) },
+                delivered = delivered,
             ).collect { emit(it) }
         } finally {
             session = null

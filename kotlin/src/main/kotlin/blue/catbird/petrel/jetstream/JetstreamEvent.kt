@@ -22,7 +22,8 @@ enum class JetstreamOperation(val wireName: String) {
 
 /**
  * One event from a Jetstream `/subscribe` stream. [timeUs] is the Jetstream cursor
- * (microseconds since the Unix epoch) and is strictly increasing within a stream.
+ * (microseconds since the Unix epoch). It never decreases within a stream, but it is a timestamp
+ * and not an identifier: several events can carry the same value.
  */
 sealed interface JetstreamEvent {
     val did: String
@@ -64,6 +65,24 @@ sealed interface JetstreamEvent {
         val reason: String,
         val raw: JsonObject,
     ) : JetstreamEvent
+}
+
+/**
+ * What tells this event apart from another one with the same [JetstreamEvent.timeUs]. A resume
+ * replays the cursor timestamp inclusively, so the subscription drops an event there only when
+ * this key was already delivered.
+ */
+internal fun JetstreamEvent.replayKey(): String = when (this) {
+    is JetstreamEvent.Commit -> "commit $did $rev ${operation.wireName} $collection $rkey"
+    is JetstreamEvent.Identity -> "identity $did ${identity?.seq ?: contentDigest(raw)}"
+    is JetstreamEvent.Account -> "account $did ${account?.seq ?: contentDigest(raw)}"
+    is JetstreamEvent.Unrecognized -> "unrecognized $kind $did ${contentDigest(raw)}"
+}
+
+private fun contentDigest(raw: JsonObject?): String {
+    if (raw == null) return "-"
+    val hash = java.security.MessageDigest.getInstance("SHA-256").digest(raw.toString().toByteArray())
+    return hash.joinToString("") { "%02x".format(it) }
 }
 
 /** The server sent a frame that is not a Jetstream event (not JSON, or no `did`/`time_us`/`kind`). */

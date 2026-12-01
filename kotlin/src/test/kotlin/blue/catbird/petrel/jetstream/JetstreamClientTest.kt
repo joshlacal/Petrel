@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -34,9 +35,9 @@ import kotlin.time.Duration.Companion.milliseconds
 class JetstreamClientTest {
     private val delays = CopyOnWriteArrayList<Duration>()
 
-    private fun commit(timeUs: Long, op: String = "create") =
+    private fun commit(timeUs: Long, op: String = "create", rkey: String = "3k$timeUs", collection: String = "app.bsky.feed.post") =
         """{"did":"did:plc:abc","time_us":$timeUs,"kind":"commit","commit":{"rev":"3l2abc","operation":"$op",""" +
-            """"collection":"app.bsky.feed.post","rkey":"3k$timeUs",""" +
+            """"collection":"$collection","rkey":"$rkey",""" +
             (if (op == "delete") "" else """"record":{"${'$'}type":"app.bsky.feed.post","text":"hi"},"cid":"bafyrei$timeUs",""") +
             """"x":1}}"""
 
@@ -67,7 +68,8 @@ class JetstreamClientTest {
             stream = StreamOptions(
                 reconnect = ReconnectPolicy(10.milliseconds, 80.milliseconds, jitter = 0.0),
                 idleTimeout = idle,
-                sleep = { delays.add(it) },
+                // Yields so a reconnect loop that never suspends still honours the test timeout.
+                sleep = { delays.add(it); yield() },
             ),
             maxFrameBytes = maxFrameBytes,
             allowLoopback = true,
@@ -113,11 +115,85 @@ class JetstreamClientTest {
         assertEquals(30L, sub.cursor.value)
     }
 
+    private fun describe(event: JetstreamEvent): String = when (event) {
+        is JetstreamEvent.Commit -> "${event.timeUs} ${event.collection.substringAfterLast('.')} ${event.rkey}"
+        else -> "${event.timeUs} ${event::class.simpleName}"
+    }
+
     @Test
-    fun resumesFromInitialCursor() = withServer(listOf(script(commit(5), commit(6), holdOpen = true))) { server, client ->
-        val events = client.subscribe(cursor = 5).events.take(1).toList()
-        assertEquals(6L, events.single().timeUs)
+    fun resumesFromInitialCursor() = withServer(
+        listOf(script(commit(4), commit(5), commit(6), holdOpen = true)),
+    ) { server, client ->
+        // A saved cursor says which timestamp was reached, not which events at it were handled,
+        // so the events at that timestamp are delivered again. Earlier ones are not.
+        val events = client.subscribe(cursor = 5).events.take(2).toList()
+        assertEquals(listOf(5L, 6L), events.map { it.timeUs })
         assertEquals("5", server.connections[0].query["cursor"])
+    }
+
+    @Test
+    fun distinctEventsSharingATimeUsAreAllDelivered() = withServer(
+        listOf(
+            script(
+                commit(100, rkey = "a"),
+                commit(100, rkey = "b"),
+                commit(100, rkey = "a", collection = "app.bsky.feed.like"),
+                identity(100),
+                account(100),
+                commit(101, rkey = "a"),
+                holdOpen = true,
+            ),
+        ),
+    ) { _, client ->
+        // time_us is a timestamp, not an event identifier: several events can carry the same one.
+        val sub = client.subscribe()
+        assertEquals(
+            listOf("100 post a", "100 post b", "100 like a", "100 Identity", "100 Account", "101 post a"),
+            sub.events.take(6).toList().map(::describe),
+        )
+        assertEquals(101L, sub.cursor.value)
+    }
+
+    @Test
+    fun replayAtTheResumeTimeUsDropsOnlyEventsAlreadyDelivered() = withServer(
+        listOf(
+            // The connection drops after the first of two events at time_us 200. The server replays
+            // from 200 inclusive: the event already delivered is dropped, its sibling is not.
+            script(commit(100, rkey = "a"), commit(200, rkey = "a")),
+            script(commit(100, rkey = "a"), commit(200, rkey = "a"), commit(200, rkey = "b"), commit(300, rkey = "a"), holdOpen = true),
+        ),
+    ) { server, client ->
+        val events = client.subscribe().events.take(4).toList()
+        assertEquals(listOf("100 post a", "200 post a", "200 post b", "300 post a"), events.map(::describe))
+        assertEquals(listOf(null, "200"), server.connections.take(2).map { it.query["cursor"] })
+    }
+
+    @Test
+    fun collectingAgainResumesWithoutRepeatingTheLastEvent() = withServer(
+        listOf(
+            script(commit(100, rkey = "a"), holdOpen = true),
+            script(commit(100, rkey = "a"), commit(100, rkey = "b"), holdOpen = true),
+        ),
+    ) { _, client ->
+        val sub = client.subscribe()
+        assertEquals("100 post a", describe(sub.events.first()))
+        // The subscription, not one collection of its flow, remembers what it delivered at the cursor.
+        assertEquals("100 post b", describe(sub.events.first()))
+    }
+
+    @Test
+    fun aCollectorThatFailsOnAnEventReceivesItAgain() = withServer(
+        listOf(
+            script(commit(100, rkey = "a"), commit(100, rkey = "b"), holdOpen = true),
+            script(commit(100, rkey = "a"), commit(100, rkey = "b"), commit(200, rkey = "a"), holdOpen = true),
+        ),
+    ) { _, client ->
+        val sub = client.subscribe()
+        assertFailsWith<IllegalStateException> {
+            sub.events.collect { if (it is JetstreamEvent.Commit && it.rkey == "b") error("handler failed") }
+        }
+        assertEquals(100L, sub.cursor.value)
+        assertEquals(listOf("100 post b", "200 post a"), sub.events.take(2).toList().map(::describe))
     }
 
     @Test

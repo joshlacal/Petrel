@@ -97,7 +97,12 @@ class StreamingLiveSmokeTest {
         assertEquals(times.sorted(), times)
         val cursor = first.cursor.value!!
         val next = withTimeout(60_000) { client.subscribe(cursor).events.take(10).toList() }
-        assertTrue(next.all { it.timeUs > cursor })
-        println("LIVE jetstream: ${events.size} events (${commits.size} post commits, ${creates.size} creates) time_us ${times.first()}..${times.last()}; resumed from $cursor -> ${next.size} events first=${next.first().timeUs}")
+        // A new subscription replays the cursor timestamp, because a saved time_us cannot say which
+        // of the events sharing it were handled. Nothing older comes back.
+        assertTrue(next.all { it.timeUs >= cursor })
+        assertEquals(next.map { it.timeUs }.sorted(), next.map { it.timeUs })
+        val replayed = next.filter { it.timeUs == cursor }
+        assertTrue(events.last() in replayed, "the event at the cursor is delivered again by a new subscription")
+        println("LIVE jetstream: ${events.size} events (${commits.size} post commits, ${creates.size} creates) time_us ${times.first()}..${times.last()}; resumed from $cursor -> ${next.size} events, ${replayed.size} at the cursor, first new=${next.firstOrNull { it.timeUs > cursor }?.timeUs}")
     }
 }

@@ -84,10 +84,52 @@ class StreamClosedException : Exception("Server closed the stream")
 
 /** How the resilient runner handles one decoded item. */
 internal sealed interface StreamStep<out E> {
-    /** Deliver [event]; [seq] (if non-null) is checked for monotonicity and becomes the cursor. */
-    data class Deliver<E>(val event: E, val seq: Long?) : StreamStep<E>
+    /**
+     * Deliver [event]; [seq] (if non-null) is checked for monotonicity and becomes the cursor.
+     * [key] is set by streams whose position is a timestamp several events can share: it tells
+     * those events apart, so an event at the cursor is a replay only if its key was delivered.
+     */
+    data class Deliver<E>(val event: E, val seq: Long?, val key: String? = null) : StreamStep<E>
     data class Reconnect(val cause: Throwable) : StreamStep<Nothing>
     data class Terminal(val cause: Throwable) : StreamStep<Nothing>
+}
+
+/**
+ * The keys of the events already delivered at the cursor position, for a stream whose cursor is a
+ * timestamp rather than a sequence number. It belongs to the subscription, so it survives both
+ * reconnects and a second collection of the flow.
+ */
+internal class DeliveredAtCursor {
+    private var position: Long? = null
+    private var keys = HashSet<String>()
+
+    @Synchronized
+    fun isReplay(seq: Long, key: String): Boolean = seq == position && key in keys
+
+    /** Records a delivery and returns the undo for a collector that failed while handling it. */
+    @Synchronized
+    fun record(seq: Long, key: String): () -> Unit {
+        if (seq == position) {
+            // Past the bound an event is delivered without being remembered: a replay may then
+            // repeat it, which is the safe direction, and a host cannot grow the set without limit.
+            val added = keys.size < MAX_KEYS && keys.add(key)
+            return { if (added) synchronized(this) { keys.remove(key) } }
+        }
+        val previousPosition = position
+        val previousKeys = keys
+        position = seq
+        keys = hashSetOf(key)
+        return {
+            synchronized(this) {
+                position = previousPosition
+                keys = previousKeys
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_KEYS = 4096
+    }
 }
 
 private class ReconnectSignal(override val cause: Throwable) : Exception(cause)
@@ -95,8 +137,11 @@ private class DownstreamFailure(override val cause: Throwable) : Exception(cause
 
 /**
  * Cold flow of events that reconnects with backoff, resumes from the last delivered sequence
- * number, drops replayed events whose sequence is not greater than the cursor, and fails only on
- * terminal errors, exhausted retries, or downstream exceptions.
+ * number, drops replayed events, and fails only on terminal errors, exhausted retries, or
+ * downstream exceptions.
+ *
+ * An event below the cursor is always a replay. An event at the cursor is a replay too, unless
+ * the stream supplies keys and [delivered]: then it is dropped only if that key was delivered.
  */
 @OptIn(FlowPreview::class)
 internal fun <R, E> resilientFlow(
@@ -106,6 +151,7 @@ internal fun <R, E> resilientFlow(
     isTerminal: (Throwable) -> Boolean,
     connect: (cursor: Long?) -> Flow<R>,
     classify: (R) -> StreamStep<E>,
+    delivered: DeliveredAtCursor? = null,
 ): Flow<E> = flow {
     var failures = 0
     try {
@@ -119,16 +165,23 @@ internal fun <R, E> resilientFlow(
                     when (val step = classify(raw)) {
                         is StreamStep.Deliver -> {
                             val last = cursor.value
-                            if (step.seq != null && last != null && step.seq <= last) return@collect
+                            val seq = step.seq
+                            val keyed = if (delivered != null) step.key else null
+                            if (seq != null && last != null) {
+                                if (seq < last) return@collect
+                                if (seq == last && (keyed == null || delivered!!.isReplay(seq, keyed))) return@collect
+                            }
                             // The cursor names the last event handed to the collector. A collector that
                             // stops after it (take, first, cancellation) has received it; one that throws
-                            // while handling it has not, so the cursor reverts.
-                            if (step.seq != null) cursor.value = step.seq
+                            // while handling it has not, so the cursor and the delivery record revert.
+                            val undo = if (seq != null && keyed != null) delivered!!.record(seq, keyed) else null
+                            if (seq != null) cursor.value = seq
                             try {
                                 emit(step.event)
                             } catch (e: Throwable) {
                                 if (e is CancellationException) throw e
                                 cursor.value = last
+                                undo?.invoke()
                                 throw DownstreamFailure(e)
                             }
                             failures = 0
