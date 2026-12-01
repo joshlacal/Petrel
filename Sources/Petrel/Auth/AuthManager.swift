@@ -225,16 +225,19 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
         )
     }
 
-    /// Revokes `did`'s OAuth session at its authorization server, leaving local
+    /// Revokes `did`'s session at its authorization server or gateway, leaving local
     /// state untouched.
     /// - Returns: `true` only when the server confirmed the revocation; `false`
-    ///   for sessions that are not direct OAuth sessions.
+    ///   when no revocable session exists or the server did not confirm.
     @discardableResult
     func revokeSession(for did: String) async -> Bool {
         if let strategy = activeStrategy as? any OAuthCoreBackedStrategy {
             return await strategy.revokeSession(for: did)
         }
         if let strategy = activeStrategy as? LegacyPasswordStrategy {
+            return await strategy.revokeSession(for: did)
+        }
+        if let strategy = activeStrategy as? ConfidentialGatewayStrategy {
             return await strategy.revokeSession(for: did)
         }
         return false

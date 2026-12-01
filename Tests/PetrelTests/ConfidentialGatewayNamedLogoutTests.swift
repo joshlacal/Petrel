@@ -281,4 +281,84 @@ struct ConfidentialGatewayNamedLogoutTests {
             #expect(await client.getCurrentAccount()?.did == Self.aliceDID)
         }
     }
+
+    @Test func removingNonCurrentGatewayAccountRevokesItAtTheGateway() async throws {
+        try await withHarness { client, _, _, bobSession in
+            try await client.removeAccount(did: Self.bobDID)
+
+            let logoutRequests = NamedLogoutTestURLProtocol.recordedRequests().filter {
+                $0.url?.path.hasSuffix("/auth/logout") == true
+            }
+            #expect(logoutRequests.count == 1)
+            #expect(logoutRequests.first?.httpMethod == "POST")
+            #expect(logoutRequests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer \(bobSession)")
+        }
+    }
+
+    @Test func removingGatewayAccountDeletesItsStoredSession() async throws {
+        try await withHarness { client, storage, aliceSession, bobSession in
+            let bobCandidate = UUID().uuidString.lowercased()
+            let callbackURL = GatewayConfiguration.legacyPermissionCallbackURL
+            let bobPendingJSON = """
+            {
+              "oldSession": "\(bobSession)",
+              "expectedDID": "\(Self.bobDID)",
+              "requestedScopes": ["atproto"],
+              "priorScopes": ["atproto"],
+              "browserNonce": "nonce-bob",
+              "callbackURL": "\(callbackURL.absoluteString)",
+              "candidateSession": "\(bobCandidate)"
+            }
+            """
+            try await storage.savePendingGatewayUpgradeData(Data(bobPendingJSON.utf8), for: Self.bobDID)
+
+            try await client.removeAccount(did: Self.bobDID)
+
+            #expect(try await storage.getGatewaySession(for: Self.bobDID) == nil)
+            #expect(try await storage.getPendingGatewayUpgradeData(for: Self.bobDID) == nil)
+            #expect(try await storage.getGatewaySession(for: Self.aliceDID) == aliceSession)
+            let authHeaders = NamedLogoutTestURLProtocol.recordedRequests()
+                .filter { $0.url?.path.hasSuffix("/auth/logout") == true }
+                .compactMap { $0.value(forHTTPHeaderField: "Authorization") }
+            #expect(Set(authHeaders) == Set(["Bearer \(bobCandidate)", "Bearer \(bobSession)"]))
+        }
+    }
+
+    @Test func removingGatewayAccountLeavesTheCurrentAccountSignedIn() async throws {
+        try await withHarness { client, storage, aliceSession, _ in
+            try await client.removeAccount(did: Self.bobDID)
+
+            #expect(await client.getCurrentAccount()?.did == Self.aliceDID)
+            #expect(try await storage.getAccount(for: Self.aliceDID)?.did == Self.aliceDID)
+            #expect(try await storage.getAccount(for: Self.bobDID) == nil)
+            #expect(try await storage.getGatewaySession(for: Self.aliceDID) == aliceSession)
+        }
+    }
+
+    @Test func revokeSessionLeavesLocalStateUntouchedAndReportsHTTPStatus() async throws {
+        try await withHarness { client, storage, _, bobSession in
+            let manager = try #require(await client.networkService.authenticationProvider as? AuthManager)
+
+            let confirmed = await manager.revokeSession(for: Self.bobDID)
+            #expect(confirmed)
+            #expect(try await storage.getGatewaySession(for: Self.bobDID) == bobSession)
+            #expect(await client.getCurrentAccount()?.did == Self.aliceDID)
+
+            NamedLogoutTestURLProtocol.setHandler { request in
+                let response = HTTPURLResponse(
+                    url: request.url ?? Self.gatewayURL,
+                    statusCode: 500,
+                    httpVersion: nil,
+                    headerFields: ["Content-Type": "application/json"]
+                )!
+                return (response, Data(#"{"error":"server_error"}"#.utf8))
+            }
+            let failed = await manager.revokeSession(for: Self.bobDID)
+            #expect(!failed)
+            #expect(try await storage.getGatewaySession(for: Self.bobDID) == bobSession)
+
+            let missing = await manager.revokeSession(for: "did:plc:ghost000000000000000000")
+            #expect(!missing)
+        }
+    }
 }

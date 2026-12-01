@@ -278,7 +278,7 @@ func signOutExamples(client: ATProtoClient, otherDID: String) async throws {
 }
 ```
 
-Both revoke the session at the authorization server before removing local state, and still complete locally when the server cannot be reached.
+Both revoke the session at the authorization server or confidential gateway before removing local state, and still complete locally when the server cannot be reached. In gateway mode, call ``ATProtoClient/logout(did:)`` when you already know which account is signing out so a concurrent account switch cannot redirect the revocation.
 
 ### Account status
 

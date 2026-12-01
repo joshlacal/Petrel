@@ -994,6 +994,81 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
     }
 
+    /// Revokes `did`'s gateway session (and any pending scope-upgrade candidate)
+    /// server-side without modifying local state.
+    /// - Returns: `true` only when at least one session token existed and the gateway
+    ///   confirmed every revocation with HTTP 200.
+    @discardableResult
+    func revokeSession(for did: String) async -> Bool {
+        do {
+            return try await coordinator.run { [self] in
+                await self.revokeSessionLocked(for: did)
+            }
+        } catch {
+            logger.warning(
+                "🚪 Gateway session revocation failed to acquire coordinator lease: \(error.localizedDescription)"
+            )
+            return false
+        }
+    }
+
+    private func revokeSessionLocked(for did: String) async -> Bool {
+        var candidateSessionToRetire: String? = nil
+        if let pendingData = try? await storage.getPendingGatewayUpgradeData(for: did),
+           let pendingState = try? JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData),
+           pendingState.expectedDID == did,
+           let candidateSession = pendingState.candidateSession,
+           let uuid = UUID(uuidString: candidateSession) {
+            candidateSessionToRetire = uuid.uuidString.lowercased()
+        }
+
+        var tokensToLogout: [String] = []
+        if let candidateSessionToRetire, !candidateSessionToRetire.isEmpty {
+            tokensToLogout.append(candidateSessionToRetire)
+        }
+        if let localSession = try? await storage.getGatewaySession(for: did),
+           !localSession.isEmpty,
+           !tokensToLogout.contains(localSession) {
+            tokensToLogout.append(localSession)
+        }
+
+        guard !tokensToLogout.isEmpty else {
+            logger.info(
+                "🚪 No gateway session found for DID \(did.prefix(20))..., nothing to revoke"
+            )
+            return false
+        }
+
+        let logoutURL = gatewayURL.appendingPathComponent("auth/logout")
+        var allConfirmed = true
+        for token in tokensToLogout {
+            var request = URLRequest(url: logoutURL)
+            request.httpMethod = "POST"
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+            do {
+                let (data, response) = try await executeGatewayRequest(request)
+                if let httpResponse = response as? HTTPURLResponse {
+                    logger.info("🚪 Gateway revoke response: \(httpResponse.statusCode)")
+                    if httpResponse.statusCode != 200 {
+                        let body = String(data: data, encoding: .utf8) ?? "no body"
+                        logger.warning("🚪 Gateway revoke non-200: \(body)")
+                        allConfirmed = false
+                    }
+                } else {
+                    allConfirmed = false
+                }
+            } catch {
+                logger.warning(
+                    "🚪 Gateway revoke request failed: \(error.localizedDescription)"
+                )
+                allConfirmed = false
+            }
+        }
+        return allConfirmed
+    }
+
     private func logoutLocked(did: String) async throws {
         logger.info("🚪 Gateway logout initiated for DID \(did.prefix(20))...")
 

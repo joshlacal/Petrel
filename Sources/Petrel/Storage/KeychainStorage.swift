@@ -709,7 +709,14 @@ public actor KeychainStorage {
         do {
             try await credentialBackend.deleteAsync(key: key, namespace: namespace, accessGroup: accessGroup)
             try await removeFromAccountsList(did)
-            gatewaySessionCache.removeValue(forKey: did)
+            do {
+                try await deleteGatewaySession(for: did)
+            } catch {
+                if !KeychainManager.isItemNotFound(error) {
+                    throw error
+                }
+            }
+            try await deletePendingGatewayUpgradeData(for: did)
             AccountMutationHub.shared.bumpGeneration(for: scopeDID)
             await AccountMutationHub.shared.notifyMutation(for: scopeDID)
         } catch {
