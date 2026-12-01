@@ -1,6 +1,5 @@
 package blue.catbird.petrel.runtime.subscription
 
-import io.ktor.client.plugins.websocket.webSocket
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.InetAddress
@@ -12,7 +11,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -61,24 +60,22 @@ class InboundFrameCapTest {
         ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
             val written = AtomicLong()
             serveAnnouncedHugeFrame(server, written)
-            val ws = createDefaultSubscriptionClient(maxFrameSize = 1_000, allowLoopback = true)
-            try {
-                // The server never sends the body, so returning at all proves the frame was
-                // refused from its header. The engine reports it or drops the connection.
-                val outcome = withTimeout(10_000) {
-                    runCatching {
-                        ws.webSocket("ws://127.0.0.1:${server.localPort}/xrpc/com.atproto.sync.subscribeRepos") {
-                            forEachInboundFrame { fail("an oversized frame must never be delivered") }
-                        }
-                    }
+            // The server never sends the body, so failing at all proves the frame was refused
+            // from its header, deterministically and with the stream's typed error.
+            val error = withTimeout(10_000) {
+                assertFailsWith<CborLimitExceeded> {
+                    withStreamSocket(
+                        "ws://127.0.0.1:${server.localPort}/xrpc/com.atproto.sync.subscribeRepos",
+                        provided = null,
+                        config = NativeSocketConfig(allowLoopback = true),
+                        maxMessageBytes = 1_000,
+                        tooBig = ::subscriptionFrameTooBig,
+                    ) { socket -> socket.receive(); fail("an oversized frame must never be delivered") }
                 }
-                outcome.exceptionOrNull()?.let { error ->
-                    assertEquals(CborLimitExceeded.Reason.FRAME_SIZE, assertIs<CborLimitExceeded>(error).reason)
-                }
-                assertTrue(written.get() < announcedBytes, "the server never sent the announced body")
-            } finally {
-                ws.close()
             }
+            assertEquals(CborLimitExceeded.Reason.FRAME_SIZE, error.reason)
+            assertTrue(error.message!!.contains(announcedBytes.toString()), error.message)
+            assertTrue(written.get() < announcedBytes, "the server never sent the announced body")
         }
     }
 }

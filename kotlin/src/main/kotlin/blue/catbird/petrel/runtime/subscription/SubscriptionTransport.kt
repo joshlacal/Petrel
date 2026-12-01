@@ -7,22 +7,12 @@ import blue.catbird.petrel.network.NetworkOrigin
 import blue.catbird.petrel.network.NetworkSecurityException
 import blue.catbird.petrel.network.SsrfBlockedException
 import blue.catbird.petrel.network.SsrfHostPolicy
-import blue.catbird.petrel.network.PublicNetworkDns
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
-import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.client.plugins.websocket.webSocket
-import io.ktor.websocket.Frame
-import io.ktor.websocket.FrameTooBigException
-import io.ktor.websocket.readBytes
-import io.ktor.websocket.readText
-import io.ktor.util.AttributeKey
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.Dns
+import kotlinx.coroutines.currentCoroutineContext
 import java.net.URLEncoder
 import java.util.logging.Logger
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Shared WebSocket transport for ATProto subscription endpoints.
@@ -32,6 +22,25 @@ private val transportLogger = Logger.getLogger("blue.catbird.petrel.runtime.subs
 
 const val DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE: Long = 5_000_000L
 
+/**
+ * Carries the resilient streams' [CborLimits] to [openSubscription] through the generated
+ * `subscribe*` functions, which do not take limits themselves.
+ */
+internal class SubscriptionLimitsElement(val limits: CborLimits) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<SubscriptionLimitsElement>
+}
+
+/**
+ * Opens a subscription and delivers each parsed binary frame to [onFrame] until the server closes
+ * the stream.
+ *
+ * Without [websocketClient] the SDK's own WebSocket client is used: it connects only to DNS
+ * answers that passed the SSRF address check, uses the platform TLS stack with hostname
+ * verification, and refuses a message over [CborLimits.maxFrameBytes] from its announced length
+ * with [CborLimitExceeded], before reading or allocating its body. With [websocketClient] that Ktor
+ * client's engine does the networking (its own DNS, TLS and buffering); each delivered message is
+ * then checked against the same limit.
+ */
 suspend fun ATProtoClient.openSubscription(
     endpoint: String,
     queryItems: List<Pair<String, String>>,
@@ -47,60 +56,18 @@ suspend fun ATProtoClient.openSubscription(
         hostOverride = hostOverride,
         allowPrivateNetworks = networkService.allowPrivateNetworks,
     )
-
-    val baseLoopback = NetworkOrigin.parse(networkService.getBaseUrl())?.isLoopback == true
-    val wsClient = websocketClient ?: createDefaultSubscriptionClient(
-        maxFrameSize = limits.maxFrameBytes.toLong().coerceAtLeast(1L),
-        allowLoopback = baseLoopback,
+    val effectiveLimits = currentCoroutineContext()[SubscriptionLimitsElement]?.limits ?: limits
+    val config = NativeSocketConfig(
+        allowLoopback = NetworkOrigin.parse(networkService.getBaseUrl())?.isLoopback == true,
         allowPrivateNetworks = networkService.allowPrivateNetworks,
     )
-    // A client built by createDefaultSubscriptionClient carries its own (possibly tighter) frame cap.
-    val effectiveLimits = wsClient.attributes.getOrNull(SubscriptionMaxFrameBytesKey)
-        ?.let { cap -> if (cap < limits.maxFrameBytes) limits.copy(maxFrameBytes = cap) else limits }
-        ?: limits
-    try {
-        wsClient.webSocket(wsUrl) {
-            forEachInboundFrame { frame ->
-                when (frame) {
-                    is Frame.Binary -> {
-                        val parsed = parseBinaryFrame(frame.readBytes(), effectiveLimits)
-                        if (parsed != null) onFrame(parsed)
-                    }
-                    is Frame.Text -> {
-                        transportLogger.fine("Ignoring text frame: ${frame.readText()}")
-                    }
-                    else -> {
-                        // ping / pong / close — ktor handles these internally.
-                    }
-                }
+    withStreamSocket(wsUrl, websocketClient, config, effectiveLimits.maxFrameBytes, ::subscriptionFrameTooBig) { socket ->
+        while (true) {
+            when (val message = socket.receive() ?: break) {
+                is SocketMessage.Binary -> parseBinaryFrame(message.data, effectiveLimits)?.let { onFrame(it) }
+                is SocketMessage.Text -> transportLogger.fine("Ignoring text frame of ${message.text.length} chars")
             }
         }
-    } finally {
-        if (websocketClient == null) {
-            wsClient.close()
-        }
-    }
-}
-
-/**
- * Delivers inbound frames until the socket closes. When the socket refuses a frame over its hard
- * ceiling, the engine either reports it (mapped here to [tooBig]) or just drops the connection,
- * which callers see as an ordinary disconnect. Callers enforce their own frame limit on every
- * delivered frame, so a frame between the limit and the ceiling always fails with a typed error.
- */
-internal suspend fun DefaultClientWebSocketSession.forEachInboundFrame(
-    tooBig: (Long) -> Throwable = { size ->
-        CborLimitExceeded(
-            CborLimitExceeded.Reason.FRAME_SIZE,
-            "WebSocket frame of $size bytes exceeds the subscription frame limit",
-        )
-    },
-    onFrame: suspend (Frame) -> Unit,
-) {
-    try {
-        for (frame in incoming) onFrame(frame)
-    } catch (error: FrameTooBigException) {
-        throw tooBig(error.frameSize)
     }
 }
 
@@ -168,8 +135,6 @@ internal fun buildSubscriptionUrl(
     return fullUrl
 }
 
-internal val SubscriptionMaxFrameBytesKey = AttributeKey<Int>("PetrelSubscriptionMaxFrameBytes")
-
 /**
  * Validates an absolute WebSocket URL: `ws`/`wss` only, cleartext only to loopback, no userinfo,
  * and no private, link-local or loopback targets unless [allowLoopback] / [allowPrivateNetworks].
@@ -189,52 +154,4 @@ internal fun validateWebSocketUrl(url: String, allowLoopback: Boolean, allowPriv
         throw SsrfBlockedException("Blocked private or loopback WebSocket SSRF target: $url")
     }
     return origin
-}
-
-/**
- * The socket refuses frames longer than this multiple of the caller's frame limit. See
- * [createDefaultSubscriptionClient].
- */
-internal const val SOCKET_FRAME_CEILING_FACTOR = 4L
-
-/**
- * WebSocket client for subscriptions, with two properties the stream clients rely on:
- * - Connections are bound to DNS answers that passed the SSRF address check (the same
- *   [PublicNetworkDns] the HTTP path uses). The engine connects to the address this resolver
- *   returns and performs no lookup of its own, so a hostname that passes URL validation cannot
- *   rebind to a private or loopback address at connect time. IP literals take the same path.
- * - Memory per inbound frame is bounded. The socket refuses a frame longer than
- *   [SOCKET_FRAME_CEILING_FACTOR] x [maxFrameSize] from its announced length, before the body is
- *   buffered, so a host cannot make the client allocate an arbitrarily large message. The stream
- *   clients reject every delivered frame over [maxFrameSize] itself with a typed error; the
- *   headroom makes that outcome deterministic for frames just over the limit.
- *
- * The CIO engine provides both. Its TLS client speaks TLS 1.2, validates the chain with the
- * platform trust manager and checks the certificate's subject alternative names against the host.
- */
-internal fun createDefaultSubscriptionClient(
-    maxFrameSize: Long = DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE,
-    allowLoopback: Boolean = false,
-    allowPrivateNetworks: Boolean = false,
-    resolver: Dns = Dns.SYSTEM,
-): HttpClient {
-    val frameCap = maxFrameSize.coerceIn(1L, Int.MAX_VALUE.toLong())
-    val vetted: Dns = if (allowPrivateNetworks) resolver else PublicNetworkDns(allowLoopback, resolver)
-    return HttpClient(CIO) {
-        followRedirects = false
-        engine {
-            // A subscription stays open indefinitely; liveness is the stream's idle timeout and pings.
-            requestTimeout = 0
-            dnsResolver = { host ->
-                // Order IPv4 first: the engine dials only the first address.
-                withContext(Dispatchers.IO) { vetted.lookup(host) }
-                    .sortedBy { it.address.size }
-                    .map { it.hostAddress }
-            }
-        }
-        install(WebSockets) {
-            pingIntervalMillis = 30_000
-            this.maxFrameSize = frameCap * SOCKET_FRAME_CEILING_FACTOR
-        }
-    }.also { it.attributes.put(SubscriptionMaxFrameBytesKey, frameCap.toInt()) }
 }

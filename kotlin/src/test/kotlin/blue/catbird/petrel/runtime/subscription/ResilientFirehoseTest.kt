@@ -6,7 +6,6 @@ import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposMessageUnion
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposMessageUnion.Commit
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposMessageUnion.Identity
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposMessageUnion.Info
-import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.websocket.Frame
 import kotlinx.coroutines.flow.first
@@ -201,12 +200,10 @@ class ResilientFirehoseTest {
     fun defaultSocketClientBindsToVettedDnsAnswers(): Unit = runBlocking {
         val lookups = CopyOnWriteArrayList<String>()
         val rebinding = Dns { host -> lookups.add(host); listOf(InetAddress.getByAddress(host, byteArrayOf(127, 0, 0, 1))) }
-        val ws = createDefaultSubscriptionClient(resolver = rebinding)
-        try {
-            assertFailsWith<Exception> { ws.webSocket("wss://relay.example.com/xrpc/com.atproto.sync.subscribeRepos") {} }
-            assertEquals(listOf("relay.example.com"), lookups.toList())
-        } finally {
-            ws.close()
+        val config = NativeSocketConfig(resolver = rebinding)
+        assertFailsWith<java.net.UnknownHostException> {
+            withStreamSocket("wss://relay.example.com$reposPath", null, config, 1_000, ::subscriptionFrameTooBig) {}
         }
+        assertEquals(listOf("relay.example.com"), lookups.toList())
     }
 }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
@@ -77,6 +78,9 @@ private fun seqOf(payload: kotlinx.serialization.json.JsonObject): Long? =
  *   [StreamRetriesExhaustedException] when the policy gives up.
  * - `#info` frames (for example `OutdatedCursor`) are delivered as
  *   [ComAtprotoSyncSubscribeReposMessageUnion.Info] without moving the cursor.
+ * - Without [websocketClient] each connection uses the SDK's own WebSocket client, which refuses a
+ *   message over [CborLimits.maxFrameBytes] before reading its body (see [openSubscription]). A
+ *   supplied Ktor client brings its own DNS, TLS and buffering; the limits still apply per message.
  */
 fun ATProtoClient.Com.Atproto.Sync.subscribeReposResilient(
     cursor: Long? = null,
@@ -86,7 +90,7 @@ fun ATProtoClient.Com.Atproto.Sync.subscribeReposResilient(
 ): ResilientSubscription<ComAtprotoSyncSubscribeReposMessageUnion> {
     val sync = this
     return ResilientSubscription(cursor) { cursorState, state ->
-        withSubscriptionClient(sync.client, websocketClient, options.limits) { ws ->
+        withSubscriptionClient(websocketClient, options.limits) { ws ->
             resilientFlow(
                 options = options.stream,
                 cursor = cursorState,
@@ -120,7 +124,7 @@ fun ATProtoClient.Com.Atproto.Label.subscribeLabelsResilient(
 ): ResilientSubscription<ComAtprotoLabelSubscribeLabelsMessageUnion> {
     val label = this
     return ResilientSubscription(cursor) { cursorState, state ->
-        withSubscriptionClient(label.client, websocketClient, options.limits) { ws ->
+        withSubscriptionClient(websocketClient, options.limits) { ws ->
             resilientFlow(
                 options = options.stream,
                 cursor = cursorState,
@@ -142,26 +146,13 @@ fun ATProtoClient.Com.Atproto.Label.subscribeLabelsResilient(
     }
 }
 
-/** Uses [provided] if given, else one DNS-pinned client shared by every reconnect and closed at the end. */
+/**
+ * Runs [body] with [limits] visible to every [openSubscription] it makes. [provided] is passed
+ * through: `null` makes each connection use the SDK's own WebSocket client.
+ * `flowOn` without a dispatcher collects in place, with no buffer between the stream and its collector.
+ */
 internal fun <E> withSubscriptionClient(
-    client: ATProtoClient,
     provided: HttpClient?,
     limits: CborLimits,
-    body: (HttpClient) -> Flow<E>,
-): Flow<E> = flow {
-    if (provided != null) {
-        body(provided).collect { emit(it) }
-        return@flow
-    }
-    val baseLoopback = blue.catbird.petrel.network.NetworkOrigin.parse(client.networkService.getBaseUrl())?.isLoopback == true
-    val ws = createDefaultSubscriptionClient(
-        maxFrameSize = limits.maxFrameBytes.toLong(),
-        allowLoopback = baseLoopback,
-        allowPrivateNetworks = client.networkService.allowPrivateNetworks,
-    )
-    try {
-        body(ws).collect { emit(it) }
-    } finally {
-        ws.close()
-    }
-}
+    body: (HttpClient?) -> Flow<E>,
+): Flow<E> = body(provided).flowOn(SubscriptionLimitsElement(limits))

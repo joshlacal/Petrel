@@ -3,15 +3,13 @@ package blue.catbird.petrel.jetstream
 import blue.catbird.petrel.runtime.subscription.StreamConnectionState
 import blue.catbird.petrel.runtime.subscription.StreamOptions
 import blue.catbird.petrel.runtime.subscription.StreamStep
-import blue.catbird.petrel.runtime.subscription.createDefaultSubscriptionClient
-import blue.catbird.petrel.runtime.subscription.forEachInboundFrame
+import blue.catbird.petrel.runtime.subscription.NativeSocketConfig
+import blue.catbird.petrel.runtime.subscription.SocketMessage
+import blue.catbird.petrel.runtime.subscription.StreamSocket
 import blue.catbird.petrel.runtime.subscription.resilientFlow
 import blue.catbird.petrel.runtime.subscription.validateWebSocketUrl
+import blue.catbird.petrel.runtime.subscription.withStreamSocket
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
-import io.ktor.client.plugins.websocket.webSocket
-import io.ktor.websocket.Frame
-import io.ktor.websocket.readText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,7 +69,10 @@ data class JetstreamConfig(
     /** Wait for an `options_update` before the server sends events; the client sends it on every connect. */
     val requireHello: Boolean = false,
     val stream: StreamOptions = StreamOptions(),
-    /** Client-side cap on one frame; larger frames fail the stream with [JetstreamFrameTooLargeException]. */
+    /**
+     * Client-side cap on one message; larger messages fail the stream with [JetstreamFrameTooLargeException].
+     * The built-in socket enforces it from the announced length, before reading the body.
+     */
     val maxFrameBytes: Int = 2 * 1024 * 1024,
     /** Permit loopback endpoints (local development and tests). */
     val allowLoopback: Boolean = false,
@@ -91,6 +92,10 @@ data class JetstreamConfig(
  * Client for the Jetstream JSON firehose (`/subscribe`). zstd-compressed mode (`compress=true`)
  * is not supported: there is no pure-JVM zstd decoder with custom-dictionary support that also
  * runs on Android, so the client always requests uncompressed JSON.
+ *
+ * Without [websocketClient] the SDK's own WebSocket client is used (vetted DNS, platform TLS, a
+ * hard per-message cap before buffering). A supplied Ktor client replaces that transport with its
+ * engine's DNS, TLS and buffering; [JetstreamConfig.maxFrameBytes] is then checked per delivered message.
  */
 class JetstreamClient(
     val config: JetstreamConfig = JetstreamConfig(),
@@ -119,11 +124,8 @@ class JetstreamClient(
         return "${config.endpoint}$separator$query"
     }
 
-    internal fun newSocketClient(): HttpClient = createDefaultSubscriptionClient(
-        maxFrameSize = config.maxFrameBytes.toLong(),
-        allowLoopback = config.allowLoopback,
-        allowPrivateNetworks = config.allowPrivateNetworks,
-    )
+    internal val socketConfig: NativeSocketConfig
+        get() = NativeSocketConfig(allowLoopback = config.allowLoopback, allowPrivateNetworks = config.allowPrivateNetworks)
 
     internal val providedClient: HttpClient? get() = websocketClient
 }
@@ -138,7 +140,7 @@ class JetstreamSubscription internal constructor(
     private val filterState = MutableStateFlow(client.config.filter)
 
     @Volatile
-    private var session: DefaultClientWebSocketSession? = null
+    private var session: StreamSocket? = null
 
     /** `time_us` of the last delivered event; persist it and pass it to [JetstreamClient.subscribe] to resume. */
     val cursor: StateFlow<Long?> = cursorState.asStateFlow()
@@ -154,47 +156,37 @@ class JetstreamSubscription internal constructor(
      */
     suspend fun updateOptions(filter: JetstreamFilter) {
         filterState.value = filter
-        session?.send(Frame.Text(filter.optionsUpdateMessage()))
+        session?.sendText(filter.optionsUpdateMessage())
     }
 
     val events: Flow<JetstreamEvent> = flow {
-        val provided = client.providedClient
-        val ws = provided ?: client.newSocketClient()
         try {
             resilientFlow(
                 options = client.config.stream,
                 cursor = cursorState,
                 state = connection,
                 isTerminal = { it is blue.catbird.petrel.network.NetworkSecurityException },
-                connect = { c -> connectOnce(ws, c) },
+                connect = { c -> connectOnce(c) },
                 classify = { event: JetstreamEvent -> StreamStep.Deliver(event, event.timeUs) },
             ).collect { emit(it) }
         } finally {
             session = null
-            if (provided == null) ws.close()
         }
     }
 
-    private fun connectOnce(ws: HttpClient, cursor: Long?): Flow<JetstreamEvent> = flow {
+    private fun connectOnce(cursor: Long?): Flow<JetstreamEvent> = flow {
         val filter = filterState.value
         val limit = client.config.maxFrameBytes
-        ws.webSocket(client.url(filter, cursor)) {
-            session = this
+        val tooBig = { size: Long -> JetstreamFrameTooLargeException(size.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), limit) }
+        withStreamSocket(client.url(filter, cursor), client.providedClient, client.socketConfig, limit, tooBig) { socket ->
+            session = socket
             try {
-                if (client.config.requireHello) send(Frame.Text(filter.optionsUpdateMessage()))
-                forEachInboundFrame(tooBig = { size ->
-                    JetstreamFrameTooLargeException(size.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), limit)
-                }) { frame ->
-                    when (frame) {
-                        is Frame.Text -> {
-                            if (frame.data.size > limit) throw JetstreamFrameTooLargeException(frame.data.size, limit)
-                            emit(JetstreamWire.decode(frame.readText()))
-                        }
-                        is Frame.Binary -> {
-                            if (frame.data.size > limit) throw JetstreamFrameTooLargeException(frame.data.size, limit)
+                if (client.config.requireHello) socket.sendText(filter.optionsUpdateMessage())
+                while (true) {
+                    when (val message = socket.receive() ?: break) {
+                        is SocketMessage.Text -> emit(JetstreamWire.decode(message.text))
+                        is SocketMessage.Binary ->
                             throw JetstreamProtocolException("Unexpected binary frame (compression was not requested)")
-                        }
-                        else -> Unit
                     }
                 }
             } finally {
