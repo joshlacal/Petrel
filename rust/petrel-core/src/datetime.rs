@@ -69,9 +69,27 @@ impl Instant {
 impl Datetime {
     /// Parses the strict AT Protocol datetime grammar.
     pub fn parse(value: impl Into<String>) -> Result<Self, SyntaxError> {
-        let wire = value.into();
+        Self::parse_owned(value.into())
+    }
+
+    fn parse_str_ref(wire: &str) -> Result<Self, SyntaxError> {
+        let instant = parse(wire, false)?;
+        Ok(Self {
+            wire: wire.to_owned(),
+            instant,
+        })
+    }
+
+    fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
         let instant = parse(&wire, false)?;
         Ok(Self { wire, instant })
+    }
+
+    fn try_parse_owned(wire: String) -> Result<Self, (SyntaxError, String)> {
+        match parse(&wire, false) {
+            Ok(instant) => Ok(Self { wire, instant }),
+            Err(err) => Err((err, wire)),
+        }
     }
 
     /// Whether the string satisfies the strict AT Protocol datetime grammar.
@@ -164,7 +182,11 @@ impl FromStr for Datetime {
     type Err = SyntaxError;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Self::parse(value)
+        let instant = parse(value, false)?;
+        Ok(Self {
+            wire: value.to_owned(),
+            instant,
+        })
     }
 }
 
@@ -212,11 +234,57 @@ impl ToValue for Datetime {
     fn to_value(&self) -> Result<Value, EncodeError> {
         Ok(Value::String(self.wire.clone()))
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.wire)
+    }
 }
 
 impl FromValue for Datetime {
+    const IS_LOSSLESS_FROM_VALUE: bool = true;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         Ok(Self::parse(String::from_value(value)?)?)
+    }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        match value {
+            Value::String(wire) => match parse(&wire, false) {
+                Ok(instant) => Ok(Self { wire, instant }),
+                Err(err) => Err((err.into(), Value::String(wire))),
+            },
+            other => Err((
+                DecodeError::TypeMismatch {
+                    expected: "string",
+                    found: other.kind(),
+                },
+                other,
+            )),
+        }
+    }
+
+    fn into_lossless_value(self) -> Option<Value> {
+        Some(Value::String(self.wire))
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        crate::serde_bridge::deserialize_str_parsed(
+            deserializer,
+            Self::parse_str_ref,
+            Self::parse_owned,
+        )
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<crate::serde_bridge::LenientOpt<Self>, D::Error> {
+        crate::serde_bridge::deserialize_str_parsed_opt(
+            deserializer,
+            Self::parse_str_ref,
+            Self::try_parse_owned,
+        )
     }
 }
 

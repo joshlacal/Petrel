@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneReportAssignModerator {
     public static let typeIdentifier = "tools.ozone.report.assignModerator"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The ID of the report to assign.
         public let reportId: Int
         /// Optional queue ID to associate the assignment with. If not provided and the report has been assigned on a queue before, it will stay on that queue.
@@ -31,37 +31,66 @@ public enum ToolsOzoneReportAssignModerator {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            reportId = try container.decode(Int.self, forKey: .reportId)
-            queueId = try container.decodeIfPresent(Int.self, forKey: .queueId, rejectingNull: strict)
-            did = try container.decodeIfPresent(DID.self, forKey: .did, rejectingNull: strict)
-            isPermanent = try container.decodeIfPresent(Bool.self, forKey: .isPermanent, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            reportId = try container.decode(Int.self, forKey: "reportId")
+            queueId = try container.decodeIfPresent(Int.self, forKey: "queueId", rejectingNull: strict)
+            did = try container.decodeIfPresent(DID.self, forKey: "did", rejectingNull: strict)
+            isPermanent = try container.decodeIfPresent(Bool.self, forKey: "isPermanent", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(reportId, forKey: .reportId)
-            try container.encodeIfPresent(queueId, forKey: .queueId)
-            try container.encodeIfPresent(did, forKey: .did)
-            try container.encodeIfPresent(isPermanent, forKey: .isPermanent)
+            if let value = queueId {
+                try container.encode(value, forKey: .queueId)
+            }
+            if let value = did {
+                try container.encode(value, forKey: .did)
+            }
+            if let value = isPermanent {
+                try container.encode(value, forKey: .isPermanent)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let reportIdValue = try reportId.toCBORValue()
-            map = map.adding(key: "reportId", value: reportIdValue)
+            map.append(key: "reportId", value: reportIdValue)
             if let value = queueId {
                 let queueIdValue = try value.toCBORValue()
-                map = map.adding(key: "queueId", value: queueIdValue)
+                map.append(key: "queueId", value: queueIdValue)
             }
             if let value = did {
                 let didValue = try value.toCBORValue()
-                map = map.adding(key: "did", value: didValue)
+                map.append(key: "did", value: didValue)
             }
             if let value = isPermanent {
                 let isPermanentValue = try value.toCBORValue()
-                map = map.adding(key: "isPermanent", value: isPermanentValue)
+                map.append(key: "isPermanent", value: isPermanentValue)
             }
             return map
         }

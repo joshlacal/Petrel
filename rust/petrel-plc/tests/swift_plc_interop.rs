@@ -305,6 +305,8 @@ async fn swift_rust_plc_roundtrip_bidirectional() {
 
     let mut child = Command::new(&swift_bin)
         .arg("run")
+        .arg("--build-system")
+        .arg("native")
         .arg("--package-path")
         .arg(&helper_dir)
         .arg("SwiftPlcInterop")

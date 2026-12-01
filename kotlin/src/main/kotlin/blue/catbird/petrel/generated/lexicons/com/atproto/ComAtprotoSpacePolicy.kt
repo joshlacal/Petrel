@@ -35,65 +35,33 @@ object ComAtprotoSpacePolicyPolicyUnionSerializer : kotlinx.serialization.KSeria
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoSpacePolicyPolicyUnion")
 
-    private val TYPE_Policy = kotlinx.serialization.json.JsonPrimitive("com.atproto.personalspace.policy")
-    private val TYPE_ComAtprotoMemberspacePolicy = kotlinx.serialization.json.JsonPrimitive("com.atproto.memberspace.policy")
-    private val TYPE_ComAtprotoManagedspacePolicy = kotlinx.serialization.json.JsonPrimitive("com.atproto.managedspace.policy")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoSpacePolicyPolicyUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoSpacePolicyPolicyUnion.Policy -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoSpacePolicyPolicyUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoSpacePolicyPolicyUnion.Policy ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.personalspace.policy",
                     blue.catbird.petrel.generated.ComAtprotoPersonalspacePolicy.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Policy
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Policy)
-                }
-                obj
-            }
-            is ComAtprotoSpacePolicyPolicyUnion.ComAtprotoMemberspacePolicy -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoSpacePolicyPolicyUnion.ComAtprotoMemberspacePolicy ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.memberspace.policy",
                     blue.catbird.petrel.generated.ComAtprotoMemberspacePolicy.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ComAtprotoMemberspacePolicy
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ComAtprotoMemberspacePolicy)
-                }
-                obj
-            }
-            is ComAtprotoSpacePolicyPolicyUnion.ComAtprotoManagedspacePolicy -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoSpacePolicyPolicyUnion.ComAtprotoManagedspacePolicy ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.managedspace.policy",
                     blue.catbird.petrel.generated.ComAtprotoManagedspacePolicy.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ComAtprotoManagedspacePolicy
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ComAtprotoManagedspacePolicy)
-                }
-                obj
-            }
-            is ComAtprotoSpacePolicyPolicyUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ComAtprotoSpacePolicyPolicyUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoSpacePolicyPolicyUnion {
@@ -106,15 +74,17 @@ object ComAtprotoSpacePolicyPolicyUnionSerializer : kotlinx.serialization.KSeria
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoSpacePolicyPolicyUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.personalspace.policy" -> ComAtprotoSpacePolicyPolicyUnion.Policy(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoPersonalspacePolicy.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoPersonalspacePolicy.serializer(), payload)
             )
             "com.atproto.memberspace.policy" -> ComAtprotoSpacePolicyPolicyUnion.ComAtprotoMemberspacePolicy(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoMemberspacePolicy.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoMemberspacePolicy.serializer(), payload)
             )
             "com.atproto.managedspace.policy" -> ComAtprotoSpacePolicyPolicyUnion.ComAtprotoManagedspacePolicy(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoManagedspacePolicy.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoManagedspacePolicy.serializer(), payload)
             )
             else -> ComAtprotoSpacePolicyPolicyUnion.Unexpected(element)
         }
@@ -124,11 +94,19 @@ object ComAtprotoSpacePolicyPolicyUnionSerializer : kotlinx.serialization.KSeria
     /**
      * A published copy of a space's policy. Only authoritative in the space authority's repo.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = ComAtprotoSpacePolicySerializer::class)
     data class ComAtprotoSpacePolicy(
 /** PDSes must support all of the listed policies. Other space hosts may support only some of them, and any host may support policies beyond those listed. */        @SerialName("policy")
         val policy: ComAtprotoSpacePolicyPolicyUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "com.atproto.space.policy"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object ComAtprotoSpacePolicySerializer : RecordTaggedSerializer<ComAtprotoSpacePolicy>(
+        ComAtprotoSpacePolicy.TYPE_IDENTIFIER,
+        ComAtprotoSpacePolicy.generatedSerializer(),
+    )

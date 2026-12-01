@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneReportRefreshStats {
     public static let typeIdentifier = "tools.ozone.report.refreshStats"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Start date for recomputation, inclusive (YYYY-MM-DD).
         public let startDate: String
         /// End date for recomputation, inclusive (YYYY-MM-DD).
@@ -27,29 +27,54 @@ public enum ToolsOzoneReportRefreshStats {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            startDate = try container.decode(String.self, forKey: .startDate)
-            endDate = try container.decode(String.self, forKey: .endDate)
-            queueIds = try container.decodeIfPresent([Int].self, forKey: .queueIds, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            startDate = try container.decode(String.self, forKey: "startDate")
+            endDate = try container.decode(String.self, forKey: "endDate")
+            queueIds = try container.decodeIfPresent(_LexiconIntArray.self, forKey: "queueIds", rejectingNull: strict)?.values
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(startDate, forKey: .startDate)
             try container.encode(endDate, forKey: .endDate)
-            try container.encodeIfPresent(queueIds, forKey: .queueIds)
+            if let value = queueIds {
+                try container.encode(value, forKey: .queueIds)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let startDateValue = try startDate.toCBORValue()
-            map = map.adding(key: "startDate", value: startDateValue)
+            map.append(key: "startDate", value: startDateValue)
             let endDateValue = try endDate.toCBORValue()
-            map = map.adding(key: "endDate", value: endDateValue)
+            map.append(key: "endDate", value: endDateValue)
             if let value = queueIds {
                 let queueIdsValue = try value.toCBORValue()
-                map = map.adding(key: "queueIds", value: queueIdsValue)
+                map.append(key: "queueIds", value: queueIdsValue)
             }
             return map
         }
@@ -61,15 +86,43 @@ public enum ToolsOzoneReportRefreshStats {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public init() {}
 
         public init(from decoder: Decoder) throws {
-            _ = try decoder.container(keyedBy: CodingKeys.self)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
         }
 
+        public init(
+            _lexiconContainer _: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {}
+
         public func encode(to encoder: Encoder) throws {
-            _ = encoder.container(keyedBy: CodingKeys.self)
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
+            if let typeTag {
+                var tagContainer = encoder.container(keyedBy: LexiconCodingKey.self)
+                try tagContainer.encode(typeTag, forKey: "$type")
+            } else {
+                _ = encoder.container(keyedBy: CodingKeys.self)
+            }
         }
 
         public func toCBORValue() throws -> Any {

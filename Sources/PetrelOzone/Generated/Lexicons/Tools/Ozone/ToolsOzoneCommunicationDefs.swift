@@ -7,7 +7,7 @@ import Petrel
 public enum ToolsOzoneCommunicationDefs {
     public static let typeIdentifier = "tools.ozone.communication.defs"
 
-    public struct TemplateView: ATProtocolCodable, ATProtocolValue {
+    public struct TemplateView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.communication.defs#templateView"
 
         public let id: String
@@ -55,57 +55,80 @@ public enum ToolsOzoneCommunicationDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            id = try container.decode(String.self, forKey: .id)
-            name = try container.decode(String.self, forKey: .name)
+            id = try container.decode(String.self, forKey: "id")
+            name = try container.decode(String.self, forKey: "name")
             do {
-                subject = try container.decodeIfPresent(String.self, forKey: .subject, rejectingNull: strict)
+                subject = try container.decodeIfPresent(String.self, forKey: "subject", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'subject' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subject", error)
                 subject = nil
                 malformedFields.insert("subject")
             }
-            contentMarkdown = try container.decode(String.self, forKey: .contentMarkdown)
-            disabled = try container.decode(Bool.self, forKey: .disabled)
+            contentMarkdown = try container.decode(String.self, forKey: "contentMarkdown")
+            disabled = try container.decode(Bool.self, forKey: "disabled")
             do {
-                lang = try container.decodeIfPresent(LanguageCodeContainer.self, forKey: .lang, rejectingNull: strict)
+                lang = try container.decodeIfPresent(LanguageCodeContainer.self, forKey: "lang", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'lang' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("lang", error)
                 lang = nil
                 malformedFields.insert("lang")
             }
-            lastUpdatedBy = try container.decode(DID.self, forKey: .lastUpdatedBy)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            updatedAt = try container.decode(ATProtocolDate.self, forKey: .updatedAt)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            lastUpdatedBy = try container.decode(DID.self, forKey: "lastUpdatedBy")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            updatedAt = try container.decode(ATProtocolDate.self, forKey: "updatedAt")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(id, forKey: .id)
             try container.encode(name, forKey: .name)
-            try container.encodeIfPresent(subject, forKey: .subject)
+            if let value = subject {
+                try container.encode(value, forKey: .subject)
+            }
             try container.encode(contentMarkdown, forKey: .contentMarkdown)
             try container.encode(disabled, forKey: .disabled)
-            try container.encodeIfPresent(lang, forKey: .lang)
+            if let value = lang {
+                try container.encode(value, forKey: .lang)
+            }
             try container.encode(lastUpdatedBy, forKey: .lastUpdatedBy)
             try container.encode(createdAt, forKey: .createdAt)
             try container.encode(updatedAt, forKey: .updatedAt)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -131,64 +154,67 @@ public enum ToolsOzoneCommunicationDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if id != other.id {
-                return false
-            }
-            if name != other.name {
-                return false
-            }
-            if subject != other.subject {
-                return false
-            }
-            if contentMarkdown != other.contentMarkdown {
-                return false
-            }
-            if disabled != other.disabled {
-                return false
-            }
-            if lang != other.lang {
-                return false
-            }
-            if lastUpdatedBy != other.lastUpdatedBy {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if updatedAt != other.updatedAt {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.id != rhs.id {
+                return false
+            }
+            if lhs.name != rhs.name {
+                return false
+            }
+            if lhs.subject != rhs.subject {
+                return false
+            }
+            if lhs.contentMarkdown != rhs.contentMarkdown {
+                return false
+            }
+            if lhs.disabled != rhs.disabled {
+                return false
+            }
+            if lhs.lang != rhs.lang {
+                return false
+            }
+            if lhs.lastUpdatedBy != rhs.lastUpdatedBy {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.updatedAt != rhs.updatedAt {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 9)
             let idValue = try id.toCBORValue()
-            map = map.adding(key: "id", value: idValue)
+            map.append(key: "id", value: idValue)
             let nameValue = try name.toCBORValue()
-            map = map.adding(key: "name", value: nameValue)
+            map.append(key: "name", value: nameValue)
             if let value = subject {
                 let subjectValue = try value.toCBORValue()
-                map = map.adding(key: "subject", value: subjectValue)
+                map.append(key: "subject", value: subjectValue)
             }
             let contentMarkdownValue = try contentMarkdown.toCBORValue()
-            map = map.adding(key: "contentMarkdown", value: contentMarkdownValue)
+            map.append(key: "contentMarkdown", value: contentMarkdownValue)
             let disabledValue = try disabled.toCBORValue()
-            map = map.adding(key: "disabled", value: disabledValue)
+            map.append(key: "disabled", value: disabledValue)
             if let value = lang {
                 let langValue = try value.toCBORValue()
-                map = map.adding(key: "lang", value: langValue)
+                map.append(key: "lang", value: langValue)
             }
             let lastUpdatedByValue = try lastUpdatedBy.toCBORValue()
-            map = map.adding(key: "lastUpdatedBy", value: lastUpdatedByValue)
+            map.append(key: "lastUpdatedBy", value: lastUpdatedByValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let updatedAtValue = try updatedAt.toCBORValue()
-            map = map.adding(key: "updatedAt", value: updatedAtValue)
+            map.append(key: "updatedAt", value: updatedAtValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
@@ -212,6 +238,7 @@ public enum ToolsOzoneCommunicationDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case id
             case name
             case subject

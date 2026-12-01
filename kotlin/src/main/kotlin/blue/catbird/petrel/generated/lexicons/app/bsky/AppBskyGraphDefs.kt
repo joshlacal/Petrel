@@ -72,12 +72,12 @@ object AppBskyGraphDefsListPurposeSerializer : kotlinx.serialization.KSerializer
         val name: String,        @SerialName("purpose")
         val purpose: AppBskyGraphDefsListPurpose,        @SerialName("avatar")
         val avatar: URI? = null,        @SerialName("listItemCount")
-        val listItemCount: Int? = null,        @SerialName("labels")
+        val listItemCount: Long? = null,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null,        @SerialName("viewer")
         val viewer: AppBskyGraphDefsListViewerState? = null,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphDefsListViewBasic"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.defs#listViewBasic"
         }
     }
 
@@ -92,12 +92,12 @@ object AppBskyGraphDefsListPurposeSerializer : kotlinx.serialization.KSerializer
         val description: String? = null,        @SerialName("descriptionFacets")
         val descriptionFacets: List<AppBskyRichtextFacet>? = null,        @SerialName("avatar")
         val avatar: URI? = null,        @SerialName("listItemCount")
-        val listItemCount: Int? = null,        @SerialName("labels")
+        val listItemCount: Long? = null,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null,        @SerialName("viewer")
         val viewer: AppBskyGraphDefsListViewerState? = null,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphDefsListView"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.defs#listView"
         }
     }
 
@@ -108,7 +108,7 @@ object AppBskyGraphDefsListPurposeSerializer : kotlinx.serialization.KSerializer
         val subject: AppBskyActorDefsProfileView,/** Set to true when the subject has opted out of appearing in the reference list. Only set when the viewer owns the list. */        @SerialName("subjectOptedOut")
         val subjectOptedOut: Boolean? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphDefsListItemView"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.defs#listItemView"
         }
     }
 
@@ -122,12 +122,12 @@ object AppBskyGraphDefsListPurposeSerializer : kotlinx.serialization.KSerializer
         val list: AppBskyGraphDefsListViewBasic? = null,        @SerialName("listItemsSample")
         val listItemsSample: List<AppBskyGraphDefsListItemView>? = null,        @SerialName("feeds")
         val feeds: List<AppBskyFeedDefsGeneratorView>? = null,        @SerialName("joinedWeekCount")
-        val joinedWeekCount: Int? = null,        @SerialName("joinedAllTimeCount")
-        val joinedAllTimeCount: Int? = null,        @SerialName("labels")
+        val joinedWeekCount: Long? = null,        @SerialName("joinedAllTimeCount")
+        val joinedAllTimeCount: Long? = null,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphDefsStarterPackView"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.defs#starterPackView"
         }
     }
 
@@ -138,13 +138,13 @@ object AppBskyGraphDefsListPurposeSerializer : kotlinx.serialization.KSerializer
         val cid: CID,        @SerialName("record")
         val record: JsonElement,        @SerialName("creator")
         val creator: AppBskyActorDefsProfileViewBasic,        @SerialName("listItemCount")
-        val listItemCount: Int? = null,        @SerialName("joinedWeekCount")
-        val joinedWeekCount: Int? = null,        @SerialName("joinedAllTimeCount")
-        val joinedAllTimeCount: Int? = null,        @SerialName("labels")
+        val listItemCount: Long? = null,        @SerialName("joinedWeekCount")
+        val joinedWeekCount: Long? = null,        @SerialName("joinedAllTimeCount")
+        val joinedAllTimeCount: Long? = null,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphDefsStarterPackViewBasic"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.defs#starterPackViewBasic"
         }
     }
 
@@ -155,7 +155,7 @@ object AppBskyGraphDefsListPurposeSerializer : kotlinx.serialization.KSerializer
         val blocked: ATProtocolURI? = null,/** The authenticated viewer's app.bsky.graph.referencelistoptout record URI for this reference list. Only set for reference lists. A client can delete this record to undo the opt-out. */        @SerialName("referenceListOptOut")
         val referenceListOptOut: ATProtocolURI? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphDefsListViewerState"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.defs#listViewerState"
         }
     }
 
@@ -168,7 +168,7 @@ object AppBskyGraphDefsListPurposeSerializer : kotlinx.serialization.KSerializer
         val actor: ATIdentifier,        @SerialName("notFound")
         val notFound: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphDefsNotFoundActor"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.defs#notFoundActor"
         }
     }
 
@@ -186,6 +186,6 @@ object AppBskyGraphDefsListPurposeSerializer : kotlinx.serialization.KSerializer
         val blockingByList: ATProtocolURI? = null,/** if the actor is blocked by this DID via a block list, contains the AT-URI of the listblock record */        @SerialName("blockedByList")
         val blockedByList: ATProtocolURI? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphDefsRelationship"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.defs#relationship"
         }
     }

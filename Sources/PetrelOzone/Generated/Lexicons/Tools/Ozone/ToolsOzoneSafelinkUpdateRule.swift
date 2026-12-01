@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneSafelinkUpdateRule {
     public static let typeIdentifier = "tools.ozone.safelink.updateRule"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The URL or domain to update the rule for
         public let url: String
         public let pattern: ToolsOzoneSafelinkDefs.PatternType
@@ -40,49 +40,78 @@ public enum ToolsOzoneSafelinkUpdateRule {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            url = try container.decode(String.self, forKey: .url)
-            pattern = try container.decode(ToolsOzoneSafelinkDefs.PatternType.self, forKey: .pattern)
-            action = try container.decode(ToolsOzoneSafelinkDefs.ActionType.self, forKey: .action)
-            reason = try container.decode(ToolsOzoneSafelinkDefs.ReasonType.self, forKey: .reason)
-            source = try container.decodeIfPresent(String.self, forKey: .source, rejectingNull: strict)
-            comment = try container.decodeIfPresent(String.self, forKey: .comment, rejectingNull: strict)
-            createdBy = try container.decodeIfPresent(DID.self, forKey: .createdBy, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            url = try container.decode(String.self, forKey: "url")
+            pattern = try container.decode(ToolsOzoneSafelinkDefs.PatternType.self, forKey: "pattern")
+            action = try container.decode(ToolsOzoneSafelinkDefs.ActionType.self, forKey: "action")
+            reason = try container.decode(ToolsOzoneSafelinkDefs.ReasonType.self, forKey: "reason")
+            source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
+            comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
+            createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(url, forKey: .url)
             try container.encode(pattern, forKey: .pattern)
             try container.encode(action, forKey: .action)
             try container.encode(reason, forKey: .reason)
-            try container.encodeIfPresent(source, forKey: .source)
-            try container.encodeIfPresent(comment, forKey: .comment)
-            try container.encodeIfPresent(createdBy, forKey: .createdBy)
+            if let value = source {
+                try container.encode(value, forKey: .source)
+            }
+            if let value = comment {
+                try container.encode(value, forKey: .comment)
+            }
+            if let value = createdBy {
+                try container.encode(value, forKey: .createdBy)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 7)
             let urlValue = try url.toCBORValue()
-            map = map.adding(key: "url", value: urlValue)
+            map.append(key: "url", value: urlValue)
             let patternValue = try pattern.toCBORValue()
-            map = map.adding(key: "pattern", value: patternValue)
+            map.append(key: "pattern", value: patternValue)
             let actionValue = try action.toCBORValue()
-            map = map.adding(key: "action", value: actionValue)
+            map.append(key: "action", value: actionValue)
             let reasonValue = try reason.toCBORValue()
-            map = map.adding(key: "reason", value: reasonValue)
+            map.append(key: "reason", value: reasonValue)
             if let value = source {
                 let sourceValue = try value.toCBORValue()
-                map = map.adding(key: "source", value: sourceValue)
+                map.append(key: "source", value: sourceValue)
             }
             if let value = comment {
                 let commentValue = try value.toCBORValue()
-                map = map.adding(key: "comment", value: commentValue)
+                map.append(key: "comment", value: commentValue)
             }
             if let value = createdBy {
                 let createdByValue = try value.toCBORValue()
-                map = map.adding(key: "createdBy", value: createdByValue)
+                map.append(key: "createdBy", value: createdByValue)
             }
             return map
         }

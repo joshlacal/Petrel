@@ -29,35 +29,19 @@ object AppBskyActorProfileLabelsUnionSerializer : kotlinx.serialization.KSeriali
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyActorProfileLabelsUnion")
 
-    private val TYPE_SelfLabels = kotlinx.serialization.json.JsonPrimitive("com.atproto.label.defs#selfLabels")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyActorProfileLabelsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyActorProfileLabelsUnion.SelfLabels -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyActorProfileLabelsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyActorProfileLabelsUnion.SelfLabels ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.label.defs#selfLabels",
                     blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SelfLabels
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SelfLabels)
-                }
-                obj
-            }
-            is AppBskyActorProfileLabelsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyActorProfileLabelsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyActorProfileLabelsUnion {
@@ -70,9 +54,11 @@ object AppBskyActorProfileLabelsUnionSerializer : kotlinx.serialization.KSeriali
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyActorProfileLabelsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.label.defs#selfLabels" -> AppBskyActorProfileLabelsUnion.SelfLabels(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), payload)
             )
             else -> AppBskyActorProfileLabelsUnion.Unexpected(element)
         }
@@ -82,7 +68,9 @@ object AppBskyActorProfileLabelsUnionSerializer : kotlinx.serialization.KSeriali
     /**
      * A declaration of a Bluesky account profile.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyActorProfileSerializer::class)
     data class AppBskyActorProfile(
         @SerialName("displayName")
         val displayName: String? = null,/** Free-form profile description text. */        @SerialName("description")
@@ -97,6 +85,12 @@ object AppBskyActorProfileLabelsUnionSerializer : kotlinx.serialization.KSeriali
         val links: List<ComAtprotoRepoStrongRef>? = null,        @SerialName("createdAt")
         val createdAt: ATProtocolDate? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.actor.profile"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyActorProfileSerializer : RecordTaggedSerializer<AppBskyActorProfile>(
+        AppBskyActorProfile.TYPE_IDENTIFIER,
+        AppBskyActorProfile.generatedSerializer(),
+    )

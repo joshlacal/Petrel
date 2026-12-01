@@ -21,14 +21,16 @@ object AppBskyGraphStarterpackDefs {
         @SerialName("uri")
         val uri: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphStarterpackFeedItem"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.starterpack#feedItem"
         }
     }
 
     /**
      * Record defining a starter pack of actors and feeds for new users.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyGraphStarterpackSerializer::class)
     data class AppBskyGraphStarterpack(
 /** Display name for starter pack; can not be empty. */        @SerialName("name")
         val name: String,        @SerialName("description")
@@ -38,6 +40,12 @@ object AppBskyGraphStarterpackDefs {
         val feeds: List<AppBskyGraphStarterpackFeedItem>? = null,        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.graph.starterpack"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyGraphStarterpackSerializer : RecordTaggedSerializer<AppBskyGraphStarterpack>(
+        AppBskyGraphStarterpack.TYPE_IDENTIFIER,
+        AppBskyGraphStarterpack.generatedSerializer(),
+    )

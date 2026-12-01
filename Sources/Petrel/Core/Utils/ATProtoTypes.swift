@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import PetrelCore
 import SwiftCBOR
 
 public protocol ATProtocolCodable: Codable, DAGCBORCodable, Sendable {}
@@ -23,6 +24,7 @@ public extension ATProtocolValue {
         ""
     }
 }
+
 extension CIDCodec: ATProtocolValue {
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? CIDCodec else { return false }
@@ -55,7 +57,6 @@ extension CID: ATProtocolValue {
         return self == other
     }
 }
-
 
 /// A string failed validation as an AT Protocol identifier or string format.
 ///
@@ -173,61 +174,222 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
     /// the current form only.
     ///
     /// TODO: remove before beta, along with support for the old form.
+    @inline(__always)
+    private static func isLegacyAuthorityExcluded(_ byte: UInt8) -> Bool {
+        switch byte {
+        case 0x3F, 0x23, 0x20, 0x09, 0x0A, 0x0B, 0x0C, 0x0D:
+            return true
+        default:
+            return false
+        }
+    }
+
     public static func fromLegacySpaceURI(_ string: String) -> String? {
         // Mirrors `^at:\/\/([^/?#\s]+)\/space\/` upstream.
-        let utf8 = string.utf8
-        guard utf8.starts(with: "at://".utf8) else { return nil }
-        let rest = utf8.dropFirst(5)
-        guard let slash = rest.firstIndex(of: SyntaxByte.slash) else { return nil }
-        let authority = rest[rest.startIndex ..< slash]
-        // "?", "#", " " and the ASCII whitespace controls end the authority.
-        let excluded: Set<UInt8> = [0x3F, 0x23, 0x20, 0x09, 0x0A, 0x0B, 0x0C, 0x0D]
-        guard !authority.isEmpty, !authority.contains(where: { excluded.contains($0) }) else { return nil }
-        let afterAuthority = rest[slash...]
-        guard afterAuthority.starts(with: "/space/".utf8) else { return nil }
-        let tail = afterAuthority.dropFirst(7)
-        return spaceURIPrefix + String(decoding: authority, as: UTF8.self) + "/"
-            + String(decoding: tail, as: UTF8.self)
+        withSyntaxBytes(string) { bytes -> String? in
+            let count = bytes.count
+            // Minimum length for "at://x/space/" is 13 bytes.
+            guard count >= 13,
+                  bytes[0] == 0x61, bytes[1] == 0x74, bytes[2] == 0x3A,
+                  bytes[3] == 0x2F, bytes[4] == 0x2F
+            else { return nil }
+
+            var slash = 5
+            while slash < count, bytes[slash] != SyntaxByte.slash {
+                slash += 1
+            }
+            // Bail out immediately unless "/space/" follows a non-empty authority.
+            guard slash > 5,
+                  count - slash >= 7,
+                  bytes[slash + 1] == 0x73,
+                  bytes[slash + 2] == 0x70,
+                  bytes[slash + 3] == 0x61,
+                  bytes[slash + 4] == 0x63,
+                  bytes[slash + 5] == 0x65,
+                  bytes[slash + 6] == 0x2F
+            else { return nil }
+
+            // "?", "#", " " and the ASCII whitespace controls end the authority.
+            for i in 5 ..< slash where isLegacyAuthorityExcluded(bytes[i]) {
+                return nil
+            }
+
+            let authLen = slash - 5
+            let tailStart = slash + 7
+            let tailLen = count - tailStart
+            let outLen = 10 + authLen + tailLen
+            return String(unsafeUninitializedCapacity: outLen) { out in
+                out[0] = 0x61; out[1] = 0x74; out[2] = 0x3A
+                out[3] = 0x73; out[4] = 0x70; out[5] = 0x61; out[6] = 0x63; out[7] = 0x65; out[8] = 0x2F
+                for i in 0 ..< authLen {
+                    out[9 + i] = bytes[5 + i]
+                }
+                out[9 + authLen] = 0x2F
+                for i in 0 ..< tailLen {
+                    out[10 + authLen + i] = bytes[tailStart + i]
+                }
+                return outLen
+            }
+        }
     }
+
+    private final class SpaceStorage: Sendable {
+        let authority: String
+        let parsedAuthority: ATIdentifier
+        let collection: String?
+        let recordKey: String?
+        let spaceDID: String
+        let spaceType: String
+        let skey: String
+        let authorDID: String?
+
+        init(
+            authority: String,
+            parsedAuthority: ATIdentifier,
+            collection: String?,
+            recordKey: String?,
+            spaceDID: String,
+            spaceType: String,
+            skey: String,
+            authorDID: String?
+        ) {
+            self.authority = authority
+            self.parsedAuthority = parsedAuthority
+            self.collection = collection
+            self.recordKey = recordKey
+            self.spaceDID = spaceDID
+            self.spaceType = spaceType
+            self.skey = skey
+            self.authorDID = authorDID
+        }
+    }
+
+    private static let flagHasCollection: UInt8 = 1 << 0
+    private static let flagHasRecordKey: UInt8 = 1 << 1
+    private static let flagAuthorityIsDID: UInt8 = 1 << 2
+    private static let flagHandleHasUpper: UInt8 = 1 << 3
+
+    /// Store the original string and compact UTF-8 offsets to avoid substring allocations on decode.
+    private let originalString: String
+    private let slash1: UInt16
+    private let slash2: UInt16
+    private let didMethodEnd: UInt16
+    private let didSecondColon: Int16
+    private let flags: UInt8
+    private let spaceStorage: SpaceStorage?
 
     /// The authority exactly as written: a DID or a handle. On a space URI this
     /// is the DID that owns the space.
-    public let authority: String
+    public var authority: String {
+        if let spaceStorage { return spaceStorage.authority }
+        return withSyntaxBytes(originalString) { bytes in
+            let s1 = Int(slash1)
+            if s1 == bytes.count {
+                return String(originalString.dropFirst(5))
+            }
+            return String(decoding: UnsafeBufferPointer(rebasing: bytes[5 ..< s1]), as: UTF8.self)
+        }
+    }
 
     /// The record's collection NSID. On a space URI this names the collection of
     /// the record *within* the space — never the `space` marker itself.
-    public let collection: String?
+    public var collection: String? {
+        if let spaceStorage { return spaceStorage.collection }
+        guard (flags & Self.flagHasCollection) != 0 else { return nil }
+        return withSyntaxBytes(originalString) { bytes in
+            let slice = UnsafeBufferPointer(rebasing: bytes[(Int(slash1) + 1) ..< Int(slash2)])
+            if let interned = Self.internedCollection(slice) {
+                return interned
+            }
+            return String(decoding: slice, as: UTF8.self)
+        }
+    }
 
     /// The record's key. On a space URI this is the key of the record within the
     /// space, not the space's own `skey`.
-    public let recordKey: String?
+    public var recordKey: String? {
+        if let spaceStorage { return spaceStorage.recordKey }
+        guard (flags & Self.flagHasRecordKey) != 0 else { return nil }
+        return withSyntaxBytes(originalString) { bytes in
+            String(decoding: UnsafeBufferPointer(rebasing: bytes[(Int(slash2) + 1) ..< bytes.count]), as: UTF8.self)
+        }
+    }
 
     /// Whether this URI addresses permissioned space data. Space URIs carry extra
     /// path segments the public grammar disallows, so they are parsed separately.
-    public let isSpace: Bool
+    public var isSpace: Bool {
+        spaceStorage != nil
+    }
 
     /// The DID of the space's authority. Non-nil exactly when ``isSpace`` is true.
-    public let spaceDID: String?
+    public var spaceDID: String? {
+        spaceStorage?.spaceDID
+    }
 
     /// The space's type NSID. Non-nil exactly when ``isSpace`` is true.
-    public let spaceType: String?
+    public var spaceType: String? {
+        spaceStorage?.spaceType
+    }
 
     /// The space's own key — the third component of a space ref. Non-nil exactly
     /// when ``isSpace`` is true.
-    public let skey: String?
+    public var skey: String? {
+        spaceStorage?.skey
+    }
 
     /// The DID of the account whose record this is. On a public URI that is the
     /// authority itself when it is a DID (`nil` for a handle authority); on a
     /// space URI the authority owns the space while the record belongs to one of
     /// its members, so this is the author segment, or `nil` when the URI names
     /// the space rather than a record in it.
-    public let authorDID: String?
-
-    /// Store the original string to avoid recomputing
-    private let originalString: String
+    public var authorDID: String? {
+        if let spaceStorage { return spaceStorage.authorDID }
+        return (flags & Self.flagAuthorityIsDID) != 0 ? authority : nil
+    }
 
     /// The authority, parsed.
-    private let parsedAuthority: ATIdentifier
+    private var parsedAuthority: ATIdentifier {
+        if let spaceStorage { return spaceStorage.parsedAuthority }
+        let auth = authority
+        if (flags & Self.flagAuthorityIsDID) != 0 {
+            return .did(DID(
+                validated: auth,
+                methodEnd: didMethodEnd,
+                secondColon: didSecondColon
+            ))
+        }
+        return .handle(Handle(validated: auth, hasUppercase: (flags & Self.flagHandleHasUpper) != 0))
+    }
+
+    @inline(__always)
+    private static func internedCollection(_ slice: UnsafeBufferPointer<UInt8>) -> String? {
+        switch slice.count {
+        case 18:
+            if matchesLiteral(slice, "app.bsky.feed.post") { return "app.bsky.feed.post" }
+            if matchesLiteral(slice, "app.bsky.feed.like") { return "app.bsky.feed.like" }
+        case 20:
+            if matchesLiteral(slice, "app.bsky.feed.repost") { return "app.bsky.feed.repost" }
+            if matchesLiteral(slice, "app.bsky.graph.block") { return "app.bsky.graph.block" }
+        case 21:
+            if matchesLiteral(slice, "app.bsky.graph.follow") { return "app.bsky.graph.follow" }
+            if matchesLiteral(slice, "app.bsky.actor.status") { return "app.bsky.actor.status" }
+        case 22:
+            if matchesLiteral(slice, "app.bsky.actor.profile") { return "app.bsky.actor.profile" }
+        default:
+            break
+        }
+        return nil
+    }
+
+    @inline(__always)
+    private static func matchesLiteral(_ slice: UnsafeBufferPointer<UInt8>, _ literal: StaticString) -> Bool {
+        guard slice.count == literal.utf8CodeUnitCount else { return false }
+        let ptr = literal.utf8Start
+        for i in 0 ..< slice.count where slice[i] != ptr[i] {
+            return false
+        }
+        return true
+    }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
@@ -258,15 +420,12 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         ) {
         case let .success(parsed):
             originalString = uriString
-            authority = parsed.authority
-            parsedAuthority = parsed.parsedAuthority
-            collection = parsed.collection
-            recordKey = parsed.recordKey
-            isSpace = parsed.isSpace
-            spaceDID = parsed.spaceDID
-            spaceType = parsed.spaceType
-            skey = parsed.skey
-            authorDID = parsed.authorDID
+            slash1 = parsed.slash1
+            slash2 = parsed.slash2
+            didMethodEnd = parsed.didMethodEnd
+            didSecondColon = parsed.didSecondColon
+            flags = parsed.flags
+            spaceStorage = parsed.spaceStorage
         case let .failure(failure):
             throw ATProtocolError.invalidURI("Invalid AT-URI \(syntaxExcerpt(uriString)): \(failure.reason)")
         }
@@ -291,20 +450,84 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
     /// Whether `string` is a valid AT-URI under `grammar` (by default the
     /// specification grammar plus the space grammar, as ``init(uriString:)``).
     public static func isValidATURI(_ string: String, grammar: Grammar = .restrictedOrSpace) -> Bool {
-        if case .success = parse(string, grammar: grammar) { return true }
-        return false
+        withSyntaxBytes(string) { bytes -> Bool in
+            let count = bytes.count
+            guard count <= 8192 else { return false }
+
+            if grammar == .restrictedOrSpace {
+                if count >= 9,
+                   bytes[0] == 0x61, bytes[1] == 0x74, bytes[2] == 0x3A,
+                   bytes[3] == 0x73, bytes[4] == 0x70, bytes[5] == 0x61,
+                   bytes[6] == 0x63, bytes[7] == 0x65, bytes[8] == 0x2F
+                {
+                    if case .success = parseSpace(String(decoding: UnsafeBufferPointer(rebasing: bytes[9 ..< count]), as: UTF8.self)) {
+                        return true
+                    }
+                    return false
+                }
+                if fromLegacySpaceURI(string) != nil {
+                    return false
+                }
+            }
+
+            guard count >= 5,
+                  bytes[0] == 0x61, bytes[1] == 0x74, bytes[2] == 0x3A,
+                  bytes[3] == 0x2F, bytes[4] == 0x2F
+            else {
+                return false
+            }
+
+            var slash1 = 5
+            while slash1 < count, bytes[slash1] != SyntaxByte.slash {
+                slash1 += 1
+            }
+            guard slash1 > 5 else { return false }
+
+            let authSlice = UnsafeBufferPointer(rebasing: bytes[5 ..< slash1])
+            if authSlice.count >= 4,
+               authSlice[0] == 0x64, authSlice[1] == 0x69, authSlice[2] == 0x64, authSlice[3] == SyntaxByte.colon
+            {
+                guard ATProtoSyntax.didFailureBytes(authSlice) == nil else { return false }
+            } else {
+                guard ATProtoSyntax.handleFailureBytes(authSlice) == nil else { return false }
+            }
+
+            if slash1 == count {
+                return true
+            }
+
+            var slashCount = 0
+            var slash2 = count
+            var i = slash1
+            while i < count {
+                if bytes[i] == SyntaxByte.slash {
+                    slashCount += 1
+                    if slashCount == 2 { slash2 = i }
+                    if i + 1 == count || bytes[i + 1] == SyntaxByte.slash {
+                        return false
+                    }
+                }
+                i += 1
+            }
+            guard slashCount <= 2 else { return false }
+
+            let colSlice = UnsafeBufferPointer(rebasing: bytes[(slash1 + 1) ..< slash2])
+            guard ATProtoSyntax.nsidFailureBytes(colSlice) == nil else { return false }
+            if slashCount == 2 {
+                let rkeySlice = UnsafeBufferPointer(rebasing: bytes[(slash2 + 1) ..< count])
+                guard ATProtoSyntax.recordKeyFailureBytes(rkeySlice) == nil else { return false }
+            }
+            return true
+        }
     }
 
     private struct ParsedURI {
-        let authority: String
-        let parsedAuthority: ATIdentifier
-        let collection: String?
-        let recordKey: String?
-        let isSpace: Bool
-        let spaceDID: String?
-        let spaceType: String?
-        let skey: String?
-        let authorDID: String?
+        let slash1: UInt16
+        let slash2: UInt16
+        let didMethodEnd: UInt16
+        let didSecondColon: Int16
+        let flags: UInt8
+        let spaceStorage: SpaceStorage?
     }
 
     /// Splits and validates an AT-URI. Two grammars share the `at` scheme:
@@ -320,76 +543,117 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         grammar: Grammar,
         acceptingLegacySpaceForm: Bool = false
     ) -> Result<ParsedURI, SyntaxFailure> {
-        let utf8 = uriString.utf8
-        guard utf8.count <= 8192 else { return .failure("longer than 8192 bytes") }
+        withSyntaxBytes(uriString) { bytes -> Result<ParsedURI, SyntaxFailure> in
+            let count = bytes.count
+            guard count <= 8192 else { return .failure("longer than 8192 bytes") }
 
-        if grammar == .restrictedOrSpace {
-            if utf8.starts(with: spaceURIPrefix.utf8) {
-                return parseSpace(String(decoding: utf8.dropFirst(spaceURIPrefix.utf8.count), as: UTF8.self))
-            }
-            // TODO: remove before beta, with fromLegacySpaceURI(_:).
-            if let current = fromLegacySpaceURI(uriString) {
-                guard acceptingLegacySpaceForm else {
-                    return .failure("a space URI must start with \"at:space/\"")
+            if grammar == .restrictedOrSpace {
+                if count >= 9,
+                   bytes[0] == 0x61, bytes[1] == 0x74, bytes[2] == 0x3A,
+                   bytes[3] == 0x73, bytes[4] == 0x70, bytes[5] == 0x61,
+                   bytes[6] == 0x63, bytes[7] == 0x65, bytes[8] == 0x2F
+                {
+                    return parseSpace(String(decoding: UnsafeBufferPointer(rebasing: bytes[9 ..< count]), as: UTF8.self))
                 }
-                return parseSpace(String(decoding: current.utf8.dropFirst(spaceURIPrefix.utf8.count), as: UTF8.self))
+                // TODO: remove before beta, with fromLegacySpaceURI(_:).
+                if let current = fromLegacySpaceURI(uriString) {
+                    guard acceptingLegacySpaceForm else {
+                        return .failure("a space URI must start with \"at:space/\"")
+                    }
+                    return parseSpace(String(decoding: current.utf8.dropFirst(spaceURIPrefix.utf8.count), as: UTF8.self))
+                }
             }
-        }
 
-        guard utf8.starts(with: "at://".utf8) else {
-            if grammar == .restricted {
-                return .failure("must start with \"at://\"")
+            guard count >= 5,
+                  bytes[0] == 0x61, bytes[1] == 0x74, bytes[2] == 0x3A,
+                  bytes[3] == 0x2F, bytes[4] == 0x2F
+            else {
+                if grammar == .restricted {
+                    return .failure("must start with \"at://\"")
+                }
+                return .failure("must start with \"at://\" or \"at:space/\"")
             }
-            return .failure("must start with \"at://\" or \"at:space/\"")
-        }
 
-        // Split on the "/" byte. Splitting by Character would let a slash hide
-        // inside a grapheme cluster.
-        let segments = utf8.dropFirst(5)
-            .split(separator: SyntaxByte.slash, omittingEmptySubsequences: false)
-            .map { String(decoding: $0, as: UTF8.self) }
+            // Scan on the "/" byte directly without intermediate [String] array allocations.
+            var slash1 = 5
+            while slash1 < count, bytes[slash1] != SyntaxByte.slash {
+                slash1 += 1
+            }
+            guard slash1 > 5 else { return .failure("authority is missing") }
 
-        let authority = segments[0]
-        guard !authority.isEmpty else { return .failure("authority is missing") }
-        let parsedAuthority: ATIdentifier
-        if let did = try? DID(didString: authority) {
-            parsedAuthority = .did(did)
-        } else if let handle = try? Handle(handleString: authority) {
-            parsedAuthority = .handle(handle)
-        } else {
-            return .failure("authority is neither a DID nor a handle")
-        }
+            let authSlice = UnsafeBufferPointer(rebasing: bytes[5 ..< slash1])
+            var flags: UInt8 = 0
+            var didMethodEnd: UInt16 = 0
+            var didSecondColon: Int16 = -1
 
-        let path = Array(segments.dropFirst())
-        guard !path.contains(where: \.isEmpty) else {
-            return .failure("trailing slash or empty path segment")
-        }
+            if authSlice.count >= 4,
+               authSlice[0] == 0x64, authSlice[1] == 0x69, authSlice[2] == 0x64, authSlice[3] == SyntaxByte.colon
+            {
+                guard case let .success(offsets) = ATProtoSyntax.parseDIDOffsets(authSlice) else {
+                    return .failure("authority is neither a DID nor a handle")
+                }
+                flags |= Self.flagAuthorityIsDID
+                didMethodEnd = UInt16(offsets.methodEnd)
+                didSecondColon = Int16(offsets.secondColon)
+            } else {
+                guard case let .success(hasUpper) = ATProtoSyntax.validateHandleBytes(authSlice) else {
+                    return .failure("authority is neither a DID nor a handle")
+                }
+                if hasUpper {
+                    flags |= Self.flagHandleHasUpper
+                }
+            }
 
-        guard path.count <= 2 else { return .failure("too many path segments") }
-        if path.count >= 1, let reason = ATProtoSyntax.nsidFailure(path[0]) {
-            return .failure("collection is not an NSID (\(reason))")
-        }
-        if path.count == 2, let reason = ATProtoSyntax.recordKeyFailure(path[1]) {
-            return .failure("record key is not valid (\(reason))")
-        }
+            if slash1 == count {
+                return .success(ParsedURI(
+                    slash1: UInt16(slash1),
+                    slash2: UInt16(count),
+                    didMethodEnd: didMethodEnd,
+                    didSecondColon: didSecondColon,
+                    flags: flags,
+                    spaceStorage: nil
+                ))
+            }
 
-        let authorDID: String?
-        if case .did = parsedAuthority {
-            authorDID = authority
-        } else {
-            authorDID = nil
+            var slashCount = 0
+            var slash2 = count
+            var i = slash1
+            while i < count {
+                if bytes[i] == SyntaxByte.slash {
+                    slashCount += 1
+                    if slashCount == 2 { slash2 = i }
+                    if i + 1 == count || bytes[i + 1] == SyntaxByte.slash {
+                        return .failure("trailing slash or empty path segment")
+                    }
+                }
+                i += 1
+            }
+
+            guard slashCount <= 2 else { return .failure("too many path segments") }
+
+            let colSlice = UnsafeBufferPointer(rebasing: bytes[(slash1 + 1) ..< slash2])
+            if let reason = ATProtoSyntax.nsidFailureBytes(colSlice) {
+                return .failure("collection is not an NSID (\(reason))")
+            }
+            flags |= Self.flagHasCollection
+
+            if slashCount == 2 {
+                let rkeySlice = UnsafeBufferPointer(rebasing: bytes[(slash2 + 1) ..< count])
+                if let reason = ATProtoSyntax.recordKeyFailureBytes(rkeySlice) {
+                    return .failure("record key is not valid (\(reason))")
+                }
+                flags |= Self.flagHasRecordKey
+            }
+
+            return .success(ParsedURI(
+                slash1: UInt16(slash1),
+                slash2: UInt16(slash2),
+                didMethodEnd: didMethodEnd,
+                didSecondColon: didSecondColon,
+                flags: flags,
+                spaceStorage: nil
+            ))
         }
-        return .success(ParsedURI(
-            authority: authority,
-            parsedAuthority: parsedAuthority,
-            collection: path.count >= 1 ? path[0] : nil,
-            recordKey: path.count == 2 ? path[1] : nil,
-            isSpace: false,
-            spaceDID: nil,
-            spaceType: nil,
-            skey: nil,
-            authorDID: authorDID
-        ))
     }
 
     /// Validates the part of a space URI after `at:space/`:
@@ -432,15 +696,21 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
             }
         }
         return .success(ParsedURI(
-            authority: authority,
-            parsedAuthority: .did(did),
-            collection: path.count == 5 ? path[3] : nil,
-            recordKey: path.count == 5 ? path[4] : nil,
-            isSpace: true,
-            spaceDID: authority,
-            spaceType: path[0],
-            skey: path[1],
-            authorDID: path.count == 5 ? path[2] : nil
+            slash1: 0,
+            slash2: 0,
+            didMethodEnd: 0,
+            didSecondColon: -1,
+            flags: 0,
+            spaceStorage: SpaceStorage(
+                authority: authority,
+                parsedAuthority: .did(did),
+                collection: path.count == 5 ? path[3] : nil,
+                recordKey: path.count == 5 ? path[4] : nil,
+                spaceDID: authority,
+                spaceType: path[0],
+                skey: path[1],
+                authorDID: path.count == 5 ? path[2] : nil
+            )
         ))
     }
 
@@ -510,6 +780,14 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
     public func uriString() -> String {
         // Return the original string if we have it
         return originalString
+    }
+
+    public static func == (lhs: ATProtocolURI, rhs: ATProtocolURI) -> Bool {
+        lhs.originalString == rhs.originalString
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(originalString)
     }
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
@@ -589,9 +867,9 @@ public struct SpaceRef: ATProtocolValue, CustomStringConvertible, QueryParameter
         let nsid = try NSID(nsidString: segments[1])
         let rkey = try RecordKey(keyString: segments[2])
 
-        self.spaceDID = did.didString()
-        self.spaceType = nsid.nsidString()
-        self.skey = rkey.value
+        spaceDID = did.didString()
+        spaceType = nsid.nsidString()
+        skey = rkey.value
     }
 
     public var description: String {
@@ -674,24 +952,42 @@ public struct SpaceRef: ATProtocolValue, CustomStringConvertible, QueryParameter
 public struct URI: ATProtocolValue, CustomStringConvertible, QueryParameterConvertible,
     ExpressibleByStringLiteral
 {
-    /// The scheme as written (`https`, `at`, `did`), or empty when the string has none.
-    public let scheme: String
-    /// The host for hierarchical URIs, the DID method for `did:` URIs, the
-    /// AT-URI authority for `at:` URIs; empty when there is none.
-    public let authority: String
-    /// The path, when there is one. For a `did:` URI, everything after the method.
-    public let path: String?
-    /// The query, without the leading `?`.
-    public let query: String?
-    /// The fragment, without the leading `#`.
-    public let fragment: String?
-    /// Whether the scheme is `did`.
-    public let isDID: Bool
     /// The string this value was created from, exactly as written.
     public let originalString: String?
 
     /// Whether `originalString` passed ``isValidURI(_:)`` when the value was created.
     private let hasValidSyntax: Bool
+
+    /// The scheme as written (`https`, `at`, `did`), or empty when the string has none.
+    public var scheme: String {
+        parsedComponents.scheme
+    }
+
+    /// The host for hierarchical URIs, the DID method for `did:` URIs, the
+    /// AT-URI authority for `at:` URIs; empty when there is none.
+    public var authority: String {
+        parsedComponents.authority
+    }
+
+    /// The path, when there is one. For a `did:` URI, everything after the method.
+    public var path: String? {
+        parsedComponents.path
+    }
+
+    /// The query, without the leading `?`.
+    public var query: String? {
+        parsedComponents.query
+    }
+
+    /// The fragment, without the leading `#`.
+    public var fragment: String? {
+        parsedComponents.fragment
+    }
+
+    /// Whether the scheme is `did`.
+    public var isDID: Bool {
+        (originalString ?? "").utf8.starts(with: "did:".utf8)
+    }
 
     /// Maximum length of a Lexicon `uri`, in bytes.
     public static let maximumLength = 8192
@@ -735,44 +1031,69 @@ public struct URI: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     private init(unchecked raw: String, hasValidSyntax: Bool) {
         originalString = raw
         self.hasValidSyntax = hasValidSyntax
+    }
 
-        if raw.hasPrefix("did:") {
-            isDID = true
+    private struct ParsedURIComponents: Equatable {
+        let scheme: String
+        let authority: String
+        let path: String?
+        let query: String?
+        let fragment: String?
+        let isDID: Bool
+    }
+
+    private var parsedComponents: ParsedURIComponents {
+        let raw = originalString ?? ""
+        if raw.utf8.starts(with: "did:".utf8) {
             let components = raw.split(separator: ":", omittingEmptySubsequences: false)
-            scheme = "did"
-            authority = components.count > 1 ? String(components[1]) : ""
-            path = components.count > 2 ? components.dropFirst(2).joined(separator: ":") : nil
-            query = nil
-            fragment = nil
-        } else if raw.hasPrefix("at://") {
-            isDID = false
-            scheme = "at"
+            return ParsedURIComponents(
+                scheme: "did",
+                authority: components.count > 1 ? String(components[1]) : "",
+                path: components.count > 2 ? components.dropFirst(2).joined(separator: ":") : nil,
+                query: nil,
+                fragment: nil,
+                isDID: true
+            )
+        } else if raw.utf8.starts(with: "at://".utf8) {
             let afterPrefix = raw.dropFirst(5)
             if let slashIndex = afterPrefix.firstIndex(of: "/") {
-                authority = String(afterPrefix[..<slashIndex])
                 let rem = String(afterPrefix[slashIndex...])
-                path = rem.isEmpty ? nil : rem
+                return ParsedURIComponents(
+                    scheme: "at",
+                    authority: String(afterPrefix[..<slashIndex]),
+                    path: rem.isEmpty ? nil : rem,
+                    query: nil,
+                    fragment: nil,
+                    isDID: false
+                )
             } else {
-                authority = String(afterPrefix)
-                path = nil
+                return ParsedURIComponents(
+                    scheme: "at",
+                    authority: String(afterPrefix),
+                    path: nil,
+                    query: nil,
+                    fragment: nil,
+                    isDID: false
+                )
             }
-            query = nil
-            fragment = nil
         } else if let parts = URI.splitComponents(raw) {
-            isDID = false
-            scheme = parts.scheme
-            authority = parts.host
-            path = parts.path
-            query = parts.query
-            fragment = parts.fragment
+            return ParsedURIComponents(
+                scheme: parts.scheme,
+                authority: parts.host,
+                path: parts.path,
+                query: parts.query,
+                fragment: parts.fragment,
+                isDID: false
+            )
         } else {
-            // No scheme: not a URI. Nothing is invented in its place.
-            isDID = false
-            scheme = ""
-            authority = ""
-            path = nil
-            query = nil
-            fragment = nil
+            return ParsedURIComponents(
+                scheme: "",
+                authority: "",
+                path: nil,
+                query: nil,
+                fragment: nil,
+                isDID: false
+            )
         }
     }
 
@@ -789,11 +1110,10 @@ public struct URI: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     private static func splitComponents(_ raw: String) -> Components? {
         guard let colon = raw.firstIndex(of: ":"), colon != raw.startIndex else { return nil }
         let scheme = raw[..<colon]
-        guard let first = scheme.unicodeScalars.first, first.isASCII, first.properties.isAlphabetic,
-              scheme.unicodeScalars.allSatisfy({ scalar in
-                  scalar.isASCII
-                      && (scalar.properties.isAlphabetic || ("0" ... "9").contains(scalar)
-                          || scalar == "+" || scalar == "-" || scalar == ".")
+        let schemeUTF8 = scheme.utf8
+        guard let firstByte = schemeUTF8.first, SyntaxByte.isAlpha(firstByte),
+              schemeUTF8.allSatisfy({ b in
+                  SyntaxByte.isAlphanumeric(b) || b == SyntaxByte.plus || b == SyntaxByte.hyphen || b == SyntaxByte.dot
               })
         else {
             return nil
@@ -887,8 +1207,10 @@ public struct URI: ATProtocolValue, CustomStringConvertible, QueryParameterConve
         guard let otherURI = other as? URI else {
             return false
         }
-        return scheme == otherURI.scheme && authority == otherURI.authority && path == otherURI.path
-            && query == otherURI.query && fragment == otherURI.fragment && isDID == otherURI.isDID
+        if originalString == otherURI.originalString {
+            return true
+        }
+        return parsedComponents == otherURI.parsedComponents
     }
 
     /// The string to write, refusing to emit something that is not a URI.
@@ -958,6 +1280,7 @@ public struct Blob: Codable, ATProtocolCodable, Hashable, Equatable, Sendable {
 
         // Check if this is the legacy format (has cid but no $type)
         if container.contains(.cid), !container.contains(.type) {
+            _PetrelPureDecodeScope.markImpure()
             // Legacy blob format: { "cid": "...", "mimeType": "..." }
             type = "blob"
             ref = nil // Legacy format doesn't have ref
@@ -986,6 +1309,11 @@ public struct Blob: Codable, ATProtocolCodable, Hashable, Equatable, Sendable {
                 )
             }
             cid = try container.decodeIfPresent(String.self, forKey: .cid)
+            if let box = _PetrelPureDecodeScope.current, box.isPure {
+                if cid != nil || (try? decoder.container(keyedBy: LexiconCodingKey.self).allKeys.count) != 4 {
+                    box.isPure = false
+                }
+            }
         }
     }
 
@@ -1025,8 +1353,8 @@ public struct Blob: Codable, ATProtocolCodable, Hashable, Equatable, Sendable {
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
         if isLegacy, let cid {
+            var map = OrderedCBORMap(minimumCapacity: 2)
             // Written back exactly as read.
             map.append(key: "cid", value: cid)
             map.append(key: "mimeType", value: mimeType)
@@ -1035,6 +1363,7 @@ public struct Blob: Codable, ATProtocolCodable, Hashable, Equatable, Sendable {
         guard size >= 0 else {
             throw DAGCBORError.encodingFailed("A blob's size must not be negative")
         }
+        var map = OrderedCBORMap(minimumCapacity: 5)
         map.append(key: "$type", value: type) // Assuming 'type' holds the lexicon identifier like "blob"
 
         if let refLink = ref {
@@ -1074,11 +1403,10 @@ public struct Bytes: Codable, ATProtocolCodable, Hashable, Equatable, Sendable {
     }
 
     public init(from decoder: Decoder) throws {
+        _PetrelPureDecodeScope.markImpure()
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let base64String = try container.decode(String.self, forKey: .data)
-        guard let normalizedBase64 = Self.normalizedRFC4648Base64(base64String),
-              let data = Data(base64Encoded: normalizedBase64)
-        else {
+        guard let data = Self.decodeRFC4648Base64(base64String) else {
             throw DecodingError.dataCorruptedError(
                 forKey: .data,
                 in: container,
@@ -1088,67 +1416,111 @@ public struct Bytes: Codable, ATProtocolCodable, Hashable, Equatable, Sendable {
         self.data = data
     }
 
-    private static func normalizedRFC4648Base64(_ value: String) -> String? {
-        let encoded = Array(value.utf8)
-        let paddingStart = encoded.firstIndex(of: Character("=").asciiValue!) ?? encoded.endIndex
-        let payload = encoded[..<paddingStart]
-        let padding = encoded[paddingStart...]
-
-        guard padding.count <= 2, padding.allSatisfy({ $0 == Character("=").asciiValue }) else {
-            return nil
-        }
-
-        let sextets = payload.compactMap(base64SextetValue)
-        guard sextets.count == payload.count else {
-            return nil
-        }
-
-        // Bits of the last character that do not complete a byte are ignored, as RFC 4648
-        // §3.5 permits and every other atproto implementation does: the official interop
-        // vector `lexicon/record-data-valid.json` carries `"$bytes": "123"`.
-        let remainder = payload.count % 4
-        let canonicalPaddingCount: Int
-        switch remainder {
-        case 0:
-            canonicalPaddingCount = 0
-        case 2:
-            canonicalPaddingCount = 2
-        case 3:
-            canonicalPaddingCount = 1
-        default:
-            return nil
-        }
-
-        if !padding.isEmpty {
-            guard encoded.count.isMultiple(of: 4), padding.count == canonicalPaddingCount else {
+    static func decodeRFC4648Base64(_ value: String) -> Data? {
+        withSyntaxBytes(value) { encoded -> Data? in
+            let totalCount = encoded.count
+            var paddingStart = totalCount
+            for i in 0 ..< totalCount where encoded[i] == 0x3D {
+                paddingStart = i
+                break
+            }
+            let paddingCount = totalCount - paddingStart
+            guard paddingCount <= 2 else { return nil }
+            for i in paddingStart ..< totalCount where encoded[i] != 0x3D {
                 return nil
             }
-        }
 
-        return String(decoding: payload, as: UTF8.self)
-            + String(repeating: "=", count: canonicalPaddingCount)
+            // Bits of the last character that do not complete a byte are ignored, as RFC 4648
+            // §3.5 permits and every other atproto implementation does: the official interop
+            // vector `lexicon/record-data-valid.json` carries `"$bytes": "123"`.
+            let payloadCount = paddingStart
+            let remainder = payloadCount % 4
+            let canonicalPaddingCount: Int
+            switch remainder {
+            case 0:
+                canonicalPaddingCount = 0
+            case 2:
+                canonicalPaddingCount = 2
+            case 3:
+                canonicalPaddingCount = 1
+            default:
+                return nil
+            }
+
+            if paddingCount > 0 {
+                guard totalCount.isMultiple(of: 4), paddingCount == canonicalPaddingCount else {
+                    return nil
+                }
+            }
+
+            if payloadCount == 0 {
+                return Data()
+            }
+
+            let outCount = (payloadCount * 3) / 4
+            var output = Data(count: outCount)
+            let ok = output.withUnsafeMutableBytes { rawBuf -> Bool in
+                guard let dst = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
+                    return outCount == 0
+                }
+                var inIdx = 0
+                var outIdx = 0
+                let fullLimit = payloadCount - remainder
+                while inIdx < fullLimit {
+                    let s0 = base64Sextet(encoded[inIdx])
+                    let s1 = base64Sextet(encoded[inIdx + 1])
+                    let s2 = base64Sextet(encoded[inIdx + 2])
+                    let s3 = base64Sextet(encoded[inIdx + 3])
+                    if (s0 | s1 | s2 | s3) & 0xC0 != 0 { return false }
+                    dst[outIdx] = (s0 << 2) | (s1 >> 4)
+                    dst[outIdx + 1] = (s1 << 4) | (s2 >> 2)
+                    dst[outIdx + 2] = (s2 << 6) | s3
+                    inIdx += 4
+                    outIdx += 3
+                }
+                if remainder == 2 {
+                    let s0 = base64Sextet(encoded[inIdx])
+                    let s1 = base64Sextet(encoded[inIdx + 1])
+                    if (s0 | s1) & 0xC0 != 0 { return false }
+                    dst[outIdx] = (s0 << 2) | (s1 >> 4)
+                } else if remainder == 3 {
+                    let s0 = base64Sextet(encoded[inIdx])
+                    let s1 = base64Sextet(encoded[inIdx + 1])
+                    let s2 = base64Sextet(encoded[inIdx + 2])
+                    if (s0 | s1 | s2) & 0xC0 != 0 { return false }
+                    dst[outIdx] = (s0 << 2) | (s1 >> 4)
+                    dst[outIdx + 1] = (s1 << 4) | (s2 >> 2)
+                }
+                return true
+            }
+            return ok ? output : nil
+        }
     }
 
-    private static func base64SextetValue(_ byte: UInt8) -> UInt8? {
+    @inline(__always)
+    private static func base64Sextet(_ byte: UInt8) -> UInt8 {
         switch byte {
         case 65 ... 90:
-            return byte - 65
+            return byte &- 65
         case 97 ... 122:
-            return byte - 97 + 26
+            return byte &- 97 &+ 26
         case 48 ... 57:
-            return byte - 48 + 52
+            return byte &- 48 &+ 52
         case 43:
             return 62
         case 47:
             return 63
         default:
-            return nil
+            return 0xFF
         }
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        let base64String = data.base64EncodedString()
+        var base64String = data.base64EncodedString()
+        while base64String.utf8.last == 0x3D {
+            base64String.removeLast()
+        }
         try container.encode(base64String, forKey: .data)
     }
 
@@ -1189,13 +1561,57 @@ public struct Bytes: Codable, ATProtocolCodable, Hashable, Equatable, Sendable {
 /// DID.isValidDID("did:plc:abc\n")  // false
 /// ```
 public struct DID: ATProtocolValue, CustomStringConvertible, QueryParameterConvertible {
-    /// The DID method (`plc`, `web`, `key`, …).
-    public let method: String
-    /// The first colon-separated segment of the method-specific identifier.
-    public let authority: String
-    /// Any further colon-separated segments of the method-specific identifier.
-    public let segments: [String]
     private let originalString: String
+    private let methodEnd: UInt16
+    private let secondColon: Int16
+
+    /// The DID method (`plc`, `web`, `key`, …).
+    public var method: String {
+        withSyntaxBytes(originalString) { bytes in
+            let end = Int(methodEnd)
+            if end == 7 {
+                if bytes[4] == 0x70 && bytes[5] == 0x6C && bytes[6] == 0x63 { return "plc" }
+                if bytes[4] == 0x77 && bytes[5] == 0x65 && bytes[6] == 0x62 { return "web" }
+                if bytes[4] == 0x6B && bytes[5] == 0x65 && bytes[6] == 0x79 { return "key" }
+            }
+            return String(decoding: UnsafeBufferPointer(rebasing: bytes[4 ..< end]), as: UTF8.self)
+        }
+    }
+
+    /// The first colon-separated segment of the method-specific identifier.
+    public var authority: String {
+        withSyntaxBytes(originalString) { bytes in
+            let mEnd = Int(methodEnd)
+            let sColon = Int(secondColon)
+            if sColon == -1 {
+                return String(decoding: UnsafeBufferPointer(rebasing: bytes[(mEnd + 1) ..< bytes.count]), as: UTF8.self)
+            }
+            if sColon == mEnd + 1 {
+                return ""
+            }
+            return String(decoding: UnsafeBufferPointer(rebasing: bytes[(mEnd + 1) ..< sColon]), as: UTF8.self)
+        }
+    }
+
+    /// Any further colon-separated segments of the method-specific identifier.
+    public var segments: [String] {
+        let sColon = Int(secondColon)
+        if sColon == -1 { return [] }
+        return withSyntaxBytes(originalString) { bytes in
+            let count = bytes.count
+            var segs: [String] = []
+            var segStart = sColon + 1
+            var idx = segStart
+            while idx <= count {
+                if idx == count || bytes[idx] == SyntaxByte.colon {
+                    segs.append(String(decoding: UnsafeBufferPointer(rebasing: bytes[segStart ..< idx]), as: UTF8.self))
+                    segStart = idx + 1
+                }
+                idx += 1
+            }
+            return segs
+        }
+    }
 
     /// The DID methods AT Protocol supports for account identity.
     public enum AtprotoMethod: String, Sendable, CaseIterable {
@@ -1214,22 +1630,27 @@ public struct DID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     /// Parses a DID, throwing ``ATProtocolError/invalidDID(_:)`` with the reason
     /// if the syntax is not valid.
     public init(didString: String) throws {
-        if let reason = ATProtoSyntax.didFailure(didString) {
-            throw ATProtocolError.invalidDID("Invalid DID \(syntaxExcerpt(didString)): \(reason)")
+        let offsets: (methodEnd: Int, secondColon: Int) = try withSyntaxBytes(didString) { bytes in
+            switch ATProtoSyntax.parseDIDOffsets(bytes) {
+            case let .failure(failure):
+                throw ATProtocolError.invalidDID("Invalid DID \(syntaxExcerpt(didString)): \(failure.reason)")
+            case let .success(offsets):
+                return offsets
+            }
         }
         originalString = didString
+        methodEnd = UInt16(offsets.methodEnd)
+        secondColon = Int16(offsets.secondColon)
+    }
 
-        // Validation guarantees a "did:" prefix, a non-empty method and a non-empty
-        // method-specific identifier, so there are always at least two components.
-        let components = didString.utf8.dropFirst(4)
-            .split(separator: SyntaxByte.colon, omittingEmptySubsequences: false)
-            .map { String(decoding: $0, as: UTF8.self) }
+    init(validated didString: String, methodEnd: UInt16, secondColon: Int16) {
+        originalString = didString
+        self.methodEnd = methodEnd
+        self.secondColon = secondColon
+    }
 
-        method = components[0]
-        // The method-specific identifier may contain empty colon-separated segments
-        // (e.g. "did:method::."), so the authority segment may legitimately be empty.
-        authority = components.count > 1 ? components[1] : ""
-        segments = components.count > 2 ? Array(components.dropFirst(2)) : []
+    public static func == (lhs: DID, rhs: DID) -> Bool {
+        lhs.originalString == rhs.originalString
     }
 
     /// Builds a DID from its method and method-specific identifier, throwing
@@ -1453,17 +1874,41 @@ public struct Handle: ATProtocolValue, CustomStringConvertible, QueryParameterCo
     /// Parses a handle, throwing ``ATProtocolError/invalidHandle(_:)`` with the
     /// reason if the syntax is not valid.
     public init(handleString: String) throws {
-        if let reason = ATProtoSyntax.handleFailure(handleString) {
-            throw ATProtocolError.invalidHandle("Invalid handle \(syntaxExcerpt(handleString)): \(reason)")
+        let hasUpper = try withSyntaxBytes(handleString) { bytes -> Bool in
+            switch ATProtoSyntax.validateHandleBytes(bytes) {
+            case let .success(upper):
+                return upper
+            case let .failure(failure):
+                throw ATProtocolError.invalidHandle("Invalid handle \(syntaxExcerpt(handleString)): \(failure.reason)")
+            }
         }
-        self.init(validated: handleString)
+        self.init(validated: handleString, hasUppercase: hasUpper)
     }
 
     /// Wraps a string already known to be a valid handle.
     private init(validated handleString: String) {
+        let hasUpper = withSyntaxBytes(handleString) { bytes in
+            bytes.contains(where: SyntaxByte.isUpper)
+        }
+        self.init(validated: handleString, hasUppercase: hasUpper)
+    }
+
+    init(validated handleString: String, hasUppercase: Bool) {
         wireValue = handleString
-        // Validated input is ASCII, so this is plain ASCII lower-casing.
-        value = handleString.lowercased()
+        if !hasUppercase {
+            value = handleString
+        } else {
+            value = withSyntaxBytes(handleString) { bytes in
+                let count = bytes.count
+                return String(unsafeUninitializedCapacity: count) { out in
+                    for i in 0 ..< count {
+                        let b = bytes[i]
+                        out[i] = (b >= 0x41 && b <= 0x5A) ? (b &+ 32) : b
+                    }
+                    return count
+                }
+            }
+        }
     }
 
     /// Whether `handle` has valid handle syntax (in any letter case).
@@ -1621,6 +2066,7 @@ public struct NSID: ATProtocolValue, CustomStringConvertible, QueryParameterConv
     public let authority: String
     /// The final name segment (`post`).
     public let name: String
+    private let originalString: String
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
@@ -1631,15 +2077,19 @@ public struct NSID: ATProtocolValue, CustomStringConvertible, QueryParameterConv
     /// Parses an NSID, throwing ``ATProtocolError/invalidNSID(_:)`` with the
     /// reason if the syntax is not valid.
     public init(nsidString: String) throws {
-        if let reason = ATProtoSyntax.nsidFailure(nsidString) {
-            throw ATProtocolError.invalidNSID("Invalid NSID \(syntaxExcerpt(nsidString)): \(reason)")
+        let parts: (String, String) = try withSyntaxBytes(nsidString) { bytes in
+            switch ATProtoSyntax.validateNSIDBytes(bytes) {
+            case let .failure(failure):
+                throw ATProtocolError.invalidNSID("Invalid NSID \(syntaxExcerpt(nsidString)): \(failure.reason)")
+            case let .success(lastDot):
+                let auth = String(decoding: UnsafeBufferPointer(rebasing: bytes[0 ..< lastDot]), as: UTF8.self)
+                let nm = String(decoding: UnsafeBufferPointer(rebasing: bytes[(lastDot + 1) ..< bytes.count]), as: UTF8.self)
+                return (auth, nm)
+            }
         }
-
-        // Validation guarantees at least three non-empty segments.
-        let utf8 = nsidString.utf8
-        let lastDot = utf8.lastIndex(of: SyntaxByte.dot) ?? utf8.startIndex
-        authority = String(nsidString[..<lastDot])
-        name = String(nsidString[utf8.index(after: lastDot)...])
+        originalString = nsidString
+        authority = parts.0
+        name = parts.1
     }
 
     /// Builds an NSID from its domain authority (`app.bsky.feed`) and name
@@ -1656,16 +2106,22 @@ public struct NSID: ATProtocolValue, CustomStringConvertible, QueryParameterConv
 
     /// The normalized form: domain authority in lower case, name unchanged.
     public var normalized: NSID {
+        let hasUpper = withSyntaxBytes(authority) { $0.contains(where: SyntaxByte.isUpper) }
+        if !hasUpper { return self }
         // Lower-casing ASCII letters cannot invalidate a valid NSID.
-        (try? NSID(nsidString: "\(authority.lowercased()).\(name)")) ?? self
+        return (try? NSID(nsidString: "\(authority.lowercased()).\(name)")) ?? self
     }
 
     public var description: String {
-        return "\(authority).\(name)"
+        return originalString
     }
 
     public func nsidString() -> String {
-        return "\(authority).\(name)"
+        return originalString
+    }
+
+    public static func == (lhs: NSID, rhs: NSID) -> Bool {
+        lhs.originalString == rhs.originalString
     }
 
     /// Protocol-level equality: the domain authority is compared without regard
@@ -1972,7 +2428,7 @@ extension Dictionary: DAGCBOREncodable where Key == String, Value: DAGCBOREncoda
         }
         var map = OrderedCBORMap(minimumCapacity: count)
         for key in sortedKeys {
-            map.append(key: key, value: try self[key]!.toCBORValue())
+            try map.append(key: key, value: self[key]!.toCBORValue())
         }
         return map
     }

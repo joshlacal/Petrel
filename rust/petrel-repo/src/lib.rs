@@ -11,7 +11,7 @@
 //!   `IdentityResolver` key resolution seams ([`crypto`], [`commit`])
 //! - Genesis initialization, diff verification, write engine, limits, and
 //!   high-level [`Repository`] facade ([`genesis`], [`diff`], [`engine`],
-//!   [`repository`], [`record`], [`reference`])
+//!   [`repository`], [`record`], [`mod@reference`])
 
 pub mod block_store;
 pub mod car;

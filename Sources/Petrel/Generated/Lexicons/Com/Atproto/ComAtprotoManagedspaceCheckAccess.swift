@@ -23,7 +23,7 @@ public enum ComAtprotoManagedspaceCheckAccess {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let read: Bool
         public let write: Bool
 
@@ -36,23 +36,47 @@ public enum ComAtprotoManagedspaceCheckAccess {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            read = try container.decode(Bool.self, forKey: .read)
-            write = try container.decode(Bool.self, forKey: .write)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            read = try container.decode(Bool.self, forKey: "read")
+            write = try container.decode(Bool.self, forKey: "write")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(read, forKey: .read)
             try container.encode(write, forKey: .write)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let readValue = try read.toCBORValue()
-            map = map.adding(key: "read", value: readValue)
+            map.append(key: "read", value: readValue)
             let writeValue = try write.toCBORValue()
-            map = map.adding(key: "write", value: writeValue)
+            map.append(key: "write", value: writeValue)
             return map
         }
 

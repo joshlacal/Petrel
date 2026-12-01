@@ -8,7 +8,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents"
 
     /// Fired when the first message was sent on a convo.
-    public struct EventConvoFirstMessage: ATProtocolCodable, ATProtocolValue {
+    public struct EventConvoFirstMessage: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage"
 
         public let convoId: String
@@ -44,40 +44,65 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            convoId = try container.decode(String.self, forKey: .convoId)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
+            convoId = try container.decode(String.self, forKey: "convoId")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
             do {
-                messageId = try container.decodeIfPresent(String.self, forKey: .messageId, rejectingNull: strict)
+                messageId = try container.decodeIfPresent(String.self, forKey: "messageId", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'messageId' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("messageId", error)
                 messageId = nil
                 malformedFields.insert("messageId")
             }
-            recipients = try container.decode([DID].self, forKey: .recipients)
-            rev = try container.decode(String.self, forKey: .rev)
-            user = try container.decode(DID.self, forKey: .user)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            recipients = try container.decode([DID].self, forKey: "recipients")
+            rev = try container.decode(String.self, forKey: "rev")
+            user = try container.decode(DID.self, forKey: "user")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(convoId, forKey: .convoId)
             try container.encode(createdAt, forKey: .createdAt)
-            try container.encodeIfPresent(messageId, forKey: .messageId)
+            if let value = messageId {
+                try container.encode(value, forKey: .messageId)
+            }
             try container.encode(recipients, forKey: .recipients)
             try container.encode(rev, forKey: .rev)
             try container.encode(user, forKey: .user)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -96,47 +121,50 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if convoId != other.convoId {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if messageId != other.messageId {
-                return false
-            }
-            if recipients != other.recipients {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if user != other.user {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.convoId != rhs.convoId {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.messageId != rhs.messageId {
+                return false
+            }
+            if lhs.recipients != rhs.recipients {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.user != rhs.user {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             let convoIdValue = try convoId.toCBORValue()
-            map = map.adding(key: "convoId", value: convoIdValue)
+            map.append(key: "convoId", value: convoIdValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             if let value = messageId {
                 let messageIdValue = try value.toCBORValue()
-                map = map.adding(key: "messageId", value: messageIdValue)
+                map.append(key: "messageId", value: messageIdValue)
             }
             let recipientsValue = try recipients.toCBORValue()
-            map = map.adding(key: "recipients", value: recipientsValue)
+            map.append(key: "recipients", value: recipientsValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             let userValue = try user.toCBORValue()
-            map = map.adding(key: "user", value: userValue)
+            map.append(key: "user", value: userValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
@@ -157,6 +185,7 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case convoId
             case createdAt
             case messageId
@@ -167,7 +196,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     }
 
     /// Fire when a group chat is created.
-    public struct EventGroupChatCreated: ATProtocolCodable, ATProtocolValue {
+    public struct EventGroupChatCreated: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated"
 
         /// The DID of the actor performing the action. For this event, same as ownerDid.
@@ -216,21 +245,45 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            actorDid = try container.decode(DID.self, forKey: .actorDid)
-            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: .convoCreatedAt)
-            convoId = try container.decode(String.self, forKey: .convoId)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            groupMemberCount = try container.decode(Int.self, forKey: .groupMemberCount)
-            groupName = try container.decode(String.self, forKey: .groupName)
-            initialMemberDids = try container.decode([DID].self, forKey: .initialMemberDids)
-            ownerDid = try container.decode(DID.self, forKey: .ownerDid)
-            rev = try container.decode(String.self, forKey: .rev)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            actorDid = try container.decode(DID.self, forKey: "actorDid")
+            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: "convoCreatedAt")
+            convoId = try container.decode(String.self, forKey: "convoId")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            groupMemberCount = try container.decode(Int.self, forKey: "groupMemberCount")
+            groupName = try container.decode(String.self, forKey: "groupName")
+            initialMemberDids = try container.decode([DID].self, forKey: "initialMemberDids")
+            ownerDid = try container.decode(DID.self, forKey: "ownerDid")
+            rev = try container.decode(String.self, forKey: "rev")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actorDid, forKey: .actorDid)
             try container.encode(convoCreatedAt, forKey: .convoCreatedAt)
@@ -241,8 +294,12 @@ public enum ChatBskyModerationSubscribeModEvents {
             try container.encode(initialMemberDids, forKey: .initialMemberDids)
             try container.encode(ownerDid, forKey: .ownerDid)
             try container.encode(rev, forKey: .rev)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -260,66 +317,70 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if actorDid != other.actorDid {
-                return false
-            }
-            if convoCreatedAt != other.convoCreatedAt {
-                return false
-            }
-            if convoId != other.convoId {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if groupMemberCount != other.groupMemberCount {
-                return false
-            }
-            if groupName != other.groupName {
-                return false
-            }
-            if initialMemberDids != other.initialMemberDids {
-                return false
-            }
-            if ownerDid != other.ownerDid {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.actorDid != rhs.actorDid {
+                return false
+            }
+            if lhs.convoCreatedAt != rhs.convoCreatedAt {
+                return false
+            }
+            if lhs.convoId != rhs.convoId {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.groupMemberCount != rhs.groupMemberCount {
+                return false
+            }
+            if lhs.groupName != rhs.groupName {
+                return false
+            }
+            if lhs.initialMemberDids != rhs.initialMemberDids {
+                return false
+            }
+            if lhs.ownerDid != rhs.ownerDid {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 9)
             let actorDidValue = try actorDid.toCBORValue()
-            map = map.adding(key: "actorDid", value: actorDidValue)
+            map.append(key: "actorDid", value: actorDidValue)
             let convoCreatedAtValue = try convoCreatedAt.toCBORValue()
-            map = map.adding(key: "convoCreatedAt", value: convoCreatedAtValue)
+            map.append(key: "convoCreatedAt", value: convoCreatedAtValue)
             let convoIdValue = try convoId.toCBORValue()
-            map = map.adding(key: "convoId", value: convoIdValue)
+            map.append(key: "convoId", value: convoIdValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let groupMemberCountValue = try groupMemberCount.toCBORValue()
-            map = map.adding(key: "groupMemberCount", value: groupMemberCountValue)
+            map.append(key: "groupMemberCount", value: groupMemberCountValue)
             let groupNameValue = try groupName.toCBORValue()
-            map = map.adding(key: "groupName", value: groupNameValue)
+            map.append(key: "groupName", value: groupNameValue)
             let initialMemberDidsValue = try initialMemberDids.toCBORValue()
-            map = map.adding(key: "initialMemberDids", value: initialMemberDidsValue)
+            map.append(key: "initialMemberDids", value: initialMemberDidsValue)
             let ownerDidValue = try ownerDid.toCBORValue()
-            map = map.adding(key: "ownerDid", value: ownerDidValue)
+            map.append(key: "ownerDid", value: ownerDidValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "initialMemberDids", "ownerDid", "rev"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case actorDid
             case convoCreatedAt
             case convoId
@@ -333,7 +394,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     }
 
     /// Fired when a member is added to a group chat. Note that members are added in the 'request' state.
-    public struct EventGroupChatMemberAdded: ATProtocolCodable, ATProtocolValue {
+    public struct EventGroupChatMemberAdded: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded"
 
         /// The DID of the actor performing the action. For this event, same as ownerDid.
@@ -389,23 +450,47 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            actorDid = try container.decode(DID.self, forKey: .actorDid)
-            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: .convoCreatedAt)
-            convoId = try container.decode(String.self, forKey: .convoId)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            groupMemberCount = try container.decode(Int.self, forKey: .groupMemberCount)
-            groupName = try container.decode(String.self, forKey: .groupName)
-            ownerDid = try container.decode(DID.self, forKey: .ownerDid)
-            requestMembersCount = try container.decode(Int.self, forKey: .requestMembersCount)
-            rev = try container.decode(String.self, forKey: .rev)
-            subjectDid = try container.decode(DID.self, forKey: .subjectDid)
-            subjectFollowsOwner = try container.decode(Bool.self, forKey: .subjectFollowsOwner)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            actorDid = try container.decode(DID.self, forKey: "actorDid")
+            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: "convoCreatedAt")
+            convoId = try container.decode(String.self, forKey: "convoId")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            groupMemberCount = try container.decode(Int.self, forKey: "groupMemberCount")
+            groupName = try container.decode(String.self, forKey: "groupName")
+            ownerDid = try container.decode(DID.self, forKey: "ownerDid")
+            requestMembersCount = try container.decode(Int.self, forKey: "requestMembersCount")
+            rev = try container.decode(String.self, forKey: "rev")
+            subjectDid = try container.decode(DID.self, forKey: "subjectDid")
+            subjectFollowsOwner = try container.decode(Bool.self, forKey: "subjectFollowsOwner")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actorDid, forKey: .actorDid)
             try container.encode(convoCreatedAt, forKey: .convoCreatedAt)
@@ -418,8 +503,12 @@ public enum ChatBskyModerationSubscribeModEvents {
             try container.encode(rev, forKey: .rev)
             try container.encode(subjectDid, forKey: .subjectDid)
             try container.encode(subjectFollowsOwner, forKey: .subjectFollowsOwner)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -439,76 +528,80 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if actorDid != other.actorDid {
-                return false
-            }
-            if convoCreatedAt != other.convoCreatedAt {
-                return false
-            }
-            if convoId != other.convoId {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if groupMemberCount != other.groupMemberCount {
-                return false
-            }
-            if groupName != other.groupName {
-                return false
-            }
-            if ownerDid != other.ownerDid {
-                return false
-            }
-            if requestMembersCount != other.requestMembersCount {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if subjectDid != other.subjectDid {
-                return false
-            }
-            if subjectFollowsOwner != other.subjectFollowsOwner {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.actorDid != rhs.actorDid {
+                return false
+            }
+            if lhs.convoCreatedAt != rhs.convoCreatedAt {
+                return false
+            }
+            if lhs.convoId != rhs.convoId {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.groupMemberCount != rhs.groupMemberCount {
+                return false
+            }
+            if lhs.groupName != rhs.groupName {
+                return false
+            }
+            if lhs.ownerDid != rhs.ownerDid {
+                return false
+            }
+            if lhs.requestMembersCount != rhs.requestMembersCount {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.subjectDid != rhs.subjectDid {
+                return false
+            }
+            if lhs.subjectFollowsOwner != rhs.subjectFollowsOwner {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 11)
             let actorDidValue = try actorDid.toCBORValue()
-            map = map.adding(key: "actorDid", value: actorDidValue)
+            map.append(key: "actorDid", value: actorDidValue)
             let convoCreatedAtValue = try convoCreatedAt.toCBORValue()
-            map = map.adding(key: "convoCreatedAt", value: convoCreatedAtValue)
+            map.append(key: "convoCreatedAt", value: convoCreatedAtValue)
             let convoIdValue = try convoId.toCBORValue()
-            map = map.adding(key: "convoId", value: convoIdValue)
+            map.append(key: "convoId", value: convoIdValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let groupMemberCountValue = try groupMemberCount.toCBORValue()
-            map = map.adding(key: "groupMemberCount", value: groupMemberCountValue)
+            map.append(key: "groupMemberCount", value: groupMemberCountValue)
             let groupNameValue = try groupName.toCBORValue()
-            map = map.adding(key: "groupName", value: groupNameValue)
+            map.append(key: "groupName", value: groupNameValue)
             let ownerDidValue = try ownerDid.toCBORValue()
-            map = map.adding(key: "ownerDid", value: ownerDidValue)
+            map.append(key: "ownerDid", value: ownerDidValue)
             let requestMembersCountValue = try requestMembersCount.toCBORValue()
-            map = map.adding(key: "requestMembersCount", value: requestMembersCountValue)
+            map.append(key: "requestMembersCount", value: requestMembersCountValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             let subjectDidValue = try subjectDid.toCBORValue()
-            map = map.adding(key: "subjectDid", value: subjectDidValue)
+            map.append(key: "subjectDid", value: subjectDidValue)
             let subjectFollowsOwnerValue = try subjectFollowsOwner.toCBORValue()
-            map = map.adding(key: "subjectFollowsOwner", value: subjectFollowsOwnerValue)
+            map.append(key: "subjectFollowsOwner", value: subjectFollowsOwnerValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "ownerDid", "requestMembersCount", "rev", "subjectDid", "subjectFollowsOwner"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case actorDid
             case convoCreatedAt
             case convoId
@@ -524,7 +617,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     }
 
     /// Fired when a member joins a group chat via an join link that does not require approval.
-    public struct EventGroupChatMemberJoined: ATProtocolCodable, ATProtocolValue {
+    public struct EventGroupChatMemberJoined: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined"
 
         /// The DID of the person joining.
@@ -576,22 +669,46 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            actorDid = try container.decode(DID.self, forKey: .actorDid)
-            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: .convoCreatedAt)
-            convoId = try container.decode(String.self, forKey: .convoId)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            groupMemberCount = try container.decode(Int.self, forKey: .groupMemberCount)
-            groupName = try container.decode(String.self, forKey: .groupName)
-            joinLinkCode = try container.decode(String.self, forKey: .joinLinkCode)
-            ownerDid = try container.decode(DID.self, forKey: .ownerDid)
-            rev = try container.decode(String.self, forKey: .rev)
-            subjectFollowsOwner = try container.decode(Bool.self, forKey: .subjectFollowsOwner)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            actorDid = try container.decode(DID.self, forKey: "actorDid")
+            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: "convoCreatedAt")
+            convoId = try container.decode(String.self, forKey: "convoId")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            groupMemberCount = try container.decode(Int.self, forKey: "groupMemberCount")
+            groupName = try container.decode(String.self, forKey: "groupName")
+            joinLinkCode = try container.decode(String.self, forKey: "joinLinkCode")
+            ownerDid = try container.decode(DID.self, forKey: "ownerDid")
+            rev = try container.decode(String.self, forKey: "rev")
+            subjectFollowsOwner = try container.decode(Bool.self, forKey: "subjectFollowsOwner")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actorDid, forKey: .actorDid)
             try container.encode(convoCreatedAt, forKey: .convoCreatedAt)
@@ -603,8 +720,12 @@ public enum ChatBskyModerationSubscribeModEvents {
             try container.encode(ownerDid, forKey: .ownerDid)
             try container.encode(rev, forKey: .rev)
             try container.encode(subjectFollowsOwner, forKey: .subjectFollowsOwner)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -623,71 +744,75 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if actorDid != other.actorDid {
-                return false
-            }
-            if convoCreatedAt != other.convoCreatedAt {
-                return false
-            }
-            if convoId != other.convoId {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if groupMemberCount != other.groupMemberCount {
-                return false
-            }
-            if groupName != other.groupName {
-                return false
-            }
-            if joinLinkCode != other.joinLinkCode {
-                return false
-            }
-            if ownerDid != other.ownerDid {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if subjectFollowsOwner != other.subjectFollowsOwner {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.actorDid != rhs.actorDid {
+                return false
+            }
+            if lhs.convoCreatedAt != rhs.convoCreatedAt {
+                return false
+            }
+            if lhs.convoId != rhs.convoId {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.groupMemberCount != rhs.groupMemberCount {
+                return false
+            }
+            if lhs.groupName != rhs.groupName {
+                return false
+            }
+            if lhs.joinLinkCode != rhs.joinLinkCode {
+                return false
+            }
+            if lhs.ownerDid != rhs.ownerDid {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.subjectFollowsOwner != rhs.subjectFollowsOwner {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 10)
             let actorDidValue = try actorDid.toCBORValue()
-            map = map.adding(key: "actorDid", value: actorDidValue)
+            map.append(key: "actorDid", value: actorDidValue)
             let convoCreatedAtValue = try convoCreatedAt.toCBORValue()
-            map = map.adding(key: "convoCreatedAt", value: convoCreatedAtValue)
+            map.append(key: "convoCreatedAt", value: convoCreatedAtValue)
             let convoIdValue = try convoId.toCBORValue()
-            map = map.adding(key: "convoId", value: convoIdValue)
+            map.append(key: "convoId", value: convoIdValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let groupMemberCountValue = try groupMemberCount.toCBORValue()
-            map = map.adding(key: "groupMemberCount", value: groupMemberCountValue)
+            map.append(key: "groupMemberCount", value: groupMemberCountValue)
             let groupNameValue = try groupName.toCBORValue()
-            map = map.adding(key: "groupName", value: groupNameValue)
+            map.append(key: "groupName", value: groupNameValue)
             let joinLinkCodeValue = try joinLinkCode.toCBORValue()
-            map = map.adding(key: "joinLinkCode", value: joinLinkCodeValue)
+            map.append(key: "joinLinkCode", value: joinLinkCodeValue)
             let ownerDidValue = try ownerDid.toCBORValue()
-            map = map.adding(key: "ownerDid", value: ownerDidValue)
+            map.append(key: "ownerDid", value: ownerDidValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             let subjectFollowsOwnerValue = try subjectFollowsOwner.toCBORValue()
-            map = map.adding(key: "subjectFollowsOwner", value: subjectFollowsOwnerValue)
+            map.append(key: "subjectFollowsOwner", value: subjectFollowsOwnerValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "joinLinkCode", "ownerDid", "rev", "subjectFollowsOwner"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case actorDid
             case convoCreatedAt
             case convoId
@@ -702,7 +827,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     }
 
     /// Fired when a user requests to join a group chat via an join link that requires approval.
-    public struct EventGroupChatJoinRequest: ATProtocolCodable, ATProtocolValue {
+    public struct EventGroupChatJoinRequest: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest"
 
         /// The DID of the person requesting to join.
@@ -754,22 +879,46 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            actorDid = try container.decode(DID.self, forKey: .actorDid)
-            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: .convoCreatedAt)
-            convoId = try container.decode(String.self, forKey: .convoId)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            groupMemberCount = try container.decode(Int.self, forKey: .groupMemberCount)
-            groupName = try container.decode(String.self, forKey: .groupName)
-            joinLinkCode = try container.decode(String.self, forKey: .joinLinkCode)
-            ownerDid = try container.decode(DID.self, forKey: .ownerDid)
-            rev = try container.decode(String.self, forKey: .rev)
-            subjectFollowsOwner = try container.decode(Bool.self, forKey: .subjectFollowsOwner)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            actorDid = try container.decode(DID.self, forKey: "actorDid")
+            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: "convoCreatedAt")
+            convoId = try container.decode(String.self, forKey: "convoId")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            groupMemberCount = try container.decode(Int.self, forKey: "groupMemberCount")
+            groupName = try container.decode(String.self, forKey: "groupName")
+            joinLinkCode = try container.decode(String.self, forKey: "joinLinkCode")
+            ownerDid = try container.decode(DID.self, forKey: "ownerDid")
+            rev = try container.decode(String.self, forKey: "rev")
+            subjectFollowsOwner = try container.decode(Bool.self, forKey: "subjectFollowsOwner")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actorDid, forKey: .actorDid)
             try container.encode(convoCreatedAt, forKey: .convoCreatedAt)
@@ -781,8 +930,12 @@ public enum ChatBskyModerationSubscribeModEvents {
             try container.encode(ownerDid, forKey: .ownerDid)
             try container.encode(rev, forKey: .rev)
             try container.encode(subjectFollowsOwner, forKey: .subjectFollowsOwner)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -801,71 +954,75 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if actorDid != other.actorDid {
-                return false
-            }
-            if convoCreatedAt != other.convoCreatedAt {
-                return false
-            }
-            if convoId != other.convoId {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if groupMemberCount != other.groupMemberCount {
-                return false
-            }
-            if groupName != other.groupName {
-                return false
-            }
-            if joinLinkCode != other.joinLinkCode {
-                return false
-            }
-            if ownerDid != other.ownerDid {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if subjectFollowsOwner != other.subjectFollowsOwner {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.actorDid != rhs.actorDid {
+                return false
+            }
+            if lhs.convoCreatedAt != rhs.convoCreatedAt {
+                return false
+            }
+            if lhs.convoId != rhs.convoId {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.groupMemberCount != rhs.groupMemberCount {
+                return false
+            }
+            if lhs.groupName != rhs.groupName {
+                return false
+            }
+            if lhs.joinLinkCode != rhs.joinLinkCode {
+                return false
+            }
+            if lhs.ownerDid != rhs.ownerDid {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.subjectFollowsOwner != rhs.subjectFollowsOwner {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 10)
             let actorDidValue = try actorDid.toCBORValue()
-            map = map.adding(key: "actorDid", value: actorDidValue)
+            map.append(key: "actorDid", value: actorDidValue)
             let convoCreatedAtValue = try convoCreatedAt.toCBORValue()
-            map = map.adding(key: "convoCreatedAt", value: convoCreatedAtValue)
+            map.append(key: "convoCreatedAt", value: convoCreatedAtValue)
             let convoIdValue = try convoId.toCBORValue()
-            map = map.adding(key: "convoId", value: convoIdValue)
+            map.append(key: "convoId", value: convoIdValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let groupMemberCountValue = try groupMemberCount.toCBORValue()
-            map = map.adding(key: "groupMemberCount", value: groupMemberCountValue)
+            map.append(key: "groupMemberCount", value: groupMemberCountValue)
             let groupNameValue = try groupName.toCBORValue()
-            map = map.adding(key: "groupName", value: groupNameValue)
+            map.append(key: "groupName", value: groupNameValue)
             let joinLinkCodeValue = try joinLinkCode.toCBORValue()
-            map = map.adding(key: "joinLinkCode", value: joinLinkCodeValue)
+            map.append(key: "joinLinkCode", value: joinLinkCodeValue)
             let ownerDidValue = try ownerDid.toCBORValue()
-            map = map.adding(key: "ownerDid", value: ownerDidValue)
+            map.append(key: "ownerDid", value: ownerDidValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             let subjectFollowsOwnerValue = try subjectFollowsOwner.toCBORValue()
-            map = map.adding(key: "subjectFollowsOwner", value: subjectFollowsOwnerValue)
+            map.append(key: "subjectFollowsOwner", value: subjectFollowsOwnerValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "joinLinkCode", "ownerDid", "rev", "subjectFollowsOwner"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case actorDid
             case convoCreatedAt
             case convoId
@@ -880,7 +1037,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     }
 
     /// Fired when a join request is approved by the group owner.
-    public struct EventGroupChatJoinRequestApproved: ATProtocolCodable, ATProtocolValue {
+    public struct EventGroupChatJoinRequestApproved: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved"
 
         /// The DID of the owner approving the request.
@@ -928,21 +1085,45 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            actorDid = try container.decode(DID.self, forKey: .actorDid)
-            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: .convoCreatedAt)
-            convoId = try container.decode(String.self, forKey: .convoId)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            groupMemberCount = try container.decode(Int.self, forKey: .groupMemberCount)
-            groupName = try container.decode(String.self, forKey: .groupName)
-            ownerDid = try container.decode(DID.self, forKey: .ownerDid)
-            rev = try container.decode(String.self, forKey: .rev)
-            subjectDid = try container.decode(DID.self, forKey: .subjectDid)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            actorDid = try container.decode(DID.self, forKey: "actorDid")
+            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: "convoCreatedAt")
+            convoId = try container.decode(String.self, forKey: "convoId")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            groupMemberCount = try container.decode(Int.self, forKey: "groupMemberCount")
+            groupName = try container.decode(String.self, forKey: "groupName")
+            ownerDid = try container.decode(DID.self, forKey: "ownerDid")
+            rev = try container.decode(String.self, forKey: "rev")
+            subjectDid = try container.decode(DID.self, forKey: "subjectDid")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actorDid, forKey: .actorDid)
             try container.encode(convoCreatedAt, forKey: .convoCreatedAt)
@@ -953,8 +1134,12 @@ public enum ChatBskyModerationSubscribeModEvents {
             try container.encode(ownerDid, forKey: .ownerDid)
             try container.encode(rev, forKey: .rev)
             try container.encode(subjectDid, forKey: .subjectDid)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -972,66 +1157,70 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if actorDid != other.actorDid {
-                return false
-            }
-            if convoCreatedAt != other.convoCreatedAt {
-                return false
-            }
-            if convoId != other.convoId {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if groupMemberCount != other.groupMemberCount {
-                return false
-            }
-            if groupName != other.groupName {
-                return false
-            }
-            if ownerDid != other.ownerDid {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if subjectDid != other.subjectDid {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.actorDid != rhs.actorDid {
+                return false
+            }
+            if lhs.convoCreatedAt != rhs.convoCreatedAt {
+                return false
+            }
+            if lhs.convoId != rhs.convoId {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.groupMemberCount != rhs.groupMemberCount {
+                return false
+            }
+            if lhs.groupName != rhs.groupName {
+                return false
+            }
+            if lhs.ownerDid != rhs.ownerDid {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.subjectDid != rhs.subjectDid {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 9)
             let actorDidValue = try actorDid.toCBORValue()
-            map = map.adding(key: "actorDid", value: actorDidValue)
+            map.append(key: "actorDid", value: actorDidValue)
             let convoCreatedAtValue = try convoCreatedAt.toCBORValue()
-            map = map.adding(key: "convoCreatedAt", value: convoCreatedAtValue)
+            map.append(key: "convoCreatedAt", value: convoCreatedAtValue)
             let convoIdValue = try convoId.toCBORValue()
-            map = map.adding(key: "convoId", value: convoIdValue)
+            map.append(key: "convoId", value: convoIdValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let groupMemberCountValue = try groupMemberCount.toCBORValue()
-            map = map.adding(key: "groupMemberCount", value: groupMemberCountValue)
+            map.append(key: "groupMemberCount", value: groupMemberCountValue)
             let groupNameValue = try groupName.toCBORValue()
-            map = map.adding(key: "groupName", value: groupNameValue)
+            map.append(key: "groupName", value: groupNameValue)
             let ownerDidValue = try ownerDid.toCBORValue()
-            map = map.adding(key: "ownerDid", value: ownerDidValue)
+            map.append(key: "ownerDid", value: ownerDidValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             let subjectDidValue = try subjectDid.toCBORValue()
-            map = map.adding(key: "subjectDid", value: subjectDidValue)
+            map.append(key: "subjectDid", value: subjectDidValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "ownerDid", "rev", "subjectDid"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case actorDid
             case convoCreatedAt
             case convoId
@@ -1045,7 +1234,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     }
 
     /// Fired when a join request is rejected by the group owner.
-    public struct EventGroupChatJoinRequestRejected: ATProtocolCodable, ATProtocolValue {
+    public struct EventGroupChatJoinRequestRejected: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected"
 
         /// The DID of the owner rejecting the request.
@@ -1093,21 +1282,45 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            actorDid = try container.decode(DID.self, forKey: .actorDid)
-            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: .convoCreatedAt)
-            convoId = try container.decode(String.self, forKey: .convoId)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            groupMemberCount = try container.decode(Int.self, forKey: .groupMemberCount)
-            groupName = try container.decode(String.self, forKey: .groupName)
-            ownerDid = try container.decode(DID.self, forKey: .ownerDid)
-            rev = try container.decode(String.self, forKey: .rev)
-            subjectDid = try container.decode(DID.self, forKey: .subjectDid)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            actorDid = try container.decode(DID.self, forKey: "actorDid")
+            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: "convoCreatedAt")
+            convoId = try container.decode(String.self, forKey: "convoId")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            groupMemberCount = try container.decode(Int.self, forKey: "groupMemberCount")
+            groupName = try container.decode(String.self, forKey: "groupName")
+            ownerDid = try container.decode(DID.self, forKey: "ownerDid")
+            rev = try container.decode(String.self, forKey: "rev")
+            subjectDid = try container.decode(DID.self, forKey: "subjectDid")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actorDid, forKey: .actorDid)
             try container.encode(convoCreatedAt, forKey: .convoCreatedAt)
@@ -1118,8 +1331,12 @@ public enum ChatBskyModerationSubscribeModEvents {
             try container.encode(ownerDid, forKey: .ownerDid)
             try container.encode(rev, forKey: .rev)
             try container.encode(subjectDid, forKey: .subjectDid)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -1137,66 +1354,70 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if actorDid != other.actorDid {
-                return false
-            }
-            if convoCreatedAt != other.convoCreatedAt {
-                return false
-            }
-            if convoId != other.convoId {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if groupMemberCount != other.groupMemberCount {
-                return false
-            }
-            if groupName != other.groupName {
-                return false
-            }
-            if ownerDid != other.ownerDid {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if subjectDid != other.subjectDid {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.actorDid != rhs.actorDid {
+                return false
+            }
+            if lhs.convoCreatedAt != rhs.convoCreatedAt {
+                return false
+            }
+            if lhs.convoId != rhs.convoId {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.groupMemberCount != rhs.groupMemberCount {
+                return false
+            }
+            if lhs.groupName != rhs.groupName {
+                return false
+            }
+            if lhs.ownerDid != rhs.ownerDid {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.subjectDid != rhs.subjectDid {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 9)
             let actorDidValue = try actorDid.toCBORValue()
-            map = map.adding(key: "actorDid", value: actorDidValue)
+            map.append(key: "actorDid", value: actorDidValue)
             let convoCreatedAtValue = try convoCreatedAt.toCBORValue()
-            map = map.adding(key: "convoCreatedAt", value: convoCreatedAtValue)
+            map.append(key: "convoCreatedAt", value: convoCreatedAtValue)
             let convoIdValue = try convoId.toCBORValue()
-            map = map.adding(key: "convoId", value: convoIdValue)
+            map.append(key: "convoId", value: convoIdValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let groupMemberCountValue = try groupMemberCount.toCBORValue()
-            map = map.adding(key: "groupMemberCount", value: groupMemberCountValue)
+            map.append(key: "groupMemberCount", value: groupMemberCountValue)
             let groupNameValue = try groupName.toCBORValue()
-            map = map.adding(key: "groupName", value: groupNameValue)
+            map.append(key: "groupName", value: groupNameValue)
             let ownerDidValue = try ownerDid.toCBORValue()
-            map = map.adding(key: "ownerDid", value: ownerDidValue)
+            map.append(key: "ownerDid", value: ownerDidValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             let subjectDidValue = try subjectDid.toCBORValue()
-            map = map.adding(key: "subjectDid", value: subjectDidValue)
+            map.append(key: "subjectDid", value: subjectDidValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "ownerDid", "rev", "subjectDid"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case actorDid
             case convoCreatedAt
             case convoId
@@ -1210,7 +1431,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     }
 
     /// Fired when a user accepts a chat convo, either explicitly or by sending a message.
-    public struct EventChatAccepted: ATProtocolCodable, ATProtocolValue {
+    public struct EventChatAccepted: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventChatAccepted"
 
         /// The DID of the person accepting the convo.
@@ -1259,68 +1480,89 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            actorDid = try container.decode(DID.self, forKey: .actorDid)
-            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: .convoCreatedAt)
-            convoId = try container.decode(String.self, forKey: .convoId)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
+            actorDid = try container.decode(DID.self, forKey: "actorDid")
+            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: "convoCreatedAt")
+            convoId = try container.decode(String.self, forKey: "convoId")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
             do {
-                groupMemberCount = try container.decodeIfPresent(Int.self, forKey: .groupMemberCount, rejectingNull: strict)
+                groupMemberCount = try container.decodeIfPresent(Int.self, forKey: "groupMemberCount", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'groupMemberCount' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("groupMemberCount", error)
                 groupMemberCount = nil
                 malformedFields.insert("groupMemberCount")
             }
             do {
-                groupName = try container.decodeIfPresent(String.self, forKey: .groupName, rejectingNull: strict)
+                groupName = try container.decodeIfPresent(String.self, forKey: "groupName", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'groupName' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("groupName", error)
                 groupName = nil
                 malformedFields.insert("groupName")
             }
-            method = try container.decode(String.self, forKey: .method)
+            method = try container.decode(String.self, forKey: "method")
             do {
-                ownerDid = try container.decodeIfPresent(DID.self, forKey: .ownerDid, rejectingNull: strict)
+                ownerDid = try container.decodeIfPresent(DID.self, forKey: "ownerDid", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'ownerDid' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("ownerDid", error)
                 ownerDid = nil
                 malformedFields.insert("ownerDid")
             }
-            rev = try container.decode(String.self, forKey: .rev)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            rev = try container.decode(String.self, forKey: "rev")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actorDid, forKey: .actorDid)
             try container.encode(convoCreatedAt, forKey: .convoCreatedAt)
             try container.encode(convoId, forKey: .convoId)
             try container.encode(createdAt, forKey: .createdAt)
-            try container.encodeIfPresent(groupMemberCount, forKey: .groupMemberCount)
-            try container.encodeIfPresent(groupName, forKey: .groupName)
+            if let value = groupMemberCount {
+                try container.encode(value, forKey: .groupMemberCount)
+            }
+            if let value = groupName {
+                try container.encode(value, forKey: .groupName)
+            }
             try container.encode(method, forKey: .method)
-            try container.encodeIfPresent(ownerDid, forKey: .ownerDid)
+            if let value = ownerDid {
+                try container.encode(value, forKey: .ownerDid)
+            }
             try container.encode(rev, forKey: .rev)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -1350,66 +1592,69 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if actorDid != other.actorDid {
-                return false
-            }
-            if convoCreatedAt != other.convoCreatedAt {
-                return false
-            }
-            if convoId != other.convoId {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if groupMemberCount != other.groupMemberCount {
-                return false
-            }
-            if groupName != other.groupName {
-                return false
-            }
-            if method != other.method {
-                return false
-            }
-            if ownerDid != other.ownerDid {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.actorDid != rhs.actorDid {
+                return false
+            }
+            if lhs.convoCreatedAt != rhs.convoCreatedAt {
+                return false
+            }
+            if lhs.convoId != rhs.convoId {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.groupMemberCount != rhs.groupMemberCount {
+                return false
+            }
+            if lhs.groupName != rhs.groupName {
+                return false
+            }
+            if lhs.method != rhs.method {
+                return false
+            }
+            if lhs.ownerDid != rhs.ownerDid {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 9)
             let actorDidValue = try actorDid.toCBORValue()
-            map = map.adding(key: "actorDid", value: actorDidValue)
+            map.append(key: "actorDid", value: actorDidValue)
             let convoCreatedAtValue = try convoCreatedAt.toCBORValue()
-            map = map.adding(key: "convoCreatedAt", value: convoCreatedAtValue)
+            map.append(key: "convoCreatedAt", value: convoCreatedAtValue)
             let convoIdValue = try convoId.toCBORValue()
-            map = map.adding(key: "convoId", value: convoIdValue)
+            map.append(key: "convoId", value: convoIdValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             if let value = groupMemberCount {
                 let groupMemberCountValue = try value.toCBORValue()
-                map = map.adding(key: "groupMemberCount", value: groupMemberCountValue)
+                map.append(key: "groupMemberCount", value: groupMemberCountValue)
             }
             if let value = groupName {
                 let groupNameValue = try value.toCBORValue()
-                map = map.adding(key: "groupName", value: groupNameValue)
+                map.append(key: "groupName", value: groupNameValue)
             }
             let methodValue = try method.toCBORValue()
-            map = map.adding(key: "method", value: methodValue)
+            map.append(key: "method", value: methodValue)
             if let value = ownerDid {
                 let ownerDidValue = try value.toCBORValue()
-                map = map.adding(key: "ownerDid", value: ownerDidValue)
+                map.append(key: "ownerDid", value: ownerDidValue)
             }
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
@@ -1433,6 +1678,7 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case actorDid
             case convoCreatedAt
             case convoId
@@ -1446,7 +1692,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     }
 
     /// Fired when a member leaves or is removed from a group chat.
-    public struct EventGroupChatMemberLeft: ATProtocolCodable, ATProtocolValue {
+    public struct EventGroupChatMemberLeft: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft"
 
         /// The DID of the actor. For voluntary: the person leaving. For kicked: the owner.
@@ -1498,22 +1744,46 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            actorDid = try container.decode(DID.self, forKey: .actorDid)
-            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: .convoCreatedAt)
-            convoId = try container.decode(String.self, forKey: .convoId)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            groupMemberCount = try container.decode(Int.self, forKey: .groupMemberCount)
-            groupName = try container.decode(String.self, forKey: .groupName)
-            leaveMethod = try container.decode(String.self, forKey: .leaveMethod)
-            ownerDid = try container.decode(DID.self, forKey: .ownerDid)
-            rev = try container.decode(String.self, forKey: .rev)
-            subjectDid = try container.decode(DID.self, forKey: .subjectDid)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            actorDid = try container.decode(DID.self, forKey: "actorDid")
+            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: "convoCreatedAt")
+            convoId = try container.decode(String.self, forKey: "convoId")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            groupMemberCount = try container.decode(Int.self, forKey: "groupMemberCount")
+            groupName = try container.decode(String.self, forKey: "groupName")
+            leaveMethod = try container.decode(String.self, forKey: "leaveMethod")
+            ownerDid = try container.decode(DID.self, forKey: "ownerDid")
+            rev = try container.decode(String.self, forKey: "rev")
+            subjectDid = try container.decode(DID.self, forKey: "subjectDid")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actorDid, forKey: .actorDid)
             try container.encode(convoCreatedAt, forKey: .convoCreatedAt)
@@ -1525,8 +1795,12 @@ public enum ChatBskyModerationSubscribeModEvents {
             try container.encode(ownerDid, forKey: .ownerDid)
             try container.encode(rev, forKey: .rev)
             try container.encode(subjectDid, forKey: .subjectDid)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -1545,71 +1819,75 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if actorDid != other.actorDid {
-                return false
-            }
-            if convoCreatedAt != other.convoCreatedAt {
-                return false
-            }
-            if convoId != other.convoId {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if groupMemberCount != other.groupMemberCount {
-                return false
-            }
-            if groupName != other.groupName {
-                return false
-            }
-            if leaveMethod != other.leaveMethod {
-                return false
-            }
-            if ownerDid != other.ownerDid {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if subjectDid != other.subjectDid {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.actorDid != rhs.actorDid {
+                return false
+            }
+            if lhs.convoCreatedAt != rhs.convoCreatedAt {
+                return false
+            }
+            if lhs.convoId != rhs.convoId {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.groupMemberCount != rhs.groupMemberCount {
+                return false
+            }
+            if lhs.groupName != rhs.groupName {
+                return false
+            }
+            if lhs.leaveMethod != rhs.leaveMethod {
+                return false
+            }
+            if lhs.ownerDid != rhs.ownerDid {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.subjectDid != rhs.subjectDid {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 10)
             let actorDidValue = try actorDid.toCBORValue()
-            map = map.adding(key: "actorDid", value: actorDidValue)
+            map.append(key: "actorDid", value: actorDidValue)
             let convoCreatedAtValue = try convoCreatedAt.toCBORValue()
-            map = map.adding(key: "convoCreatedAt", value: convoCreatedAtValue)
+            map.append(key: "convoCreatedAt", value: convoCreatedAtValue)
             let convoIdValue = try convoId.toCBORValue()
-            map = map.adding(key: "convoId", value: convoIdValue)
+            map.append(key: "convoId", value: convoIdValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let groupMemberCountValue = try groupMemberCount.toCBORValue()
-            map = map.adding(key: "groupMemberCount", value: groupMemberCountValue)
+            map.append(key: "groupMemberCount", value: groupMemberCountValue)
             let groupNameValue = try groupName.toCBORValue()
-            map = map.adding(key: "groupName", value: groupNameValue)
+            map.append(key: "groupName", value: groupNameValue)
             let leaveMethodValue = try leaveMethod.toCBORValue()
-            map = map.adding(key: "leaveMethod", value: leaveMethodValue)
+            map.append(key: "leaveMethod", value: leaveMethodValue)
             let ownerDidValue = try ownerDid.toCBORValue()
-            map = map.adding(key: "ownerDid", value: ownerDidValue)
+            map.append(key: "ownerDid", value: ownerDidValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             let subjectDidValue = try subjectDid.toCBORValue()
-            map = map.adding(key: "subjectDid", value: subjectDidValue)
+            map.append(key: "subjectDid", value: subjectDidValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "actorDid", "convoCreatedAt", "convoId", "createdAt", "groupMemberCount", "groupName", "leaveMethod", "ownerDid", "rev", "subjectDid"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case actorDid
             case convoCreatedAt
             case convoId
@@ -1624,7 +1902,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     }
 
     /// Fired when a group chat's metadata or status changes.
-    public struct EventGroupChatUpdated: ATProtocolCodable, ATProtocolValue {
+    public struct EventGroupChatUpdated: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated"
 
         /// The DID of the actor performing the action (the owner).
@@ -1697,95 +1975,94 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            actorDid = try container.decode(DID.self, forKey: .actorDid)
-            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: .convoCreatedAt)
-            convoId = try container.decode(String.self, forKey: .convoId)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            groupMemberCount = try container.decode(Int.self, forKey: .groupMemberCount)
-            groupName = try container.decode(String.self, forKey: .groupName)
+            actorDid = try container.decode(DID.self, forKey: "actorDid")
+            convoCreatedAt = try container.decode(ATProtocolDate.self, forKey: "convoCreatedAt")
+            convoId = try container.decode(String.self, forKey: "convoId")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            groupMemberCount = try container.decode(Int.self, forKey: "groupMemberCount")
+            groupName = try container.decode(String.self, forKey: "groupName")
             do {
-                joinLinkCode = try container.decodeIfPresent(String.self, forKey: .joinLinkCode, rejectingNull: strict)
+                joinLinkCode = try container.decodeIfPresent(String.self, forKey: "joinLinkCode", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'joinLinkCode' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("joinLinkCode", error)
                 joinLinkCode = nil
                 malformedFields.insert("joinLinkCode")
             }
             do {
-                joinLinkFollowersOnly = try container.decodeIfPresent(Bool.self, forKey: .joinLinkFollowersOnly, rejectingNull: strict)
+                joinLinkFollowersOnly = try container.decodeIfPresent(Bool.self, forKey: "joinLinkFollowersOnly", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'joinLinkFollowersOnly' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("joinLinkFollowersOnly", error)
                 joinLinkFollowersOnly = nil
                 malformedFields.insert("joinLinkFollowersOnly")
             }
             do {
-                joinLinkRequiresApproval = try container.decodeIfPresent(Bool.self, forKey: .joinLinkRequiresApproval, rejectingNull: strict)
+                joinLinkRequiresApproval = try container.decodeIfPresent(Bool.self, forKey: "joinLinkRequiresApproval", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'joinLinkRequiresApproval' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("joinLinkRequiresApproval", error)
                 joinLinkRequiresApproval = nil
                 malformedFields.insert("joinLinkRequiresApproval")
             }
             do {
-                lockReason = try container.decodeIfPresent(String.self, forKey: .lockReason, rejectingNull: strict)
+                lockReason = try container.decodeIfPresent(String.self, forKey: "lockReason", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'lockReason' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("lockReason", error)
                 lockReason = nil
                 malformedFields.insert("lockReason")
             }
             do {
-                newName = try container.decodeIfPresent(String.self, forKey: .newName, rejectingNull: strict)
+                newName = try container.decodeIfPresent(String.self, forKey: "newName", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'newName' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("newName", error)
                 newName = nil
                 malformedFields.insert("newName")
             }
             do {
-                oldName = try container.decodeIfPresent(String.self, forKey: .oldName, rejectingNull: strict)
+                oldName = try container.decodeIfPresent(String.self, forKey: "oldName", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'oldName' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("oldName", error)
                 oldName = nil
                 malformedFields.insert("oldName")
             }
-            ownerDid = try container.decode(DID.self, forKey: .ownerDid)
-            rev = try container.decode(String.self, forKey: .rev)
-            updateType = try container.decode(String.self, forKey: .updateType)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            ownerDid = try container.decode(DID.self, forKey: "ownerDid")
+            rev = try container.decode(String.self, forKey: "rev")
+            updateType = try container.decode(String.self, forKey: "updateType")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actorDid, forKey: .actorDid)
             try container.encode(convoCreatedAt, forKey: .convoCreatedAt)
@@ -1793,17 +2070,33 @@ public enum ChatBskyModerationSubscribeModEvents {
             try container.encode(createdAt, forKey: .createdAt)
             try container.encode(groupMemberCount, forKey: .groupMemberCount)
             try container.encode(groupName, forKey: .groupName)
-            try container.encodeIfPresent(joinLinkCode, forKey: .joinLinkCode)
-            try container.encodeIfPresent(joinLinkFollowersOnly, forKey: .joinLinkFollowersOnly)
-            try container.encodeIfPresent(joinLinkRequiresApproval, forKey: .joinLinkRequiresApproval)
-            try container.encodeIfPresent(lockReason, forKey: .lockReason)
-            try container.encodeIfPresent(newName, forKey: .newName)
-            try container.encodeIfPresent(oldName, forKey: .oldName)
+            if let value = joinLinkCode {
+                try container.encode(value, forKey: .joinLinkCode)
+            }
+            if let value = joinLinkFollowersOnly {
+                try container.encode(value, forKey: .joinLinkFollowersOnly)
+            }
+            if let value = joinLinkRequiresApproval {
+                try container.encode(value, forKey: .joinLinkRequiresApproval)
+            }
+            if let value = lockReason {
+                try container.encode(value, forKey: .lockReason)
+            }
+            if let value = newName {
+                try container.encode(value, forKey: .newName)
+            }
+            if let value = oldName {
+                try container.encode(value, forKey: .oldName)
+            }
             try container.encode(ownerDid, forKey: .ownerDid)
             try container.encode(rev, forKey: .rev)
             try container.encode(updateType, forKey: .updateType)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -1851,102 +2144,105 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if actorDid != other.actorDid {
-                return false
-            }
-            if convoCreatedAt != other.convoCreatedAt {
-                return false
-            }
-            if convoId != other.convoId {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if groupMemberCount != other.groupMemberCount {
-                return false
-            }
-            if groupName != other.groupName {
-                return false
-            }
-            if joinLinkCode != other.joinLinkCode {
-                return false
-            }
-            if joinLinkFollowersOnly != other.joinLinkFollowersOnly {
-                return false
-            }
-            if joinLinkRequiresApproval != other.joinLinkRequiresApproval {
-                return false
-            }
-            if lockReason != other.lockReason {
-                return false
-            }
-            if newName != other.newName {
-                return false
-            }
-            if oldName != other.oldName {
-                return false
-            }
-            if ownerDid != other.ownerDid {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if updateType != other.updateType {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.actorDid != rhs.actorDid {
+                return false
+            }
+            if lhs.convoCreatedAt != rhs.convoCreatedAt {
+                return false
+            }
+            if lhs.convoId != rhs.convoId {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.groupMemberCount != rhs.groupMemberCount {
+                return false
+            }
+            if lhs.groupName != rhs.groupName {
+                return false
+            }
+            if lhs.joinLinkCode != rhs.joinLinkCode {
+                return false
+            }
+            if lhs.joinLinkFollowersOnly != rhs.joinLinkFollowersOnly {
+                return false
+            }
+            if lhs.joinLinkRequiresApproval != rhs.joinLinkRequiresApproval {
+                return false
+            }
+            if lhs.lockReason != rhs.lockReason {
+                return false
+            }
+            if lhs.newName != rhs.newName {
+                return false
+            }
+            if lhs.oldName != rhs.oldName {
+                return false
+            }
+            if lhs.ownerDid != rhs.ownerDid {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.updateType != rhs.updateType {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 15)
             let actorDidValue = try actorDid.toCBORValue()
-            map = map.adding(key: "actorDid", value: actorDidValue)
+            map.append(key: "actorDid", value: actorDidValue)
             let convoCreatedAtValue = try convoCreatedAt.toCBORValue()
-            map = map.adding(key: "convoCreatedAt", value: convoCreatedAtValue)
+            map.append(key: "convoCreatedAt", value: convoCreatedAtValue)
             let convoIdValue = try convoId.toCBORValue()
-            map = map.adding(key: "convoId", value: convoIdValue)
+            map.append(key: "convoId", value: convoIdValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let groupMemberCountValue = try groupMemberCount.toCBORValue()
-            map = map.adding(key: "groupMemberCount", value: groupMemberCountValue)
+            map.append(key: "groupMemberCount", value: groupMemberCountValue)
             let groupNameValue = try groupName.toCBORValue()
-            map = map.adding(key: "groupName", value: groupNameValue)
+            map.append(key: "groupName", value: groupNameValue)
             if let value = joinLinkCode {
                 let joinLinkCodeValue = try value.toCBORValue()
-                map = map.adding(key: "joinLinkCode", value: joinLinkCodeValue)
+                map.append(key: "joinLinkCode", value: joinLinkCodeValue)
             }
             if let value = joinLinkFollowersOnly {
                 let joinLinkFollowersOnlyValue = try value.toCBORValue()
-                map = map.adding(key: "joinLinkFollowersOnly", value: joinLinkFollowersOnlyValue)
+                map.append(key: "joinLinkFollowersOnly", value: joinLinkFollowersOnlyValue)
             }
             if let value = joinLinkRequiresApproval {
                 let joinLinkRequiresApprovalValue = try value.toCBORValue()
-                map = map.adding(key: "joinLinkRequiresApproval", value: joinLinkRequiresApprovalValue)
+                map.append(key: "joinLinkRequiresApproval", value: joinLinkRequiresApprovalValue)
             }
             if let value = lockReason {
                 let lockReasonValue = try value.toCBORValue()
-                map = map.adding(key: "lockReason", value: lockReasonValue)
+                map.append(key: "lockReason", value: lockReasonValue)
             }
             if let value = newName {
                 let newNameValue = try value.toCBORValue()
-                map = map.adding(key: "newName", value: newNameValue)
+                map.append(key: "newName", value: newNameValue)
             }
             if let value = oldName {
                 let oldNameValue = try value.toCBORValue()
-                map = map.adding(key: "oldName", value: oldNameValue)
+                map.append(key: "oldName", value: oldNameValue)
             }
             let ownerDidValue = try ownerDid.toCBORValue()
-            map = map.adding(key: "ownerDid", value: ownerDidValue)
+            map.append(key: "ownerDid", value: ownerDidValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             let updateTypeValue = try updateType.toCBORValue()
-            map = map.adding(key: "updateType", value: updateTypeValue)
+            map.append(key: "updateType", value: updateTypeValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
@@ -1976,6 +2272,7 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case actorDid
             case convoCreatedAt
             case convoId
@@ -1995,7 +2292,7 @@ public enum ChatBskyModerationSubscribeModEvents {
     }
 
     /// Fired when a user exceeds a rate limit.
-    public struct EventRateLimitExceeded: ATProtocolCodable, ATProtocolValue {
+    public struct EventRateLimitExceeded: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded"
 
         /// The DID of the user who hit the rate limit.
@@ -2025,23 +2322,51 @@ public enum ChatBskyModerationSubscribeModEvents {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            actorDid = try container.decode(DID.self, forKey: .actorDid)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            endpoint = try container.decode(String.self, forKey: .endpoint)
-            rev = try container.decode(String.self, forKey: .rev)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            actorDid = try container.decode(DID.self, forKey: "actorDid")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            endpoint = try container.decode(String.self, forKey: "endpoint")
+            rev = try container.decode(String.self, forKey: "rev")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actorDid, forKey: .actorDid)
             try container.encode(createdAt, forKey: .createdAt)
             try container.encode(endpoint, forKey: .endpoint)
             try container.encode(rev, forKey: .rev)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -2054,41 +2379,45 @@ public enum ChatBskyModerationSubscribeModEvents {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if actorDid != other.actorDid {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if endpoint != other.endpoint {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.actorDid != rhs.actorDid {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.endpoint != rhs.endpoint {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let actorDidValue = try actorDid.toCBORValue()
-            map = map.adding(key: "actorDid", value: actorDidValue)
+            map.append(key: "actorDid", value: actorDidValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let endpointValue = try endpoint.toCBORValue()
-            map = map.adding(key: "endpoint", value: endpointValue)
+            map.append(key: "endpoint", value: endpointValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "actorDid", "createdAt", "endpoint", "rev"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case actorDid
             case createdAt
             case endpoint

@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneInboxPutNotificationPreferences {
     public static let typeIdentifier = "tools.ozone.inbox.putNotificationPreferences"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Notify about outcomes of reports filed by the account.
         public let reports: Bool?
         /// Notify about moderation actions against the account or its content, excluding labeling.
@@ -27,33 +27,62 @@ public enum ToolsOzoneInboxPutNotificationPreferences {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            reports = try container.decodeIfPresent(Bool.self, forKey: .reports, rejectingNull: strict)
-            account = try container.decodeIfPresent(Bool.self, forKey: .account, rejectingNull: strict)
-            labels = try container.decodeIfPresent(Bool.self, forKey: .labels, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            reports = try container.decodeIfPresent(Bool.self, forKey: "reports", rejectingNull: strict)
+            account = try container.decodeIfPresent(Bool.self, forKey: "account", rejectingNull: strict)
+            labels = try container.decodeIfPresent(Bool.self, forKey: "labels", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(reports, forKey: .reports)
-            try container.encodeIfPresent(account, forKey: .account)
-            try container.encodeIfPresent(labels, forKey: .labels)
+            if let value = reports {
+                try container.encode(value, forKey: .reports)
+            }
+            if let value = account {
+                try container.encode(value, forKey: .account)
+            }
+            if let value = labels {
+                try container.encode(value, forKey: .labels)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             if let value = reports {
                 let reportsValue = try value.toCBORValue()
-                map = map.adding(key: "reports", value: reportsValue)
+                map.append(key: "reports", value: reportsValue)
             }
             if let value = account {
                 let accountValue = try value.toCBORValue()
-                map = map.adding(key: "account", value: accountValue)
+                map.append(key: "account", value: accountValue)
             }
             if let value = labels {
                 let labelsValue = try value.toCBORValue()
-                map = map.adding(key: "labels", value: labelsValue)
+                map.append(key: "labels", value: labelsValue)
             }
             return map
         }
@@ -65,7 +94,7 @@ public enum ToolsOzoneInboxPutNotificationPreferences {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: ToolsOzoneInboxDefs.NotificationPreferences
 
         public init(
@@ -75,19 +104,43 @@ public enum ToolsOzoneInboxPutNotificationPreferences {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            preferences = try container.decode(ToolsOzoneInboxDefs.NotificationPreferences.self, forKey: .preferences)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            preferences = try container.decode(ToolsOzoneInboxDefs.NotificationPreferences.self, forKey: "preferences")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(preferences, forKey: .preferences)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let preferencesValue = try preferences.toCBORValue()
-            map = map.adding(key: "preferences", value: preferencesValue)
+            map.append(key: "preferences", value: preferencesValue)
             return map
         }
 

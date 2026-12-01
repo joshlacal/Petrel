@@ -363,7 +363,7 @@ impl OAuthClient {
     /// Creates an OAuth client using [`SessionStore`] for software DPoP keys.
     ///
     /// On `wasm32` browser targets, chain [`Self::with_key_store`] with
-    /// [`super::WebCryptoKeyStore`] so private DPoP keys are held as
+    /// `WebCryptoKeyStore` so private DPoP keys are held as
     /// non-extractable WebCrypto `CryptoKey` handles instead of persisted scalars.
     // The key store uses the same shared ownership API on native and wasm.
     #[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]

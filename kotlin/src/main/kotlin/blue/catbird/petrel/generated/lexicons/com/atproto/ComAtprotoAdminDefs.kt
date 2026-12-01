@@ -22,7 +22,7 @@ object ComAtprotoAdminDefsDefs {
         val applied: Boolean,        @SerialName("ref")
         val ref: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoAdminDefsStatusAttr"
+            const val TYPE_IDENTIFIER = "com.atproto.admin.defs#statusAttr"
         }
     }
 
@@ -42,7 +42,7 @@ object ComAtprotoAdminDefsDefs {
         val deactivatedAt: ATProtocolDate? = null,        @SerialName("threatSignatures")
         val threatSignatures: List<ComAtprotoAdminDefsThreatSignature>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoAdminDefsAccountView"
+            const val TYPE_IDENTIFIER = "com.atproto.admin.defs#accountView"
         }
     }
 
@@ -51,7 +51,7 @@ object ComAtprotoAdminDefsDefs {
         @SerialName("did")
         val did: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoAdminDefsRepoRef"
+            const val TYPE_IDENTIFIER = "com.atproto.admin.defs#repoRef"
         }
     }
 
@@ -62,7 +62,7 @@ object ComAtprotoAdminDefsDefs {
         val cid: CID,        @SerialName("recordUri")
         val recordUri: ATProtocolURI? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoAdminDefsRepoBlobRef"
+            const val TYPE_IDENTIFIER = "com.atproto.admin.defs#repoBlobRef"
         }
     }
 
@@ -72,6 +72,6 @@ object ComAtprotoAdminDefsDefs {
         val property: String,        @SerialName("value")
         val value: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoAdminDefsThreatSignature"
+            const val TYPE_IDENTIFIER = "com.atproto.admin.defs#threatSignature"
         }
     }

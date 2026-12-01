@@ -53,7 +53,8 @@ if [[ -e $MINT_ARCHIVE ]]; then
   }
 else
   download="$MINT_ARCHIVE.download.$$.${RANDOM}"
-  /usr/bin/curl -fL --proto '=https' --tlsv1.2 -o "$download" "$MINT_URL"
+  /usr/bin/curl -fL --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors \
+    --retry-max-time 60 -o "$download" "$MINT_URL"
   actual_download_sha=$(/usr/bin/shasum -a 256 "$download" | /usr/bin/awk '{print $1}')
   [[ $actual_download_sha == "$MINT_SHA256" ]] || {
     mv "$download" "$download.bad-sha256"

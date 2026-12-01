@@ -9,7 +9,7 @@ public enum ToolsOzoneModerationScheduleAction {
     public static let typeIdentifier = "tools.ozone.moderation.scheduleAction"
 
     /// Schedule a takedown action
-    public struct Takedown: ATProtocolCodable, ATProtocolValue {
+    public struct Takedown: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.moderation.scheduleAction#takedown"
 
         public let comment: String?
@@ -60,134 +60,143 @@ public enum ToolsOzoneModerationScheduleAction {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                comment = try container.decodeIfPresent(String.self, forKey: .comment, rejectingNull: strict)
+                comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'comment' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("comment", error)
                 comment = nil
                 malformedFields.insert("comment")
             }
             do {
-                durationInHours = try container.decodeIfPresent(Int.self, forKey: .durationInHours, rejectingNull: strict)
+                durationInHours = try container.decodeIfPresent(Int.self, forKey: "durationInHours", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'durationInHours' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("durationInHours", error)
                 durationInHours = nil
                 malformedFields.insert("durationInHours")
             }
             do {
-                acknowledgeAccountSubjects = try container.decodeIfPresent(Bool.self, forKey: .acknowledgeAccountSubjects, rejectingNull: strict)
+                acknowledgeAccountSubjects = try container.decodeIfPresent(Bool.self, forKey: "acknowledgeAccountSubjects", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'acknowledgeAccountSubjects' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("acknowledgeAccountSubjects", error)
                 acknowledgeAccountSubjects = nil
                 malformedFields.insert("acknowledgeAccountSubjects")
             }
             do {
-                policies = try container.decodeIfPresent([String].self, forKey: .policies, rejectingNull: strict)
+                policies = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "policies", rejectingNull: strict)?.values
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'policies' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("policies", error)
                 policies = nil
                 malformedFields.insert("policies")
             }
             do {
-                severityLevel = try container.decodeIfPresent(String.self, forKey: .severityLevel, rejectingNull: strict)
+                severityLevel = try container.decodeIfPresent(String.self, forKey: "severityLevel", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'severityLevel' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("severityLevel", error)
                 severityLevel = nil
                 malformedFields.insert("severityLevel")
             }
             do {
-                strikeCount = try container.decodeIfPresent(Int.self, forKey: .strikeCount, rejectingNull: strict)
+                strikeCount = try container.decodeIfPresent(Int.self, forKey: "strikeCount", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'strikeCount' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("strikeCount", error)
                 strikeCount = nil
                 malformedFields.insert("strikeCount")
             }
             do {
-                strikeExpiresAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .strikeExpiresAt, rejectingNull: strict)
+                strikeExpiresAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "strikeExpiresAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'strikeExpiresAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("strikeExpiresAt", error)
                 strikeExpiresAt = nil
                 malformedFields.insert("strikeExpiresAt")
             }
             do {
-                emailContent = try container.decodeIfPresent(String.self, forKey: .emailContent, rejectingNull: strict)
+                emailContent = try container.decodeIfPresent(String.self, forKey: "emailContent", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'emailContent' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("emailContent", error)
                 emailContent = nil
                 malformedFields.insert("emailContent")
             }
             do {
-                emailSubject = try container.decodeIfPresent(String.self, forKey: .emailSubject, rejectingNull: strict)
+                emailSubject = try container.decodeIfPresent(String.self, forKey: "emailSubject", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'emailSubject' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("emailSubject", error)
                 emailSubject = nil
                 malformedFields.insert("emailSubject")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(comment, forKey: .comment)
-            try container.encodeIfPresent(durationInHours, forKey: .durationInHours)
-            try container.encodeIfPresent(acknowledgeAccountSubjects, forKey: .acknowledgeAccountSubjects)
-            try container.encodeIfPresent(policies, forKey: .policies)
-            try container.encodeIfPresent(severityLevel, forKey: .severityLevel)
-            try container.encodeIfPresent(strikeCount, forKey: .strikeCount)
-            try container.encodeIfPresent(strikeExpiresAt, forKey: .strikeExpiresAt)
-            try container.encodeIfPresent(emailContent, forKey: .emailContent)
-            try container.encodeIfPresent(emailSubject, forKey: .emailSubject)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = comment {
+                try container.encode(value, forKey: .comment)
+            }
+            if let value = durationInHours {
+                try container.encode(value, forKey: .durationInHours)
+            }
+            if let value = acknowledgeAccountSubjects {
+                try container.encode(value, forKey: .acknowledgeAccountSubjects)
+            }
+            if let value = policies {
+                try container.encode(value, forKey: .policies)
+            }
+            if let value = severityLevel {
+                try container.encode(value, forKey: .severityLevel)
+            }
+            if let value = strikeCount {
+                try container.encode(value, forKey: .strikeCount)
+            }
+            if let value = strikeExpiresAt {
+                try container.encode(value, forKey: .strikeExpiresAt)
+            }
+            if let value = emailContent {
+                try container.encode(value, forKey: .emailContent)
+            }
+            if let value = emailSubject {
+                try container.encode(value, forKey: .emailSubject)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -241,77 +250,80 @@ public enum ToolsOzoneModerationScheduleAction {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if comment != other.comment {
-                return false
-            }
-            if durationInHours != other.durationInHours {
-                return false
-            }
-            if acknowledgeAccountSubjects != other.acknowledgeAccountSubjects {
-                return false
-            }
-            if policies != other.policies {
-                return false
-            }
-            if severityLevel != other.severityLevel {
-                return false
-            }
-            if strikeCount != other.strikeCount {
-                return false
-            }
-            if strikeExpiresAt != other.strikeExpiresAt {
-                return false
-            }
-            if emailContent != other.emailContent {
-                return false
-            }
-            if emailSubject != other.emailSubject {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.comment != rhs.comment {
+                return false
+            }
+            if lhs.durationInHours != rhs.durationInHours {
+                return false
+            }
+            if lhs.acknowledgeAccountSubjects != rhs.acknowledgeAccountSubjects {
+                return false
+            }
+            if lhs.policies != rhs.policies {
+                return false
+            }
+            if lhs.severityLevel != rhs.severityLevel {
+                return false
+            }
+            if lhs.strikeCount != rhs.strikeCount {
+                return false
+            }
+            if lhs.strikeExpiresAt != rhs.strikeExpiresAt {
+                return false
+            }
+            if lhs.emailContent != rhs.emailContent {
+                return false
+            }
+            if lhs.emailSubject != rhs.emailSubject {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 9)
             if let value = comment {
                 let commentValue = try value.toCBORValue()
-                map = map.adding(key: "comment", value: commentValue)
+                map.append(key: "comment", value: commentValue)
             }
             if let value = durationInHours {
                 let durationInHoursValue = try value.toCBORValue()
-                map = map.adding(key: "durationInHours", value: durationInHoursValue)
+                map.append(key: "durationInHours", value: durationInHoursValue)
             }
             if let value = acknowledgeAccountSubjects {
                 let acknowledgeAccountSubjectsValue = try value.toCBORValue()
-                map = map.adding(key: "acknowledgeAccountSubjects", value: acknowledgeAccountSubjectsValue)
+                map.append(key: "acknowledgeAccountSubjects", value: acknowledgeAccountSubjectsValue)
             }
             if let value = policies {
                 let policiesValue = try value.toCBORValue()
-                map = map.adding(key: "policies", value: policiesValue)
+                map.append(key: "policies", value: policiesValue)
             }
             if let value = severityLevel {
                 let severityLevelValue = try value.toCBORValue()
-                map = map.adding(key: "severityLevel", value: severityLevelValue)
+                map.append(key: "severityLevel", value: severityLevelValue)
             }
             if let value = strikeCount {
                 let strikeCountValue = try value.toCBORValue()
-                map = map.adding(key: "strikeCount", value: strikeCountValue)
+                map.append(key: "strikeCount", value: strikeCountValue)
             }
             if let value = strikeExpiresAt {
                 let strikeExpiresAtValue = try value.toCBORValue()
-                map = map.adding(key: "strikeExpiresAt", value: strikeExpiresAtValue)
+                map.append(key: "strikeExpiresAt", value: strikeExpiresAtValue)
             }
             if let value = emailContent {
                 let emailContentValue = try value.toCBORValue()
-                map = map.adding(key: "emailContent", value: emailContentValue)
+                map.append(key: "emailContent", value: emailContentValue)
             }
             if let value = emailSubject {
                 let emailSubjectValue = try value.toCBORValue()
-                map = map.adding(key: "emailSubject", value: emailSubjectValue)
+                map.append(key: "emailSubject", value: emailSubjectValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -336,6 +348,7 @@ public enum ToolsOzoneModerationScheduleAction {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case comment
             case durationInHours
             case acknowledgeAccountSubjects
@@ -349,7 +362,7 @@ public enum ToolsOzoneModerationScheduleAction {
     }
 
     /// Configuration for when the action should be executed
-    public struct SchedulingConfig: ATProtocolCodable, ATProtocolValue {
+    public struct SchedulingConfig: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.moderation.scheduleAction#schedulingConfig"
 
         /// Exact time to execute the action
@@ -377,56 +390,77 @@ public enum ToolsOzoneModerationScheduleAction {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                executeAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .executeAt, rejectingNull: strict)
+                executeAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "executeAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'executeAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("executeAt", error)
                 executeAt = nil
                 malformedFields.insert("executeAt")
             }
             do {
-                executeAfter = try container.decodeIfPresent(ATProtocolDate.self, forKey: .executeAfter, rejectingNull: strict)
+                executeAfter = try container.decodeIfPresent(ATProtocolDate.self, forKey: "executeAfter", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'executeAfter' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("executeAfter", error)
                 executeAfter = nil
                 malformedFields.insert("executeAfter")
             }
             do {
-                executeUntil = try container.decodeIfPresent(ATProtocolDate.self, forKey: .executeUntil, rejectingNull: strict)
+                executeUntil = try container.decodeIfPresent(ATProtocolDate.self, forKey: "executeUntil", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'executeUntil' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("executeUntil", error)
                 executeUntil = nil
                 malformedFields.insert("executeUntil")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(executeAt, forKey: .executeAt)
-            try container.encodeIfPresent(executeAfter, forKey: .executeAfter)
-            try container.encodeIfPresent(executeUntil, forKey: .executeUntil)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = executeAt {
+                try container.encode(value, forKey: .executeAt)
+            }
+            if let value = executeAfter {
+                try container.encode(value, forKey: .executeAfter)
+            }
+            if let value = executeUntil {
+                try container.encode(value, forKey: .executeUntil)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -450,35 +484,38 @@ public enum ToolsOzoneModerationScheduleAction {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if executeAt != other.executeAt {
-                return false
-            }
-            if executeAfter != other.executeAfter {
-                return false
-            }
-            if executeUntil != other.executeUntil {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.executeAt != rhs.executeAt {
+                return false
+            }
+            if lhs.executeAfter != rhs.executeAfter {
+                return false
+            }
+            if lhs.executeUntil != rhs.executeUntil {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             if let value = executeAt {
                 let executeAtValue = try value.toCBORValue()
-                map = map.adding(key: "executeAt", value: executeAtValue)
+                map.append(key: "executeAt", value: executeAtValue)
             }
             if let value = executeAfter {
                 let executeAfterValue = try value.toCBORValue()
-                map = map.adding(key: "executeAfter", value: executeAfterValue)
+                map.append(key: "executeAfter", value: executeAfterValue)
             }
             if let value = executeUntil {
                 let executeUntilValue = try value.toCBORValue()
-                map = map.adding(key: "executeUntil", value: executeUntilValue)
+                map.append(key: "executeUntil", value: executeUntilValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -497,13 +534,14 @@ public enum ToolsOzoneModerationScheduleAction {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case executeAt
             case executeAfter
             case executeUntil
         }
     }
 
-    public struct ScheduledActionResults: ATProtocolCodable, ATProtocolValue {
+    public struct ScheduledActionResults: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.moderation.scheduleAction#scheduledActionResults"
 
         public let succeeded: [DID]
@@ -525,19 +563,47 @@ public enum ToolsOzoneModerationScheduleAction {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            succeeded = try container.decode([DID].self, forKey: .succeeded)
-            failed = try container.decode([FailedScheduling].self, forKey: .failed)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            succeeded = try container.decode([DID].self, forKey: "succeeded")
+            failed = try container.decode([FailedScheduling].self, forKey: "failed")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(succeeded, forKey: .succeeded)
             try container.encode(failed, forKey: .failed)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -548,37 +614,41 @@ public enum ToolsOzoneModerationScheduleAction {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if succeeded != other.succeeded {
-                return false
-            }
-            if failed != other.failed {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.succeeded != rhs.succeeded {
+                return false
+            }
+            if lhs.failed != rhs.failed {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let succeededValue = try succeeded.toCBORValue()
-            map = map.adding(key: "succeeded", value: succeededValue)
+            map.append(key: "succeeded", value: succeededValue)
             let failedValue = try failed.toCBORValue()
-            map = map.adding(key: "failed", value: failedValue)
+            map.append(key: "failed", value: failedValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "succeeded", "failed"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case succeeded
             case failed
         }
     }
 
-    public struct FailedScheduling: ATProtocolCodable, ATProtocolValue {
+    public struct FailedScheduling: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.moderation.scheduleAction#failedScheduling"
 
         public let subject: DID
@@ -603,34 +673,59 @@ public enum ToolsOzoneModerationScheduleAction {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            subject = try container.decode(DID.self, forKey: .subject)
-            error = try container.decode(String.self, forKey: .error)
+            subject = try container.decode(DID.self, forKey: "subject")
+            error = try container.decode(String.self, forKey: "error")
             do {
-                errorCode = try container.decodeIfPresent(String.self, forKey: .errorCode, rejectingNull: strict)
+                errorCode = try container.decodeIfPresent(String.self, forKey: "errorCode", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'errorCode' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("errorCode", error)
                 errorCode = nil
                 malformedFields.insert("errorCode")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(subject, forKey: .subject)
             try container.encode(error, forKey: .error)
-            try container.encodeIfPresent(errorCode, forKey: .errorCode)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = errorCode {
+                try container.encode(value, forKey: .errorCode)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -646,31 +741,34 @@ public enum ToolsOzoneModerationScheduleAction {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if subject != other.subject {
-                return false
-            }
-            if error != other.error {
-                return false
-            }
-            if errorCode != other.errorCode {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.subject != rhs.subject {
+                return false
+            }
+            if lhs.error != rhs.error {
+                return false
+            }
+            if lhs.errorCode != rhs.errorCode {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
             let errorValue = try error.toCBORValue()
-            map = map.adding(key: "error", value: errorValue)
+            map.append(key: "error", value: errorValue)
             if let value = errorCode {
                 let errorCodeValue = try value.toCBORValue()
-                map = map.adding(key: "errorCode", value: errorCodeValue)
+                map.append(key: "errorCode", value: errorCodeValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -689,13 +787,14 @@ public enum ToolsOzoneModerationScheduleAction {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case subject
             case error
             case errorCode
         }
     }
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let action: InputActionUnion
         /// Array of DID subjects to schedule the action for
         public let subjects: [DID]
@@ -719,37 +818,62 @@ public enum ToolsOzoneModerationScheduleAction {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            action = try container.decode(InputActionUnion.self, forKey: .action)
-            subjects = try container.decode([DID].self, forKey: .subjects)
-            createdBy = try container.decode(DID.self, forKey: .createdBy)
-            scheduling = try container.decode(SchedulingConfig.self, forKey: .scheduling)
-            modTool = try container.decodeIfPresent(ToolsOzoneModerationDefs.ModTool.self, forKey: .modTool, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            action = try container.decode(InputActionUnion.self, forKey: "action")
+            subjects = try container.decode([DID].self, forKey: "subjects")
+            createdBy = try container.decode(DID.self, forKey: "createdBy")
+            scheduling = try container.decode(SchedulingConfig.self, forKey: "scheduling")
+            modTool = try container.decodeIfPresent(ToolsOzoneModerationDefs.ModTool.self, forKey: "modTool", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(action, forKey: .action)
             try container.encode(subjects, forKey: .subjects)
             try container.encode(createdBy, forKey: .createdBy)
             try container.encode(scheduling, forKey: .scheduling)
-            try container.encodeIfPresent(modTool, forKey: .modTool)
+            if let value = modTool {
+                try container.encode(value, forKey: .modTool)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let actionValue = try action.toCBORValue()
-            map = map.adding(key: "action", value: actionValue)
+            map.append(key: "action", value: actionValue)
             let subjectsValue = try subjects.toCBORValue()
-            map = map.adding(key: "subjects", value: subjectsValue)
+            map.append(key: "subjects", value: subjectsValue)
             let createdByValue = try createdBy.toCBORValue()
-            map = map.adding(key: "createdBy", value: createdByValue)
+            map.append(key: "createdBy", value: createdByValue)
             let schedulingValue = try scheduling.toCBORValue()
-            map = map.adding(key: "scheduling", value: schedulingValue)
+            map.append(key: "scheduling", value: schedulingValue)
             if let value = modTool {
                 let modToolValue = try value.toCBORValue()
-                map = map.adding(key: "modTool", value: modToolValue)
+                map.append(key: "modTool", value: modToolValue)
             }
             return map
         }
@@ -775,12 +899,12 @@ public enum ToolsOzoneModerationScheduleAction {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "tools.ozone.moderation.scheduleAction#takedown":
-                let value = try ToolsOzoneModerationScheduleAction.Takedown(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationScheduleAction.Takedown.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationScheduleActionTakedown(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -789,12 +913,9 @@ public enum ToolsOzoneModerationScheduleAction {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .toolsOzoneModerationScheduleActionTakedown(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.scheduleAction#takedown", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.scheduleAction#takedown", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -811,10 +932,6 @@ public enum ToolsOzoneModerationScheduleAction {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: InputActionUnion, rhs: InputActionUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -823,7 +940,7 @@ public enum ToolsOzoneModerationScheduleAction {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -834,29 +951,15 @@ public enum ToolsOzoneModerationScheduleAction {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .toolsOzoneModerationScheduleActionTakedown(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.scheduleAction#takedown")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.scheduleAction#takedown",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

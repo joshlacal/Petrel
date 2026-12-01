@@ -403,7 +403,7 @@ struct RepositoryRecordBlockValidator {
         policy.requiresSafeIntegers ? Self.strictMaximumContainerElementCount : Int.max
     }
 
-    private let bytes: [UInt8]
+    private let bytes: UnsafeBufferPointer<UInt8>
     private let policy: RepositoryReadPolicy
     /// `false` while only checking validity: a link in a format `CID` cannot
     /// hold is then skipped instead of refused.
@@ -411,7 +411,7 @@ struct RepositoryRecordBlockValidator {
     private var offset = 0
     private var topLevelType: String?
 
-    private init(bytes: [UInt8], policy: RepositoryReadPolicy, materializes: Bool) {
+    private init(bytes: UnsafeBufferPointer<UInt8>, policy: RepositoryReadPolicy, materializes: Bool) {
         self.bytes = bytes
         self.policy = policy
         self.materializes = materializes
@@ -423,10 +423,20 @@ struct RepositoryRecordBlockValidator {
         maximumDepth: Int,
         policy: RepositoryReadPolicy
     ) throws {
-        _ = try run(
-            data, expectedType: expectedType, maximumDepth: maximumDepth,
-            policy: policy, materializes: false
-        )
+        try data.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self), !rawBuf.isEmpty else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            let buf = UnsafeBufferPointer(start: base, count: rawBuf.count)
+            var parser = Self(bytes: buf, policy: policy, materializes: false)
+            try parser.validateMapOnly(depth: 1, maximumDepth: maximumDepth, captureType: true)
+            guard parser.offset == parser.bytes.count, let type = parser.topLevelType, !type.isEmpty else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            if policy.requiresRecordTypeToMatchCollection, type != expectedType {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+        }
     }
 
     static func decode(
@@ -447,12 +457,36 @@ struct RepositoryRecordBlockValidator {
         maximumDepth: Int,
         policy: RepositoryReadPolicy
     ) throws -> ATProtocolValueContainer {
-        var parser = Self(bytes: Array(data), policy: policy, materializes: true)
-        let value = try parser.readMap(depth: 1, maximumDepth: maximumDepth, captureType: false)
-        guard parser.offset == parser.bytes.count else {
-            throw RepositoryMSTValidationError.invalidRecordBlock
+        try data.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self), !rawBuf.isEmpty else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            var parser = Self(bytes: UnsafeBufferPointer(start: base, count: rawBuf.count), policy: policy, materializes: true)
+            let value = try parser.readMap(depth: 1, maximumDepth: maximumDepth, captureType: false)
+            guard parser.offset == parser.bytes.count else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            return .object(value)
         }
-        return .object(value)
+    }
+
+    /// Decodes a DAG-CBOR map directly into `PublicRecordValue.object` in one pass.
+    static func decodePublicRecordObject(
+        _ data: Data,
+        maximumDepth: Int,
+        policy: RepositoryReadPolicy
+    ) throws -> PublicRecordValue {
+        try data.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self), !rawBuf.isEmpty else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            var parser = Self(bytes: UnsafeBufferPointer(start: base, count: rawBuf.count), policy: policy, materializes: true)
+            let fields = try parser.readPublicRecordMap(depth: 1, maximumDepth: maximumDepth)
+            guard parser.offset == parser.bytes.count else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            return .object(fields)
+        }
     }
 
     private static func run(
@@ -462,19 +496,24 @@ struct RepositoryRecordBlockValidator {
         policy: RepositoryReadPolicy,
         materializes: Bool
     ) throws -> ATProtocolValueContainer {
-        var parser = Self(bytes: Array(data), policy: policy, materializes: materializes)
-        let value = try parser.readMap(
-            depth: 1,
-            maximumDepth: maximumDepth,
-            captureType: true
-        )
-        guard parser.offset == parser.bytes.count, let type = parser.topLevelType, !type.isEmpty else {
-            throw RepositoryMSTValidationError.invalidRecordBlock
+        try data.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self), !rawBuf.isEmpty else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            var parser = Self(bytes: UnsafeBufferPointer(start: base, count: rawBuf.count), policy: policy, materializes: materializes)
+            let value = try parser.readMap(
+                depth: 1,
+                maximumDepth: maximumDepth,
+                captureType: true
+            )
+            guard parser.offset == parser.bytes.count, let type = parser.topLevelType, !type.isEmpty else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            if policy.requiresRecordTypeToMatchCollection, type != expectedType {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            return .object(value)
         }
-        if policy.requiresRecordTypeToMatchCollection, type != expectedType {
-            throw RepositoryMSTValidationError.invalidRecordBlock
-        }
-        return .object(value)
     }
 
     /// Whether `bytes` are exactly one binary CID, whatever its codec or
@@ -631,19 +670,20 @@ struct RepositoryRecordBlockValidator {
               count <= (bytes.count - offset) / 2 else {
             throw RepositoryMSTValidationError.invalidRecordBlock
         }
-        var previousKey: Data?
+        var prevKeyStart = -1
+        var prevKeyEnd = -1
         var sawType = false
         var values: [String: ATProtocolValueContainer] = [:]
         values.reserveCapacity(count)
         for _ in 0 ..< count {
-            let key = try readText()
-            let keyBytes = Data(key.utf8)
-            if let previousKey {
-                guard canonicalKeyPrecedes(previousKey, keyBytes) else {
+            let (key, keyStart, keyEnd) = try readTextWithSpan()
+            if prevKeyStart >= 0 {
+                guard canonicalSpanPrecedes(prevKeyStart, prevKeyEnd, keyStart, keyEnd) else {
                     throw RepositoryMSTValidationError.invalidRecordBlock
                 }
             }
-            previousKey = keyBytes
+            prevKeyStart = keyStart
+            prevKeyEnd = keyEnd
             if captureType, key == "$type" {
                 guard !sawType else { throw RepositoryMSTValidationError.invalidRecordBlock }
                 topLevelType = try readText()
@@ -662,16 +702,299 @@ struct RepositoryRecordBlockValidator {
         return values
     }
 
-    private func canonicalKeyPrecedes(_ lhs: Data, _ rhs: Data) -> Bool {
-        lhs.count == rhs.count ? lhs.lexicographicallyPrecedes(rhs) : lhs.count < rhs.count
+    private mutating func readPublicRecordMap(
+        depth: Int,
+        maximumDepth: Int
+    ) throws -> [String: PublicRecordValue] {
+        let count = try readLength(major: 5)
+        guard count <= maximumContainerElementCount,
+              count <= (bytes.count - offset) / 2 else {
+            throw RepositoryMSTValidationError.invalidRecordBlock
+        }
+        var prevKeyStart = -1
+        var prevKeyEnd = -1
+        var values: [String: PublicRecordValue] = [:]
+        values.reserveCapacity(count)
+        for _ in 0 ..< count {
+            let (key, keyStart, keyEnd) = try readTextWithSpan()
+            if prevKeyStart >= 0 {
+                guard canonicalSpanPrecedes(prevKeyStart, prevKeyEnd, keyStart, keyEnd) else {
+                    throw RepositoryMSTValidationError.invalidRecordBlock
+                }
+            }
+            prevKeyStart = keyStart
+            prevKeyEnd = keyEnd
+            values[key] = try readPublicRecordValue(depth: depth, maximumDepth: maximumDepth)
+        }
+        return values
+    }
+
+    private mutating func readPublicRecordValue(
+        depth: Int,
+        maximumDepth: Int
+    ) throws -> PublicRecordValue {
+        guard offset < bytes.count else { throw RepositoryMSTValidationError.invalidRecordBlock }
+        switch bytes[offset] >> 5 {
+        case 0:
+            let value = try readArgument(major: 0)
+            let maximum = policy.requiresSafeIntegers
+                ? UInt64(PublicRepositoryRecordCodec.maximumSafeInteger)
+                : UInt64(Int64.max)
+            guard value <= maximum else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            return .integer(Int(value))
+        case 1:
+            let value = try readArgument(major: 1)
+            let maximum = policy.requiresSafeIntegers
+                ? UInt64(-PublicRepositoryRecordCodec.minimumSafeInteger) - 1
+                : UInt64(Int64.max)
+            guard value <= maximum else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            return .integer(-1 - Int(value))
+        case 2:
+            return .bytes(try readData(major: 2))
+        case 3:
+            return .string(try readText())
+        case 4:
+            guard depth < maximumDepth else { throw RepositoryMSTValidationError.invalidRecordBlock }
+            let count = try readLength(major: 4)
+            guard count <= maximumContainerElementCount,
+                  count <= bytes.count - offset else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            var values: [PublicRecordValue] = []
+            values.reserveCapacity(count)
+            for _ in 0 ..< count {
+                values.append(try readPublicRecordValue(depth: depth + 1, maximumDepth: maximumDepth))
+            }
+            return .array(values)
+        case 5:
+            guard depth < maximumDepth else { throw RepositoryMSTValidationError.invalidRecordBlock }
+            return .object(try readPublicRecordMap(depth: depth + 1, maximumDepth: maximumDepth))
+        case 6:
+            guard try readArgument(major: 6) == 42 else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            guard offset < bytes.count, bytes[offset] >> 5 == 2 else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            let payloadLen = try readLength(major: 2)
+            guard payloadLen > 1, payloadLen <= bytes.count - offset, bytes[offset] == 0 else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            let cidBytes = Data(bytes: bytes.baseAddress! + offset + 1, count: payloadLen - 1)
+            offset += payloadLen
+            if let cid = try? CID(bytes: cidBytes) {
+                guard cid.isBlessed || !policy.requiresBlessedLinksInRecords else {
+                    throw RepositoryMSTValidationError.invalidRecordBlock
+                }
+                return .link(cid)
+            }
+            guard !policy.requiresBlessedLinksInRecords,
+                  Self.isStructurallyCID(cidBytes) else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            throw RepositoryMSTValidationError.unsupportedRecordLink
+        case 7:
+            let byte = bytes[offset]
+            guard byte == 0xf4 || byte == 0xf5 || byte == 0xf6 else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            offset += 1
+            switch byte {
+            case 0xf4: return .bool(false)
+            case 0xf5: return .bool(true)
+            default: return .null
+            }
+        default:
+            throw RepositoryMSTValidationError.invalidRecordBlock
+        }
+    }
+
+    private mutating func validateMapOnly(
+        depth: Int,
+        maximumDepth: Int,
+        captureType: Bool
+    ) throws {
+        let count = try readLength(major: 5)
+        guard count <= maximumContainerElementCount,
+              count <= (bytes.count - offset) / 2 else {
+            throw RepositoryMSTValidationError.invalidRecordBlock
+        }
+        var prevKeyStart = -1
+        var prevKeyEnd = -1
+        var sawType = false
+        for _ in 0 ..< count {
+            let (keyStart, keyEnd) = try validateTextSpan()
+            if prevKeyStart >= 0 {
+                guard canonicalSpanPrecedes(prevKeyStart, prevKeyEnd, keyStart, keyEnd) else {
+                    throw RepositoryMSTValidationError.invalidRecordBlock
+                }
+            }
+            prevKeyStart = keyStart
+            prevKeyEnd = keyEnd
+            if captureType,
+               keyEnd - keyStart == 5,
+               bytes[keyStart] == 0x24,
+               bytes[keyStart + 1] == 0x74,
+               bytes[keyStart + 2] == 0x79,
+               bytes[keyStart + 3] == 0x70,
+               bytes[keyStart + 4] == 0x65
+            {
+                guard !sawType else { throw RepositoryMSTValidationError.invalidRecordBlock }
+                topLevelType = try readText()
+                sawType = true
+            } else {
+                try validateValueOnly(depth: depth, maximumDepth: maximumDepth)
+            }
+        }
+        if captureType, !sawType {
+            throw RepositoryMSTValidationError.invalidRecordBlock
+        }
+    }
+
+    private mutating func validateValueOnly(
+        depth: Int,
+        maximumDepth: Int
+    ) throws {
+        guard offset < bytes.count else { throw RepositoryMSTValidationError.invalidRecordBlock }
+        switch bytes[offset] >> 5 {
+        case 0:
+            let value = try readArgument(major: 0)
+            let maximum = policy.requiresSafeIntegers
+                ? UInt64(PublicRepositoryRecordCodec.maximumSafeInteger)
+                : UInt64(Int64.max)
+            guard value <= maximum else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+        case 1:
+            let value = try readArgument(major: 1)
+            let maximum = policy.requiresSafeIntegers
+                ? UInt64(-PublicRepositoryRecordCodec.minimumSafeInteger) - 1
+                : UInt64(Int64.max)
+            guard value <= maximum else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+        case 2:
+            let count = try readLength(major: 2)
+            guard count <= bytes.count - offset else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            offset += count
+        case 3:
+            _ = try validateTextSpan()
+        case 4:
+            guard depth < maximumDepth else { throw RepositoryMSTValidationError.invalidRecordBlock }
+            let count = try readLength(major: 4)
+            guard count <= maximumContainerElementCount,
+                  count <= bytes.count - offset else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            for _ in 0 ..< count {
+                try validateValueOnly(depth: depth + 1, maximumDepth: maximumDepth)
+            }
+        case 5:
+            guard depth < maximumDepth else { throw RepositoryMSTValidationError.invalidRecordBlock }
+            try validateMapOnly(depth: depth + 1, maximumDepth: maximumDepth, captureType: false)
+        case 6:
+            guard try readArgument(major: 6) == 42 else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            guard offset < bytes.count, bytes[offset] >> 5 == 2 else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            let payloadLen = try readLength(major: 2)
+            guard payloadLen > 1, payloadLen <= bytes.count - offset, bytes[offset] == 0 else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            let cidLen = payloadLen - 1
+            let cidStart = offset + 1
+            offset += payloadLen
+            // Fast path for blessed 36-byte SHA-256 CIDv1 (raw 0x55 or dag-cbor 0x71): zero allocations!
+            if cidLen == 36,
+               bytes[cidStart] == 0x01,
+               bytes[cidStart + 1] == 0x71 || bytes[cidStart + 1] == 0x55,
+               bytes[cidStart + 2] == 0x12,
+               bytes[cidStart + 3] == 0x20
+            {
+                return
+            }
+            let cidBytes = Data(bytes: bytes.baseAddress! + cidStart, count: cidLen)
+            if let cid = try? CID(bytes: cidBytes) {
+                guard cid.isBlessed || !policy.requiresBlessedLinksInRecords else {
+                    throw RepositoryMSTValidationError.invalidRecordBlock
+                }
+                return
+            }
+            guard !policy.requiresBlessedLinksInRecords,
+                  Self.isStructurallyCID(cidBytes) else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+        case 7:
+            let byte = bytes[offset]
+            guard byte == 0xf4 || byte == 0xf5 || byte == 0xf6 else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+            offset += 1
+        default:
+            throw RepositoryMSTValidationError.invalidRecordBlock
+        }
+    }
+
+    @inline(__always)
+    private func canonicalSpanPrecedes(_ lStart: Int, _ lEnd: Int, _ rStart: Int, _ rEnd: Int) -> Bool {
+        let lLen = lEnd - lStart
+        let rLen = rEnd - rStart
+        if lLen != rLen { return lLen < rLen }
+        for i in 0 ..< lLen {
+            let lb = bytes[lStart + i]
+            let rb = bytes[rStart + i]
+            if lb != rb { return lb < rb }
+        }
+        return false
+    }
+
+    @inline(__always)
+    private mutating func validateTextSpan() throws -> (Int, Int) {
+        let count = try readLength(major: 3)
+        guard count <= bytes.count - offset else {
+            throw RepositoryMSTValidationError.invalidRecordBlock
+        }
+        let start = offset
+        let end = offset + count
+        offset = end
+        let slice = UnsafeBufferPointer(rebasing: bytes[start ..< end])
+        if !slice.allSatisfy({ $0 < 0x80 }) {
+            guard String(bytes: slice, encoding: .utf8) != nil else {
+                throw RepositoryMSTValidationError.invalidRecordBlock
+            }
+        }
+        return (start, end)
+    }
+
+    @inline(__always)
+    private mutating func readTextWithSpan() throws -> (String, Int, Int) {
+        let count = try readLength(major: 3)
+        guard count <= bytes.count - offset else {
+            throw RepositoryMSTValidationError.invalidRecordBlock
+        }
+        let start = offset
+        let end = offset + count
+        offset = end
+        let slice = UnsafeBufferPointer(rebasing: bytes[start ..< end])
+        if slice.allSatisfy({ $0 < 0x80 }) {
+            return (String(decoding: slice, as: UTF8.self), start, end)
+        }
+        guard let value = String(bytes: slice, encoding: .utf8) else {
+            throw RepositoryMSTValidationError.invalidRecordBlock
+        }
+        return (value, start, end)
     }
 
     private mutating func readText() throws -> String {
-        let data = try readData(major: 3)
-        guard let value = String(data: data, encoding: .utf8) else {
-            throw RepositoryMSTValidationError.invalidRecordBlock
-        }
-        return value
+        try readTextWithSpan().0
     }
 
     private mutating func readData(major: UInt8) throws -> Data {
@@ -679,7 +1002,7 @@ struct RepositoryRecordBlockValidator {
         guard count <= bytes.count - offset else {
             throw RepositoryMSTValidationError.invalidRecordBlock
         }
-        let value = Data(bytes[offset ..< offset + count])
+        let value = count == 0 ? Data() : Data(bytes: bytes.baseAddress! + offset, count: count)
         offset += count
         return value
     }

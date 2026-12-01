@@ -22,7 +22,7 @@ object ComAtprotoRepoListMissingBlobsDefs {
         val cid: CID,        @SerialName("recordUri")
         val recordUri: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoRepoListMissingBlobsRecordBlob"
+            const val TYPE_IDENTIFIER = "com.atproto.repo.listMissingBlobs#recordBlob"
         }
     }
 

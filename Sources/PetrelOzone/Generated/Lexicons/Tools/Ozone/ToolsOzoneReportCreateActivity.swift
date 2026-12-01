@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneReportCreateActivity {
     public static let typeIdentifier = "tools.ozone.report.createActivity"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the report to record activity on. Exactly one of reportId or eventId must be provided.
         public let reportId: Int?
         /// ID of the report moderation event. Resolves to the report created from that event. Exactly one of reportId or eventId must be provided.
@@ -43,55 +43,90 @@ public enum ToolsOzoneReportCreateActivity {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            reportId = try container.decodeIfPresent(Int.self, forKey: .reportId, rejectingNull: strict)
-            eventId = try container.decodeIfPresent(Int.self, forKey: .eventId, rejectingNull: strict)
-            activity = try container.decode(InputActivityUnion.self, forKey: .activity)
-            internalNote = try container.decodeIfPresent(String.self, forKey: .internalNote, rejectingNull: strict)
-            publicNote = try container.decodeIfPresent(String.self, forKey: .publicNote, rejectingNull: strict)
-            isAutomated = try container.decodeIfPresent(Bool.self, forKey: .isAutomated, rejectingNull: strict)
-            meta = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: .meta, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            reportId = try container.decodeIfPresent(Int.self, forKey: "reportId", rejectingNull: strict)
+            eventId = try container.decodeIfPresent(Int.self, forKey: "eventId", rejectingNull: strict)
+            activity = try container.decode(InputActivityUnion.self, forKey: "activity")
+            internalNote = try container.decodeIfPresent(String.self, forKey: "internalNote", rejectingNull: strict)
+            publicNote = try container.decodeIfPresent(String.self, forKey: "publicNote", rejectingNull: strict)
+            isAutomated = try container.decodeIfPresent(Bool.self, forKey: "isAutomated", rejectingNull: strict)
+            meta = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "meta", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(reportId, forKey: .reportId)
-            try container.encodeIfPresent(eventId, forKey: .eventId)
+            if let value = reportId {
+                try container.encode(value, forKey: .reportId)
+            }
+            if let value = eventId {
+                try container.encode(value, forKey: .eventId)
+            }
             try container.encode(activity, forKey: .activity)
-            try container.encodeIfPresent(internalNote, forKey: .internalNote)
-            try container.encodeIfPresent(publicNote, forKey: .publicNote)
-            try container.encodeIfPresent(isAutomated, forKey: .isAutomated)
-            try container.encodeIfPresent(meta, forKey: .meta)
+            if let value = internalNote {
+                try container.encode(value, forKey: .internalNote)
+            }
+            if let value = publicNote {
+                try container.encode(value, forKey: .publicNote)
+            }
+            if let value = isAutomated {
+                try container.encode(value, forKey: .isAutomated)
+            }
+            if let value = meta {
+                try container.encode(value, forKey: .meta)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 7)
             if let value = reportId {
                 let reportIdValue = try value.toCBORValue()
-                map = map.adding(key: "reportId", value: reportIdValue)
+                map.append(key: "reportId", value: reportIdValue)
             }
             if let value = eventId {
                 let eventIdValue = try value.toCBORValue()
-                map = map.adding(key: "eventId", value: eventIdValue)
+                map.append(key: "eventId", value: eventIdValue)
             }
             let activityValue = try activity.toCBORValue()
-            map = map.adding(key: "activity", value: activityValue)
+            map.append(key: "activity", value: activityValue)
             if let value = internalNote {
                 let internalNoteValue = try value.toCBORValue()
-                map = map.adding(key: "internalNote", value: internalNoteValue)
+                map.append(key: "internalNote", value: internalNoteValue)
             }
             if let value = publicNote {
                 let publicNoteValue = try value.toCBORValue()
-                map = map.adding(key: "publicNote", value: publicNoteValue)
+                map.append(key: "publicNote", value: publicNoteValue)
             }
             if let value = isAutomated {
                 let isAutomatedValue = try value.toCBORValue()
-                map = map.adding(key: "isAutomated", value: isAutomatedValue)
+                map.append(key: "isAutomated", value: isAutomatedValue)
             }
             if let value = meta {
                 let metaValue = try value.toCBORValue()
-                map = map.adding(key: "meta", value: metaValue)
+                map.append(key: "meta", value: metaValue)
             }
             return map
         }
@@ -107,7 +142,7 @@ public enum ToolsOzoneReportCreateActivity {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let activity: ToolsOzoneReportDefs.ReportActivityView
 
         public init(
@@ -117,19 +152,43 @@ public enum ToolsOzoneReportCreateActivity {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            activity = try container.decode(ToolsOzoneReportDefs.ReportActivityView.self, forKey: .activity)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            activity = try container.decode(ToolsOzoneReportDefs.ReportActivityView.self, forKey: "activity")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(activity, forKey: .activity)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let activityValue = try activity.toCBORValue()
-            map = map.adding(key: "activity", value: activityValue)
+            map.append(key: "activity", value: activityValue)
             return map
         }
 
@@ -189,27 +248,27 @@ public enum ToolsOzoneReportCreateActivity {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "tools.ozone.report.defs#queueActivity":
-                let value = try ToolsOzoneReportDefs.QueueActivity(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.QueueActivity.self, from: container, decoder: decoder)
                 self = .toolsOzoneReportDefsQueueActivity(value)
             case "tools.ozone.report.defs#assignmentActivity":
-                let value = try ToolsOzoneReportDefs.AssignmentActivity(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.AssignmentActivity.self, from: container, decoder: decoder)
                 self = .toolsOzoneReportDefsAssignmentActivity(value)
             case "tools.ozone.report.defs#escalationActivity":
-                let value = try ToolsOzoneReportDefs.EscalationActivity(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.EscalationActivity.self, from: container, decoder: decoder)
                 self = .toolsOzoneReportDefsEscalationActivity(value)
             case "tools.ozone.report.defs#closeActivity":
-                let value = try ToolsOzoneReportDefs.CloseActivity(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.CloseActivity.self, from: container, decoder: decoder)
                 self = .toolsOzoneReportDefsCloseActivity(value)
             case "tools.ozone.report.defs#reopenActivity":
-                let value = try ToolsOzoneReportDefs.ReopenActivity(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.ReopenActivity.self, from: container, decoder: decoder)
                 self = .toolsOzoneReportDefsReopenActivity(value)
             case "tools.ozone.report.defs#noteActivity":
-                let value = try ToolsOzoneReportDefs.NoteActivity(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.NoteActivity.self, from: container, decoder: decoder)
                 self = .toolsOzoneReportDefsNoteActivity(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -218,27 +277,19 @@ public enum ToolsOzoneReportCreateActivity {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .toolsOzoneReportDefsQueueActivity(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.report.defs#queueActivity", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#queueActivity", to: encoder)
             case let .toolsOzoneReportDefsAssignmentActivity(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.report.defs#assignmentActivity", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#assignmentActivity", to: encoder)
             case let .toolsOzoneReportDefsEscalationActivity(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.report.defs#escalationActivity", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#escalationActivity", to: encoder)
             case let .toolsOzoneReportDefsCloseActivity(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.report.defs#closeActivity", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#closeActivity", to: encoder)
             case let .toolsOzoneReportDefsReopenActivity(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.report.defs#reopenActivity", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#reopenActivity", to: encoder)
             case let .toolsOzoneReportDefsNoteActivity(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.report.defs#noteActivity", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#noteActivity", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -268,10 +319,6 @@ public enum ToolsOzoneReportCreateActivity {
                 hasher.combine("unexpected")
                 hasher.combine(container)
             }
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
         }
 
         public static func == (lhs: InputActivityUnion, rhs: InputActivityUnion) -> Bool {
@@ -307,7 +354,7 @@ public enum ToolsOzoneReportCreateActivity {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -318,114 +365,40 @@ public enum ToolsOzoneReportCreateActivity {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .toolsOzoneReportDefsQueueActivity(value):
-                map = map.adding(key: "$type", value: "tools.ozone.report.defs#queueActivity")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.report.defs#queueActivity",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneReportDefsAssignmentActivity(value):
-                map = map.adding(key: "$type", value: "tools.ozone.report.defs#assignmentActivity")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.report.defs#assignmentActivity",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneReportDefsEscalationActivity(value):
-                map = map.adding(key: "$type", value: "tools.ozone.report.defs#escalationActivity")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.report.defs#escalationActivity",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneReportDefsCloseActivity(value):
-                map = map.adding(key: "$type", value: "tools.ozone.report.defs#closeActivity")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.report.defs#closeActivity",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneReportDefsReopenActivity(value):
-                map = map.adding(key: "$type", value: "tools.ozone.report.defs#reopenActivity")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.report.defs#reopenActivity",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneReportDefsNoteActivity(value):
-                map = map.adding(key: "$type", value: "tools.ozone.report.defs#noteActivity")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.report.defs#noteActivity",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

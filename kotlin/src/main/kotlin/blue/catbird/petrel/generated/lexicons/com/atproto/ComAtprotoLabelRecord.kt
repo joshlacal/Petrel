@@ -19,7 +19,9 @@ object ComAtprotoLabelRecordDefs {
     /**
      * Metadata tag on an atproto resource (eg, repo or record), published as a record in the labeler's repository. Currently ONLY intended to be used in atproto space repos, not the public broadcast repository. For public data, continue to use signed label objects. This guidance may be updated in the future.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = ComAtprotoLabelRecordSerializer::class)
     data class ComAtprotoLabelRecord(
 /** URI of the record, repository (account), or other resource that this label applies to. Currently only intended for use in the context of atproto spaces. */        @SerialName("uri")
         val uri: URI,/** Optionally, CID specifying the specific version of 'uri' resource this label applies to. */        @SerialName("cid")
@@ -28,6 +30,12 @@ object ComAtprotoLabelRecordDefs {
         val cts: ATProtocolDate,/** Timestamp at which this label expires (no longer applies). */        @SerialName("exp")
         val exp: ATProtocolDate? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "com.atproto.label.record"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object ComAtprotoLabelRecordSerializer : RecordTaggedSerializer<ComAtprotoLabelRecord>(
+        ComAtprotoLabelRecord.TYPE_IDENTIFIER,
+        ComAtprotoLabelRecord.generatedSerializer(),
+    )

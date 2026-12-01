@@ -1,10 +1,14 @@
 [package]
 name = "petrel-plc"
+description = "AT Protocol did:plc operations, genesis derivation, audit-log verification, directory client, and PDS identity coordination for Petrel."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+keywords = ["atproto", "bluesky", "did", "plc", "cryptography"]
+categories = ["cryptography", "authentication", "api-bindings"]
 
 [lints]
 workspace = true

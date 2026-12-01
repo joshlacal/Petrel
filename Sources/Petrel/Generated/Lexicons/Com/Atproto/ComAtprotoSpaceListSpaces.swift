@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoSpaceListSpaces {
     public static let typeIdentifier = "com.atproto.space.listSpaces"
 
-    public struct SpaceView: ATProtocolCodable, ATProtocolValue {
+    public struct SpaceView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.space.listSpaces#spaceView"
 
         public let space: SpaceRef
@@ -38,58 +38,79 @@ public enum ComAtprotoSpaceListSpaces {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            space = try container.decode(SpaceRef.self, forKey: .space)
+            space = try container.decode(SpaceRef.self, forKey: "space")
             do {
-                repoRev = try container.decodeIfPresent(TID.self, forKey: .repoRev, rejectingNull: strict)
+                repoRev = try container.decodeIfPresent(TID.self, forKey: "repoRev", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'repoRev' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("repoRev", error)
                 repoRev = nil
                 malformedFields.insert("repoRev")
             }
             do {
-                data = try container.decodeIfPresent(Bytes.self, forKey: .data, rejectingNull: strict)
+                data = try container.decodeIfPresent(Bytes.self, forKey: "data", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'data' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("data", error)
                 data = nil
                 malformedFields.insert("data")
             }
             do {
-                spaceRev = try container.decodeIfPresent(TID.self, forKey: .spaceRev, rejectingNull: strict)
+                spaceRev = try container.decodeIfPresent(TID.self, forKey: "spaceRev", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'spaceRev' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("spaceRev", error)
                 spaceRev = nil
                 malformedFields.insert("spaceRev")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(space, forKey: .space)
-            try container.encodeIfPresent(repoRev, forKey: .repoRev)
-            try container.encodeIfPresent(data, forKey: .data)
-            try container.encodeIfPresent(spaceRev, forKey: .spaceRev)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = repoRev {
+                try container.encode(value, forKey: .repoRev)
+            }
+            if let value = data {
+                try container.encode(value, forKey: .data)
+            }
+            if let value = spaceRev {
+                try container.encode(value, forKey: .spaceRev)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -114,40 +135,43 @@ public enum ComAtprotoSpaceListSpaces {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if space != other.space {
-                return false
-            }
-            if repoRev != other.repoRev {
-                return false
-            }
-            if data != other.data {
-                return false
-            }
-            if spaceRev != other.spaceRev {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.space != rhs.space {
+                return false
+            }
+            if lhs.repoRev != rhs.repoRev {
+                return false
+            }
+            if lhs.data != rhs.data {
+                return false
+            }
+            if lhs.spaceRev != rhs.spaceRev {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let spaceValue = try space.toCBORValue()
-            map = map.adding(key: "space", value: spaceValue)
+            map.append(key: "space", value: spaceValue)
             if let value = repoRev {
                 let repoRevValue = try value.toCBORValue()
-                map = map.adding(key: "repoRev", value: repoRevValue)
+                map.append(key: "repoRev", value: repoRevValue)
             }
             if let value = data {
                 let dataValue = try value.toCBORValue()
-                map = map.adding(key: "data", value: dataValue)
+                map.append(key: "data", value: dataValue)
             }
             if let value = spaceRev {
                 let spaceRevValue = try value.toCBORValue()
-                map = map.adding(key: "spaceRev", value: spaceRevValue)
+                map.append(key: "spaceRev", value: spaceRevValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -167,6 +191,7 @@ public enum ComAtprotoSpaceListSpaces {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case space
             case repoRev
             case data
@@ -193,7 +218,7 @@ public enum ComAtprotoSpaceListSpaces {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let cursor: String?
         public let spaces: [SpaceView]
 
@@ -206,35 +231,57 @@ public enum ComAtprotoSpaceListSpaces {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: .cursor, rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'cursor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
                 cursor = nil
             }
-            spaces = try container.decode([SpaceView].self, forKey: .spaces)
+            spaces = try container.decode([SpaceView].self, forKey: "spaces")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(cursor, forKey: .cursor)
+            if let value = cursor {
+                try container.encode(value, forKey: .cursor)
+            }
             try container.encode(spaces, forKey: .spaces)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = cursor {
                 let cursorValue = try value.toCBORValue()
-                map = map.adding(key: "cursor", value: cursorValue)
+                map.append(key: "cursor", value: cursorValue)
             }
             let spacesValue = try spaces.toCBORValue()
-            map = map.adding(key: "spaces", value: spacesValue)
+            map.append(key: "spaces", value: spacesValue)
             return map
         }
 

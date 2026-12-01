@@ -20,7 +20,7 @@ object AppBskyVideoUploadPartDefs {
     data class AppBskyVideoUploadPartParameters(
         @SerialName("jobId")
         val jobId: String,        @SerialName("partNumber")
-        val partNumber: Int    )
+        val partNumber: Long    )
 
 @Serializable
     data class AppBskyVideoUploadPartInput(
@@ -30,7 +30,7 @@ object AppBskyVideoUploadPartDefs {
     @Serializable
     data class AppBskyVideoUploadPartOutput(
         @SerialName("partNumber")
-        val partNumber: Int,        @SerialName("sizeBytes")
+        val partNumber: Long,        @SerialName("sizeBytes")
         val sizeBytes: Long    )
 
 sealed class AppBskyVideoUploadPartError(val name: String, val description: String?) {

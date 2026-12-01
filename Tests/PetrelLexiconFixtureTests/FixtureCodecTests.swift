@@ -27,7 +27,7 @@ struct FixtureCodecTests {
       "parts": [{"sku": "a-1", "quantity": 2}, {"sku": "b-2"}],
       "bag": {"anything": [1, 2], "goes": {"here": true}},
       "head": {"$link": "\(cidString)"},
-      "payload": {"$bytes": "aGVsbG8="},
+      "payload": {"$bytes": "aGVsbG8"},
       "status": "com.example.widget.defs#statusActive",
       "grade": "b",
       "kind": "complex",

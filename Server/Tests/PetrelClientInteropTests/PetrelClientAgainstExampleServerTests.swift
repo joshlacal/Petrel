@@ -41,20 +41,47 @@ struct PetrelClientAgainstExampleServerTests {
 
   @Test("public client: sign in, resource calls with refresh, logout revokes")
   func publicClient() async throws {
+    try await Harness.run(clients: []) { harness, http in
+      let client = try await makeClient(
+        origin: harness.origin, storage: harness.storage,
+        configuration: Self.publicConfig(), authMode: .publicOAuth
+      )
+      try await Self.exercise(client: client, harness: harness, http: http, rotateNonce: true)
+    }
+  }
+
+  private static func publicConfig() throws -> OAuthConfig {
     let redirectURI = "http://127.0.0.1:53124/callback"
     var allowed = CharacterSet.alphanumerics
     allowed.insert(charactersIn: "-._~")
     let clientID = "http://localhost?redirect_uri="
       + (try #require("http://127.0.0.1/callback".addingPercentEncoding(withAllowedCharacters: allowed)))
       + "&scope=" + (try #require(Self.scope.addingPercentEncoding(withAllowedCharacters: allowed)))
+    return OAuthConfig(clientId: clientID, redirectUri: redirectURI, scope: scope)
+  }
 
-    try await Harness.run(clients: []) { harness, http in
-      let client = try await harness.makeClient(
-        OAuthConfig(clientId: clientID, redirectUri: redirectURI, scope: Self.scope),
-        authMode: .publicOAuth
-      )
-      try await Self.exercise(client: client, harness: harness, http: http, rotateNonce: true)
+  @Test(
+    "public client against an external loopback OAuth example",
+    .enabled(if: ProcessInfo.processInfo.environment["PETREL_E2E_EXTERNAL_ISSUER_PORT"] != nil)
+  )
+  func externalIssuer() async throws {
+    let port = try #require(ProcessInfo.processInfo.environment["PETREL_E2E_EXTERNAL_ISSUER_PORT"].flatMap(Int.init))
+    let origin = "http://127.0.0.1:\(port)"
+    let storage = interopStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: storage) }
+    let client = try await makeClient(
+      origin: origin, storage: storage, configuration: Self.publicConfig(), authMode: .publicOAuth
+    )
+    let authorization = try await client.startOAuthFlow(identifier: Self.did)
+    #expect(authorization.absoluteString.hasPrefix(origin + "/oauth/authorize?"))
+    let callback = try await TestClient.withClient(host: "127.0.0.1", port: port) { http in
+      try await Browser(http: http, origin: origin).authorize(authorization)
     }
+    try await client.handleOAuthCallback(url: callback)
+    let session = try await client.com.atproto.server.getSession()
+    #expect(session.responseCode == 200)
+    #expect(session.data?.did.description == Self.did)
+    try await client.logout()
   }
 
   @Test("confidential client through petrel-cab-server: sign in, resource calls with refresh, logout revokes")
@@ -115,8 +142,9 @@ struct PetrelClientAgainstExampleServerTests {
       defer { cabTask.cancel() }
       try await waitUntilServing(#require(URL(string: "http://127.0.0.1:\(cabPort)/health")))
 
-      let client = try await harness.makeClient(
-        OAuthConfig(clientId: clientID, redirectUri: redirectURI, scope: Self.scope),
+      let client = try await makeClient(
+        origin: harness.origin, storage: harness.storage,
+        configuration: OAuthConfig(clientId: clientID, redirectUri: redirectURI, scope: Self.scope),
         authMode: .cab(backendURL: #require(URL(string: "http://127.0.0.1:\(cabPort)")))
       )
       try await Self.exercise(client: client, harness: harness, http: http, rotateNonce: false)
@@ -128,7 +156,7 @@ struct PetrelClientAgainstExampleServerTests {
   private static func exercise(
     client: ATProtoClient,
     harness: Harness,
-    http: any TestClientProtocol,
+    http: TestClient,
     rotateNonce: Bool
   ) async throws {
     let origin = harness.origin
@@ -197,18 +225,15 @@ private struct Harness: Sendable {
   private init(origin: String, clients: [OAuthResolvedClientMetadata]) throws {
     self.origin = origin
     example = try ExampleServer(origin: #require(URL(string: origin)), clients: clients, clock: clock)
-    let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-      ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".petrel-test-storage")
-    storage = base.appendingPathComponent("petrel-client-interop-\(UUID().uuidString)")
+    storage = interopStorageDirectory()
   }
 
   /// Serves the example over TCP on a port the system picks, for the client,
-  /// and runs `body` with an in-process connection to the same server for the
-  /// browser. The server's origin includes the port, so the example is
-  /// created once the listener is up, before any request reaches it.
+  /// and runs `body` with a live HTTP connection for the browser. The
+  /// example learns its origin once the listener reports the bound port.
   static func run(
     clients: [OAuthResolvedClientMetadata],
-    _ body: @Sendable (Harness, any TestClientProtocol) async throws -> Void
+    _ body: @escaping @Sendable (Harness, TestClient) async throws -> Void
   ) async throws {
     var logger = Logger(label: "petrel-client-interop")
     logger.logLevel = .error
@@ -232,8 +257,7 @@ private struct Harness: Sendable {
       defer { try? FileManager.default.removeItem(at: harness.storage) }
       let responder = RecordingResponder(inner: harness.example.router().buildResponder(), log: harness.log)
       late.bind(responder)
-      let browser = Application(responder: responder, logger: logger)
-      try await browser.test(.router) { http in
+      try await TestClient.withClient(host: "127.0.0.1", port: port) { http in
         do {
           try await body(harness, http)
         } catch {
@@ -243,22 +267,33 @@ private struct Harness: Sendable {
       }
     }
   }
+}
 
-  /// A client whose PDS, for the demo account, is this server.
-  func makeClient(_ configuration: OAuthConfig, authMode: AuthMode) async throws -> ATProtoClient {
-    var key = Data(count: 32)
-    for index in key.indices {
-      key[index] = UInt8.random(in: .min ... .max)
-    }
-    return try await ATProtoClient(
-      baseURL: #require(URL(string: origin)),
-      oauthConfig: configuration,
-      namespace: "petrel.client-interop.\(UUID().uuidString)",
-      authMode: authMode,
-      didResolver: LoopbackDIDResolver(did: PetrelClientAgainstExampleServerTests.did, pds: #require(URL(string: origin))),
-      credentialStorage: .encryptedFiles(directory: storage, masterKey: key)
-    )
+/// A client whose PDS, for the demo account, is this server.
+private func makeClient(
+  origin: String,
+  storage: URL,
+  configuration: OAuthConfig,
+  authMode: AuthMode
+) async throws -> ATProtoClient {
+  var key = Data(count: 32)
+  for index in key.indices {
+    key[index] = UInt8.random(in: .min ... .max)
   }
+  return try await ATProtoClient(
+    baseURL: #require(URL(string: origin)),
+    oauthConfig: configuration,
+    namespace: "petrel.client-interop.\(UUID().uuidString)",
+    authMode: authMode,
+    didResolver: LoopbackDIDResolver(did: PetrelClientAgainstExampleServerTests.did, pds: #require(URL(string: origin))),
+    credentialStorage: .encryptedFiles(directory: storage, masterKey: key)
+  )
+}
+
+private func interopStorageDirectory() -> URL {
+  let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".petrel-test-storage")
+  return base.appendingPathComponent("petrel-client-interop-\(UUID().uuidString)")
 }
 
 /// The request context type of the example's router.
@@ -407,32 +442,37 @@ private final class BodyCollector: ResponseBodyWriter, @unchecked Sendable {
 /// The user's browser on the Authorization Interface: loads the page, signs
 /// in as the demo account, approves, and returns the redirect it was sent.
 private struct Browser {
-  let http: any TestClientProtocol
+  let http: TestClient
   let origin: String
 
   func authorize(_ authorizationURL: URL) async throws -> URL {
     let components = try #require(URLComponents(url: authorizationURL, resolvingAgainstBaseURL: false))
     var jar: [String: String] = [:]
-    let page = try await http.execute(uri: components.path + "?" + (components.percentEncodedQuery ?? ""), method: .get)
+    let authority = "127.0.0.1:\(try #require(components.port))"
+    let page = try await http.execute(.init(
+      components.path + "?" + (components.percentEncodedQuery ?? ""),
+      method: .get, authority: authority, headers: [.connection: "keep-alive"]
+    ))
     #expect(page.status == .ok)
     store(page, into: &jar)
-    var html = String(buffer: page.body)
+    var html = String(buffer: try #require(page.body))
 
-    func submit(_ path: String, _ fields: [(String, String)]) async throws -> TestResponse {
+    func submit(_ path: String, _ fields: [(String, String)]) async throws -> TestClient.Response {
       var allowed = CharacterSet.alphanumerics
       allowed.insert(charactersIn: "-._~")
       let body = try ([("csrf", csrf(html))] + fields).map { name, value in
         "\(name)=\(value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value)"
       }.joined(separator: "&")
-      let response = try await http.execute(
-        uri: path, method: .post,
+      let response = try await http.execute(.init(
+        path, method: .post, authority: authority,
         headers: [
           .contentType: "application/x-www-form-urlencoded",
+          .connection: "keep-alive",
           .cookie: jar.map { "\($0.key)=\($0.value)" }.joined(separator: "; "),
           .origin: origin,
         ],
         body: ByteBuffer(string: body)
-      )
+      ))
       store(response, into: &jar)
       return response
     }
@@ -441,13 +481,13 @@ private struct Browser {
       ("identifier", ExampleServer.account.handle ?? ""), ("password", ExampleServer.password),
     ])
     #expect(consent.status == .ok)
-    html = String(buffer: consent.body)
+    html = String(buffer: try #require(consent.body))
     let approved = try await submit("/oauth/authorize/consent", [("decision", "approve")])
     #expect(approved.status == .seeOther)
     return try #require(approved.headers[.location].flatMap(URL.init(string:)))
   }
 
-  private func store(_ response: TestResponse, into jar: inout [String: String]) {
+  private func store(_ response: TestClient.Response, into jar: inout [String: String]) {
     for field in response.headers where field.name == .setCookie {
       guard let pair = field.value.split(separator: ";").first, let separator = pair.firstIndex(of: "=") else { continue }
       let value = String(pair[pair.index(after: separator)...])

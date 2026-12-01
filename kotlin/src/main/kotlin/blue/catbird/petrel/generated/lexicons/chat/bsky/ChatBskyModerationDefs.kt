@@ -32,50 +32,26 @@ object ChatBskyModerationDefsConvoViewKindUnionSerializer : kotlinx.serializatio
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyModerationDefsConvoViewKindUnion")
 
-    private val TYPE_DirectConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.defs#directConvo")
-    private val TYPE_GroupConvo = kotlinx.serialization.json.JsonPrimitive("chat.bsky.moderation.defs#groupConvo")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyModerationDefsConvoViewKindUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyModerationDefsConvoViewKindUnion.DirectConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyModerationDefsConvoViewKindUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyModerationDefsConvoViewKindUnion.DirectConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.defs#directConvo",
                     blue.catbird.petrel.generated.ChatBskyModerationDefsDirectConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DirectConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DirectConvo)
-                }
-                obj
-            }
-            is ChatBskyModerationDefsConvoViewKindUnion.GroupConvo -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyModerationDefsConvoViewKindUnion.GroupConvo ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.moderation.defs#groupConvo",
                     blue.catbird.petrel.generated.ChatBskyModerationDefsGroupConvo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_GroupConvo
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_GroupConvo)
-                }
-                obj
-            }
-            is ChatBskyModerationDefsConvoViewKindUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyModerationDefsConvoViewKindUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyModerationDefsConvoViewKindUnion {
@@ -88,12 +64,14 @@ object ChatBskyModerationDefsConvoViewKindUnionSerializer : kotlinx.serializatio
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyModerationDefsConvoViewKindUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.moderation.defs#directConvo" -> ChatBskyModerationDefsConvoViewKindUnion.DirectConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationDefsDirectConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationDefsDirectConvo.serializer(), payload)
             )
             "chat.bsky.moderation.defs#groupConvo" -> ChatBskyModerationDefsConvoViewKindUnion.GroupConvo(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationDefsGroupConvo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyModerationDefsGroupConvo.serializer(), payload)
             )
             else -> ChatBskyModerationDefsConvoViewKindUnion.Unexpected(element)
         }
@@ -110,7 +88,7 @@ object ChatBskyModerationDefsConvoViewKindUnionSerializer : kotlinx.serializatio
         val rev: String,/** Union field that has data specific to different kinds of convos. */        @SerialName("kind")
         val kind: ChatBskyModerationDefsConvoViewKindUnion? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationDefsConvoView"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.defs#convoView"
         }
     }
 
@@ -120,7 +98,7 @@ object ChatBskyModerationDefsConvoViewKindUnionSerializer : kotlinx.serializatio
     @Serializable
     class ChatBskyModerationDefsDirectConvo {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationDefsDirectConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.defs#directConvo"
         }
     }
 
@@ -132,12 +110,12 @@ object ChatBskyModerationDefsConvoViewKindUnionSerializer : kotlinx.serializatio
         @SerialName("createdAt")
         val createdAt: ATProtocolDate,        @SerialName("joinLink")
         val joinLink: ChatBskyGroupDefsJoinLinkView? = null,/** The total number of pending join requests for the group conversation. This information is only visible to the owner and to moderators. Capped at 21. */        @SerialName("joinRequestCount")
-        val joinRequestCount: Int,/** The lock status of the conversation. */        @SerialName("lockStatus")
+        val joinRequestCount: Long,/** The lock status of the conversation. */        @SerialName("lockStatus")
         val lockStatus: ChatBskyConvoDefsConvoLockStatus,/** The total number of members in the group conversation. */        @SerialName("memberCount")
-        val memberCount: Int,/** The maximum number of members allowed in the group conversation. */        @SerialName("memberLimit")
-        val memberLimit: Int,/** The display name of the group conversation. */        @SerialName("name")
+        val memberCount: Long,/** The maximum number of members allowed in the group conversation. */        @SerialName("memberLimit")
+        val memberLimit: Long,/** The display name of the group conversation. */        @SerialName("name")
         val name: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyModerationDefsGroupConvo"
+            const val TYPE_IDENTIFIER = "chat.bsky.moderation.defs#groupConvo"
         }
     }

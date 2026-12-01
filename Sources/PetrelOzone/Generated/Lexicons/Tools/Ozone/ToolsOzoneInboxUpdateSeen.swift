@@ -7,7 +7,7 @@ import Petrel
 public enum ToolsOzoneInboxUpdateSeen {
     public static let typeIdentifier = "tools.ozone.inbox.updateSeen"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let sections: [String]
         /// Mark each requested section read up to this instant. Defaults to server time and is clamped to server time when in the future. Newer existing watermarks are preserved independently for each section.
         public let seenAt: ATProtocolDate?
@@ -21,25 +21,50 @@ public enum ToolsOzoneInboxUpdateSeen {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            sections = try container.decode([String].self, forKey: .sections)
-            seenAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .seenAt, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            sections = try container.decode(_LexiconStringArray.self, forKey: "sections").values
+            seenAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "seenAt", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(sections, forKey: .sections)
-            try container.encodeIfPresent(seenAt, forKey: .seenAt)
+            if let value = seenAt {
+                try container.encode(value, forKey: .seenAt)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let sectionsValue = try sections.toCBORValue()
-            map = map.adding(key: "sections", value: sectionsValue)
+            map.append(key: "sections", value: sectionsValue)
             if let value = seenAt {
                 let seenAtValue = try value.toCBORValue()
-                map = map.adding(key: "seenAt", value: seenAtValue)
+                map.append(key: "seenAt", value: seenAtValue)
             }
             return map
         }
@@ -50,7 +75,7 @@ public enum ToolsOzoneInboxUpdateSeen {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// The earliest resulting watermark across the requested sections, in UTC. Every requested section is read through this instant; individual sections may already have newer watermarks.
         public let seenAt: ATProtocolDate
 
@@ -61,19 +86,43 @@ public enum ToolsOzoneInboxUpdateSeen {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            seenAt = try container.decode(ATProtocolDate.self, forKey: .seenAt)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            seenAt = try container.decode(ATProtocolDate.self, forKey: "seenAt")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(seenAt, forKey: .seenAt)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let seenAtValue = try seenAt.toCBORValue()
-            map = map.adding(key: "seenAt", value: seenAtValue)
+            map.append(key: "seenAt", value: seenAtValue)
             return map
         }
 

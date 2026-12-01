@@ -1,11 +1,14 @@
 [package]
 name = "petrel-core"
-description = "AT Protocol data model for Petrel: identifiers, Value, strict DAG-CBOR, the typed<->Value bridge and the XRPC endpoint traits. No HTTP, no crypto beyond SHA-256."
+description = "AT Protocol data model for Petrel: validated identifiers, Value, canonical DAG-CBOR, streaming serde bridge, and XRPC endpoint traits."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+keywords = ["atproto", "bluesky", "dag-cbor", "cid", "lexicon"]
+categories = ["encoding", "parser-implementations", "api-bindings"]
 
 [features]
 default = ["std", "serde"]

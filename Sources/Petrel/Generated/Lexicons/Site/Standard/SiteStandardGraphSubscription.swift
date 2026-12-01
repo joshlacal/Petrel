@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: site.standard.graph.subscription
 
 /// Record declaring a subscription to a publication.
-public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue {
+public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "site.standard.graph.subscription"
 
     /// The record key type this collection declares (`key` in the Lexicon).
@@ -28,31 +28,54 @@ public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue 
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
         let strict = decoder.isATProtoStrictDecoding
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict: Bool,
+        hidingTypeTag _: Bool
+    ) throws {
         var malformedFields: Swift.Set<String> = []
         do {
-            createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .createdAt, rejectingNull: strict)
+            createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'createdAt' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", error)
             createdAt = nil
             malformedFields.insert("createdAt")
         }
-        publication = try container.decode(ATProtocolURI.self, forKey: .publication)
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+        publication = try container.decode(ATProtocolURI.self, forKey: "publication")
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
-        try container.encodeIfPresent(createdAt, forKey: .createdAt)
+        if let value = createdAt {
+            try container.encode(value, forKey: .createdAt)
+        }
         try container.encode(publication, forKey: .publication)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -67,28 +90,31 @@ public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue 
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if createdAt != other.createdAt {
-            return false
-        }
-        if publication != other.publication {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.createdAt != rhs.createdAt {
+            return false
+        }
+        if lhs.publication != rhs.publication {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
-        map = map.adding(key: "$type", value: Self.typeIdentifier)
+        var map = OrderedCBORMap(minimumCapacity: 3)
+        map.append(key: "$type", value: Self.typeIdentifier)
         if let value = createdAt {
             let createdAtValue = try value.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
         }
         let publicationValue = try publication.toCBORValue()
-        map = map.adding(key: "publication", value: publicationValue)
+        map.append(key: "publication", value: publicationValue)
+        if extraFields.isEmpty {
+            return map
+        }
         return try ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))
     }
 

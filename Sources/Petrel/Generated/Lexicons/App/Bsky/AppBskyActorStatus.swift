@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: app.bsky.actor.status
 
 /// A declaration of a Bluesky account status.
-public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue {
+public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.actor.status"
 
     /// The record key type this collection declares (`key` in the Lexicon).
@@ -36,46 +36,67 @@ public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue {
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
         let strict = decoder.isATProtoStrictDecoding
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict: Bool,
+        hidingTypeTag _: Bool
+    ) throws {
         var malformedFields: Swift.Set<String> = []
-        status = try container.decode(String.self, forKey: .status)
+        status = try container.decode(String.self, forKey: "status")
         do {
-            embed = try container.decodeIfPresent(AppBskyActorStatusEmbedUnion.self, forKey: .embed, rejectingNull: strict)
+            embed = try container.decodeIfPresent(AppBskyActorStatusEmbedUnion.self, forKey: "embed", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'embed' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("embed", error)
             embed = nil
             malformedFields.insert("embed")
         }
         do {
-            durationMinutes = try container.decodeIfPresent(Int.self, forKey: .durationMinutes, rejectingNull: strict)
+            durationMinutes = try container.decodeIfPresent(Int.self, forKey: "durationMinutes", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'durationMinutes' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("durationMinutes", error)
             durationMinutes = nil
             malformedFields.insert("durationMinutes")
         }
-        createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+        createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
         try container.encode(status, forKey: .status)
-        try container.encodeIfPresent(embed, forKey: .embed)
-        try container.encodeIfPresent(durationMinutes, forKey: .durationMinutes)
+        if let value = embed {
+            try container.encode(value, forKey: .embed)
+        }
+        if let value = durationMinutes {
+            try container.encode(value, forKey: .durationMinutes)
+        }
         try container.encode(createdAt, forKey: .createdAt)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -96,40 +117,43 @@ public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue {
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if status != other.status {
-            return false
-        }
-        if embed != other.embed {
-            return false
-        }
-        if durationMinutes != other.durationMinutes {
-            return false
-        }
-        if createdAt != other.createdAt {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.status != rhs.status {
+            return false
+        }
+        if lhs.embed != rhs.embed {
+            return false
+        }
+        if lhs.durationMinutes != rhs.durationMinutes {
+            return false
+        }
+        if lhs.createdAt != rhs.createdAt {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
-        map = map.adding(key: "$type", value: Self.typeIdentifier)
+        var map = OrderedCBORMap(minimumCapacity: 5)
+        map.append(key: "$type", value: Self.typeIdentifier)
         let statusValue = try status.toCBORValue()
-        map = map.adding(key: "status", value: statusValue)
+        map.append(key: "status", value: statusValue)
         if let value = embed {
             let embedValue = try value.toCBORValue()
-            map = map.adding(key: "embed", value: embedValue)
+            map.append(key: "embed", value: embedValue)
         }
         if let value = durationMinutes {
             let durationMinutesValue = try value.toCBORValue()
-            map = map.adding(key: "durationMinutes", value: durationMinutesValue)
+            map.append(key: "durationMinutes", value: durationMinutesValue)
         }
         let createdAtValue = try createdAt.toCBORValue()
-        map = map.adding(key: "createdAt", value: createdAtValue)
+        map.append(key: "createdAt", value: createdAtValue)
+        if extraFields.isEmpty {
+            return map
+        }
         return try ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))
     }
 
@@ -166,12 +190,12 @@ public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "app.bsky.embed.external":
-                let value = try AppBskyEmbedExternal(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyEmbedExternal.self, from: container, decoder: decoder)
                 self = .appBskyEmbedExternal(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -180,12 +204,9 @@ public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .appBskyEmbedExternal(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.embed.external", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.embed.external", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -202,10 +223,6 @@ public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: AppBskyActorStatusEmbedUnion, rhs: AppBskyActorStatusEmbedUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -214,7 +231,7 @@ public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -225,29 +242,15 @@ public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .appBskyEmbedExternal(value):
-                map = map.adding(key: "$type", value: "app.bsky.embed.external")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.embed.external",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

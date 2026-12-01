@@ -187,6 +187,7 @@ class RustCodeGenerator(BaseCodeGenerator):
         used_clear_idents: Set[str] = {
             "new",
             "decode_fields",
+            "serialize_fields",
             "strip_degraded_fields",
             "to_value_without_degraded",
         }
@@ -306,6 +307,34 @@ class RustCodeGenerator(BaseCodeGenerator):
             def_name=def_name,
         )
         required_params = [p for p in props if p["in_new_params"]]
+        optional_props = [p for p in props if p["wire_optional"]]
+        base_untagged_len = len(props) - len(optional_props)
+        can_stream_serialize = not any(
+            p["name"] in ("$type", "$link", "$bytes") for p in props
+        )
+        stream_items_tagged = sorted(
+            [{"is_type_tag": True, "name": "$type"}]
+            + [{**p, "is_type_tag": False} for p in props],
+            key=lambda item: item["name"].encode("utf-8"),
+        )
+        can_infallible_try_from = (
+            bool(lenient)
+            and len(required_params) == 0
+            and not any(p["required_nullable"] or p["strict_decode"] for p in props)
+        )
+        can_stream_deserialize = (
+            bool(lenient)
+            and len(props) <= 64
+            and not any(
+                p["strict_decode"] or p["name"] in ("$type", "$link", "$bytes")
+                for p in props
+            )
+        )
+        required_mask = 0
+        if can_stream_deserialize:
+            for idx, p in enumerate(props):
+                if p["required_nullable"] or not p["wire_optional"]:
+                    required_mask |= 1 << idx
         cursor_expr: Optional[str] = None
         if not is_record:
             for prop in props:
@@ -322,6 +351,13 @@ class RustCodeGenerator(BaseCodeGenerator):
             description=description,
             properties=props,
             required_params=required_params,
+            optional_props=optional_props,
+            base_untagged_len=base_untagged_len,
+            can_stream_serialize=can_stream_serialize,
+            stream_items_tagged=stream_items_tagged,
+            can_infallible_try_from=can_infallible_try_from,
+            can_stream_deserialize=can_stream_deserialize,
+            required_mask=required_mask,
             all_optional=len(required_params) == 0,
             has_extra=has_extra,
             extra_name=self._pick_extra_name(props) if has_extra else "extra_data",

@@ -7,7 +7,7 @@ import Petrel
 public enum ToolsOzoneSettingDefs {
     public static let typeIdentifier = "tools.ozone.setting.defs"
 
-    public struct Option: ATProtocolCodable, ATProtocolValue {
+    public struct Option: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.setting.defs#option"
 
         public let key: NSID
@@ -53,81 +53,100 @@ public enum ToolsOzoneSettingDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            key = try container.decode(NSID.self, forKey: .key)
-            did = try container.decode(DID.self, forKey: .did)
-            value = try container.decode(ATProtocolValueContainer.self, forKey: .value)
+            key = try container.decode(NSID.self, forKey: "key")
+            did = try container.decode(DID.self, forKey: "did")
+            value = try container.decode(ATProtocolValueContainer.self, forKey: "value")
             do {
-                description = try container.decodeIfPresent(String.self, forKey: .description, rejectingNull: strict)
+                description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'description' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", error)
                 description = nil
                 malformedFields.insert("description")
             }
             do {
-                createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .createdAt, rejectingNull: strict)
+                createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'createdAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", error)
                 createdAt = nil
                 malformedFields.insert("createdAt")
             }
             do {
-                updatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .updatedAt, rejectingNull: strict)
+                updatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "updatedAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'updatedAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("updatedAt", error)
                 updatedAt = nil
                 malformedFields.insert("updatedAt")
             }
             do {
-                managerRole = try container.decodeIfPresent(String.self, forKey: .managerRole, rejectingNull: strict)
+                managerRole = try container.decodeIfPresent(String.self, forKey: "managerRole", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'managerRole' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("managerRole", error)
                 managerRole = nil
                 malformedFields.insert("managerRole")
             }
-            scope = try container.decode(String.self, forKey: .scope)
-            createdBy = try container.decode(DID.self, forKey: .createdBy)
-            lastUpdatedBy = try container.decode(DID.self, forKey: .lastUpdatedBy)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            scope = try container.decode(String.self, forKey: "scope")
+            createdBy = try container.decode(DID.self, forKey: "createdBy")
+            lastUpdatedBy = try container.decode(DID.self, forKey: "lastUpdatedBy")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(key, forKey: .key)
             try container.encode(did, forKey: .did)
             try container.encode(value, forKey: .value)
-            try container.encodeIfPresent(description, forKey: .description)
-            try container.encodeIfPresent(createdAt, forKey: .createdAt)
-            try container.encodeIfPresent(updatedAt, forKey: .updatedAt)
-            try container.encodeIfPresent(managerRole, forKey: .managerRole)
+            if let value = description {
+                try container.encode(value, forKey: .description)
+            }
+            if let value = createdAt {
+                try container.encode(value, forKey: .createdAt)
+            }
+            if let value = updatedAt {
+                try container.encode(value, forKey: .updatedAt)
+            }
+            if let value = managerRole {
+                try container.encode(value, forKey: .managerRole)
+            }
             try container.encode(scope, forKey: .scope)
             try container.encode(createdBy, forKey: .createdBy)
             try container.encode(lastUpdatedBy, forKey: .lastUpdatedBy)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -162,73 +181,76 @@ public enum ToolsOzoneSettingDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if key != other.key {
-                return false
-            }
-            if did != other.did {
-                return false
-            }
-            if value != other.value {
-                return false
-            }
-            if description != other.description {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if updatedAt != other.updatedAt {
-                return false
-            }
-            if managerRole != other.managerRole {
-                return false
-            }
-            if scope != other.scope {
-                return false
-            }
-            if createdBy != other.createdBy {
-                return false
-            }
-            if lastUpdatedBy != other.lastUpdatedBy {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.key != rhs.key {
+                return false
+            }
+            if lhs.did != rhs.did {
+                return false
+            }
+            if lhs.value != rhs.value {
+                return false
+            }
+            if lhs.description != rhs.description {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.updatedAt != rhs.updatedAt {
+                return false
+            }
+            if lhs.managerRole != rhs.managerRole {
+                return false
+            }
+            if lhs.scope != rhs.scope {
+                return false
+            }
+            if lhs.createdBy != rhs.createdBy {
+                return false
+            }
+            if lhs.lastUpdatedBy != rhs.lastUpdatedBy {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 10)
             let keyValue = try key.toCBORValue()
-            map = map.adding(key: "key", value: keyValue)
+            map.append(key: "key", value: keyValue)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             let valueValue = try value.toCBORValue()
-            map = map.adding(key: "value", value: valueValue)
+            map.append(key: "value", value: valueValue)
             if let value = description {
                 let descriptionValue = try value.toCBORValue()
-                map = map.adding(key: "description", value: descriptionValue)
+                map.append(key: "description", value: descriptionValue)
             }
             if let value = createdAt {
                 let createdAtValue = try value.toCBORValue()
-                map = map.adding(key: "createdAt", value: createdAtValue)
+                map.append(key: "createdAt", value: createdAtValue)
             }
             if let value = updatedAt {
                 let updatedAtValue = try value.toCBORValue()
-                map = map.adding(key: "updatedAt", value: updatedAtValue)
+                map.append(key: "updatedAt", value: updatedAtValue)
             }
             if let value = managerRole {
                 let managerRoleValue = try value.toCBORValue()
-                map = map.adding(key: "managerRole", value: managerRoleValue)
+                map.append(key: "managerRole", value: managerRoleValue)
             }
             let scopeValue = try scope.toCBORValue()
-            map = map.adding(key: "scope", value: scopeValue)
+            map.append(key: "scope", value: scopeValue)
             let createdByValue = try createdBy.toCBORValue()
-            map = map.adding(key: "createdBy", value: createdByValue)
+            map.append(key: "createdBy", value: createdByValue)
             let lastUpdatedByValue = try lastUpdatedBy.toCBORValue()
-            map = map.adding(key: "lastUpdatedBy", value: lastUpdatedByValue)
+            map.append(key: "lastUpdatedBy", value: lastUpdatedByValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
@@ -253,6 +275,7 @@ public enum ToolsOzoneSettingDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case key
             case did
             case value

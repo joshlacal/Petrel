@@ -30,7 +30,7 @@ public enum ExampleLexiconQuery {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let a: Int?
         public let b: Int?
 
@@ -43,45 +43,66 @@ public enum ExampleLexiconQuery {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                a = try container.decodeIfPresent(Int.self, forKey: .a, rejectingNull: strict)
+                a = try container.decodeIfPresent(Int.self, forKey: "a", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'a' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("a", error)
                 a = nil
             }
             do {
-                b = try container.decodeIfPresent(Int.self, forKey: .b, rejectingNull: strict)
+                b = try container.decodeIfPresent(Int.self, forKey: "b", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'b' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("b", error)
                 b = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(a, forKey: .a)
-            try container.encodeIfPresent(b, forKey: .b)
+            if let value = a {
+                try container.encode(value, forKey: .a)
+            }
+            if let value = b {
+                try container.encode(value, forKey: .b)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = a {
                 let aValue = try value.toCBORValue()
-                map = map.adding(key: "a", value: aValue)
+                map.append(key: "a", value: aValue)
             }
             if let value = b {
                 let bValue = try value.toCBORValue()
-                map = map.adding(key: "b", value: bValue)
+                map.append(key: "b", value: bValue)
             }
             return map
         }

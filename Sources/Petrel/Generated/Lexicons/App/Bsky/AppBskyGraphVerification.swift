@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: app.bsky.graph.verification
 
 /// Record declaring a verification relationship between two accounts. Verifications are only considered valid by an app if issued by an account the app considers trusted.
-public struct AppBskyGraphVerification: ATProtocolCodable, ATProtocolValue {
+public struct AppBskyGraphVerification: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.graph.verification"
 
     /// The record key type this collection declares (`key` in the Lexicon).
@@ -37,22 +37,48 @@ public struct AppBskyGraphVerification: ATProtocolCodable, ATProtocolValue {
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        subject = try container.decode(DID.self, forKey: .subject)
-        handle = try container.decode(Handle.self, forKey: .handle)
-        displayName = try container.decode(String.self, forKey: .displayName)
-        createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
+        let strict = decoder.isATProtoStrictDecoding
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict _: Bool,
+        hidingTypeTag _: Bool
+    ) throws {
+        subject = try container.decode(DID.self, forKey: "subject")
+        handle = try container.decode(Handle.self, forKey: "handle")
+        displayName = try container.decode(String.self, forKey: "displayName")
+        createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
         try container.encode(subject, forKey: .subject)
         try container.encode(handle, forKey: .handle)
         try container.encode(displayName, forKey: .displayName)
         try container.encode(createdAt, forKey: .createdAt)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -65,36 +91,39 @@ public struct AppBskyGraphVerification: ATProtocolCodable, ATProtocolValue {
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if subject != other.subject {
-            return false
-        }
-        if handle != other.handle {
-            return false
-        }
-        if displayName != other.displayName {
-            return false
-        }
-        if createdAt != other.createdAt {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.subject != rhs.subject {
+            return false
+        }
+        if lhs.handle != rhs.handle {
+            return false
+        }
+        if lhs.displayName != rhs.displayName {
+            return false
+        }
+        if lhs.createdAt != rhs.createdAt {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
-        map = map.adding(key: "$type", value: Self.typeIdentifier)
+        var map = OrderedCBORMap(minimumCapacity: 5)
+        map.append(key: "$type", value: Self.typeIdentifier)
         let subjectValue = try subject.toCBORValue()
-        map = map.adding(key: "subject", value: subjectValue)
+        map.append(key: "subject", value: subjectValue)
         let handleValue = try handle.toCBORValue()
-        map = map.adding(key: "handle", value: handleValue)
+        map.append(key: "handle", value: handleValue)
         let displayNameValue = try displayName.toCBORValue()
-        map = map.adding(key: "displayName", value: displayNameValue)
+        map.append(key: "displayName", value: displayNameValue)
         let createdAtValue = try createdAt.toCBORValue()
-        map = map.adding(key: "createdAt", value: createdAtValue)
+        map.append(key: "createdAt", value: createdAtValue)
+        if extraFields.isEmpty {
+            return map
+        }
         return try ATProtocolValueContainer.addingExtraFields(extraFields, to: map)
     }
 

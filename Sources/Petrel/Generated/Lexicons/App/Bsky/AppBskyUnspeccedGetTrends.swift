@@ -17,7 +17,7 @@ public enum AppBskyUnspeccedGetTrends {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let trends: [AppBskyUnspeccedDefs.TrendView]
         /// Snowflake for this recommendation, use when submitting recommendation events.
         public let recIdStr: String?
@@ -31,34 +31,56 @@ public enum AppBskyUnspeccedGetTrends {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            trends = try container.decode([AppBskyUnspeccedDefs.TrendView].self, forKey: .trends)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            trends = try container.decode([AppBskyUnspeccedDefs.TrendView].self, forKey: "trends")
             do {
-                recIdStr = try container.decodeIfPresent(String.self, forKey: .recIdStr, rejectingNull: strict)
+                recIdStr = try container.decodeIfPresent(String.self, forKey: "recIdStr", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'recIdStr' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", error)
                 recIdStr = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(trends, forKey: .trends)
-            try container.encodeIfPresent(recIdStr, forKey: .recIdStr)
+            if let value = recIdStr {
+                try container.encode(value, forKey: .recIdStr)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let trendsValue = try trends.toCBORValue()
-            map = map.adding(key: "trends", value: trendsValue)
+            map.append(key: "trends", value: trendsValue)
             if let value = recIdStr {
                 let recIdStrValue = try value.toCBORValue()
-                map = map.adding(key: "recIdStr", value: recIdStrValue)
+                map.append(key: "recIdStr", value: recIdStrValue)
             }
             return map
         }

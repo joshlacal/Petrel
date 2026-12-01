@@ -21,7 +21,7 @@ object ChatBskyActorGetStatusDefs {
 // True when the viewer's account is disabled and cannot actively participate in chat.        @SerialName("chatDisabled")
         val chatDisabled: Boolean,// Whether the viewer's account is allowed to create group chats. New accounts are restricted from creating groups.        @SerialName("canCreateGroups")
         val canCreateGroups: Boolean,// The maximum number of members allowed in a group conversation.        @SerialName("groupMemberLimit")
-        val groupMemberLimit: Int    )
+        val groupMemberLimit: Long    )
 
 /**
  * Get the authenticated viewer's chat status: whether their account is chat-disabled and whether their group-membership additions are restricted to accounts they follow.

@@ -70,36 +70,36 @@ object NetworkBskyJetstreamPlanSnapshotInputKindsSerializer : kotlinx.serializat
     data class NetworkBskyJetstreamPlanSnapshotSegment(
 /** Segment filename to pass to getSegment or getBlock. */        @SerialName("name")
         val name: String,/** Zero-based segment index. */        @SerialName("index")
-        val index: Int,/** The segment's xxh3 metadata checksum, encoded as 16 hexadecimal characters. */        @SerialName("checksum")
+        val index: Long,/** The segment's xxh3 metadata checksum, encoded as 16 hexadecimal characters. */        @SerialName("checksum")
         val checksum: String,        @SerialName("minSeq")
         val minSeq: Long,        @SerialName("maxSeq")
         val maxSeq: Long,/** How to download this segment. For segment, download the whole file with getSegment. For blocks, download the ranges listed in blocks with getBlock. */        @SerialName("mode")
         val mode: String,/** Block ranges to download, including both endpoints. This field is present only when mode is blocks. */        @SerialName("blocks")
         val blocks: List<NetworkBskyJetstreamPlanSnapshotBlockRange>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#networkBskyJetstreamPlanSnapshotSegment"
+            const val TYPE_IDENTIFIER = "network.bsky.jetstream.planSnapshot#segment"
         }
     }
 
     @Serializable
     data class NetworkBskyJetstreamPlanSnapshotBlockRange(
 /** Index of the first block in the range. */        @SerialName("first")
-        val first: Int,/** Index of the last block in the range. */        @SerialName("last")
-        val last: Int    ) {
+        val first: Long,/** Index of the last block in the range. */        @SerialName("last")
+        val last: Long    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#networkBskyJetstreamPlanSnapshotBlockRange"
+            const val TYPE_IDENTIFIER = "network.bsky.jetstream.planSnapshot#blockRange"
         }
     }
 
     @Serializable
     data class NetworkBskyJetstreamPlanSnapshotStats(
         @SerialName("segmentsExamined")
-        val segmentsExamined: Int,        @SerialName("segmentsMatched")
-        val segmentsMatched: Int,        @SerialName("blocksMatched")
-        val blocksMatched: Int,/** Number of items counted toward the server's per-page plan limit. */        @SerialName("entries")
-        val entries: Int    ) {
+        val segmentsExamined: Long,        @SerialName("segmentsMatched")
+        val segmentsMatched: Long,        @SerialName("blocksMatched")
+        val blocksMatched: Long,/** Number of items counted toward the server's per-page plan limit. */        @SerialName("entries")
+        val entries: Long    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#networkBskyJetstreamPlanSnapshotStats"
+            const val TYPE_IDENTIFIER = "network.bsky.jetstream.planSnapshot#stats"
         }
     }
 

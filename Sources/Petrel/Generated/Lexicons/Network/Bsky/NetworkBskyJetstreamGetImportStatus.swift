@@ -17,7 +17,7 @@ public enum NetworkBskyJetstreamGetImportStatus {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// Job id.
         public let job: String
         /// Lifecycle state.
@@ -89,278 +89,284 @@ public enum NetworkBskyJetstreamGetImportStatus {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            job = try container.decode(String.self, forKey: .job)
-            state = try container.decode(String.self, forKey: .state)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            job = try container.decode(String.self, forKey: "job")
+            state = try container.decode(String.self, forKey: "state")
             do {
-                phase = try container.decodeIfPresent(String.self, forKey: .phase, rejectingNull: strict)
+                phase = try container.decodeIfPresent(String.self, forKey: "phase", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'phase' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("phase", error)
                 phase = nil
             }
             do {
-                error = try container.decodeIfPresent(String.self, forKey: .error, rejectingNull: strict)
+                error = try container.decodeIfPresent(String.self, forKey: "error", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'error' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("error", error)
                 self.error = nil
             }
             do {
-                submittedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .submittedAt, rejectingNull: strict)
+                submittedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "submittedAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'submittedAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("submittedAt", error)
                 submittedAt = nil
             }
             do {
-                finishedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .finishedAt, rejectingNull: strict)
+                finishedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "finishedAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'finishedAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("finishedAt", error)
                 finishedAt = nil
             }
             do {
-                bucketed = try container.decodeIfPresent(Bool.self, forKey: .bucketed, rejectingNull: strict)
+                bucketed = try container.decodeIfPresent(Bool.self, forKey: "bucketed", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'bucketed' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("bucketed", error)
                 bucketed = nil
             }
             do {
-                segmentsToApply = try container.decodeIfPresent(Int.self, forKey: .segmentsToApply, rejectingNull: strict)
+                segmentsToApply = try container.decodeIfPresent(Int.self, forKey: "segmentsToApply", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'segmentsToApply' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("segmentsToApply", error)
                 segmentsToApply = nil
             }
             do {
-                segmentsApplied = try container.decodeIfPresent(Int.self, forKey: .segmentsApplied, rejectingNull: strict)
+                segmentsApplied = try container.decodeIfPresent(Int.self, forKey: "segmentsApplied", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'segmentsApplied' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("segmentsApplied", error)
                 segmentsApplied = nil
             }
             do {
-                rowsTotal = try container.decodeIfPresent(Int.self, forKey: .rowsTotal, rejectingNull: strict)
+                rowsTotal = try container.decodeIfPresent(Int.self, forKey: "rowsTotal", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'rowsTotal' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsTotal", error)
                 rowsTotal = nil
             }
             do {
-                rowsValid = try container.decodeIfPresent(Int.self, forKey: .rowsValid, rejectingNull: strict)
+                rowsValid = try container.decodeIfPresent(Int.self, forKey: "rowsValid", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'rowsValid' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsValid", error)
                 rowsValid = nil
             }
             do {
-                rowsRejected = try container.decodeIfPresent(Int.self, forKey: .rowsRejected, rejectingNull: strict)
+                rowsRejected = try container.decodeIfPresent(Int.self, forKey: "rowsRejected", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'rowsRejected' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsRejected", error)
                 rowsRejected = nil
             }
             do {
-                segmentsExamined = try container.decodeIfPresent(Int.self, forKey: .segmentsExamined, rejectingNull: strict)
+                segmentsExamined = try container.decodeIfPresent(Int.self, forKey: "segmentsExamined", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'segmentsExamined' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("segmentsExamined", error)
                 segmentsExamined = nil
             }
             do {
-                segmentsPatched = try container.decodeIfPresent(Int.self, forKey: .segmentsPatched, rejectingNull: strict)
+                segmentsPatched = try container.decodeIfPresent(Int.self, forKey: "segmentsPatched", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'segmentsPatched' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("segmentsPatched", error)
                 segmentsPatched = nil
             }
             do {
-                rowsMutated = try container.decodeIfPresent(Int.self, forKey: .rowsMutated, rejectingNull: strict)
+                rowsMutated = try container.decodeIfPresent(Int.self, forKey: "rowsMutated", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'rowsMutated' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsMutated", error)
                 rowsMutated = nil
             }
             do {
-                rowsMatchedAllVersions = try container.decodeIfPresent(Int.self, forKey: .rowsMatchedAllVersions, rejectingNull: strict)
+                rowsMatchedAllVersions = try container.decodeIfPresent(Int.self, forKey: "rowsMatchedAllVersions", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'rowsMatchedAllVersions' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsMatchedAllVersions", error)
                 rowsMatchedAllVersions = nil
             }
             do {
-                rowsMatchedSpecific = try container.decodeIfPresent(Int.self, forKey: .rowsMatchedSpecific, rejectingNull: strict)
+                rowsMatchedSpecific = try container.decodeIfPresent(Int.self, forKey: "rowsMatchedSpecific", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'rowsMatchedSpecific' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsMatchedSpecific", error)
                 rowsMatchedSpecific = nil
             }
             do {
-                specificCidsUnmatched = try container.decodeIfPresent(Int.self, forKey: .specificCidsUnmatched, rejectingNull: strict)
+                specificCidsUnmatched = try container.decodeIfPresent(Int.self, forKey: "specificCidsUnmatched", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'specificCidsUnmatched' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("specificCidsUnmatched", error)
                 specificCidsUnmatched = nil
             }
             do {
-                rowsCorruptOffset = try container.decodeIfPresent(Int.self, forKey: .rowsCorruptOffset, rejectingNull: strict)
+                rowsCorruptOffset = try container.decodeIfPresent(Int.self, forKey: "rowsCorruptOffset", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'rowsCorruptOffset' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsCorruptOffset", error)
                 rowsCorruptOffset = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(job, forKey: .job)
             try container.encode(state, forKey: .state)
-            try container.encodeIfPresent(phase, forKey: .phase)
-            try container.encodeIfPresent(error, forKey: .error)
-            try container.encodeIfPresent(submittedAt, forKey: .submittedAt)
-            try container.encodeIfPresent(finishedAt, forKey: .finishedAt)
-            try container.encodeIfPresent(bucketed, forKey: .bucketed)
-            try container.encodeIfPresent(segmentsToApply, forKey: .segmentsToApply)
-            try container.encodeIfPresent(segmentsApplied, forKey: .segmentsApplied)
-            try container.encodeIfPresent(rowsTotal, forKey: .rowsTotal)
-            try container.encodeIfPresent(rowsValid, forKey: .rowsValid)
-            try container.encodeIfPresent(rowsRejected, forKey: .rowsRejected)
-            try container.encodeIfPresent(segmentsExamined, forKey: .segmentsExamined)
-            try container.encodeIfPresent(segmentsPatched, forKey: .segmentsPatched)
-            try container.encodeIfPresent(rowsMutated, forKey: .rowsMutated)
-            try container.encodeIfPresent(rowsMatchedAllVersions, forKey: .rowsMatchedAllVersions)
-            try container.encodeIfPresent(rowsMatchedSpecific, forKey: .rowsMatchedSpecific)
-            try container.encodeIfPresent(specificCidsUnmatched, forKey: .specificCidsUnmatched)
-            try container.encodeIfPresent(rowsCorruptOffset, forKey: .rowsCorruptOffset)
+            if let value = phase {
+                try container.encode(value, forKey: .phase)
+            }
+            if let value = error {
+                try container.encode(value, forKey: .error)
+            }
+            if let value = submittedAt {
+                try container.encode(value, forKey: .submittedAt)
+            }
+            if let value = finishedAt {
+                try container.encode(value, forKey: .finishedAt)
+            }
+            if let value = bucketed {
+                try container.encode(value, forKey: .bucketed)
+            }
+            if let value = segmentsToApply {
+                try container.encode(value, forKey: .segmentsToApply)
+            }
+            if let value = segmentsApplied {
+                try container.encode(value, forKey: .segmentsApplied)
+            }
+            if let value = rowsTotal {
+                try container.encode(value, forKey: .rowsTotal)
+            }
+            if let value = rowsValid {
+                try container.encode(value, forKey: .rowsValid)
+            }
+            if let value = rowsRejected {
+                try container.encode(value, forKey: .rowsRejected)
+            }
+            if let value = segmentsExamined {
+                try container.encode(value, forKey: .segmentsExamined)
+            }
+            if let value = segmentsPatched {
+                try container.encode(value, forKey: .segmentsPatched)
+            }
+            if let value = rowsMutated {
+                try container.encode(value, forKey: .rowsMutated)
+            }
+            if let value = rowsMatchedAllVersions {
+                try container.encode(value, forKey: .rowsMatchedAllVersions)
+            }
+            if let value = rowsMatchedSpecific {
+                try container.encode(value, forKey: .rowsMatchedSpecific)
+            }
+            if let value = specificCidsUnmatched {
+                try container.encode(value, forKey: .specificCidsUnmatched)
+            }
+            if let value = rowsCorruptOffset {
+                try container.encode(value, forKey: .rowsCorruptOffset)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 19)
             let jobValue = try job.toCBORValue()
-            map = map.adding(key: "job", value: jobValue)
+            map.append(key: "job", value: jobValue)
             let stateValue = try state.toCBORValue()
-            map = map.adding(key: "state", value: stateValue)
+            map.append(key: "state", value: stateValue)
             if let value = phase {
                 let phaseValue = try value.toCBORValue()
-                map = map.adding(key: "phase", value: phaseValue)
+                map.append(key: "phase", value: phaseValue)
             }
             if let value = error {
                 let errorValue = try value.toCBORValue()
-                map = map.adding(key: "error", value: errorValue)
+                map.append(key: "error", value: errorValue)
             }
             if let value = submittedAt {
                 let submittedAtValue = try value.toCBORValue()
-                map = map.adding(key: "submittedAt", value: submittedAtValue)
+                map.append(key: "submittedAt", value: submittedAtValue)
             }
             if let value = finishedAt {
                 let finishedAtValue = try value.toCBORValue()
-                map = map.adding(key: "finishedAt", value: finishedAtValue)
+                map.append(key: "finishedAt", value: finishedAtValue)
             }
             if let value = bucketed {
                 let bucketedValue = try value.toCBORValue()
-                map = map.adding(key: "bucketed", value: bucketedValue)
+                map.append(key: "bucketed", value: bucketedValue)
             }
             if let value = segmentsToApply {
                 let segmentsToApplyValue = try value.toCBORValue()
-                map = map.adding(key: "segmentsToApply", value: segmentsToApplyValue)
+                map.append(key: "segmentsToApply", value: segmentsToApplyValue)
             }
             if let value = segmentsApplied {
                 let segmentsAppliedValue = try value.toCBORValue()
-                map = map.adding(key: "segmentsApplied", value: segmentsAppliedValue)
+                map.append(key: "segmentsApplied", value: segmentsAppliedValue)
             }
             if let value = rowsTotal {
                 let rowsTotalValue = try value.toCBORValue()
-                map = map.adding(key: "rowsTotal", value: rowsTotalValue)
+                map.append(key: "rowsTotal", value: rowsTotalValue)
             }
             if let value = rowsValid {
                 let rowsValidValue = try value.toCBORValue()
-                map = map.adding(key: "rowsValid", value: rowsValidValue)
+                map.append(key: "rowsValid", value: rowsValidValue)
             }
             if let value = rowsRejected {
                 let rowsRejectedValue = try value.toCBORValue()
-                map = map.adding(key: "rowsRejected", value: rowsRejectedValue)
+                map.append(key: "rowsRejected", value: rowsRejectedValue)
             }
             if let value = segmentsExamined {
                 let segmentsExaminedValue = try value.toCBORValue()
-                map = map.adding(key: "segmentsExamined", value: segmentsExaminedValue)
+                map.append(key: "segmentsExamined", value: segmentsExaminedValue)
             }
             if let value = segmentsPatched {
                 let segmentsPatchedValue = try value.toCBORValue()
-                map = map.adding(key: "segmentsPatched", value: segmentsPatchedValue)
+                map.append(key: "segmentsPatched", value: segmentsPatchedValue)
             }
             if let value = rowsMutated {
                 let rowsMutatedValue = try value.toCBORValue()
-                map = map.adding(key: "rowsMutated", value: rowsMutatedValue)
+                map.append(key: "rowsMutated", value: rowsMutatedValue)
             }
             if let value = rowsMatchedAllVersions {
                 let rowsMatchedAllVersionsValue = try value.toCBORValue()
-                map = map.adding(key: "rowsMatchedAllVersions", value: rowsMatchedAllVersionsValue)
+                map.append(key: "rowsMatchedAllVersions", value: rowsMatchedAllVersionsValue)
             }
             if let value = rowsMatchedSpecific {
                 let rowsMatchedSpecificValue = try value.toCBORValue()
-                map = map.adding(key: "rowsMatchedSpecific", value: rowsMatchedSpecificValue)
+                map.append(key: "rowsMatchedSpecific", value: rowsMatchedSpecificValue)
             }
             if let value = specificCidsUnmatched {
                 let specificCidsUnmatchedValue = try value.toCBORValue()
-                map = map.adding(key: "specificCidsUnmatched", value: specificCidsUnmatchedValue)
+                map.append(key: "specificCidsUnmatched", value: specificCidsUnmatchedValue)
             }
             if let value = rowsCorruptOffset {
                 let rowsCorruptOffsetValue = try value.toCBORValue()
-                map = map.adding(key: "rowsCorruptOffset", value: rowsCorruptOffsetValue)
+                map.append(key: "rowsCorruptOffset", value: rowsCorruptOffsetValue)
             }
             return map
         }

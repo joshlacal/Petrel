@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoIdentityGetRecommendedDidCredentials {
     public static let typeIdentifier = "com.atproto.identity.getRecommendedDidCredentials"
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// Recommended rotation keys for PLC dids. Should be undefined (or ignored) for did:webs.
         public let rotationKeys: [String]?
         public let alsoKnownAs: [String]?
@@ -27,75 +27,94 @@ public enum ComAtprotoIdentityGetRecommendedDidCredentials {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                rotationKeys = try container.decodeIfPresent([String].self, forKey: .rotationKeys, rejectingNull: strict)
+                rotationKeys = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "rotationKeys", rejectingNull: strict)?.values
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'rotationKeys' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rotationKeys", error)
                 rotationKeys = nil
             }
             do {
-                alsoKnownAs = try container.decodeIfPresent([String].self, forKey: .alsoKnownAs, rejectingNull: strict)
+                alsoKnownAs = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "alsoKnownAs", rejectingNull: strict)?.values
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'alsoKnownAs' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("alsoKnownAs", error)
                 alsoKnownAs = nil
             }
             do {
-                verificationMethods = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: .verificationMethods, rejectingNull: strict)
+                verificationMethods = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "verificationMethods", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'verificationMethods' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("verificationMethods", error)
                 verificationMethods = nil
             }
             do {
-                services = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: .services, rejectingNull: strict)
+                services = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "services", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'services' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("services", error)
                 services = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(rotationKeys, forKey: .rotationKeys)
-            try container.encodeIfPresent(alsoKnownAs, forKey: .alsoKnownAs)
-            try container.encodeIfPresent(verificationMethods, forKey: .verificationMethods)
-            try container.encodeIfPresent(services, forKey: .services)
+            if let value = rotationKeys {
+                try container.encode(value, forKey: .rotationKeys)
+            }
+            if let value = alsoKnownAs {
+                try container.encode(value, forKey: .alsoKnownAs)
+            }
+            if let value = verificationMethods {
+                try container.encode(value, forKey: .verificationMethods)
+            }
+            if let value = services {
+                try container.encode(value, forKey: .services)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             if let value = rotationKeys {
                 let rotationKeysValue = try value.toCBORValue()
-                map = map.adding(key: "rotationKeys", value: rotationKeysValue)
+                map.append(key: "rotationKeys", value: rotationKeysValue)
             }
             if let value = alsoKnownAs {
                 let alsoKnownAsValue = try value.toCBORValue()
-                map = map.adding(key: "alsoKnownAs", value: alsoKnownAsValue)
+                map.append(key: "alsoKnownAs", value: alsoKnownAsValue)
             }
             if let value = verificationMethods {
                 let verificationMethodsValue = try value.toCBORValue()
-                map = map.adding(key: "verificationMethods", value: verificationMethodsValue)
+                map.append(key: "verificationMethods", value: verificationMethodsValue)
             }
             if let value = services {
                 let servicesValue = try value.toCBORValue()
-                map = map.adding(key: "services", value: servicesValue)
+                map.append(key: "services", value: servicesValue)
             }
             return map
         }

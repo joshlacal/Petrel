@@ -1,7 +1,15 @@
 # Petrel
 
-Petrel is a Swift 6 SDK for the [AT Protocol](https://atproto.com) and
-[Bluesky](https://bsky.app). It provides a typed XRPC client generated from the upstream
+Petrel provides Swift, Rust, and Kotlin SDKs for the [AT Protocol](https://atproto.com) and
+[Bluesky](https://bsky.app). All three generate typed clients from the same Lexicon schemas.
+
+| SDK | Installation and examples |
+| --- | --- |
+| Swift | [Swift Package Manager](#install) |
+| Rust | [Native and WebAssembly crates](rust/README.md) |
+| Kotlin | [Gradle and JVM applications](kotlin/README.md) |
+
+The Swift SDK includes a typed XRPC client generated from the upstream
 Lexicon schemas, OAuth sign-in (PAR, PKCE, DPoP), Bluesky helpers for posting, moderation and
 preferences, and separate SwiftPM products for identity, cryptography, repositories,
 event streams, PLC and an embeddable OAuth authorization server.
@@ -146,8 +154,8 @@ The rows follow the capability columns of [atproto.com/sdks](https://atproto.com
 - [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [STRUCTURE.md](STRUCTURE.md),
   [KOTLIN_GENERATOR.md](KOTLIN_GENERATOR.md).
 
-The repository also contains a Kotlin generator backend. Kotlin publication and
-Kotlin/Swift parity are outside the `2.0.0` SPM release gate.
+Swift Package Manager resolves the published Swift release. Rust and Kotlin publication are
+outside the `2.0.0` SPM release gate. The Rust and Kotlin guides show how to use the candidate from source.
 
 Password sign-in (`AuthMode.legacy`, `loginWithPassword`) remains for existing app-password
 integrations. Use an app password, not the account password, and prefer OAuth.

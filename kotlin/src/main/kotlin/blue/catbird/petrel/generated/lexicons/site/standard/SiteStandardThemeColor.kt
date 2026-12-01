@@ -23,7 +23,7 @@ object SiteStandardThemeColorDefs {
         val g: Int,        @SerialName("r")
         val r: Int    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#siteStandardThemeColorRgb"
+            const val TYPE_IDENTIFIER = "site.standard.theme.color#rgb"
         }
     }
 
@@ -35,6 +35,6 @@ object SiteStandardThemeColorDefs {
         val g: Int,        @SerialName("r")
         val r: Int    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#siteStandardThemeColorRgba"
+            const val TYPE_IDENTIFIER = "site.standard.theme.color#rgba"
         }
     }

@@ -13,39 +13,32 @@ object {{ union_name }}Serializer : kotlinx.serialization.KSerializer<{{ union_n
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("{{ union_name | escapeStringLiteral }}")
 
-    {% for variant in variants %}
-    private val TYPE_{{ variant.short_name }} = kotlinx.serialization.json.JsonPrimitive("{{ variant.lexicon_ref | escapeStringLiteral }}")
-    {% endfor %}
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: {{ union_name }}) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("{{ union_name | escapeStringLiteral }} can only be serialized to JSON")
+        when (value) {
             {% for variant in variants %}
-            is {{ union_name }}.{{ variant.short_name }} -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+            is {{ union_name }}.{{ variant.short_name }} ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "{{ variant.lexicon_ref | escapeStringLiteral }}",
                     blue.catbird.petrel.generated.{{ variant.type }}.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_{{ variant.short_name }}
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_{{ variant.short_name }})
-                }
-                obj
-            }
+                )
             {% endfor %}
-            is {{ union_name }}.Unexpected -> value.value
+            is {{ union_name }}.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
+            {% if subscription_message %}
             // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
             // subscription codegen) are runtime-only sentinels; JSON round-trip
             // serialises them as an empty object tagged with the variant class
             // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+            is {{ union_name }}Error, is {{ union_name }}Unexpected -> jsonEncoder.encodeJsonElement(
+                kotlinx.serialization.json.buildJsonObject {
+                    put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
+                }
+            )
+            {% endif %}
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): {{ union_name }} {
@@ -58,14 +51,15 @@ object {{ union_name }}Serializer : kotlinx.serialization.KSerializer<{{ union_n
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return {{ union_name }}.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             {% for variant in variants %}
             "{{ variant.lexicon_ref | escapeStringLiteral }}" -> {{ union_name }}.{{ variant.short_name }}(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.{{ variant.type }}.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.{{ variant.type }}.serializer(), payload)
             )
             {% endfor %}
             else -> {{ union_name }}.Unexpected(element)
         }
     }
 }
-

@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoServerCreateAccount {
     public static let typeIdentifier = "com.atproto.server.createAccount"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let email: String?
         /// Requested handle for the account.
         public let handle: Handle
@@ -46,67 +46,106 @@ public enum ComAtprotoServerCreateAccount {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            email = try container.decodeIfPresent(String.self, forKey: .email, rejectingNull: strict)
-            handle = try container.decode(Handle.self, forKey: .handle)
-            did = try container.decodeIfPresent(DID.self, forKey: .did, rejectingNull: strict)
-            inviteCode = try container.decodeIfPresent(String.self, forKey: .inviteCode, rejectingNull: strict)
-            verificationCode = try container.decodeIfPresent(String.self, forKey: .verificationCode, rejectingNull: strict)
-            verificationPhone = try container.decodeIfPresent(String.self, forKey: .verificationPhone, rejectingNull: strict)
-            password = try container.decodeIfPresent(String.self, forKey: .password, rejectingNull: strict)
-            recoveryKey = try container.decodeIfPresent(String.self, forKey: .recoveryKey, rejectingNull: strict)
-            plcOp = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: .plcOp, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            email = try container.decodeIfPresent(String.self, forKey: "email", rejectingNull: strict)
+            handle = try container.decode(Handle.self, forKey: "handle")
+            did = try container.decodeIfPresent(DID.self, forKey: "did", rejectingNull: strict)
+            inviteCode = try container.decodeIfPresent(String.self, forKey: "inviteCode", rejectingNull: strict)
+            verificationCode = try container.decodeIfPresent(String.self, forKey: "verificationCode", rejectingNull: strict)
+            verificationPhone = try container.decodeIfPresent(String.self, forKey: "verificationPhone", rejectingNull: strict)
+            password = try container.decodeIfPresent(String.self, forKey: "password", rejectingNull: strict)
+            recoveryKey = try container.decodeIfPresent(String.self, forKey: "recoveryKey", rejectingNull: strict)
+            plcOp = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "plcOp", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(email, forKey: .email)
+            if let value = email {
+                try container.encode(value, forKey: .email)
+            }
             try container.encode(handle, forKey: .handle)
-            try container.encodeIfPresent(did, forKey: .did)
-            try container.encodeIfPresent(inviteCode, forKey: .inviteCode)
-            try container.encodeIfPresent(verificationCode, forKey: .verificationCode)
-            try container.encodeIfPresent(verificationPhone, forKey: .verificationPhone)
-            try container.encodeIfPresent(password, forKey: .password)
-            try container.encodeIfPresent(recoveryKey, forKey: .recoveryKey)
-            try container.encodeIfPresent(plcOp, forKey: .plcOp)
+            if let value = did {
+                try container.encode(value, forKey: .did)
+            }
+            if let value = inviteCode {
+                try container.encode(value, forKey: .inviteCode)
+            }
+            if let value = verificationCode {
+                try container.encode(value, forKey: .verificationCode)
+            }
+            if let value = verificationPhone {
+                try container.encode(value, forKey: .verificationPhone)
+            }
+            if let value = password {
+                try container.encode(value, forKey: .password)
+            }
+            if let value = recoveryKey {
+                try container.encode(value, forKey: .recoveryKey)
+            }
+            if let value = plcOp {
+                try container.encode(value, forKey: .plcOp)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 9)
             if let value = email {
                 let emailValue = try value.toCBORValue()
-                map = map.adding(key: "email", value: emailValue)
+                map.append(key: "email", value: emailValue)
             }
             let handleValue = try handle.toCBORValue()
-            map = map.adding(key: "handle", value: handleValue)
+            map.append(key: "handle", value: handleValue)
             if let value = did {
                 let didValue = try value.toCBORValue()
-                map = map.adding(key: "did", value: didValue)
+                map.append(key: "did", value: didValue)
             }
             if let value = inviteCode {
                 let inviteCodeValue = try value.toCBORValue()
-                map = map.adding(key: "inviteCode", value: inviteCodeValue)
+                map.append(key: "inviteCode", value: inviteCodeValue)
             }
             if let value = verificationCode {
                 let verificationCodeValue = try value.toCBORValue()
-                map = map.adding(key: "verificationCode", value: verificationCodeValue)
+                map.append(key: "verificationCode", value: verificationCodeValue)
             }
             if let value = verificationPhone {
                 let verificationPhoneValue = try value.toCBORValue()
-                map = map.adding(key: "verificationPhone", value: verificationPhoneValue)
+                map.append(key: "verificationPhone", value: verificationPhoneValue)
             }
             if let value = password {
                 let passwordValue = try value.toCBORValue()
-                map = map.adding(key: "password", value: passwordValue)
+                map.append(key: "password", value: passwordValue)
             }
             if let value = recoveryKey {
                 let recoveryKeyValue = try value.toCBORValue()
-                map = map.adding(key: "recoveryKey", value: recoveryKeyValue)
+                map.append(key: "recoveryKey", value: recoveryKeyValue)
             }
             if let value = plcOp {
                 let plcOpValue = try value.toCBORValue()
-                map = map.adding(key: "plcOp", value: plcOpValue)
+                map.append(key: "plcOp", value: plcOpValue)
             }
             return map
         }
@@ -124,7 +163,7 @@ public enum ComAtprotoServerCreateAccount {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let accessJwt: String
         public let refreshJwt: String
         public let handle: Handle
@@ -148,46 +187,68 @@ public enum ComAtprotoServerCreateAccount {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            accessJwt = try container.decode(String.self, forKey: .accessJwt)
-            refreshJwt = try container.decode(String.self, forKey: .refreshJwt)
-            handle = try container.decode(Handle.self, forKey: .handle)
-            did = try container.decode(DID.self, forKey: .did)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            accessJwt = try container.decode(String.self, forKey: "accessJwt")
+            refreshJwt = try container.decode(String.self, forKey: "refreshJwt")
+            handle = try container.decode(Handle.self, forKey: "handle")
+            did = try container.decode(DID.self, forKey: "did")
             do {
-                didDoc = try container.decodeIfPresent(DIDDocument.self, forKey: .didDoc, rejectingNull: strict)
+                didDoc = try container.decodeIfPresent(DIDDocument.self, forKey: "didDoc", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'didDoc' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("didDoc", error)
                 didDoc = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(accessJwt, forKey: .accessJwt)
             try container.encode(refreshJwt, forKey: .refreshJwt)
             try container.encode(handle, forKey: .handle)
             try container.encode(did, forKey: .did)
-            try container.encodeIfPresent(didDoc, forKey: .didDoc)
+            if let value = didDoc {
+                try container.encode(value, forKey: .didDoc)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let accessJwtValue = try accessJwt.toCBORValue()
-            map = map.adding(key: "accessJwt", value: accessJwtValue)
+            map.append(key: "accessJwt", value: accessJwtValue)
             let refreshJwtValue = try refreshJwt.toCBORValue()
-            map = map.adding(key: "refreshJwt", value: refreshJwtValue)
+            map.append(key: "refreshJwt", value: refreshJwtValue)
             let handleValue = try handle.toCBORValue()
-            map = map.adding(key: "handle", value: handleValue)
+            map.append(key: "handle", value: handleValue)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             if let value = didDoc {
                 let didDocValue = try value.toCBORValue()
-                map = map.adding(key: "didDoc", value: didDocValue)
+                map.append(key: "didDoc", value: didDocValue)
             }
             return map
         }

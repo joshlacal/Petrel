@@ -119,6 +119,20 @@ impl RepositoryPath {
         Self::new(collection, record_key)
     }
 
+    /// Validates an MST key in `collection/rkey` form without heap allocations,
+    /// returning the borrowed `collection` NSID slice on success.
+    pub(crate) fn validate_mst_key_fast(mst_key: &str) -> Result<&str, DomainError> {
+        if mst_key.len() <= Self::MAXIMUM_MST_KEY_BYTES
+            && let Some((collection, record_key)) = mst_key.split_once('/')
+            && !record_key.contains('/')
+            && is_valid_nsid_slice(collection)
+            && is_valid_rkey_slice(record_key)
+        {
+            return Ok(collection);
+        }
+        Self::from_mst_key(mst_key).map(|_| "")
+    }
+
     pub fn collection(&self) -> &Nsid {
         &self.collection
     }
@@ -152,6 +166,44 @@ impl FromStr for RepositoryPath {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Self::from_mst_key(s)
     }
+}
+
+#[inline]
+pub(crate) fn is_valid_nsid_slice(value: &str) -> bool {
+    if value.is_empty()
+        || value.len() > RepositoryPath::MAXIMUM_COLLECTION_BYTES
+        || !value.as_bytes()[0].is_ascii_alphabetic()
+    {
+        return false;
+    }
+    let mut count = 0_usize;
+    let mut last = "";
+    for label in value.split('.') {
+        count += 1;
+        if label.is_empty()
+            || label.len() > 63
+            || label.starts_with('-')
+            || label.ends_with('-')
+            || !label
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            return false;
+        }
+        last = label;
+    }
+    count >= 3
+        && last.as_bytes()[0].is_ascii_alphabetic()
+        && last.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+#[inline]
+fn is_valid_rkey_slice(value: &str) -> bool {
+    (1..=RepositoryPath::MAXIMUM_RECORD_KEY_BYTES).contains(&value.len())
+        && !matches!(value, "." | "..")
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b':' | b'~'))
 }
 
 /// Repository revision identifier backed by [`petrel_core::Tid`].

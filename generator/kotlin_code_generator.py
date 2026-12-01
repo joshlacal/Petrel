@@ -53,6 +53,9 @@ class KotlinCodeGenerator(BaseCodeGenerator):
             if not self.main_def:
                 # Definitions-only file
                 lex_definitions_code = self.generate_lex_definitions()
+            elif main_def_type == 'integer':
+                lex_definitions_code = self.generate_lex_definitions()
+                main_properties_code = f"typealias {self.class_name} = {self.type_converter._integer_type(self.main_def)}"
             elif main_def_type == 'object':
                 lex_definitions_code = self.generate_lex_definitions()
                 main_properties_code = self.generate_main_properties()
@@ -298,6 +301,7 @@ class KotlinCodeGenerator(BaseCodeGenerator):
                 definitions.append({
                     'name': class_name,
                     'type': 'data_class',
+                    'type_identifier': f"{self.lexicon_id}#{name}",
                     'properties': properties,
                     'description': def_schema.get('description', ''),
                     'security_strict_documentation': name in strict_documentation_defs,
@@ -321,10 +325,10 @@ class KotlinCodeGenerator(BaseCodeGenerator):
                 raw_refs = def_schema.get('refs', [])
                 converted_refs = [self.type_converter.convert_ref(r) for r in raw_refs]
                 self.enum_generator.generate_sealed_interface_for_union_def(
-                    class_name, converted_refs, raw_refs=raw_refs
+                    class_name, converted_refs, raw_refs=raw_refs, definition_ref=f"{self.lexicon_id}#{name}"
                 )
 
-            elif def_type in ('string', 'bytes'):
+            elif def_type in ('string', 'bytes', 'integer'):
                 # Plain named scalar def — no enum, no knownValues, so the
                 # branches above didn't claim it. convert_ref still resolves
                 # refs to it as {Class}{Def}, so alias that name to the
@@ -389,6 +393,7 @@ class KotlinCodeGenerator(BaseCodeGenerator):
         )
 
         return self.template_manager.record_template.render(
+            lexicon_id=self.lexicon_id,
             class_name=self.class_name,
             properties=properties,
             description=self.description

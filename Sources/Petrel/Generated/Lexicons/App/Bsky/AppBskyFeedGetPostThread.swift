@@ -23,7 +23,7 @@ public enum AppBskyFeedGetPostThread {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let thread: OutputThreadUnion
         public let threadgate: AppBskyFeedDefs.ThreadgateView?
 
@@ -36,34 +36,56 @@ public enum AppBskyFeedGetPostThread {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            thread = try container.decode(OutputThreadUnion.self, forKey: .thread)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            thread = try container.decode(OutputThreadUnion.self, forKey: "thread")
             do {
-                threadgate = try container.decodeIfPresent(AppBskyFeedDefs.ThreadgateView.self, forKey: .threadgate, rejectingNull: strict)
+                threadgate = try container.decodeIfPresent(AppBskyFeedDefs.ThreadgateView.self, forKey: "threadgate", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'threadgate' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("threadgate", error)
                 threadgate = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(thread, forKey: .thread)
-            try container.encodeIfPresent(threadgate, forKey: .threadgate)
+            if let value = threadgate {
+                try container.encode(value, forKey: .threadgate)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let threadValue = try thread.toCBORValue()
-            map = map.adding(key: "thread", value: threadValue)
+            map.append(key: "thread", value: threadValue)
             if let value = threadgate {
                 let threadgateValue = try value.toCBORValue()
-                map = map.adding(key: "threadgate", value: threadgateValue)
+                map.append(key: "threadgate", value: threadgateValue)
             }
             return map
         }
@@ -105,18 +127,18 @@ public enum AppBskyFeedGetPostThread {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "app.bsky.feed.defs#threadViewPost":
-                let value = try AppBskyFeedDefs.ThreadViewPost(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyFeedDefs.ThreadViewPost.self, from: container, decoder: decoder)
                 self = .appBskyFeedDefsThreadViewPost(value)
             case "app.bsky.feed.defs#notFoundPost":
-                let value = try AppBskyFeedDefs.NotFoundPost(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyFeedDefs.NotFoundPost.self, from: container, decoder: decoder)
                 self = .appBskyFeedDefsNotFoundPost(value)
             case "app.bsky.feed.defs#blockedPost":
-                let value = try AppBskyFeedDefs.BlockedPost(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyFeedDefs.BlockedPost.self, from: container, decoder: decoder)
                 self = .appBskyFeedDefsBlockedPost(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -125,18 +147,13 @@ public enum AppBskyFeedGetPostThread {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .appBskyFeedDefsThreadViewPost(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.feed.defs#threadViewPost", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.feed.defs#threadViewPost", to: encoder)
             case let .appBskyFeedDefsNotFoundPost(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.feed.defs#notFoundPost", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.feed.defs#notFoundPost", to: encoder)
             case let .appBskyFeedDefsBlockedPost(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.feed.defs#blockedPost", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.feed.defs#blockedPost", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -159,10 +176,6 @@ public enum AppBskyFeedGetPostThread {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: OutputThreadUnion, rhs: OutputThreadUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -181,7 +194,7 @@ public enum AppBskyFeedGetPostThread {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -192,63 +205,25 @@ public enum AppBskyFeedGetPostThread {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .appBskyFeedDefsThreadViewPost(value):
-                map = map.adding(key: "$type", value: "app.bsky.feed.defs#threadViewPost")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.feed.defs#threadViewPost",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyFeedDefsNotFoundPost(value):
-                map = map.adding(key: "$type", value: "app.bsky.feed.defs#notFoundPost")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.feed.defs#notFoundPost",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyFeedDefsBlockedPost(value):
-                map = map.adding(key: "$type", value: "app.bsky.feed.defs#blockedPost")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.feed.defs#blockedPost",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

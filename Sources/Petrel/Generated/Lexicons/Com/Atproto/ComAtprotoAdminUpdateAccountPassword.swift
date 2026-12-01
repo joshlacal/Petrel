@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoAdminUpdateAccountPassword {
     public static let typeIdentifier = "com.atproto.admin.updateAccountPassword"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID
         public let password: String
 
@@ -20,23 +20,47 @@ public enum ComAtprotoAdminUpdateAccountPassword {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            did = try container.decode(DID.self, forKey: .did)
-            password = try container.decode(String.self, forKey: .password)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            did = try container.decode(DID.self, forKey: "did")
+            password = try container.decode(String.self, forKey: "password")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(did, forKey: .did)
             try container.encode(password, forKey: .password)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             let passwordValue = try password.toCBORValue()
-            map = map.adding(key: "password", value: passwordValue)
+            map.append(key: "password", value: passwordValue)
             return map
         }
 

@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoSpaceCreateSpace {
     public static let typeIdentifier = "com.atproto.space.createSpace"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let spaceType: NSID
         /// Space key. Generated as a TID if not provided.
         public let skey: RecordKey?
@@ -25,10 +25,30 @@ public enum ComAtprotoSpaceCreateSpace {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            spaceType = try container.decode(NSID.self, forKey: .spaceType)
-            if container.contains(.skey) {
-                guard try !container.decodeNil(forKey: .skey) else {
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            spaceType = try container.decode(NSID.self, forKey: "spaceType")
+            if container.contains("skey") {
+                guard try !container.decodeNil(forKey: "skey") else {
                     throw DecodingError.valueNotFound(
                         RecordKey.self,
                         DecodingError.Context(
@@ -37,30 +57,36 @@ public enum ComAtprotoSpaceCreateSpace {
                         )
                     )
                 }
-                skey = try container.decode(RecordKey.self, forKey: .skey)
+                skey = try container.decode(RecordKey.self, forKey: "skey")
             } else {
                 skey = nil
             }
-            policy = try container.decode(InputPolicyUnion.self, forKey: .policy)
+            policy = try container.decode(InputPolicyUnion.self, forKey: "policy")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(spaceType, forKey: .spaceType)
-            try container.encodeIfPresent(skey, forKey: .skey)
+            if let value = skey {
+                try container.encode(value, forKey: .skey)
+            }
             try container.encode(policy, forKey: .policy)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let spaceTypeValue = try spaceType.toCBORValue()
-            map = map.adding(key: "spaceType", value: spaceTypeValue)
+            map.append(key: "spaceType", value: spaceTypeValue)
             if let value = skey {
                 let skeyValue = try value.toCBORValue()
-                map = map.adding(key: "skey", value: skeyValue)
+                map.append(key: "skey", value: skeyValue)
             }
             let policyValue = try policy.toCBORValue()
-            map = map.adding(key: "policy", value: policyValue)
+            map.append(key: "policy", value: policyValue)
             return map
         }
 
@@ -71,7 +97,7 @@ public enum ComAtprotoSpaceCreateSpace {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef
 
         public init(
@@ -81,19 +107,43 @@ public enum ComAtprotoSpaceCreateSpace {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            space = try container.decode(SpaceRef.self, forKey: .space)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            space = try container.decode(SpaceRef.self, forKey: "space")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(space, forKey: .space)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let spaceValue = try space.toCBORValue()
-            map = map.adding(key: "space", value: spaceValue)
+            map.append(key: "space", value: spaceValue)
             return map
         }
 
@@ -155,18 +205,18 @@ public enum ComAtprotoSpaceCreateSpace {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "com.atproto.personalspace.policy":
-                let value = try ComAtprotoPersonalspacePolicy(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoPersonalspacePolicy.self, from: container, decoder: decoder)
                 self = .comAtprotoPersonalspacePolicy(value)
             case "com.atproto.memberspace.policy":
-                let value = try ComAtprotoMemberspacePolicy(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoMemberspacePolicy.self, from: container, decoder: decoder)
                 self = .comAtprotoMemberspacePolicy(value)
             case "com.atproto.managedspace.policy":
-                let value = try ComAtprotoManagedspacePolicy(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoManagedspacePolicy.self, from: container, decoder: decoder)
                 self = .comAtprotoManagedspacePolicy(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -175,18 +225,13 @@ public enum ComAtprotoSpaceCreateSpace {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .comAtprotoPersonalspacePolicy(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.personalspace.policy", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.personalspace.policy", to: encoder)
             case let .comAtprotoMemberspacePolicy(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.memberspace.policy", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.memberspace.policy", to: encoder)
             case let .comAtprotoManagedspacePolicy(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.managedspace.policy", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.managedspace.policy", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -209,10 +254,6 @@ public enum ComAtprotoSpaceCreateSpace {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: InputPolicyUnion, rhs: InputPolicyUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -231,7 +272,7 @@ public enum ComAtprotoSpaceCreateSpace {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -242,63 +283,25 @@ public enum ComAtprotoSpaceCreateSpace {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .comAtprotoPersonalspacePolicy(value):
-                map = map.adding(key: "$type", value: "com.atproto.personalspace.policy")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.personalspace.policy",
+                    payload: value.toCBORValue()
+                )
             case let .comAtprotoMemberspacePolicy(value):
-                map = map.adding(key: "$type", value: "com.atproto.memberspace.policy")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.memberspace.policy",
+                    payload: value.toCBORValue()
+                )
             case let .comAtprotoManagedspacePolicy(value):
-                map = map.adding(key: "$type", value: "com.atproto.managedspace.policy")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.managedspace.policy",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

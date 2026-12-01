@@ -6,7 +6,7 @@ import Foundation
 public enum SiteStandardThemeColor {
     public static let typeIdentifier = "site.standard.theme.color"
 
-    public struct Rgb: ATProtocolCodable, ATProtocolValue {
+    public struct Rgb: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "site.standard.theme.color#rgb"
 
         public let b: Int
@@ -31,21 +31,49 @@ public enum SiteStandardThemeColor {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            b = try container.decode(Int.self, forKey: .b)
-            g = try container.decode(Int.self, forKey: .g)
-            r = try container.decode(Int.self, forKey: .r)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            b = try container.decode(Int.self, forKey: "b")
+            g = try container.decode(Int.self, forKey: "g")
+            r = try container.decode(Int.self, forKey: "r")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(b, forKey: .b)
             try container.encode(g, forKey: .g)
             try container.encode(r, forKey: .r)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -57,43 +85,47 @@ public enum SiteStandardThemeColor {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if b != other.b {
-                return false
-            }
-            if g != other.g {
-                return false
-            }
-            if r != other.r {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.b != rhs.b {
+                return false
+            }
+            if lhs.g != rhs.g {
+                return false
+            }
+            if lhs.r != rhs.r {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let bValue = try b.toCBORValue()
-            map = map.adding(key: "b", value: bValue)
+            map.append(key: "b", value: bValue)
             let gValue = try g.toCBORValue()
-            map = map.adding(key: "g", value: gValue)
+            map.append(key: "g", value: gValue)
             let rValue = try r.toCBORValue()
-            map = map.adding(key: "r", value: rValue)
+            map.append(key: "r", value: rValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "b", "g", "r"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case b
             case g
             case r
         }
     }
 
-    public struct Rgba: ATProtocolCodable, ATProtocolValue {
+    public struct Rgba: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "site.standard.theme.color#rgba"
 
         public let a: Int
@@ -121,23 +153,51 @@ public enum SiteStandardThemeColor {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            a = try container.decode(Int.self, forKey: .a)
-            b = try container.decode(Int.self, forKey: .b)
-            g = try container.decode(Int.self, forKey: .g)
-            r = try container.decode(Int.self, forKey: .r)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            a = try container.decode(Int.self, forKey: "a")
+            b = try container.decode(Int.self, forKey: "b")
+            g = try container.decode(Int.self, forKey: "g")
+            r = try container.decode(Int.self, forKey: "r")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(a, forKey: .a)
             try container.encode(b, forKey: .b)
             try container.encode(g, forKey: .g)
             try container.encode(r, forKey: .r)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -150,41 +210,45 @@ public enum SiteStandardThemeColor {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if a != other.a {
-                return false
-            }
-            if b != other.b {
-                return false
-            }
-            if g != other.g {
-                return false
-            }
-            if r != other.r {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.a != rhs.a {
+                return false
+            }
+            if lhs.b != rhs.b {
+                return false
+            }
+            if lhs.g != rhs.g {
+                return false
+            }
+            if lhs.r != rhs.r {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let aValue = try a.toCBORValue()
-            map = map.adding(key: "a", value: aValue)
+            map.append(key: "a", value: aValue)
             let bValue = try b.toCBORValue()
-            map = map.adding(key: "b", value: bValue)
+            map.append(key: "b", value: bValue)
             let gValue = try g.toCBORValue()
-            map = map.adding(key: "g", value: gValue)
+            map.append(key: "g", value: gValue)
             let rValue = try r.toCBORValue()
-            map = map.adding(key: "r", value: rValue)
+            map.append(key: "r", value: rValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "a", "b", "g", "r"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case a
             case b
             case g

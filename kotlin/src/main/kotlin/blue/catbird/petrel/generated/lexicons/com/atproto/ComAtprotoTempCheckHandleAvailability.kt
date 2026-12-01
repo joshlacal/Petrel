@@ -32,50 +32,26 @@ object ComAtprotoTempCheckHandleAvailabilityOutputResultUnionSerializer : kotlin
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoTempCheckHandleAvailabilityOutputResultUnion")
 
-    private val TYPE_ResultAvailable = kotlinx.serialization.json.JsonPrimitive("com.atproto.temp.checkHandleAvailability#resultAvailable")
-    private val TYPE_ResultUnavailable = kotlinx.serialization.json.JsonPrimitive("com.atproto.temp.checkHandleAvailability#resultUnavailable")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoTempCheckHandleAvailabilityOutputResultUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoTempCheckHandleAvailabilityOutputResultUnion.ResultAvailable -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoTempCheckHandleAvailabilityOutputResultUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoTempCheckHandleAvailabilityOutputResultUnion.ResultAvailable ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.temp.checkHandleAvailability#resultAvailable",
                     blue.catbird.petrel.generated.ComAtprotoTempCheckHandleAvailabilityResultAvailable.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ResultAvailable
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ResultAvailable)
-                }
-                obj
-            }
-            is ComAtprotoTempCheckHandleAvailabilityOutputResultUnion.ResultUnavailable -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoTempCheckHandleAvailabilityOutputResultUnion.ResultUnavailable ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.temp.checkHandleAvailability#resultUnavailable",
                     blue.catbird.petrel.generated.ComAtprotoTempCheckHandleAvailabilityResultUnavailable.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ResultUnavailable
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ResultUnavailable)
-                }
-                obj
-            }
-            is ComAtprotoTempCheckHandleAvailabilityOutputResultUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ComAtprotoTempCheckHandleAvailabilityOutputResultUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoTempCheckHandleAvailabilityOutputResultUnion {
@@ -88,12 +64,14 @@ object ComAtprotoTempCheckHandleAvailabilityOutputResultUnionSerializer : kotlin
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoTempCheckHandleAvailabilityOutputResultUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.temp.checkHandleAvailability#resultAvailable" -> ComAtprotoTempCheckHandleAvailabilityOutputResultUnion.ResultAvailable(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoTempCheckHandleAvailabilityResultAvailable.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoTempCheckHandleAvailabilityResultAvailable.serializer(), payload)
             )
             "com.atproto.temp.checkHandleAvailability#resultUnavailable" -> ComAtprotoTempCheckHandleAvailabilityOutputResultUnion.ResultUnavailable(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoTempCheckHandleAvailabilityResultUnavailable.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoTempCheckHandleAvailabilityResultUnavailable.serializer(), payload)
             )
             else -> ComAtprotoTempCheckHandleAvailabilityOutputResultUnion.Unexpected(element)
         }
@@ -106,7 +84,7 @@ object ComAtprotoTempCheckHandleAvailabilityOutputResultUnionSerializer : kotlin
     @Serializable
     class ComAtprotoTempCheckHandleAvailabilityResultAvailable {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoTempCheckHandleAvailabilityResultAvailable"
+            const val TYPE_IDENTIFIER = "com.atproto.temp.checkHandleAvailability#resultAvailable"
         }
     }
 
@@ -118,7 +96,7 @@ object ComAtprotoTempCheckHandleAvailabilityOutputResultUnionSerializer : kotlin
 /** List of suggested handles based on the provided inputs. */        @SerialName("suggestions")
         val suggestions: List<ComAtprotoTempCheckHandleAvailabilitySuggestion>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoTempCheckHandleAvailabilityResultUnavailable"
+            const val TYPE_IDENTIFIER = "com.atproto.temp.checkHandleAvailability#resultUnavailable"
         }
     }
 
@@ -128,7 +106,7 @@ object ComAtprotoTempCheckHandleAvailabilityOutputResultUnionSerializer : kotlin
         val handle: Handle,/** Method used to build this suggestion. Should be considered opaque to clients. Can be used for metrics. */        @SerialName("method")
         val method: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoTempCheckHandleAvailabilitySuggestion"
+            const val TYPE_IDENTIFIER = "com.atproto.temp.checkHandleAvailability#suggestion"
         }
     }
 

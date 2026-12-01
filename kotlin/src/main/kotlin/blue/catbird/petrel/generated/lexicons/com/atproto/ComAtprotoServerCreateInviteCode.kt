@@ -19,7 +19,7 @@ object ComAtprotoServerCreateInviteCodeDefs {
 @Serializable
     data class ComAtprotoServerCreateInviteCodeInput(
         @SerialName("useCount")
-        val useCount: Int,        @SerialName("forAccount")
+        val useCount: Long,        @SerialName("forAccount")
         val forAccount: DID? = null    )
 
     @Serializable

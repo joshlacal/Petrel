@@ -17,7 +17,7 @@ public enum AppBskyFeedGetFeedGenerator {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let view: AppBskyFeedDefs.GeneratorView
         /// Indicates whether the feed generator service has been online recently, or else seems to be inactive.
         public let isOnline: Bool
@@ -35,13 +35,37 @@ public enum AppBskyFeedGetFeedGenerator {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            view = try container.decode(AppBskyFeedDefs.GeneratorView.self, forKey: .view)
-            isOnline = try container.decode(Bool.self, forKey: .isOnline)
-            isValid = try container.decode(Bool.self, forKey: .isValid)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            view = try container.decode(AppBskyFeedDefs.GeneratorView.self, forKey: "view")
+            isOnline = try container.decode(Bool.self, forKey: "isOnline")
+            isValid = try container.decode(Bool.self, forKey: "isValid")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(view, forKey: .view)
             try container.encode(isOnline, forKey: .isOnline)
@@ -49,13 +73,13 @@ public enum AppBskyFeedGetFeedGenerator {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let viewValue = try view.toCBORValue()
-            map = map.adding(key: "view", value: viewValue)
+            map.append(key: "view", value: viewValue)
             let isOnlineValue = try isOnline.toCBORValue()
-            map = map.adding(key: "isOnline", value: isOnlineValue)
+            map.append(key: "isOnline", value: isOnlineValue)
             let isValidValue = try isValid.toCBORValue()
-            map = map.adding(key: "isValid", value: isValidValue)
+            map.append(key: "isValid", value: isValidValue)
             return map
         }
 

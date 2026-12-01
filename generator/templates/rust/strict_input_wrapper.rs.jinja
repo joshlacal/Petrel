@@ -40,6 +40,18 @@ impl petrel_core::ToValue for {{ name }} {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         self.0.to_value()
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize_value(serializer)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        self.0.serialize_tagged_value(type_id, serializer)
+    }
 }
 
 impl petrel_core::FromValue for {{ name }} {

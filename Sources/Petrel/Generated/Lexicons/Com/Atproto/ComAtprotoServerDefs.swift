@@ -6,7 +6,7 @@ import Foundation
 public enum ComAtprotoServerDefs {
     public static let typeIdentifier = "com.atproto.server.defs"
 
-    public struct InviteCode: ATProtocolCodable, ATProtocolValue {
+    public struct InviteCode: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.server.defs#inviteCode"
 
         public let code: String
@@ -43,19 +43,43 @@ public enum ComAtprotoServerDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            code = try container.decode(String.self, forKey: .code)
-            available = try container.decode(Int.self, forKey: .available)
-            disabled = try container.decode(Bool.self, forKey: .disabled)
-            forAccount = try container.decode(String.self, forKey: .forAccount)
-            createdBy = try container.decode(String.self, forKey: .createdBy)
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            uses = try container.decode([InviteCodeUse].self, forKey: .uses)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            code = try container.decode(String.self, forKey: "code")
+            available = try container.decode(Int.self, forKey: "available")
+            disabled = try container.decode(Bool.self, forKey: "disabled")
+            forAccount = try container.decode(String.self, forKey: "forAccount")
+            createdBy = try container.decode(String.self, forKey: "createdBy")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            uses = try container.decode([InviteCodeUse].self, forKey: "uses")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(code, forKey: .code)
             try container.encode(available, forKey: .available)
@@ -64,8 +88,12 @@ public enum ComAtprotoServerDefs {
             try container.encode(createdBy, forKey: .createdBy)
             try container.encode(createdAt, forKey: .createdAt)
             try container.encode(uses, forKey: .uses)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -81,56 +109,60 @@ public enum ComAtprotoServerDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if code != other.code {
-                return false
-            }
-            if available != other.available {
-                return false
-            }
-            if disabled != other.disabled {
-                return false
-            }
-            if forAccount != other.forAccount {
-                return false
-            }
-            if createdBy != other.createdBy {
-                return false
-            }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if uses != other.uses {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.code != rhs.code {
+                return false
+            }
+            if lhs.available != rhs.available {
+                return false
+            }
+            if lhs.disabled != rhs.disabled {
+                return false
+            }
+            if lhs.forAccount != rhs.forAccount {
+                return false
+            }
+            if lhs.createdBy != rhs.createdBy {
+                return false
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.uses != rhs.uses {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 7)
             let codeValue = try code.toCBORValue()
-            map = map.adding(key: "code", value: codeValue)
+            map.append(key: "code", value: codeValue)
             let availableValue = try available.toCBORValue()
-            map = map.adding(key: "available", value: availableValue)
+            map.append(key: "available", value: availableValue)
             let disabledValue = try disabled.toCBORValue()
-            map = map.adding(key: "disabled", value: disabledValue)
+            map.append(key: "disabled", value: disabledValue)
             let forAccountValue = try forAccount.toCBORValue()
-            map = map.adding(key: "forAccount", value: forAccountValue)
+            map.append(key: "forAccount", value: forAccountValue)
             let createdByValue = try createdBy.toCBORValue()
-            map = map.adding(key: "createdBy", value: createdByValue)
+            map.append(key: "createdBy", value: createdByValue)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let usesValue = try uses.toCBORValue()
-            map = map.adding(key: "uses", value: usesValue)
+            map.append(key: "uses", value: usesValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "code", "available", "disabled", "forAccount", "createdBy", "createdAt", "uses"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case code
             case available
             case disabled
@@ -141,7 +173,7 @@ public enum ComAtprotoServerDefs {
         }
     }
 
-    public struct InviteCodeUse: ATProtocolCodable, ATProtocolValue {
+    public struct InviteCodeUse: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.server.defs#inviteCodeUse"
 
         public let usedBy: DID
@@ -163,19 +195,47 @@ public enum ComAtprotoServerDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            usedBy = try container.decode(DID.self, forKey: .usedBy)
-            usedAt = try container.decode(ATProtocolDate.self, forKey: .usedAt)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            usedBy = try container.decode(DID.self, forKey: "usedBy")
+            usedAt = try container.decode(ATProtocolDate.self, forKey: "usedAt")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(usedBy, forKey: .usedBy)
             try container.encode(usedAt, forKey: .usedAt)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -186,31 +246,35 @@ public enum ComAtprotoServerDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if usedBy != other.usedBy {
-                return false
-            }
-            if usedAt != other.usedAt {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.usedBy != rhs.usedBy {
+                return false
+            }
+            if lhs.usedAt != rhs.usedAt {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let usedByValue = try usedBy.toCBORValue()
-            map = map.adding(key: "usedBy", value: usedByValue)
+            map.append(key: "usedBy", value: usedByValue)
             let usedAtValue = try usedAt.toCBORValue()
-            map = map.adding(key: "usedAt", value: usedAtValue)
+            map.append(key: "usedAt", value: usedAtValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "usedBy", "usedAt"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case usedBy
             case usedAt
         }

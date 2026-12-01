@@ -22,9 +22,9 @@ object AppBskyEmbedDefsDefs {
     @Serializable
     data class AppBskyEmbedDefsAspectRatio(
         @SerialName("width")
-        val width: Int,        @SerialName("height")
-        val height: Int    ) {
+        val width: Long,        @SerialName("height")
+        val height: Long    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedDefsAspectRatio"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.defs#aspectRatio"
         }
     }

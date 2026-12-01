@@ -20,7 +20,7 @@ public enum AppBskyLabelerGetServices {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let views: [OutputViewsUnion]
 
         public init(
@@ -30,19 +30,43 @@ public enum AppBskyLabelerGetServices {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            views = try container.decode([OutputViewsUnion].self, forKey: .views)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            views = try container.decode([OutputViewsUnion].self, forKey: "views")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(views, forKey: .views)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let viewsValue = try views.toCBORValue()
-            map = map.adding(key: "views", value: viewsValue)
+            map.append(key: "views", value: viewsValue)
             return map
         }
 
@@ -66,15 +90,15 @@ public enum AppBskyLabelerGetServices {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "app.bsky.labeler.defs#labelerView":
-                let value = try AppBskyLabelerDefs.LabelerView(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyLabelerDefs.LabelerView.self, from: container, decoder: decoder)
                 self = .appBskyLabelerDefsLabelerView(value)
             case "app.bsky.labeler.defs#labelerViewDetailed":
-                let value = try AppBskyLabelerDefs.LabelerViewDetailed(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyLabelerDefs.LabelerViewDetailed.self, from: container, decoder: decoder)
                 self = .appBskyLabelerDefsLabelerViewDetailed(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -83,15 +107,11 @@ public enum AppBskyLabelerGetServices {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .appBskyLabelerDefsLabelerView(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.labeler.defs#labelerView", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.labeler.defs#labelerView", to: encoder)
             case let .appBskyLabelerDefsLabelerViewDetailed(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.labeler.defs#labelerViewDetailed", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.labeler.defs#labelerViewDetailed", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -111,10 +131,6 @@ public enum AppBskyLabelerGetServices {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: OutputViewsUnion, rhs: OutputViewsUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -128,7 +144,7 @@ public enum AppBskyLabelerGetServices {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -139,46 +155,20 @@ public enum AppBskyLabelerGetServices {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .appBskyLabelerDefsLabelerView(value):
-                map = map.adding(key: "$type", value: "app.bsky.labeler.defs#labelerView")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.labeler.defs#labelerView",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyLabelerDefsLabelerViewDetailed(value):
-                map = map.adding(key: "$type", value: "app.bsky.labeler.defs#labelerViewDetailed")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.labeler.defs#labelerViewDetailed",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

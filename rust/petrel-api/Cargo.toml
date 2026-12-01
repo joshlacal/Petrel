@@ -1,11 +1,14 @@
 [package]
 name = "petrel-api"
-description = "GENERATED AT Protocol API types for Petrel (from generator/manifests/petrel-core.json). Do not hand-edit src/generated."
+description = "Generated AT Protocol and Bluesky Lexicon API types and XRPC endpoints for Petrel."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+keywords.workspace = true
+categories = ["api-bindings", "web-programming"]
 
 [lib]
 doctest = false
@@ -14,17 +17,17 @@ doctest = false
 # Lane B: the generator writes one feature per top-level lexicon namespace
 # here, with implication edges computed from cross-namespace refs.
 default = []
-wasm = ["petrel-core/wasm"]
+wasm = ["petrel-core?/wasm"]
 app_bsky = ["com_atproto"]
 chat_bsky = ["app_bsky", "com_atproto"]
-com_atproto = []
-com_germnetwork = []
+com_atproto = ["dep:petrel-core", "dep:serde"]
+com_germnetwork = ["dep:petrel-core", "dep:serde"]
 network_bsky = ["com_atproto"]
 site_standard = ["com_atproto"]
 
 [dependencies]
-petrel-core = { workspace = true }
-serde = { workspace = true }
+petrel-core = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
 
 # Generated code does not inherit the workspace lint table (a member's [lints]
 # is all-or-nothing), so this crate carries its own.

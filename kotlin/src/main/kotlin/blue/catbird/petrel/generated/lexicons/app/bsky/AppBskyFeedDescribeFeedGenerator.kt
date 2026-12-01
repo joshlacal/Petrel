@@ -21,7 +21,7 @@ object AppBskyFeedDescribeFeedGeneratorDefs {
         @SerialName("uri")
         val uri: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyFeedDescribeFeedGeneratorFeed"
+            const val TYPE_IDENTIFIER = "app.bsky.feed.describeFeedGenerator#feed"
         }
     }
 
@@ -31,7 +31,7 @@ object AppBskyFeedDescribeFeedGeneratorDefs {
         val privacyPolicy: String? = null,        @SerialName("termsOfService")
         val termsOfService: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyFeedDescribeFeedGeneratorLinks"
+            const val TYPE_IDENTIFIER = "app.bsky.feed.describeFeedGenerator#links"
         }
     }
 

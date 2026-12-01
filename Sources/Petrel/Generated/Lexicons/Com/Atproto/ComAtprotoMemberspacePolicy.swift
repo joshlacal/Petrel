@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: com.atproto.memberspace.policy
 
 /// Space policy that grants access based on a member list.
-public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue {
+public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.memberspace.policy"
 
     /// If true, anyone may read the space. Otherwise, only members with read access.
@@ -40,26 +40,63 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue {
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
         let strict = decoder.isATProtoStrictDecoding
-        publicRead = try container.decodeIfPresent(Bool.self, forKey: .publicRead, rejectingNull: strict)
-        publicWrite = try container.decodeIfPresent(Bool.self, forKey: .publicWrite, rejectingNull: strict)
-        allowedApps = try container.decodeIfPresent([URI].self, forKey: .allowedApps, rejectingNull: strict)
-        publishPolicy = try container.decodeIfPresent(Bool.self, forKey: .publishPolicy, rejectingNull: strict)
-        publishMembers = try container.decodeIfPresent(Bool.self, forKey: .publishMembers, rejectingNull: strict)
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-        wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict: Bool,
+        hidingTypeTag: Bool
+    ) throws {
+        publicRead = try container.decodeIfPresent(Bool.self, forKey: "publicRead", rejectingNull: strict)
+        publicWrite = try container.decodeIfPresent(Bool.self, forKey: "publicWrite", rejectingNull: strict)
+        allowedApps = try container.decodeIfPresent([URI].self, forKey: "allowedApps", rejectingNull: strict)
+        publishPolicy = try container.decodeIfPresent(Bool.self, forKey: "publishPolicy", rejectingNull: strict)
+        publishMembers = try container.decodeIfPresent(Bool.self, forKey: "publishMembers", rejectingNull: strict)
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+        wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(publicRead, forKey: .publicRead)
-        try container.encodeIfPresent(publicWrite, forKey: .publicWrite)
-        try container.encodeIfPresent(allowedApps, forKey: .allowedApps)
-        try container.encodeIfPresent(publishPolicy, forKey: .publishPolicy)
-        try container.encodeIfPresent(publishMembers, forKey: .publishMembers)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-        try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+        if let value = publicRead {
+            try container.encode(value, forKey: .publicRead)
+        }
+        if let value = publicWrite {
+            try container.encode(value, forKey: .publicWrite)
+        }
+        if let value = allowedApps {
+            try container.encode(value, forKey: .allowedApps)
+        }
+        if let value = publishPolicy {
+            try container.encode(value, forKey: .publishPolicy)
+        }
+        if let value = publishMembers {
+            try container.encode(value, forKey: .publishMembers)
+        }
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+        }
+        if let tag = typeTag ?? wireTypeTag {
+            try container.encode(tag, forKey: .typeIdentifier)
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -93,49 +130,52 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue {
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if publicRead != other.publicRead {
-            return false
-        }
-        if publicWrite != other.publicWrite {
-            return false
-        }
-        if allowedApps != other.allowedApps {
-            return false
-        }
-        if publishPolicy != other.publishPolicy {
-            return false
-        }
-        if publishMembers != other.publishMembers {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.publicRead != rhs.publicRead {
+            return false
+        }
+        if lhs.publicWrite != rhs.publicWrite {
+            return false
+        }
+        if lhs.allowedApps != rhs.allowedApps {
+            return false
+        }
+        if lhs.publishPolicy != rhs.publishPolicy {
+            return false
+        }
+        if lhs.publishMembers != rhs.publishMembers {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
+        var map = OrderedCBORMap(minimumCapacity: 5)
         if let value = publicRead {
             let publicReadValue = try value.toCBORValue()
-            map = map.adding(key: "publicRead", value: publicReadValue)
+            map.append(key: "publicRead", value: publicReadValue)
         }
         if let value = publicWrite {
             let publicWriteValue = try value.toCBORValue()
-            map = map.adding(key: "publicWrite", value: publicWriteValue)
+            map.append(key: "publicWrite", value: publicWriteValue)
         }
         if let value = allowedApps {
             let allowedAppsValue = try value.toCBORValue()
-            map = map.adding(key: "allowedApps", value: allowedAppsValue)
+            map.append(key: "allowedApps", value: allowedAppsValue)
         }
         if let value = publishPolicy {
             let publishPolicyValue = try value.toCBORValue()
-            map = map.adding(key: "publishPolicy", value: publishPolicyValue)
+            map.append(key: "publishPolicy", value: publishPolicyValue)
         }
         if let value = publishMembers {
             let publishMembersValue = try value.toCBORValue()
-            map = map.adding(key: "publishMembers", value: publishMembersValue)
+            map.append(key: "publishMembers", value: publishMembersValue)
+        }
+        if extraFields.isEmpty, wireTypeTag == nil {
+            return map
         }
         return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
     }
@@ -143,6 +183,7 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue {
     private static let knownFieldKeys: Swift.Set<String> = ["$type", "publicRead", "publicWrite", "allowedApps", "publishPolicy", "publishMembers"]
 
     private enum CodingKeys: String, CodingKey {
+        case typeIdentifier = "$type"
         case publicRead
         case publicWrite
         case allowedApps

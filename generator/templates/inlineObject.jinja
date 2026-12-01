@@ -1,5 +1,5 @@
 {%- from 'objectMembers.jinja' import object_members -%}
 {% if description %}/// {{ description | escapeComment }}
-{% endif %}public struct {{ name }}: ATProtocolCodable, ATProtocolValue {
+{% endif %}public struct {{ name }}: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
 {{ object_members(properties, ctx) }}
 }

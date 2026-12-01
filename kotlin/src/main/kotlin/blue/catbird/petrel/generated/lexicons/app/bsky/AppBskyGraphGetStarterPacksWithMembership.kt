@@ -25,7 +25,7 @@ object AppBskyGraphGetStarterPacksWithMembershipDefs {
         val starterPack: AppBskyGraphDefsStarterPackView,        @SerialName("listItem")
         val listItem: AppBskyGraphDefsListItemView? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphGetStarterPacksWithMembershipStarterPackWithMembership"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership"
         }
     }
 

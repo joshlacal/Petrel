@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneCommunicationUpdateTemplate {
     public static let typeIdentifier = "tools.ozone.communication.updateTemplate"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the template to be updated.
         public let id: String
         /// Name of the template.
@@ -42,55 +42,90 @@ public enum ToolsOzoneCommunicationUpdateTemplate {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            id = try container.decode(String.self, forKey: .id)
-            name = try container.decodeIfPresent(String.self, forKey: .name, rejectingNull: strict)
-            lang = try container.decodeIfPresent(LanguageCodeContainer.self, forKey: .lang, rejectingNull: strict)
-            contentMarkdown = try container.decodeIfPresent(String.self, forKey: .contentMarkdown, rejectingNull: strict)
-            subject = try container.decodeIfPresent(String.self, forKey: .subject, rejectingNull: strict)
-            updatedBy = try container.decodeIfPresent(DID.self, forKey: .updatedBy, rejectingNull: strict)
-            disabled = try container.decodeIfPresent(Bool.self, forKey: .disabled, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            id = try container.decode(String.self, forKey: "id")
+            name = try container.decodeIfPresent(String.self, forKey: "name", rejectingNull: strict)
+            lang = try container.decodeIfPresent(LanguageCodeContainer.self, forKey: "lang", rejectingNull: strict)
+            contentMarkdown = try container.decodeIfPresent(String.self, forKey: "contentMarkdown", rejectingNull: strict)
+            subject = try container.decodeIfPresent(String.self, forKey: "subject", rejectingNull: strict)
+            updatedBy = try container.decodeIfPresent(DID.self, forKey: "updatedBy", rejectingNull: strict)
+            disabled = try container.decodeIfPresent(Bool.self, forKey: "disabled", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(id, forKey: .id)
-            try container.encodeIfPresent(name, forKey: .name)
-            try container.encodeIfPresent(lang, forKey: .lang)
-            try container.encodeIfPresent(contentMarkdown, forKey: .contentMarkdown)
-            try container.encodeIfPresent(subject, forKey: .subject)
-            try container.encodeIfPresent(updatedBy, forKey: .updatedBy)
-            try container.encodeIfPresent(disabled, forKey: .disabled)
+            if let value = name {
+                try container.encode(value, forKey: .name)
+            }
+            if let value = lang {
+                try container.encode(value, forKey: .lang)
+            }
+            if let value = contentMarkdown {
+                try container.encode(value, forKey: .contentMarkdown)
+            }
+            if let value = subject {
+                try container.encode(value, forKey: .subject)
+            }
+            if let value = updatedBy {
+                try container.encode(value, forKey: .updatedBy)
+            }
+            if let value = disabled {
+                try container.encode(value, forKey: .disabled)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 7)
             let idValue = try id.toCBORValue()
-            map = map.adding(key: "id", value: idValue)
+            map.append(key: "id", value: idValue)
             if let value = name {
                 let nameValue = try value.toCBORValue()
-                map = map.adding(key: "name", value: nameValue)
+                map.append(key: "name", value: nameValue)
             }
             if let value = lang {
                 let langValue = try value.toCBORValue()
-                map = map.adding(key: "lang", value: langValue)
+                map.append(key: "lang", value: langValue)
             }
             if let value = contentMarkdown {
                 let contentMarkdownValue = try value.toCBORValue()
-                map = map.adding(key: "contentMarkdown", value: contentMarkdownValue)
+                map.append(key: "contentMarkdown", value: contentMarkdownValue)
             }
             if let value = subject {
                 let subjectValue = try value.toCBORValue()
-                map = map.adding(key: "subject", value: subjectValue)
+                map.append(key: "subject", value: subjectValue)
             }
             if let value = updatedBy {
                 let updatedByValue = try value.toCBORValue()
-                map = map.adding(key: "updatedBy", value: updatedByValue)
+                map.append(key: "updatedBy", value: updatedByValue)
             }
             if let value = disabled {
                 let disabledValue = try value.toCBORValue()
-                map = map.adding(key: "disabled", value: disabledValue)
+                map.append(key: "disabled", value: disabledValue)
             }
             return map
         }

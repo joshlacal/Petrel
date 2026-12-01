@@ -38,80 +38,40 @@ object AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnionSerializer : kotlinx.s
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion")
 
-    private val TYPE_ThreadItemPost = kotlinx.serialization.json.JsonPrimitive("app.bsky.unspecced.defs#threadItemPost")
-    private val TYPE_ThreadItemNoUnauthenticated = kotlinx.serialization.json.JsonPrimitive("app.bsky.unspecced.defs#threadItemNoUnauthenticated")
-    private val TYPE_ThreadItemNotFound = kotlinx.serialization.json.JsonPrimitive("app.bsky.unspecced.defs#threadItemNotFound")
-    private val TYPE_ThreadItemBlocked = kotlinx.serialization.json.JsonPrimitive("app.bsky.unspecced.defs#threadItemBlocked")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemPost -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemPost ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.unspecced.defs#threadItemPost",
                     blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemPost.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ThreadItemPost
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ThreadItemPost)
-                }
-                obj
-            }
-            is AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemNoUnauthenticated -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemNoUnauthenticated ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.unspecced.defs#threadItemNoUnauthenticated",
                     blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemNoUnauthenticated.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ThreadItemNoUnauthenticated
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ThreadItemNoUnauthenticated)
-                }
-                obj
-            }
-            is AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemNotFound -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemNotFound ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.unspecced.defs#threadItemNotFound",
                     blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemNotFound.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ThreadItemNotFound
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ThreadItemNotFound)
-                }
-                obj
-            }
-            is AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemBlocked -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemBlocked ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.unspecced.defs#threadItemBlocked",
                     blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemBlocked.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ThreadItemBlocked
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ThreadItemBlocked)
-                }
-                obj
-            }
-            is AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion {
@@ -124,18 +84,20 @@ object AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnionSerializer : kotlinx.s
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.unspecced.defs#threadItemPost" -> AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemPost(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemPost.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemPost.serializer(), payload)
             )
             "app.bsky.unspecced.defs#threadItemNoUnauthenticated" -> AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemNoUnauthenticated(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemNoUnauthenticated.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemNoUnauthenticated.serializer(), payload)
             )
             "app.bsky.unspecced.defs#threadItemNotFound" -> AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemNotFound(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemNotFound.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemNotFound.serializer(), payload)
             )
             "app.bsky.unspecced.defs#threadItemBlocked" -> AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.ThreadItemBlocked(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemBlocked.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyUnspeccedDefsThreadItemBlocked.serializer(), payload)
             )
             else -> AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion.Unexpected(element)
         }
@@ -146,10 +108,10 @@ object AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnionSerializer : kotlinx.s
     data class AppBskyUnspeccedGetPostThreadV2ThreadItem(
         @SerialName("uri")
         val uri: ATProtocolURI,/** The nesting level of this item in the thread. Depth 0 means the anchor item. Items above have negative depths, items below have positive depths. */        @SerialName("depth")
-        val depth: Int,        @SerialName("value")
+        val depth: Long,        @SerialName("value")
         val value: AppBskyUnspeccedGetPostThreadV2ThreadItemValueUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetPostThreadV2ThreadItem"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getPostThreadV2#threadItem"
         }
     }
 

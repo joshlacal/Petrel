@@ -29,35 +29,19 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyEmbedExternalViewGalleryItemsUnion")
 
-    private val TYPE_ViewGalleryImage = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.external#viewGalleryImage")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyEmbedExternalViewGalleryItemsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyEmbedExternalViewGalleryItemsUnion.ViewGalleryImage -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyEmbedExternalViewGalleryItemsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyEmbedExternalViewGalleryItemsUnion.ViewGalleryImage ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#viewGalleryImage",
                     blue.catbird.petrel.generated.AppBskyEmbedExternalViewGalleryImage.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ViewGalleryImage
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ViewGalleryImage)
-                }
-                obj
-            }
-            is AppBskyEmbedExternalViewGalleryItemsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyEmbedExternalViewGalleryItemsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyEmbedExternalViewGalleryItemsUnion {
@@ -70,9 +54,11 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyEmbedExternalViewGalleryItemsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.embed.external#viewGalleryImage" -> AppBskyEmbedExternalViewGalleryItemsUnion.ViewGalleryImage(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewGalleryImage.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewGalleryImage.serializer(), payload)
             )
             else -> AppBskyEmbedExternalViewGalleryItemsUnion.Unexpected(element)
         }
@@ -88,7 +74,7 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val thumb: Blob? = null,/** StrongRefs (uri+cid) of the Atmosphere records that backed this view. */        @SerialName("associatedRefs")
         val associatedRefs: List<ComAtprotoRepoStrongRef>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalExternal"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#external"
         }
     }
 
@@ -97,7 +83,7 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         @SerialName("external")
         val external: AppBskyEmbedExternalViewExternal    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalView"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#view"
         }
     }
 
@@ -110,13 +96,13 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val thumb: URI? = null,/** When the external content was created, if available. Example: a publication date, for an article. */        @SerialName("createdAt")
         val createdAt: ATProtocolDate? = null,/** When the external content was updated, if available. */        @SerialName("updatedAt")
         val updatedAt: ATProtocolDate? = null,/** Estimated reading time in minutes, if applicable and available. */        @SerialName("readingTime")
-        val readingTime: Int? = null,        @SerialName("labels")
+        val readingTime: Long? = null,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null,        @SerialName("source")
         val source: AppBskyEmbedExternalViewExternalSource? = null,/** StrongRefs (uri+cid) of the Atmosphere records that backed this view. */        @SerialName("associatedRefs")
         val associatedRefs: List<ComAtprotoRepoStrongRef>? = null,/** Profiles of the owners of the Atmosphere records that backed this view. */        @SerialName("associatedProfiles")
         val associatedProfiles: List<AppBskyActorDefsProfileViewBasic>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalViewExternal"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewExternal"
         }
     }
 
@@ -132,7 +118,7 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val description: String? = null,        @SerialName("theme")
         val theme: AppBskyEmbedExternalViewExternalSourceTheme? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalViewExternalSource"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewExternalSource"
         }
     }
 
@@ -147,7 +133,7 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val accentRGB: AppBskyEmbedExternalColorRGB? = null,        @SerialName("accentForegroundRGB")
         val accentForegroundRGB: AppBskyEmbedExternalColorRGB? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalViewExternalSourceTheme"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewExternalSourceTheme"
         }
     }
 
@@ -161,7 +147,7 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val g: Int,        @SerialName("b")
         val b: Int    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalColorRGB"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#colorRGB"
         }
     }
 
@@ -178,11 +164,11 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val associatedProfiles: List<AppBskyActorDefsProfileViewBasic>? = null,        @SerialName("image")
         val image: URI? = null,        @SerialName("publisher")
         val publisher: AppBskyEmbedExternalViewArticlePublication? = null,        @SerialName("readingTime")
-        val readingTime: Int? = null,        @SerialName("likeCount")
-        val likeCount: Int? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. */        @SerialName("likers")
+        val readingTime: Long? = null,        @SerialName("likeCount")
+        val likeCount: Long? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. */        @SerialName("likers")
         val likers: List<AppBskyActorDefsProfileViewBasic>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalViewArticle"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewArticle"
         }
     }
 
@@ -200,10 +186,10 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val logo: URI? = null,        @SerialName("image")
         val image: URI? = null,        @SerialName("theme")
         val theme: AppBskyEmbedExternalViewArticlePublicationTheme? = null,        @SerialName("subscriptionCount")
-        val subscriptionCount: Int? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. */        @SerialName("subscribers")
+        val subscriptionCount: Long? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. */        @SerialName("subscribers")
         val subscribers: List<AppBskyActorDefsProfileViewBasic>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalViewArticlePublication"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewArticlePublication"
         }
     }
 
@@ -215,7 +201,7 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val accent: String? = null,/** Hex color string, if available. Example: '#ffffff'. */        @SerialName("accentForeground")
         val accentForeground: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalViewArticlePublicationTheme"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewArticlePublicationTheme"
         }
     }
 
@@ -231,10 +217,10 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val associatedRefs: List<ComAtprotoRepoStrongRef>? = null,        @SerialName("associatedProfiles")
         val associatedProfiles: List<AppBskyActorDefsProfileViewBasic>? = null,/** The media items in the gallery. Each item may be of a different type, but all types must be supported by the client. */        @SerialName("items")
         val items: List<AppBskyEmbedExternalViewGalleryItemsUnion>,        @SerialName("likeCount")
-        val likeCount: Int? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. */        @SerialName("likers")
+        val likeCount: Long? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. */        @SerialName("likers")
         val likers: List<AppBskyActorDefsProfileViewBasic>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalViewGallery"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewGallery"
         }
     }
 
@@ -246,7 +232,7 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val alt: String? = null,        @SerialName("aspectRatio")
         val aspectRatio: AppBskyEmbedDefsAspectRatio? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalViewGalleryImage"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewGalleryImage"
         }
     }
 
@@ -266,7 +252,7 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val startedAt: ATProtocolDate? = null,        @SerialName("endedAt")
         val endedAt: ATProtocolDate? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyEmbedExternalViewLivestream"
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewLivestream"
         }
     }
 

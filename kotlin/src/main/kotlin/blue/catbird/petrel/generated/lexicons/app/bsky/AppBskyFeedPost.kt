@@ -44,110 +44,54 @@ object AppBskyFeedPostEmbedUnionSerializer : kotlinx.serialization.KSerializer<A
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyFeedPostEmbedUnion")
 
-    private val TYPE_Images = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.images")
-    private val TYPE_Video = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.video")
-    private val TYPE_Gallery = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.gallery")
-    private val TYPE_External = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.external")
-    private val TYPE_Record = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.record")
-    private val TYPE_RecordWithMedia = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.recordWithMedia")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyFeedPostEmbedUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyFeedPostEmbedUnion.Images -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyFeedPostEmbedUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyFeedPostEmbedUnion.Images ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.images",
                     blue.catbird.petrel.generated.AppBskyEmbedImages.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Images
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Images)
-                }
-                obj
-            }
-            is AppBskyFeedPostEmbedUnion.Video -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyFeedPostEmbedUnion.Video ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.video",
                     blue.catbird.petrel.generated.AppBskyEmbedVideo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Video
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Video)
-                }
-                obj
-            }
-            is AppBskyFeedPostEmbedUnion.Gallery -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyFeedPostEmbedUnion.Gallery ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.gallery",
                     blue.catbird.petrel.generated.AppBskyEmbedGallery.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Gallery
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Gallery)
-                }
-                obj
-            }
-            is AppBskyFeedPostEmbedUnion.External -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyFeedPostEmbedUnion.External ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external",
                     blue.catbird.petrel.generated.AppBskyEmbedExternal.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_External
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_External)
-                }
-                obj
-            }
-            is AppBskyFeedPostEmbedUnion.Record -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyFeedPostEmbedUnion.Record ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.record",
                     blue.catbird.petrel.generated.AppBskyEmbedRecord.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Record
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Record)
-                }
-                obj
-            }
-            is AppBskyFeedPostEmbedUnion.RecordWithMedia -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyFeedPostEmbedUnion.RecordWithMedia ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.recordWithMedia",
                     blue.catbird.petrel.generated.AppBskyEmbedRecordWithMedia.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RecordWithMedia
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RecordWithMedia)
-                }
-                obj
-            }
-            is AppBskyFeedPostEmbedUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyFeedPostEmbedUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyFeedPostEmbedUnion {
@@ -160,24 +104,26 @@ object AppBskyFeedPostEmbedUnionSerializer : kotlinx.serialization.KSerializer<A
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyFeedPostEmbedUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.embed.images" -> AppBskyFeedPostEmbedUnion.Images(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedImages.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedImages.serializer(), payload)
             )
             "app.bsky.embed.video" -> AppBskyFeedPostEmbedUnion.Video(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedVideo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedVideo.serializer(), payload)
             )
             "app.bsky.embed.gallery" -> AppBskyFeedPostEmbedUnion.Gallery(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedGallery.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedGallery.serializer(), payload)
             )
             "app.bsky.embed.external" -> AppBskyFeedPostEmbedUnion.External(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternal.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternal.serializer(), payload)
             )
             "app.bsky.embed.record" -> AppBskyFeedPostEmbedUnion.Record(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecord.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecord.serializer(), payload)
             )
             "app.bsky.embed.recordWithMedia" -> AppBskyFeedPostEmbedUnion.RecordWithMedia(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordWithMedia.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedRecordWithMedia.serializer(), payload)
             )
             else -> AppBskyFeedPostEmbedUnion.Unexpected(element)
         }
@@ -197,35 +143,19 @@ object AppBskyFeedPostLabelsUnionSerializer : kotlinx.serialization.KSerializer<
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyFeedPostLabelsUnion")
 
-    private val TYPE_SelfLabels = kotlinx.serialization.json.JsonPrimitive("com.atproto.label.defs#selfLabels")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyFeedPostLabelsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyFeedPostLabelsUnion.SelfLabels -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyFeedPostLabelsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyFeedPostLabelsUnion.SelfLabels ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.label.defs#selfLabels",
                     blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SelfLabels
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SelfLabels)
-                }
-                obj
-            }
-            is AppBskyFeedPostLabelsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyFeedPostLabelsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyFeedPostLabelsUnion {
@@ -238,9 +168,11 @@ object AppBskyFeedPostLabelsUnionSerializer : kotlinx.serialization.KSerializer<
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyFeedPostLabelsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.label.defs#selfLabels" -> AppBskyFeedPostLabelsUnion.SelfLabels(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), payload)
             )
             else -> AppBskyFeedPostLabelsUnion.Unexpected(element)
         }
@@ -253,7 +185,7 @@ object AppBskyFeedPostLabelsUnionSerializer : kotlinx.serialization.KSerializer<
         val root: ComAtprotoRepoStrongRef,        @SerialName("parent")
         val parent: ComAtprotoRepoStrongRef    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyFeedPostReplyRef"
+            const val TYPE_IDENTIFIER = "app.bsky.feed.post#replyRef"
         }
     }
 
@@ -267,7 +199,7 @@ object AppBskyFeedPostLabelsUnionSerializer : kotlinx.serialization.KSerializer<
         val type: String,        @SerialName("value")
         val value: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyFeedPostEntity"
+            const val TYPE_IDENTIFIER = "app.bsky.feed.post#entity"
         }
     }
 
@@ -277,17 +209,19 @@ object AppBskyFeedPostLabelsUnionSerializer : kotlinx.serialization.KSerializer<
     @Serializable
     data class AppBskyFeedPostTextSlice(
         @SerialName("start")
-        val start: Int,        @SerialName("end")
-        val end: Int    ) {
+        val start: Long,        @SerialName("end")
+        val end: Long    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyFeedPostTextSlice"
+            const val TYPE_IDENTIFIER = "app.bsky.feed.post#textSlice"
         }
     }
 
     /**
      * Record containing a Bluesky post.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = AppBskyFeedPostSerializer::class)
     data class AppBskyFeedPost(
 /** The primary post content. May be an empty string, if there are embeds. */        @SerialName("text")
         val text: String,/** DEPRECATED: replaced by app.bsky.richtext.facet. */        @SerialName("entities")
@@ -300,6 +234,12 @@ object AppBskyFeedPostLabelsUnionSerializer : kotlinx.serialization.KSerializer<
         val tags: List<String>? = null,/** Client-declared timestamp when this post was originally created. */        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "app.bsky.feed.post"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object AppBskyFeedPostSerializer : RecordTaggedSerializer<AppBskyFeedPost>(
+        AppBskyFeedPost.TYPE_IDENTIFIER,
+        AppBskyFeedPost.generatedSerializer(),
+    )

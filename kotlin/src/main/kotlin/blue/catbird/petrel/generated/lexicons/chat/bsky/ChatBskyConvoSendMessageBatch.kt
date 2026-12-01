@@ -22,7 +22,7 @@ object ChatBskyConvoSendMessageBatchDefs {
         val convoId: String,        @SerialName("message")
         val message: ChatBskyConvoDefsMessageInput    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyConvoSendMessageBatchBatchItem"
+            const val TYPE_IDENTIFIER = "chat.bsky.convo.sendMessageBatch#batchItem"
         }
     }
 

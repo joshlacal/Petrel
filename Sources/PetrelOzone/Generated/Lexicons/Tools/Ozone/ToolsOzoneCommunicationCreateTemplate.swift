@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneCommunicationCreateTemplate {
     public static let typeIdentifier = "tools.ozone.communication.createTemplate"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Name of the template.
         public let name: String
         /// Content of the template, markdown supported, can contain variable placeholders.
@@ -35,39 +35,66 @@ public enum ToolsOzoneCommunicationCreateTemplate {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            name = try container.decode(String.self, forKey: .name)
-            contentMarkdown = try container.decode(String.self, forKey: .contentMarkdown)
-            subject = try container.decode(String.self, forKey: .subject)
-            lang = try container.decodeIfPresent(LanguageCodeContainer.self, forKey: .lang, rejectingNull: strict)
-            createdBy = try container.decodeIfPresent(DID.self, forKey: .createdBy, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            name = try container.decode(String.self, forKey: "name")
+            contentMarkdown = try container.decode(String.self, forKey: "contentMarkdown")
+            subject = try container.decode(String.self, forKey: "subject")
+            lang = try container.decodeIfPresent(LanguageCodeContainer.self, forKey: "lang", rejectingNull: strict)
+            createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(name, forKey: .name)
             try container.encode(contentMarkdown, forKey: .contentMarkdown)
             try container.encode(subject, forKey: .subject)
-            try container.encodeIfPresent(lang, forKey: .lang)
-            try container.encodeIfPresent(createdBy, forKey: .createdBy)
+            if let value = lang {
+                try container.encode(value, forKey: .lang)
+            }
+            if let value = createdBy {
+                try container.encode(value, forKey: .createdBy)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let nameValue = try name.toCBORValue()
-            map = map.adding(key: "name", value: nameValue)
+            map.append(key: "name", value: nameValue)
             let contentMarkdownValue = try contentMarkdown.toCBORValue()
-            map = map.adding(key: "contentMarkdown", value: contentMarkdownValue)
+            map.append(key: "contentMarkdown", value: contentMarkdownValue)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
             if let value = lang {
                 let langValue = try value.toCBORValue()
-                map = map.adding(key: "lang", value: langValue)
+                map.append(key: "lang", value: langValue)
             }
             if let value = createdBy {
                 let createdByValue = try value.toCBORValue()
-                map = map.adding(key: "createdBy", value: createdByValue)
+                map.append(key: "createdBy", value: createdByValue)
             }
             return map
         }

@@ -18,6 +18,7 @@ public struct P256Keypair: ATProtoExportableKeypair, CustomStringConvertible, Cu
     /// The public half of the key.
     public let publicKey: ATProtoPublicKey
     private let rawRepresentation: Data
+    private let cachedPrivateKey: P256.Signing.PrivateKey
 
     /// Generates a new random key with the platform CSPRNG.
     public static func generate() -> P256Keypair {
@@ -26,6 +27,7 @@ public struct P256Keypair: ATProtoExportableKeypair, CustomStringConvertible, Cu
 
     /// Wraps a Swift Crypto / CryptoKit private key.
     public init(_ privateKey: P256.Signing.PrivateKey) {
+        cachedPrivateKey = privateKey
         rawRepresentation = privateKey.rawRepresentation
         publicKey = ATProtoPublicKey(privateKey.publicKey)
     }
@@ -62,17 +64,13 @@ public struct P256Keypair: ATProtoExportableKeypair, CustomStringConvertible, Cu
 
     /// The key as a Swift Crypto / CryptoKit value, for APIs that need one.
     public func privateKey() throws -> P256.Signing.PrivateKey {
-        do {
-            return try P256.Signing.PrivateKey(rawRepresentation: rawRepresentation)
-        } catch {
-            throw PetrelCryptoError.malformed("P-256 private key is invalid")
-        }
+        cachedPrivateKey
     }
 
     /// Signs `SHA-256(message)` and returns the 64-byte compact low-S
     /// signature. CryptoKit does not normalize S, so this does.
     public func sign(_ message: Data) throws -> Data {
-        try P256WireSignature.sign(message, using: privateKey())
+        try P256WireSignature.sign(message, using: cachedPrivateKey)
     }
 
     /// The 32-byte big-endian private scalar.
@@ -105,6 +103,7 @@ public struct K256Keypair: ATProtoExportableKeypair, CustomStringConvertible, Cu
     /// The public half of the key.
     public let publicKey: ATProtoPublicKey
     private let rawRepresentation: Data
+    private let cachedPrivateKey: K256Backend.CachedPrivateKey
 
     /// Generates a new random key: 32 bytes from the platform CSPRNG,
     /// redrawn in the (probability about 2^-128) case that libsecp256k1 does not
@@ -121,8 +120,9 @@ public struct K256Keypair: ATProtoExportableKeypair, CustomStringConvertible, Cu
     ///
     /// - Throws: ``PetrelCryptoError/malformed(_:)`` unless `0 < d < n`.
     public init(rawRepresentation: Data) throws {
-        let compressed = try K256Backend.compressedPublicKey(forPrivateKey: rawRepresentation)
-        publicKey = try ATProtoPublicKey(curve: .k256, sec1Representation: compressed)
+        let parsed = try K256Backend.parsePrivateKey(rawRepresentation)
+        cachedPrivateKey = parsed.key
+        publicKey = try ATProtoPublicKey(curve: .k256, sec1Representation: parsed.compressedPublicKey)
         self.rawRepresentation = Data(rawRepresentation)
     }
 
@@ -148,7 +148,7 @@ public struct K256Keypair: ATProtoExportableKeypair, CustomStringConvertible, Cu
     /// Signs `SHA-256(message)` with deterministic (RFC 6979) ECDSA and
     /// returns the 64-byte compact low-S signature.
     public func sign(_ message: Data) throws -> Data {
-        try K256Backend.sign(message: message, privateKey: rawRepresentation)
+        try K256Backend.sign(message: message, using: cachedPrivateKey)
     }
 
     /// The 32-byte big-endian private scalar.

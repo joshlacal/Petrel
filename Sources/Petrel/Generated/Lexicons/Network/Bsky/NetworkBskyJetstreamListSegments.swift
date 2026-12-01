@@ -7,7 +7,7 @@ import Foundation
 public enum NetworkBskyJetstreamListSegments {
     public static let typeIdentifier = "network.bsky.jetstream.listSegments"
 
-    public struct Segment: ATProtocolCodable, ATProtocolValue {
+    public struct Segment: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "network.bsky.jetstream.listSegments#segment"
 
         /// Segment filename; pass to getSegment.
@@ -57,21 +57,45 @@ public enum NetworkBskyJetstreamListSegments {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            name = try container.decode(String.self, forKey: .name)
-            index = try container.decode(Int.self, forKey: .index)
-            sizeBytes = try container.decode(Int.self, forKey: .sizeBytes)
-            checksum = try container.decode(String.self, forKey: .checksum)
-            eventCount = try container.decode(Int.self, forKey: .eventCount)
-            minSeq = try container.decode(Int.self, forKey: .minSeq)
-            maxSeq = try container.decode(Int.self, forKey: .maxSeq)
-            minWitnessedAt = try container.decode(Int.self, forKey: .minWitnessedAt)
-            maxWitnessedAt = try container.decode(Int.self, forKey: .maxWitnessedAt)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            name = try container.decode(String.self, forKey: "name")
+            index = try container.decode(Int.self, forKey: "index")
+            sizeBytes = try container.decode(Int.self, forKey: "sizeBytes")
+            checksum = try container.decode(String.self, forKey: "checksum")
+            eventCount = try container.decode(Int.self, forKey: "eventCount")
+            minSeq = try container.decode(Int.self, forKey: "minSeq")
+            maxSeq = try container.decode(Int.self, forKey: "maxSeq")
+            minWitnessedAt = try container.decode(Int.self, forKey: "minWitnessedAt")
+            maxWitnessedAt = try container.decode(Int.self, forKey: "maxWitnessedAt")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(name, forKey: .name)
             try container.encode(index, forKey: .index)
@@ -82,8 +106,12 @@ public enum NetworkBskyJetstreamListSegments {
             try container.encode(maxSeq, forKey: .maxSeq)
             try container.encode(minWitnessedAt, forKey: .minWitnessedAt)
             try container.encode(maxWitnessedAt, forKey: .maxWitnessedAt)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -101,66 +129,70 @@ public enum NetworkBskyJetstreamListSegments {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if name != other.name {
-                return false
-            }
-            if index != other.index {
-                return false
-            }
-            if sizeBytes != other.sizeBytes {
-                return false
-            }
-            if checksum != other.checksum {
-                return false
-            }
-            if eventCount != other.eventCount {
-                return false
-            }
-            if minSeq != other.minSeq {
-                return false
-            }
-            if maxSeq != other.maxSeq {
-                return false
-            }
-            if minWitnessedAt != other.minWitnessedAt {
-                return false
-            }
-            if maxWitnessedAt != other.maxWitnessedAt {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.name != rhs.name {
+                return false
+            }
+            if lhs.index != rhs.index {
+                return false
+            }
+            if lhs.sizeBytes != rhs.sizeBytes {
+                return false
+            }
+            if lhs.checksum != rhs.checksum {
+                return false
+            }
+            if lhs.eventCount != rhs.eventCount {
+                return false
+            }
+            if lhs.minSeq != rhs.minSeq {
+                return false
+            }
+            if lhs.maxSeq != rhs.maxSeq {
+                return false
+            }
+            if lhs.minWitnessedAt != rhs.minWitnessedAt {
+                return false
+            }
+            if lhs.maxWitnessedAt != rhs.maxWitnessedAt {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 9)
             let nameValue = try name.toCBORValue()
-            map = map.adding(key: "name", value: nameValue)
+            map.append(key: "name", value: nameValue)
             let indexValue = try index.toCBORValue()
-            map = map.adding(key: "index", value: indexValue)
+            map.append(key: "index", value: indexValue)
             let sizeBytesValue = try sizeBytes.toCBORValue()
-            map = map.adding(key: "sizeBytes", value: sizeBytesValue)
+            map.append(key: "sizeBytes", value: sizeBytesValue)
             let checksumValue = try checksum.toCBORValue()
-            map = map.adding(key: "checksum", value: checksumValue)
+            map.append(key: "checksum", value: checksumValue)
             let eventCountValue = try eventCount.toCBORValue()
-            map = map.adding(key: "eventCount", value: eventCountValue)
+            map.append(key: "eventCount", value: eventCountValue)
             let minSeqValue = try minSeq.toCBORValue()
-            map = map.adding(key: "minSeq", value: minSeqValue)
+            map.append(key: "minSeq", value: minSeqValue)
             let maxSeqValue = try maxSeq.toCBORValue()
-            map = map.adding(key: "maxSeq", value: maxSeqValue)
+            map.append(key: "maxSeq", value: maxSeqValue)
             let minWitnessedAtValue = try minWitnessedAt.toCBORValue()
-            map = map.adding(key: "minWitnessedAt", value: minWitnessedAtValue)
+            map.append(key: "minWitnessedAt", value: minWitnessedAtValue)
             let maxWitnessedAtValue = try maxWitnessedAt.toCBORValue()
-            map = map.adding(key: "maxWitnessedAt", value: maxWitnessedAtValue)
+            map.append(key: "maxWitnessedAt", value: maxWitnessedAtValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "name", "index", "sizeBytes", "checksum", "eventCount", "minSeq", "maxSeq", "minWitnessedAt", "maxWitnessedAt"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case name
             case index
             case sizeBytes
@@ -186,7 +218,7 @@ public enum NetworkBskyJetstreamListSegments {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let cursor: String?
         public let segments: [Segment]
 
@@ -199,35 +231,57 @@ public enum NetworkBskyJetstreamListSegments {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: .cursor, rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'cursor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
                 cursor = nil
             }
-            segments = try container.decode([Segment].self, forKey: .segments)
+            segments = try container.decode([Segment].self, forKey: "segments")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(cursor, forKey: .cursor)
+            if let value = cursor {
+                try container.encode(value, forKey: .cursor)
+            }
             try container.encode(segments, forKey: .segments)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = cursor {
                 let cursorValue = try value.toCBORValue()
-                map = map.adding(key: "cursor", value: cursorValue)
+                map.append(key: "cursor", value: cursorValue)
             }
             let segmentsValue = try segments.toCBORValue()
-            map = map.adding(key: "segments", value: segmentsValue)
+            map.append(key: "segments", value: segmentsValue)
             return map
         }
 

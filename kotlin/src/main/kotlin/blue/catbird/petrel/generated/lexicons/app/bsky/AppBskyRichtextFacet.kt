@@ -35,65 +35,33 @@ object AppBskyRichtextFacetFeaturesUnionSerializer : kotlinx.serialization.KSeri
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyRichtextFacetFeaturesUnion")
 
-    private val TYPE_Mention = kotlinx.serialization.json.JsonPrimitive("app.bsky.richtext.facet#mention")
-    private val TYPE_Link = kotlinx.serialization.json.JsonPrimitive("app.bsky.richtext.facet#link")
-    private val TYPE_Tag = kotlinx.serialization.json.JsonPrimitive("app.bsky.richtext.facet#tag")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyRichtextFacetFeaturesUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyRichtextFacetFeaturesUnion.Mention -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyRichtextFacetFeaturesUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyRichtextFacetFeaturesUnion.Mention ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.richtext.facet#mention",
                     blue.catbird.petrel.generated.AppBskyRichtextFacetMention.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Mention
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Mention)
-                }
-                obj
-            }
-            is AppBskyRichtextFacetFeaturesUnion.Link -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyRichtextFacetFeaturesUnion.Link ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.richtext.facet#link",
                     blue.catbird.petrel.generated.AppBskyRichtextFacetLink.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Link
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Link)
-                }
-                obj
-            }
-            is AppBskyRichtextFacetFeaturesUnion.Tag -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyRichtextFacetFeaturesUnion.Tag ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.richtext.facet#tag",
                     blue.catbird.petrel.generated.AppBskyRichtextFacetTag.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Tag
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Tag)
-                }
-                obj
-            }
-            is AppBskyRichtextFacetFeaturesUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyRichtextFacetFeaturesUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyRichtextFacetFeaturesUnion {
@@ -106,15 +74,17 @@ object AppBskyRichtextFacetFeaturesUnionSerializer : kotlinx.serialization.KSeri
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyRichtextFacetFeaturesUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.richtext.facet#mention" -> AppBskyRichtextFacetFeaturesUnion.Mention(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyRichtextFacetMention.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyRichtextFacetMention.serializer(), payload)
             )
             "app.bsky.richtext.facet#link" -> AppBskyRichtextFacetFeaturesUnion.Link(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyRichtextFacetLink.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyRichtextFacetLink.serializer(), payload)
             )
             "app.bsky.richtext.facet#tag" -> AppBskyRichtextFacetFeaturesUnion.Tag(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyRichtextFacetTag.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyRichtextFacetTag.serializer(), payload)
             )
             else -> AppBskyRichtextFacetFeaturesUnion.Unexpected(element)
         }
@@ -129,7 +99,7 @@ object AppBskyRichtextFacetFeaturesUnionSerializer : kotlinx.serialization.KSeri
         @SerialName("did")
         val did: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyRichtextFacetMention"
+            const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#mention"
         }
     }
 
@@ -141,7 +111,7 @@ object AppBskyRichtextFacetFeaturesUnionSerializer : kotlinx.serialization.KSeri
         @SerialName("uri")
         val uri: URI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyRichtextFacetLink"
+            const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#link"
         }
     }
 
@@ -153,7 +123,7 @@ object AppBskyRichtextFacetFeaturesUnionSerializer : kotlinx.serialization.KSeri
         @SerialName("tag")
         val tag: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyRichtextFacetTag"
+            const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#tag"
         }
     }
 
@@ -163,10 +133,10 @@ object AppBskyRichtextFacetFeaturesUnionSerializer : kotlinx.serialization.KSeri
     @Serializable
     data class AppBskyRichtextFacetByteSlice(
         @SerialName("byteStart")
-        val byteStart: Int,        @SerialName("byteEnd")
-        val byteEnd: Int    ) {
+        val byteStart: Long,        @SerialName("byteEnd")
+        val byteEnd: Long    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyRichtextFacetByteSlice"
+            const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#byteSlice"
         }
     }
 

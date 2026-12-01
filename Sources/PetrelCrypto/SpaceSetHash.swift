@@ -4,7 +4,7 @@ import Foundation
 
 /// Spaces LtHash: 1,024 little-endian 16-bit lanes, added modulo 2^16.
 public struct SpaceSetHash: Sendable {
-    private var state = Data(repeating: 0, count: 2048)
+    private var lanes = [UInt16](repeating: 0, count: 1024)
 
     public init() {}
 
@@ -17,22 +17,59 @@ public struct SpaceSetHash: Sendable {
     }
 
     private mutating func apply(path: String, cid: String, subtracting: Bool) {
-        let element = Data("\(path)/\(cid)".utf8)
         var hasher = petrel_blake3_hasher()
         petrel_blake3_hasher_init(&hasher)
-        element.withUnsafeBytes { petrel_blake3_hasher_update(&hasher, $0.baseAddress, $0.count) }
-        var expanded = [UInt8](repeating: 0, count: 2048)
-        expanded.withUnsafeMutableBufferPointer { petrel_blake3_hasher_finalize(&hasher, $0.baseAddress, $0.count) }
-        for offset in stride(from: 0, to: 2048, by: 2) {
-            let existing = UInt16(state[offset]) | UInt16(state[offset + 1]) << 8
-            let delta = UInt16(expanded[offset]) | UInt16(expanded[offset + 1]) << 8
-            let result = subtracting ? (existing &- delta) : (existing &+ delta)
-            state[offset] = UInt8(truncatingIfNeeded: result)
-            state[offset + 1] = UInt8(truncatingIfNeeded: result >> 8)
+
+        let pathLen = path.utf8.count
+        let cidLen = cid.utf8.count
+        let totalLen = pathLen + 1 + cidLen
+        withUnsafeTemporaryAllocation(of: UInt8.self, capacity: totalLen) { buf in
+            var idx = 0
+            if let copied = path.utf8.withContiguousStorageIfAvailable({ src -> Int in
+                buf.baseAddress!.update(from: src.baseAddress!, count: src.count)
+                return src.count
+            }) {
+                idx = copied
+            } else {
+                for b in path.utf8 { buf[idx] = b; idx += 1 }
+            }
+            buf[idx] = 0x2F // '/'
+            idx += 1
+            if let copied = cid.utf8.withContiguousStorageIfAvailable({ src -> Int in
+                (buf.baseAddress! + idx).update(from: src.baseAddress!, count: src.count)
+                return src.count
+            }) {
+                idx += copied
+            } else {
+                for b in cid.utf8 { buf[idx] = b; idx += 1 }
+            }
+            petrel_blake3_hasher_update(&hasher, buf.baseAddress, idx)
+        }
+
+        withUnsafeTemporaryAllocation(of: UInt16.self, capacity: 1024) { deltaBuf in
+            petrel_blake3_hasher_finalize(&hasher, deltaBuf.baseAddress, 2048)
+            lanes.withUnsafeMutableBufferPointer { stateBuf in
+                guard let s = stateBuf.baseAddress, let d = deltaBuf.baseAddress else { return }
+                if subtracting {
+                    for i in 0 ..< 1024 {
+                        let existing = UInt16(littleEndian: s[i])
+                        let delta = UInt16(littleEndian: d[i])
+                        s[i] = (existing &- delta).littleEndian
+                    }
+                } else {
+                    for i in 0 ..< 1024 {
+                        let existing = UInt16(littleEndian: s[i])
+                        let delta = UInt16(littleEndian: d[i])
+                        s[i] = (existing &+ delta).littleEndian
+                    }
+                }
+            }
         }
     }
 
     public var digest: Data {
-        Data(SHA256.hash(data: state))
+        lanes.withUnsafeBytes { rawBuf in
+            Data(SHA256.hash(data: rawBuf))
+        }
     }
 }

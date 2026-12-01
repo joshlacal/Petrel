@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneTeamUpdateMember {
     public static let typeIdentifier = "tools.ozone.team.updateMember"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID
         public let disabled: Bool?
         public let role: String?
@@ -24,31 +24,58 @@ public enum ToolsOzoneTeamUpdateMember {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            did = try container.decode(DID.self, forKey: .did)
-            disabled = try container.decodeIfPresent(Bool.self, forKey: .disabled, rejectingNull: strict)
-            role = try container.decodeIfPresent(String.self, forKey: .role, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            did = try container.decode(DID.self, forKey: "did")
+            disabled = try container.decodeIfPresent(Bool.self, forKey: "disabled", rejectingNull: strict)
+            role = try container.decodeIfPresent(String.self, forKey: "role", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(did, forKey: .did)
-            try container.encodeIfPresent(disabled, forKey: .disabled)
-            try container.encodeIfPresent(role, forKey: .role)
+            if let value = disabled {
+                try container.encode(value, forKey: .disabled)
+            }
+            if let value = role {
+                try container.encode(value, forKey: .role)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             if let value = disabled {
                 let disabledValue = try value.toCBORValue()
-                map = map.adding(key: "disabled", value: disabledValue)
+                map.append(key: "disabled", value: disabledValue)
             }
             if let value = role {
                 let roleValue = try value.toCBORValue()
-                map = map.adding(key: "role", value: roleValue)
+                map.append(key: "role", value: roleValue)
             }
             return map
         }

@@ -31,25 +31,35 @@ fn labels(value: &str, limit: usize, minimum: usize) -> Result<&str, &'static st
     if value.len() > limit {
         return Err("longer than the maximum byte length");
     }
-    let mut labels = value.split('.');
-    if labels.clone().count() < minimum {
-        return Err("too few dot-separated parts");
-    }
+    let mut count = 0_usize;
     let mut last = "";
-    for label in &mut labels {
-        if label.is_empty() || label.len() > 63 {
-            return Err("each dot-separated part must be 1–63 bytes");
-        }
-        if label.starts_with('-') || label.ends_with('-') {
-            return Err("a dot-separated part starts or ends with a hyphen");
-        }
-        if !label
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-        {
-            return Err("a dot-separated part contains an invalid byte");
+    let mut first_err: Option<&'static str> = None;
+    for label in value.split('.') {
+        count += 1;
+        if first_err.is_none() {
+            if label.is_empty() || label.len() > 63 {
+                first_err = Some("each dot-separated part must be 1–63 bytes");
+            } else if label.starts_with('-') || label.ends_with('-') {
+                first_err = Some("a dot-separated part starts or ends with a hyphen");
+            } else if !label
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            {
+                first_err = Some("a dot-separated part contains an invalid byte");
+            }
+            if let Some(err) = first_err
+                && count >= minimum
+            {
+                return Err(err);
+            }
         }
         last = label;
+    }
+    if count < minimum {
+        return Err("too few dot-separated parts");
+    }
+    if let Some(err) = first_err {
+        return Err(err);
     }
     Ok(last)
 }
@@ -118,7 +128,7 @@ pub(super) fn tid_string(mut value: u64) -> String {
         *byte = TID_ALPHABET[(value & 31) as usize];
         value >>= 5;
     }
-    bytes.into_iter().map(char::from).collect()
+    String::from_utf8(bytes.to_vec()).expect("TID alphabet is ASCII")
 }
 
 pub(super) fn cid_string(value: &str) -> Result<(), &'static str> {
@@ -159,11 +169,23 @@ pub(super) fn uri(value: &str) -> Result<(), &'static str> {
     if rest.strip_prefix("//").unwrap_or(rest).is_empty() {
         return Err("has nothing after the scheme");
     }
-    if rest
-        .chars()
-        .any(|ch| ch.is_whitespace() || ch.is_control() || ch == '\u{feff}')
-    {
-        return Err("contains whitespace or a control character");
+    let bytes = rest.as_bytes();
+    let mut idx = 0;
+    while idx < bytes.len() {
+        let byte = bytes[idx];
+        if (0x21..=0x7E).contains(&byte) {
+            idx += 1;
+        } else if byte.is_ascii() {
+            return Err("contains whitespace or a control character");
+        } else {
+            if rest[idx..]
+                .chars()
+                .any(|ch| ch.is_whitespace() || ch.is_control() || ch == '\u{feff}')
+            {
+                return Err("contains whitespace or a control character");
+            }
+            return Ok(());
+        }
     }
     Ok(())
 }

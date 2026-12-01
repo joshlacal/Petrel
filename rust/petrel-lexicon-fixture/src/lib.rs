@@ -5,5 +5,10 @@
 //! types, as `Tests/PetrelLexiconFixtureTests` does for Swift. Never edit
 //! [`generated`] by hand: regenerate it.
 
+#[allow(
+    rustdoc::bare_urls,
+    rustdoc::broken_intra_doc_links,
+    rustdoc::invalid_html_tags
+)]
 #[rustfmt::skip]
 pub mod generated;

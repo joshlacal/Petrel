@@ -1,6 +1,5 @@
 // Drives the reference TypeScript OAuth client (@atproto/oauth-client-node)
-// against petrel-oauth-server-example, with no browser: the Authorization
-// Interface forms are submitted with plain HTTP requests.
+// against a Petrel example server. HTTP requests submit the browser forms.
 //
 // For each client it performs:
 //   discovery -> PAR -> sign-in -> consent -> callback (iss + state check)
@@ -8,7 +7,7 @@
 //   -> resource request -> revocation -> proof the session is dead
 //
 // Usage:
-//   node run.mjs                                   build and start the example, run, stop it
+//   node run.mjs                                   start the built Swift example, run, stop it
 //   node run.mjs --server-bin <path>               same, with an already built binary
 //   node run.mjs --prepare <dir>                   only write the confidential client's key + metadata
 //   node run.mjs --origin <url> --client-dir <dir> run against a server that is already listening and
@@ -188,17 +187,17 @@ async function approveInBrowser(origin, authorizeUrl) {
     }
   }
   const cookieHeader = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ')
-  const csrfOf = (html) => {
-    const match = html.match(/name="csrf" value="([^"]+)"/)
-    if (!match) throw new Error('no csrf field in page')
+  const field = (html, name) => {
+    const match = html.match(new RegExp('name="' + name + '" value="([^"]+)"'))
+    if (!match) throw new Error('missing form field: ' + name)
     return match[1]
   }
-  const post = async (path, fields, html) => {
+  const post = async (path, fields) => {
     const res = await fetch(origin + path, {
       method: 'POST',
       redirect: 'manual',
       headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: cookieHeader(), origin },
-      body: new URLSearchParams({ csrf: csrfOf(html), ...fields }),
+      body: new URLSearchParams(fields),
     })
     absorb(res)
     return res
@@ -210,12 +209,24 @@ async function approveInBrowser(origin, authorizeUrl) {
   absorb(page)
   const signInHtml = await page.text()
 
-  const consent = await post('/oauth/authorize/sign-in', { identifier: DEMO_HANDLE, password: DEMO_PASSWORD }, signInHtml)
-  check(consent.status === 200, `sign-in accepted: 200 (got ${consent.status})`)
-  const consentHtml = await consent.text()
-  check(consentHtml.includes('name="decision"'), 'consent page shown')
-
-  const approved = await post('/oauth/authorize/consent', { decision: 'approve' }, consentHtml)
+  const credentials = { identifier: DEMO_HANDLE, password: DEMO_PASSWORD }
+  let approved
+  if (signInHtml.includes('name="flow_id"')) {
+    // The Rust example presents sign-in and consent in one form.
+    check(signInHtml.includes('name="decision"'), 'authorization page offers consent')
+    approved = await post('/oauth/authorize', {
+      ...credentials,
+      flow_id: field(signInHtml, 'flow_id'),
+      csrf_token: field(signInHtml, 'csrf_token'),
+      decision: 'approve',
+    })
+  } else {
+    const consent = await post('/oauth/authorize/sign-in', { ...credentials, csrf: field(signInHtml, 'csrf') })
+    check(consent.status === 200, `sign-in accepted: 200 (got ${consent.status})`)
+    const consentHtml = await consent.text()
+    check(consentHtml.includes('name="decision"'), 'consent page shown')
+    approved = await post('/oauth/authorize/consent', { decision: 'approve', csrf: field(consentHtml, 'csrf') })
+  }
   check(approved.status === 303, `consent redirects with 303 (got ${approved.status})`)
   return approved.headers.get('location')
 }
@@ -249,7 +260,8 @@ async function runFlow({ label, origin, plcDirectoryUrl, clientMetadata, keyset,
   const info = await session.getTokenInfo(false)
   check(info.iss === origin, 'token issuer is the example server')
   check(info.scope === SCOPE, `granted scope is "${info.scope}"`)
-  const firstAccessToken = (await sessionStore.get(DEMO_DID)).tokenSet.access_token
+  const { access_token: firstAccessToken, refresh_token: firstRefreshToken } = (await sessionStore.get(DEMO_DID)).tokenSet
+  check(typeof firstRefreshToken === 'string' && firstRefreshToken.length > 0, 'code exchange issued a refresh token')
 
   // A DPoP-bound resource request (the client adds ath and handles the nonce).
   const who = await session.fetchHandler('/xrpc/com.atproto.server.getSession')
@@ -262,7 +274,10 @@ async function runFlow({ label, origin, plcDirectoryUrl, clientMetadata, keyset,
   await session.getTokenInfo(true)
   const rotated = (await sessionStore.get(DEMO_DID)).tokenSet
   check(rotated.access_token !== firstAccessToken, 'refresh issued a new access token')
-  check(typeof rotated.refresh_token === 'string', 'refresh issued a new refresh token')
+  check(
+    typeof rotated.refresh_token === 'string' && rotated.refresh_token.length > 0 && rotated.refresh_token !== firstRefreshToken,
+    'refresh rotated the refresh token',
+  )
   const again = await session.fetchHandler('/xrpc/com.atproto.server.getSession')
   check(again.status === 200, 'resource request with the refreshed token: 200')
 
@@ -285,24 +300,21 @@ async function runFlow({ label, origin, plcDirectoryUrl, clientMetadata, keyset,
   try {
     await ghost().restore(DEMO_DID, true)
   } catch (error) {
-    const text = `${error?.name}: ${error?.message} ${error?.cause?.message ?? ''}`
-    refreshRefused = /invalid_grant|TokenRefreshError/.test(text)
-    log(`      (token endpoint said: ${text.slice(0, 160)})`)
+    const rejection = error?.cause ?? error
+    refreshRefused = rejection?.status === 400 && rejection?.error === 'invalid_grant'
+    log(`      (token endpoint said: ${rejection?.status} ${rejection?.error})`)
   }
   check(refreshRefused, 'revoked refresh token is refused by the token endpoint (invalid_grant)')
 
   // And a third presents the revoked access token to the resource server.
-  let resourceRefused = false
-  try {
-    const ghostSession = await ghost().restore(DEMO_DID, false)
-    const res = await ghostSession.fetchHandler('/xrpc/com.atproto.server.getSession')
-    resourceRefused = res.status === 401
-    log(`      (resource server said: ${res.status} ${res.headers.get('www-authenticate') ?? ''})`)
-  } catch (error) {
-    resourceRefused = true
-    log(`      (client refused to continue: ${error?.name}: ${String(error?.message).slice(0, 120)})`)
-  }
-  check(resourceRefused, 'revoked access token is refused by the resource server')
+  const ghostSession = await ghost().restore(DEMO_DID, false)
+  const res = await ghostSession.fetchHandler('/xrpc/com.atproto.server.getSession')
+  const challenge = res.headers.get('www-authenticate') ?? ''
+  log(`      (resource server said: ${res.status} ${challenge})`)
+  check(
+    res.status === 401 && challenge.startsWith('DPoP ') && challenge.includes('error="invalid_token"'),
+    'revoked access token is refused by the resource server',
+  )
 }
 
 // --- starting the example -------------------------------------------------------
@@ -360,8 +372,9 @@ async function main() {
 
   await waitForHealth(origin)
   const plc = await startPlcDirectory(origin)
-  const versions = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).dependencies
-  log(`reference client: @atproto/oauth-client-node ${versions['@atproto/oauth-client-node']} (node ${process.version})`)
+  const referencePackage = new URL('../package.json', import.meta.resolve('@atproto/oauth-client-node'))
+  const { name, version } = JSON.parse(readFileSync(referencePackage, 'utf8'))
+  log(`reference client: ${name} ${version} (node ${process.version})`)
   log(`server under test: ${origin}`)
   if (typeof args.commit === 'string') log(`commit under test: ${args.commit}`)
   log(`transport: plain http on loopback, client option allowHttp: true`)

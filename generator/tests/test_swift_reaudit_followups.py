@@ -206,7 +206,7 @@ class MalformedOptionalFieldTests(unittest.TestCase):
         self.assertIn("var malformedFields: Swift.Set<String> = []", generated)
         self.assertIn('malformedFields.insert("tags")', generated)
         self.assertIn(
-            "ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)",
+            "ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)",
             generated,
         )
         self.assertIn(

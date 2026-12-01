@@ -35,65 +35,33 @@ object ComAtprotoAdminUpdateSubjectStatusInputSubjectUnionSerializer : kotlinx.s
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion")
 
-    private val TYPE_RepoRef = kotlinx.serialization.json.JsonPrimitive("com.atproto.admin.defs#repoRef")
-    private val TYPE_StrongRef = kotlinx.serialization.json.JsonPrimitive("com.atproto.repo.strongRef")
-    private val TYPE_RepoBlobRef = kotlinx.serialization.json.JsonPrimitive("com.atproto.admin.defs#repoBlobRef")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.RepoRef -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.RepoRef ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.admin.defs#repoRef",
                     blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepoRef
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepoRef)
-                }
-                obj
-            }
-            is ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.StrongRef -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.StrongRef ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.repo.strongRef",
                     blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_StrongRef
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_StrongRef)
-                }
-                obj
-            }
-            is ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.RepoBlobRef -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.RepoBlobRef ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.admin.defs#repoBlobRef",
                     blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoBlobRef.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepoBlobRef
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepoBlobRef)
-                }
-                obj
-            }
-            is ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion {
@@ -106,15 +74,17 @@ object ComAtprotoAdminUpdateSubjectStatusInputSubjectUnionSerializer : kotlinx.s
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.admin.defs#repoRef" -> ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.RepoRef(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(), payload)
             )
             "com.atproto.repo.strongRef" -> ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.StrongRef(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(), payload)
             )
             "com.atproto.admin.defs#repoBlobRef" -> ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.RepoBlobRef(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoBlobRef.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoBlobRef.serializer(), payload)
             )
             else -> ComAtprotoAdminUpdateSubjectStatusInputSubjectUnion.Unexpected(element)
         }
@@ -140,65 +110,33 @@ object ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnionSerializer : kotlinx.
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion")
 
-    private val TYPE_RepoRef = kotlinx.serialization.json.JsonPrimitive("com.atproto.admin.defs#repoRef")
-    private val TYPE_StrongRef = kotlinx.serialization.json.JsonPrimitive("com.atproto.repo.strongRef")
-    private val TYPE_RepoBlobRef = kotlinx.serialization.json.JsonPrimitive("com.atproto.admin.defs#repoBlobRef")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.RepoRef -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.RepoRef ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.admin.defs#repoRef",
                     blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepoRef
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepoRef)
-                }
-                obj
-            }
-            is ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.StrongRef -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.StrongRef ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.repo.strongRef",
                     blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_StrongRef
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_StrongRef)
-                }
-                obj
-            }
-            is ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.RepoBlobRef -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.RepoBlobRef ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.admin.defs#repoBlobRef",
                     blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoBlobRef.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_RepoBlobRef
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_RepoBlobRef)
-                }
-                obj
-            }
-            is ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion {
@@ -211,15 +149,17 @@ object ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnionSerializer : kotlinx.
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.admin.defs#repoRef" -> ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.RepoRef(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoRef.serializer(), payload)
             )
             "com.atproto.repo.strongRef" -> ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.StrongRef(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoStrongRef.serializer(), payload)
             )
             "com.atproto.admin.defs#repoBlobRef" -> ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.RepoBlobRef(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoBlobRef.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoAdminDefsRepoBlobRef.serializer(), payload)
             )
             else -> ComAtprotoAdminUpdateSubjectStatusOutputSubjectUnion.Unexpected(element)
         }

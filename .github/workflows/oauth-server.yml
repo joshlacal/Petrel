@@ -136,7 +136,7 @@ jobs:
           swift test --package-path Server --skip-build
 
   ts-client-interop:
-    name: TypeScript client against the example server
+    name: TypeScript client against Swift and Rust OAuth servers
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     container: swift:6.1.2-jammy@sha256:5910655d205a5a54b0b9efdf72c4066a8de1932513fdc81793e2544b5d5a0709
@@ -150,7 +150,7 @@ jobs:
       - name: Install system dependencies
         run: |
           for attempt in 1 2 3 4 5 6; do
-            if apt-get update && apt-get install -y libsecret-1-dev libglib2.0-dev pkg-config curl xz-utils; then
+            if apt-get update && apt-get install -y build-essential cmake libsecret-1-dev libglib2.0-dev pkg-config curl xz-utils; then
               exit 0
             fi
             echo "apt attempt ${attempt} failed; retrying in $((attempt * 15))s"
@@ -175,7 +175,7 @@ jobs:
           echo /opt/node/bin >> "$GITHUB_PATH"
       - name: Install the reference client
         working-directory: Server/Scripts/ts-client-interop
-        run: npm install --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run the interop test
         shell: bash
         run: |
@@ -188,12 +188,26 @@ jobs:
           # runner.temp context names the host path, not the container's.
           export PETREL_TS_INTEROP_TRANSCRIPT="$GITHUB_WORKSPACE/ts-interop-transcript-${GITHUB_SHA}.log"
           swift test --package-path Server --filter typeScriptClientInterop
-      - name: Keep the interop transcript
+      - name: Install checksum-pinned rustup
+        working-directory: rust
+        run: bash petrel-e2e/ci/install-rustup.sh
+      - name: Exercise the Rust server with the reference client
+        working-directory: rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --locked -p petrel-e2e --bin petrel-rust-test-server
+          node ../Server/Scripts/ts-client-interop/run.mjs \
+            --server-bin target/debug/petrel-rust-test-server \
+            --commit "$GITHUB_SHA" --log "../ts-rust-interop-transcript-${GITHUB_SHA}.log"
+      - name: Keep the interop transcripts
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ts-interop-transcript-${{ github.sha }}
-          path: ts-interop-transcript-${{ github.sha }}.log
+          path: |
+            ts-interop-transcript-${{ github.sha }}.log
+            ts-rust-interop-transcript-${{ github.sha }}.log
           if-no-files-found: error
           retention-days: 90
 

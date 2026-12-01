@@ -17,7 +17,7 @@ public enum ComAtprotoSyncGetRepoStatus {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID
         public let active: Bool
         /// If active=false, this optional field indicates a possible reason for why the account is not active. If active=false and no status is supplied, then the host makes no claim for why the repository is no longer being hosted.
@@ -38,53 +38,74 @@ public enum ComAtprotoSyncGetRepoStatus {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            did = try container.decode(DID.self, forKey: .did)
-            active = try container.decode(Bool.self, forKey: .active)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            did = try container.decode(DID.self, forKey: "did")
+            active = try container.decode(Bool.self, forKey: "active")
             do {
-                status = try container.decodeIfPresent(String.self, forKey: .status, rejectingNull: strict)
+                status = try container.decodeIfPresent(String.self, forKey: "status", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'status' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("status", error)
                 status = nil
             }
             do {
-                rev = try container.decodeIfPresent(TID.self, forKey: .rev, rejectingNull: strict)
+                rev = try container.decodeIfPresent(TID.self, forKey: "rev", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'rev' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rev", error)
                 rev = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(did, forKey: .did)
             try container.encode(active, forKey: .active)
-            try container.encodeIfPresent(status, forKey: .status)
-            try container.encodeIfPresent(rev, forKey: .rev)
+            if let value = status {
+                try container.encode(value, forKey: .status)
+            }
+            if let value = rev {
+                try container.encode(value, forKey: .rev)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             let activeValue = try active.toCBORValue()
-            map = map.adding(key: "active", value: activeValue)
+            map.append(key: "active", value: activeValue)
             if let value = status {
                 let statusValue = try value.toCBORValue()
-                map = map.adding(key: "status", value: statusValue)
+                map.append(key: "status", value: statusValue)
             }
             if let value = rev {
                 let revValue = try value.toCBORValue()
-                map = map.adding(key: "rev", value: revValue)
+                map.append(key: "rev", value: revValue)
             }
             return map
         }

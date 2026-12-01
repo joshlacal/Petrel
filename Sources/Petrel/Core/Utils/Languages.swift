@@ -87,6 +87,11 @@ public struct LanguageTag: Hashable, Sendable, CustomStringConvertible {
     /// Whether `string` matches the RFC 5646 §2.1 grammar ("well-formed").
     /// Case is not significant, and repeated subtags are not checked.
     public static func isWellFormed(_ string: String) -> Bool {
+        let utf8 = string.utf8
+        let count = utf8.count
+        if (2 ... 8).contains(count), utf8.allSatisfy(SyntaxByte.isAlpha) {
+            return true
+        }
         if case .success = parse(string) { return true }
         return false
     }
@@ -94,6 +99,11 @@ public struct LanguageTag: Hashable, Sendable, CustomStringConvertible {
     /// Whether `string` parses with ``init(_:)``: well-formed, lowercase 2–3
     /// letter primary subtag, no repeated variant or extension singleton.
     public static func isValid(_ string: String) -> Bool {
+        let utf8 = string.utf8
+        let count = utf8.count
+        if count == 2 || count == 3, utf8.allSatisfy(SyntaxByte.isLower) {
+            return true
+        }
         if case let .success(parsed) = parse(string) { return parsed.strictFailure == nil }
         return false
     }
@@ -319,13 +329,22 @@ public struct LanguageTag: Hashable, Sendable, CustomStringConvertible {
 /// language.languageTag   // "pt-BR"
 /// language.tag?.region   // "BR"
 /// ```
-public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Sendable {
+public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Sendable, CustomReflectable {
     public func toCBORValue() throws -> Any {
         try checkedLanguageTag()
     }
 
+    private var explicitLang: Locale.Language?
+
     public var lang: Locale.Language {
-        didSet { wireTag = nil }
+        get {
+            explicitLang ?? Locale.Language(bcp47LanguageTag: wireTag ?? "")
+        }
+        set {
+            explicitLang = newValue
+            wireTag = nil
+            wireValidated = false
+        }
     }
 
     /// The BCP-47 tag exactly as it was written, when this container came from a
@@ -338,10 +357,15 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
     /// `ATProtocolValueContainer`'s lossless-decode guard, which then demotes the
     /// whole record to `.unknownType` and makes renderers tombstone it.
     private var wireTag: String?
+    private var wireValidated: Bool
 
     /// The BCP-47 tag for this language, preserving region/script subtags when known.
     public var languageTag: String {
-        wireTag ?? lang.languageCode?.identifier ?? lang.minimalIdentifier
+        if let wireTag {
+            return wireTag
+        }
+        let resolved = lang
+        return resolved.languageCode?.identifier ?? resolved.minimalIdentifier
     }
 
     /// The parsed tag, or `nil` when ``languageTag`` is not a valid BCP 47 tag
@@ -354,7 +378,8 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
     /// decoded value; can be `false` for one built with ``init(languageCode:)``
     /// or ``init(lang:)``, in which case encoding it throws.
     public var isWellFormed: Bool {
-        LanguageTag.isWellFormed(languageTag)
+        if wireValidated { return true }
+        return LanguageTag.isWellFormed(languageTag)
     }
 
     /// Whether `string` is a valid BCP 47 language tag; shorthand for
@@ -365,23 +390,27 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
 
     /// Standard initializer
     public init(lang: Locale.Language) {
-        self.lang = lang
+        explicitLang = lang
         wireTag = nil
+        wireValidated = false
     }
 
     /// Wraps `languageCode` without checking it. A value that is not a
     /// well-formed BCP 47 tag is kept as written and fails when it is encoded;
     /// use ``init(validating:)`` to find out at the point of construction.
     public init(languageCode: String) {
-        lang = Locale.Language(bcp47LanguageTag: languageCode)
+        explicitLang = nil
         wireTag = languageCode
+        wireValidated = LanguageTag.isWellFormed(languageCode)
     }
 
     /// Wraps `languageTag` after checking it with ``LanguageTag/init(_:)``,
     /// throwing ``ATProtocolError/invalidLanguage(_:)`` if it is not a valid tag.
     public init(validating languageTag: String) throws {
         _ = try LanguageTag(languageTag)
-        self.init(languageCode: languageTag)
+        explicitLang = nil
+        wireTag = languageTag
+        wireValidated = true
     }
 
     public init(from decoder: Decoder) throws {
@@ -398,8 +427,9 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
                 )
             )
         }
-        lang = Locale.Language(bcp47LanguageTag: languageTag)
+        explicitLang = nil
         wireTag = languageTag
+        wireValidated = true
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -408,7 +438,11 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
     }
 
     /// The tag to write, refusing to emit a string that is not a language tag.
+    @inline(__always)
     private func checkedLanguageTag() throws -> String {
+        if wireValidated, let wireTag {
+            return wireTag
+        }
         let tag = languageTag
         guard LanguageTag.isWellFormed(tag) else {
             throw ATProtocolError.invalidLanguage(
@@ -416,6 +450,13 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
             )
         }
         return tag
+    }
+
+    public var customMirror: Mirror {
+        Mirror(self, children: [
+            "lang": lang,
+            "wireTag": wireTag as Any,
+        ])
     }
 
     public static func == (lhs: LanguageCodeContainer, rhs: LanguageCodeContainer) -> Bool {

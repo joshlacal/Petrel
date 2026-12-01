@@ -17,7 +17,7 @@ public enum ChatBskyGroupGetJoinLinkPreviews {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let joinLinkPreviews: [OutputJoinLinkPreviewsUnion]
 
         public init(
@@ -27,19 +27,43 @@ public enum ChatBskyGroupGetJoinLinkPreviews {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            joinLinkPreviews = try container.decode([OutputJoinLinkPreviewsUnion].self, forKey: .joinLinkPreviews)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            joinLinkPreviews = try container.decode([OutputJoinLinkPreviewsUnion].self, forKey: "joinLinkPreviews")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(joinLinkPreviews, forKey: .joinLinkPreviews)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let joinLinkPreviewsValue = try joinLinkPreviews.toCBORValue()
-            map = map.adding(key: "joinLinkPreviews", value: joinLinkPreviewsValue)
+            map.append(key: "joinLinkPreviews", value: joinLinkPreviewsValue)
             return map
         }
 
@@ -68,18 +92,18 @@ public enum ChatBskyGroupGetJoinLinkPreviews {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "chat.bsky.group.defs#joinLinkPreviewView":
-                let value = try ChatBskyGroupDefs.JoinLinkPreviewView(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyGroupDefs.JoinLinkPreviewView.self, from: container, decoder: decoder)
                 self = .chatBskyGroupDefsJoinLinkPreviewView(value)
             case "chat.bsky.group.defs#disabledJoinLinkPreviewView":
-                let value = try ChatBskyGroupDefs.DisabledJoinLinkPreviewView(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self, from: container, decoder: decoder)
                 self = .chatBskyGroupDefsDisabledJoinLinkPreviewView(value)
             case "chat.bsky.group.defs#invalidJoinLinkPreviewView":
-                let value = try ChatBskyGroupDefs.InvalidJoinLinkPreviewView(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self, from: container, decoder: decoder)
                 self = .chatBskyGroupDefsInvalidJoinLinkPreviewView(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -88,18 +112,13 @@ public enum ChatBskyGroupGetJoinLinkPreviews {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .chatBskyGroupDefsJoinLinkPreviewView(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.group.defs#joinLinkPreviewView", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.group.defs#joinLinkPreviewView", to: encoder)
             case let .chatBskyGroupDefsDisabledJoinLinkPreviewView(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.group.defs#disabledJoinLinkPreviewView", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.group.defs#disabledJoinLinkPreviewView", to: encoder)
             case let .chatBskyGroupDefsInvalidJoinLinkPreviewView(value):
-                try value.encode(to: encoder)
-                try container.encode("chat.bsky.group.defs#invalidJoinLinkPreviewView", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "chat.bsky.group.defs#invalidJoinLinkPreviewView", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -122,10 +141,6 @@ public enum ChatBskyGroupGetJoinLinkPreviews {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: OutputJoinLinkPreviewsUnion, rhs: OutputJoinLinkPreviewsUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -144,7 +159,7 @@ public enum ChatBskyGroupGetJoinLinkPreviews {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -155,63 +170,25 @@ public enum ChatBskyGroupGetJoinLinkPreviews {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .chatBskyGroupDefsJoinLinkPreviewView(value):
-                map = map.adding(key: "$type", value: "chat.bsky.group.defs#joinLinkPreviewView")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.group.defs#joinLinkPreviewView",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyGroupDefsDisabledJoinLinkPreviewView(value):
-                map = map.adding(key: "$type", value: "chat.bsky.group.defs#disabledJoinLinkPreviewView")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.group.defs#disabledJoinLinkPreviewView",
+                    payload: value.toCBORValue()
+                )
             case let .chatBskyGroupDefsInvalidJoinLinkPreviewView(value):
-                map = map.adding(key: "$type", value: "chat.bsky.group.defs#invalidJoinLinkPreviewView")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "chat.bsky.group.defs#invalidJoinLinkPreviewView",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

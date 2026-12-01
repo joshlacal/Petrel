@@ -23,7 +23,7 @@ object AppBskyUnspeccedGetTaggedSuggestionsDefs {
         val subjectType: String,        @SerialName("subject")
         val subject: URI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetTaggedSuggestionsSuggestion"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getTaggedSuggestions#suggestion"
         }
     }
 

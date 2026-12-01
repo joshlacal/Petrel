@@ -27,7 +27,7 @@ object AppBskyActorGetSuggestionsDefs {
         @SerialName("cursor")
         val cursor: String? = null,        @SerialName("actors")
         val actors: List<AppBskyActorDefsProfileView>,// DEPRECATED: use recIdStr instead.        @SerialName("recId")
-        val recId: Int? = null,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
+        val recId: Long? = null,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
         val recIdStr: String? = null    )
 
 /**

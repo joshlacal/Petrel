@@ -35,65 +35,33 @@ object ComAtprotoRepoApplyWritesInputWritesUnionSerializer : kotlinx.serializati
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoRepoApplyWritesInputWritesUnion")
 
-    private val TYPE_Create = kotlinx.serialization.json.JsonPrimitive("com.atproto.repo.applyWrites#create")
-    private val TYPE_Update = kotlinx.serialization.json.JsonPrimitive("com.atproto.repo.applyWrites#update")
-    private val TYPE_Delete = kotlinx.serialization.json.JsonPrimitive("com.atproto.repo.applyWrites#delete")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoRepoApplyWritesInputWritesUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoRepoApplyWritesInputWritesUnion.Create -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoRepoApplyWritesInputWritesUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoRepoApplyWritesInputWritesUnion.Create ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.repo.applyWrites#create",
                     blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesCreate.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Create
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Create)
-                }
-                obj
-            }
-            is ComAtprotoRepoApplyWritesInputWritesUnion.Update -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoRepoApplyWritesInputWritesUnion.Update ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.repo.applyWrites#update",
                     blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesUpdate.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Update
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Update)
-                }
-                obj
-            }
-            is ComAtprotoRepoApplyWritesInputWritesUnion.Delete -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoRepoApplyWritesInputWritesUnion.Delete ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.repo.applyWrites#delete",
                     blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesDelete.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Delete
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Delete)
-                }
-                obj
-            }
-            is ComAtprotoRepoApplyWritesInputWritesUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ComAtprotoRepoApplyWritesInputWritesUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoRepoApplyWritesInputWritesUnion {
@@ -106,15 +74,17 @@ object ComAtprotoRepoApplyWritesInputWritesUnionSerializer : kotlinx.serializati
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoRepoApplyWritesInputWritesUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.repo.applyWrites#create" -> ComAtprotoRepoApplyWritesInputWritesUnion.Create(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesCreate.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesCreate.serializer(), payload)
             )
             "com.atproto.repo.applyWrites#update" -> ComAtprotoRepoApplyWritesInputWritesUnion.Update(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesUpdate.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesUpdate.serializer(), payload)
             )
             "com.atproto.repo.applyWrites#delete" -> ComAtprotoRepoApplyWritesInputWritesUnion.Delete(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesDelete.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesDelete.serializer(), payload)
             )
             else -> ComAtprotoRepoApplyWritesInputWritesUnion.Unexpected(element)
         }
@@ -140,65 +110,33 @@ object ComAtprotoRepoApplyWritesOutputResultsUnionSerializer : kotlinx.serializa
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoRepoApplyWritesOutputResultsUnion")
 
-    private val TYPE_CreateResult = kotlinx.serialization.json.JsonPrimitive("com.atproto.repo.applyWrites#createResult")
-    private val TYPE_UpdateResult = kotlinx.serialization.json.JsonPrimitive("com.atproto.repo.applyWrites#updateResult")
-    private val TYPE_DeleteResult = kotlinx.serialization.json.JsonPrimitive("com.atproto.repo.applyWrites#deleteResult")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoRepoApplyWritesOutputResultsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoRepoApplyWritesOutputResultsUnion.CreateResult -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoRepoApplyWritesOutputResultsUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoRepoApplyWritesOutputResultsUnion.CreateResult ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.repo.applyWrites#createResult",
                     blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesCreateResult.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_CreateResult
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_CreateResult)
-                }
-                obj
-            }
-            is ComAtprotoRepoApplyWritesOutputResultsUnion.UpdateResult -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoRepoApplyWritesOutputResultsUnion.UpdateResult ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.repo.applyWrites#updateResult",
                     blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesUpdateResult.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_UpdateResult
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_UpdateResult)
-                }
-                obj
-            }
-            is ComAtprotoRepoApplyWritesOutputResultsUnion.DeleteResult -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoRepoApplyWritesOutputResultsUnion.DeleteResult ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.repo.applyWrites#deleteResult",
                     blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesDeleteResult.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeleteResult
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeleteResult)
-                }
-                obj
-            }
-            is ComAtprotoRepoApplyWritesOutputResultsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ComAtprotoRepoApplyWritesOutputResultsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoRepoApplyWritesOutputResultsUnion {
@@ -211,15 +149,17 @@ object ComAtprotoRepoApplyWritesOutputResultsUnionSerializer : kotlinx.serializa
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoRepoApplyWritesOutputResultsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.repo.applyWrites#createResult" -> ComAtprotoRepoApplyWritesOutputResultsUnion.CreateResult(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesCreateResult.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesCreateResult.serializer(), payload)
             )
             "com.atproto.repo.applyWrites#updateResult" -> ComAtprotoRepoApplyWritesOutputResultsUnion.UpdateResult(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesUpdateResult.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesUpdateResult.serializer(), payload)
             )
             "com.atproto.repo.applyWrites#deleteResult" -> ComAtprotoRepoApplyWritesOutputResultsUnion.DeleteResult(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesDeleteResult.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoRepoApplyWritesDeleteResult.serializer(), payload)
             )
             else -> ComAtprotoRepoApplyWritesOutputResultsUnion.Unexpected(element)
         }
@@ -236,7 +176,7 @@ object ComAtprotoRepoApplyWritesOutputResultsUnionSerializer : kotlinx.serializa
         val rkey: String? = null,        @SerialName("value")
         val value: JsonElement    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoRepoApplyWritesCreate"
+            const val TYPE_IDENTIFIER = "com.atproto.repo.applyWrites#create"
         }
     }
 
@@ -250,7 +190,7 @@ object ComAtprotoRepoApplyWritesOutputResultsUnionSerializer : kotlinx.serializa
         val rkey: String,        @SerialName("value")
         val value: JsonElement    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoRepoApplyWritesUpdate"
+            const val TYPE_IDENTIFIER = "com.atproto.repo.applyWrites#update"
         }
     }
 
@@ -263,7 +203,7 @@ object ComAtprotoRepoApplyWritesOutputResultsUnionSerializer : kotlinx.serializa
         val collection: NSID,        @SerialName("rkey")
         val rkey: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoRepoApplyWritesDelete"
+            const val TYPE_IDENTIFIER = "com.atproto.repo.applyWrites#delete"
         }
     }
 
@@ -274,7 +214,7 @@ object ComAtprotoRepoApplyWritesOutputResultsUnionSerializer : kotlinx.serializa
         val cid: CID,        @SerialName("validationStatus")
         val validationStatus: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoRepoApplyWritesCreateResult"
+            const val TYPE_IDENTIFIER = "com.atproto.repo.applyWrites#createResult"
         }
     }
 
@@ -285,14 +225,14 @@ object ComAtprotoRepoApplyWritesOutputResultsUnionSerializer : kotlinx.serializa
         val cid: CID,        @SerialName("validationStatus")
         val validationStatus: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoRepoApplyWritesUpdateResult"
+            const val TYPE_IDENTIFIER = "com.atproto.repo.applyWrites#updateResult"
         }
     }
 
     @Serializable
     class ComAtprotoRepoApplyWritesDeleteResult {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoRepoApplyWritesDeleteResult"
+            const val TYPE_IDENTIFIER = "com.atproto.repo.applyWrites#deleteResult"
         }
     }
 

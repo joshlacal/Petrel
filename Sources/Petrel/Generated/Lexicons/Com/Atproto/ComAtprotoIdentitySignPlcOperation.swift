@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoIdentitySignPlcOperation {
     public static let typeIdentifier = "com.atproto.identity.signPlcOperation"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// A token received through com.atproto.identity.requestPlcOperationSignature
         public let token: String?
         public let rotationKeys: [String]?
@@ -30,45 +30,78 @@ public enum ComAtprotoIdentitySignPlcOperation {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            token = try container.decodeIfPresent(String.self, forKey: .token, rejectingNull: strict)
-            rotationKeys = try container.decodeIfPresent([String].self, forKey: .rotationKeys, rejectingNull: strict)
-            alsoKnownAs = try container.decodeIfPresent([String].self, forKey: .alsoKnownAs, rejectingNull: strict)
-            verificationMethods = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: .verificationMethods, rejectingNull: strict)
-            services = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: .services, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            token = try container.decodeIfPresent(String.self, forKey: "token", rejectingNull: strict)
+            rotationKeys = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "rotationKeys", rejectingNull: strict)?.values
+            alsoKnownAs = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "alsoKnownAs", rejectingNull: strict)?.values
+            verificationMethods = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "verificationMethods", rejectingNull: strict)
+            services = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "services", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(token, forKey: .token)
-            try container.encodeIfPresent(rotationKeys, forKey: .rotationKeys)
-            try container.encodeIfPresent(alsoKnownAs, forKey: .alsoKnownAs)
-            try container.encodeIfPresent(verificationMethods, forKey: .verificationMethods)
-            try container.encodeIfPresent(services, forKey: .services)
+            if let value = token {
+                try container.encode(value, forKey: .token)
+            }
+            if let value = rotationKeys {
+                try container.encode(value, forKey: .rotationKeys)
+            }
+            if let value = alsoKnownAs {
+                try container.encode(value, forKey: .alsoKnownAs)
+            }
+            if let value = verificationMethods {
+                try container.encode(value, forKey: .verificationMethods)
+            }
+            if let value = services {
+                try container.encode(value, forKey: .services)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             if let value = token {
                 let tokenValue = try value.toCBORValue()
-                map = map.adding(key: "token", value: tokenValue)
+                map.append(key: "token", value: tokenValue)
             }
             if let value = rotationKeys {
                 let rotationKeysValue = try value.toCBORValue()
-                map = map.adding(key: "rotationKeys", value: rotationKeysValue)
+                map.append(key: "rotationKeys", value: rotationKeysValue)
             }
             if let value = alsoKnownAs {
                 let alsoKnownAsValue = try value.toCBORValue()
-                map = map.adding(key: "alsoKnownAs", value: alsoKnownAsValue)
+                map.append(key: "alsoKnownAs", value: alsoKnownAsValue)
             }
             if let value = verificationMethods {
                 let verificationMethodsValue = try value.toCBORValue()
-                map = map.adding(key: "verificationMethods", value: verificationMethodsValue)
+                map.append(key: "verificationMethods", value: verificationMethodsValue)
             }
             if let value = services {
                 let servicesValue = try value.toCBORValue()
-                map = map.adding(key: "services", value: servicesValue)
+                map.append(key: "services", value: servicesValue)
             }
             return map
         }
@@ -82,7 +115,7 @@ public enum ComAtprotoIdentitySignPlcOperation {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// A signed DID PLC operation.
         public let operation: ATProtocolValueContainer
 
@@ -93,19 +126,43 @@ public enum ComAtprotoIdentitySignPlcOperation {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            operation = try container.decode(ATProtocolValueContainer.self, forKey: .operation)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            operation = try container.decode(ATProtocolValueContainer.self, forKey: "operation")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(operation, forKey: .operation)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let operationValue = try operation.toCBORValue()
-            map = map.adding(key: "operation", value: operationValue)
+            map.append(key: "operation", value: operationValue)
             return map
         }
 

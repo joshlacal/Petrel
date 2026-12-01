@@ -157,20 +157,309 @@ impl PublicRepositoryCAR {
         limits: &RepositoryLimits,
         policy: &RepositoryReadPolicy,
     ) -> Result<ParsedCAR, CARError> {
-        let mut source = DataCARByteSource::new(bytes.to_vec());
-        Self::load_from_source(&mut source, store, limits, policy).await
+        Self::load_from_slice(bytes, store, limits, *policy).await
     }
 
     /// Parses a CAR byte buffer into a fresh [`InMemoryBlockStore`].
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn import_bytes(
         bytes: &[u8],
         limits: &RepositoryLimits,
         policy: &RepositoryReadPolicy,
     ) -> Result<(ParsedCAR, InMemoryBlockStore), CARError> {
-        let store =
-            InMemoryBlockStore::with_limits(limits.max_block_count, limits.max_single_block_bytes);
-        let parsed = Self::load(bytes, &store, limits, policy).await?;
+        let (parsed, blocks_map, total_block_bytes) =
+            Self::import_bytes_raw(bytes, limits, *policy)?;
+        let store = InMemoryBlockStore::from_verified_map(
+            blocks_map,
+            total_block_bytes,
+            Some(limits.max_block_count),
+            Some(limits.max_single_block_bytes),
+        );
         Ok((parsed, store))
+    }
+
+    #[allow(clippy::too_many_lines, clippy::type_complexity)]
+    pub(crate) fn import_bytes_raw(
+        bytes: &[u8],
+        limits: &RepositoryLimits,
+        policy: RepositoryReadPolicy,
+    ) -> Result<(ParsedCAR, HashMap<Cid, Vec<u8>>, usize), CARError> {
+        limits.validate()?;
+        let mut cursor = 0_usize;
+        let header = read_header_from_slice(bytes, &mut cursor, limits, policy)?;
+        let root_cid = header
+            .roots
+            .first()
+            .cloned()
+            .ok_or(CARError::MissingRoots)?;
+
+        let est_blocks = (bytes.len() / 512).clamp(16, 8192);
+        let mut blocks_map: HashMap<Cid, Vec<u8>> =
+            HashMap::with_capacity(est_blocks.min(limits.max_block_count));
+        let mut seen_foreign: HashMap<Vec<u8>, [u8; 32]> = HashMap::new();
+        let mut total_block_bytes = 0_usize;
+
+        while let Some(frame_len_u64) =
+            try_read_slice_varint(bytes, &mut cursor, limits.max_import_car_bytes)?
+        {
+            let frame_len = usize::try_from(frame_len_u64).map_err(|_| CARError::VarintOverflow)?;
+            if frame_len == 0 {
+                return Err(CARError::ZeroLengthBlock);
+            }
+            if frame_len > limits.max_single_block_bytes.saturating_add(1024) {
+                return Err(CARError::BlockTooLarge {
+                    len: frame_len,
+                    limit: limits.max_single_block_bytes,
+                });
+            }
+            let frame =
+                read_slice_exact(bytes, &mut cursor, frame_len, limits.max_import_car_bytes)?;
+            match parse_frame_cid(frame)? {
+                FrameCid::V1 { cid, cid_len } => {
+                    let payload = &frame[cid_len..];
+                    if payload.len() > limits.max_single_block_bytes {
+                        return Err(CARError::BlockTooLarge {
+                            len: payload.len(),
+                            limit: limits.max_single_block_bytes,
+                        });
+                    }
+                    let is_blessed_dag_cbor = cid.blessed_kind() == Some(BlessedKind::DagCbor);
+                    if !is_blessed_dag_cbor {
+                        if policy.rejects_foreign_car_blocks {
+                            return Err(CARError::ForeignBlockRejected(cid.to_string()));
+                        }
+                        if cid.hash_code() == 0x12 {
+                            verify_v1_cid_hash(&cid, payload)?;
+                        }
+                        record_foreign_block(
+                            &mut seen_foreign,
+                            &frame[..cid_len],
+                            payload,
+                            blocks_map.len(),
+                            limits.max_block_count,
+                            &cid.to_string(),
+                        )?;
+                        continue;
+                    }
+                    verify_v1_cid_hash(&cid, payload)?;
+                    if let Some(existing) = blocks_map.get(&cid) {
+                        if existing.as_slice() != payload {
+                            return Err(CARError::ConflictingDuplicateBlock(cid.to_string()));
+                        }
+                    } else {
+                        let total_seen = blocks_map.len().saturating_add(seen_foreign.len());
+                        if total_seen >= limits.max_block_count {
+                            return Err(CARError::Limit(LimitError::Exceeded {
+                                kind: LimitKind::BlockCount,
+                                observed: total_seen + 1,
+                                limit: limits.max_block_count,
+                            }));
+                        }
+                        total_block_bytes = total_block_bytes.saturating_add(payload.len());
+                        blocks_map.insert(cid, payload.to_vec());
+                    }
+                }
+                FrameCid::V0 { raw_cid, cid_len } => {
+                    let payload = &frame[cid_len..];
+                    if payload.len() > limits.max_single_block_bytes {
+                        return Err(CARError::BlockTooLarge {
+                            len: payload.len(),
+                            limit: limits.max_single_block_bytes,
+                        });
+                    }
+                    if policy.rejects_foreign_car_blocks {
+                        return Err(CARError::ForeignBlockRejected("CIDv0 dag-pb block".into()));
+                    }
+                    let digest: [u8; 32] = Sha256::digest(payload).into();
+                    if digest.as_slice() != &raw_cid[2..34] {
+                        return Err(CARError::HashMismatch("CIDv0".into()));
+                    }
+                    record_foreign_block(
+                        &mut seen_foreign,
+                        &raw_cid,
+                        payload,
+                        blocks_map.len(),
+                        limits.max_block_count,
+                        "CIDv0",
+                    )?;
+                }
+                FrameCid::ForeignNonBlessed { cid_len } => {
+                    let payload = &frame[cid_len..];
+                    if payload.len() > limits.max_single_block_bytes {
+                        return Err(CARError::BlockTooLarge {
+                            len: payload.len(),
+                            limit: limits.max_single_block_bytes,
+                        });
+                    }
+                    if policy.rejects_foreign_car_blocks {
+                        return Err(CARError::ForeignBlockRejected("foreign CIDv1 block".into()));
+                    }
+                    record_foreign_block(
+                        &mut seen_foreign,
+                        &frame[..cid_len],
+                        payload,
+                        blocks_map.len(),
+                        limits.max_block_count,
+                        "foreign CIDv1",
+                    )?;
+                }
+            }
+        }
+
+        let block_count = blocks_map.len();
+        Ok((
+            ParsedCAR {
+                root_cid,
+                roots: header.roots,
+                block_count,
+                total_block_bytes,
+                archive_bytes: cursor,
+            },
+            blocks_map,
+            total_block_bytes,
+        ))
+    }
+
+    #[allow(clippy::too_many_lines)]
+    async fn load_from_slice<S: BlockStore + ?Sized>(
+        bytes: &[u8],
+        store: &S,
+        limits: &RepositoryLimits,
+        policy: RepositoryReadPolicy,
+    ) -> Result<ParsedCAR, CARError> {
+        limits.validate()?;
+        let mut cursor = 0_usize;
+        let header = read_header_from_slice(bytes, &mut cursor, limits, policy)?;
+        let root_cid = header
+            .roots
+            .first()
+            .cloned()
+            .ok_or(CARError::MissingRoots)?;
+
+        let mut seen_foreign: HashMap<Vec<u8>, [u8; 32]> = HashMap::new();
+        let mut seen_cids: HashSet<Cid> = HashSet::new();
+        let mut block_count: usize = 0;
+        let mut total_block_bytes: usize = 0;
+
+        while let Some(frame_len_u64) =
+            try_read_slice_varint(bytes, &mut cursor, limits.max_import_car_bytes)?
+        {
+            let frame_len = usize::try_from(frame_len_u64).map_err(|_| CARError::VarintOverflow)?;
+            if frame_len == 0 {
+                return Err(CARError::ZeroLengthBlock);
+            }
+            if frame_len > limits.max_single_block_bytes.saturating_add(1024) {
+                return Err(CARError::BlockTooLarge {
+                    len: frame_len,
+                    limit: limits.max_single_block_bytes,
+                });
+            }
+            let frame =
+                read_slice_exact(bytes, &mut cursor, frame_len, limits.max_import_car_bytes)?;
+            match parse_frame_cid(frame)? {
+                FrameCid::V1 { cid, cid_len } => {
+                    let payload = &frame[cid_len..];
+                    if payload.len() > limits.max_single_block_bytes {
+                        return Err(CARError::BlockTooLarge {
+                            len: payload.len(),
+                            limit: limits.max_single_block_bytes,
+                        });
+                    }
+                    let is_blessed_dag_cbor = cid.blessed_kind() == Some(BlessedKind::DagCbor);
+                    if !is_blessed_dag_cbor {
+                        if policy.rejects_foreign_car_blocks {
+                            return Err(CARError::ForeignBlockRejected(cid.to_string()));
+                        }
+                        if cid.hash_code() == 0x12 {
+                            verify_v1_cid_hash(&cid, payload)?;
+                        }
+                        record_foreign_block(
+                            &mut seen_foreign,
+                            &frame[..cid_len],
+                            payload,
+                            block_count,
+                            limits.max_block_count,
+                            &cid.to_string(),
+                        )?;
+                        continue;
+                    }
+                    verify_v1_cid_hash(&cid, payload)?;
+                    if !seen_cids.contains(&cid) {
+                        let total_seen = block_count.saturating_add(seen_foreign.len());
+                        if total_seen >= limits.max_block_count {
+                            return Err(CARError::Limit(LimitError::Exceeded {
+                                kind: LimitKind::BlockCount,
+                                observed: total_seen + 1,
+                                limit: limits.max_block_count,
+                            }));
+                        }
+                    }
+                    if let Some(existing) = store.get_block(&cid).await? {
+                        if existing.as_slice() != payload {
+                            return Err(CARError::ConflictingDuplicateBlock(cid.to_string()));
+                        }
+                    } else {
+                        store.put_block(&cid, payload).await?;
+                    }
+                    if seen_cids.insert(cid) {
+                        block_count += 1;
+                        total_block_bytes = total_block_bytes.saturating_add(payload.len());
+                    }
+                }
+                FrameCid::V0 { raw_cid, cid_len } => {
+                    let payload = &frame[cid_len..];
+                    if payload.len() > limits.max_single_block_bytes {
+                        return Err(CARError::BlockTooLarge {
+                            len: payload.len(),
+                            limit: limits.max_single_block_bytes,
+                        });
+                    }
+                    if policy.rejects_foreign_car_blocks {
+                        return Err(CARError::ForeignBlockRejected("CIDv0 dag-pb block".into()));
+                    }
+                    let digest: [u8; 32] = Sha256::digest(payload).into();
+                    if digest.as_slice() != &raw_cid[2..34] {
+                        return Err(CARError::HashMismatch("CIDv0".into()));
+                    }
+                    record_foreign_block(
+                        &mut seen_foreign,
+                        &raw_cid,
+                        payload,
+                        block_count,
+                        limits.max_block_count,
+                        "CIDv0",
+                    )?;
+                }
+                FrameCid::ForeignNonBlessed { cid_len } => {
+                    let payload = &frame[cid_len..];
+                    if payload.len() > limits.max_single_block_bytes {
+                        return Err(CARError::BlockTooLarge {
+                            len: payload.len(),
+                            limit: limits.max_single_block_bytes,
+                        });
+                    }
+                    if policy.rejects_foreign_car_blocks {
+                        return Err(CARError::ForeignBlockRejected("foreign CIDv1 block".into()));
+                    }
+                    record_foreign_block(
+                        &mut seen_foreign,
+                        &frame[..cid_len],
+                        payload,
+                        block_count,
+                        limits.max_block_count,
+                        "foreign CIDv1",
+                    )?;
+                }
+            }
+        }
+
+        Ok(ParsedCAR {
+            root_cid,
+            roots: header.roots,
+            block_count,
+            total_block_bytes,
+            archive_bytes: cursor,
+        })
     }
 
     /// Parses a CAR archive incrementally from `source` into `store`,
@@ -338,6 +627,86 @@ impl PublicRepositoryCAR {
         let header_bytes = stream.read_exact(header_len).await?;
         parse_header_cbor(&header_bytes, limits, *policy)
     }
+}
+
+fn read_header_from_slice(
+    bytes: &[u8],
+    cursor: &mut usize,
+    limits: &RepositoryLimits,
+    policy: RepositoryReadPolicy,
+) -> Result<CARHeader, CARError> {
+    let Some(header_len_u64) = try_read_slice_varint(bytes, cursor, limits.max_import_car_bytes)?
+    else {
+        return Err(CARError::Truncated);
+    };
+    let header_len = usize::try_from(header_len_u64).map_err(|_| CARError::VarintOverflow)?;
+    if header_len == 0 {
+        return Err(CARError::InvalidHeader("zero-length CAR header".into()));
+    }
+    if header_len > MAXIMUM_HEADER_BYTES {
+        return Err(CARError::InvalidHeader(format!(
+            "CAR header length {header_len} exceeds limit {MAXIMUM_HEADER_BYTES}"
+        )));
+    }
+    let header_bytes = read_slice_exact(bytes, cursor, header_len, limits.max_import_car_bytes)?;
+    parse_header_cbor(header_bytes, limits, policy)
+}
+
+#[inline]
+fn try_read_slice_varint(
+    bytes: &[u8],
+    cursor: &mut usize,
+    max_total_bytes: usize,
+) -> Result<Option<u64>, CARError> {
+    if *cursor >= bytes.len() {
+        return Ok(None);
+    }
+    let mut idx = 0_usize;
+    loop {
+        if idx >= 9 {
+            return Err(CARError::VarintOverflow);
+        }
+        let pos = *cursor + idx;
+        if pos >= max_total_bytes && bytes.len() > max_total_bytes {
+            return Err(CARError::Limit(LimitError::Exceeded {
+                kind: LimitKind::ImportCarBytes,
+                observed: bytes.len(),
+                limit: max_total_bytes,
+            }));
+        }
+        let Some(&byte) = bytes.get(pos) else {
+            return Err(CARError::Truncated);
+        };
+        if (byte & 0x80) == 0 {
+            let (val, consumed) = varint::decode(&bytes[*cursor..=pos])?;
+            *cursor += consumed;
+            return Ok(Some(val));
+        }
+        idx += 1;
+    }
+}
+
+#[inline]
+fn read_slice_exact<'a>(
+    bytes: &'a [u8],
+    cursor: &mut usize,
+    len: usize,
+    max_total_bytes: usize,
+) -> Result<&'a [u8], CARError> {
+    let end = cursor.saturating_add(len);
+    if end > max_total_bytes {
+        return Err(CARError::Limit(LimitError::Exceeded {
+            kind: LimitKind::ImportCarBytes,
+            observed: end.max(bytes.len().min(max_total_bytes.saturating_add(1))),
+            limit: max_total_bytes,
+        }));
+    }
+    if end > bytes.len() {
+        return Err(CARError::Truncated);
+    }
+    let slice = &bytes[*cursor..end];
+    *cursor = end;
+    Ok(slice)
 }
 
 pub(crate) fn parse_header_cbor(
@@ -898,26 +1267,21 @@ impl CARRepository {
         data: &[u8],
         limits: &RepositoryLimits,
     ) -> Result<Self, CARReaderError> {
-        let mut reader = parse_car_reader_internal(data, limits, false)?;
-        if reader.roots.len() > limits.max_car_roots {
+        let (roots, blocks) = parse_car_blocks_arc(data, limits)?;
+        if roots.len() > limits.max_car_roots {
             return Err(CARReaderError::InvalidHeader(format!(
                 "CAR root count {} exceeds limit {}",
-                reader.roots.len(),
+                roots.len(),
                 limits.max_car_roots
             )));
         }
-        let root = reader
-            .roots
-            .first()
-            .ok_or(CARReaderError::MissingRoots)?
-            .clone();
+        let root = roots.first().ok_or(CARReaderError::MissingRoots)?.clone();
         if root.blessed_kind() != Some(BlessedKind::DagCbor) {
             return Err(CARReaderError::InvalidCid(format!(
                 "commit root CID must be blessed dag-cbor: {root}"
             )));
         }
-        let commit_bytes = reader
-            .blocks
+        let commit_bytes = blocks
             .get(&root)
             .ok_or_else(|| CARReaderError::MissingBlock(root.to_string()))?;
         let commit_val = dagcbor::decode_with(commit_bytes, dagcbor::Limits::REPOSITORY_BLOCK)
@@ -998,25 +1362,10 @@ impl CARRepository {
             max_materialized_record_bytes: limits.max_import_car_bytes,
             last_key: None,
             collections: BTreeMap::new(),
-            record_cids: Vec::new(),
+            records: BTreeMap::new(),
         };
 
-        traverse_mst_node(&data_cid, &reader.blocks, 0, &mut state)?;
-
-        let mut shared_blocks: HashMap<Cid, Arc<[u8]>> = HashMap::new();
-        let mut records: BTreeMap<String, Arc<[u8]>> = BTreeMap::new();
-        for (full_key, value_cid) in state.record_cids {
-            let shared = if let Some(existing) = shared_blocks.get(&value_cid) {
-                Arc::clone(existing)
-            } else if let Some(raw_bytes) = reader.blocks.remove(&value_cid) {
-                let arc: Arc<[u8]> = Arc::from(raw_bytes);
-                shared_blocks.insert(value_cid, Arc::clone(&arc));
-                arc
-            } else {
-                continue;
-            };
-            records.insert(full_key, shared);
-        }
+        traverse_mst_node(&data_cid, &blocks, 0, &mut state)?;
 
         Ok(Self {
             did,
@@ -1026,9 +1375,169 @@ impl CARRepository {
             prev_cid,
             sig,
             collections: state.collections,
-            records,
+            records: state.records,
         })
     }
+}
+
+type ParsedCarBlocks = (Vec<Cid>, HashMap<Cid, Arc<[u8]>>);
+
+#[allow(clippy::too_many_lines)]
+fn parse_car_blocks_arc(
+    data: &[u8],
+    limits: &RepositoryLimits,
+) -> Result<ParsedCarBlocks, CARReaderError> {
+    limits
+        .validate()
+        .map_err(|err| CARReaderError::InvalidHeader(err.to_string()))?;
+    if data.len() > limits.max_import_car_bytes {
+        return Err(CARReaderError::Limit(LimitError::Exceeded {
+            kind: LimitKind::ImportCarBytes,
+            observed: data.len(),
+            limit: limits.max_import_car_bytes,
+        }));
+    }
+
+    let mut cursor: usize = 0;
+    let header_len_u64 = read_car_reader_varint(data, &mut cursor)?;
+    let header_len = usize::try_from(header_len_u64).map_err(|_| CARReaderError::InvalidVarint)?;
+    if header_len > MAXIMUM_HEADER_BYTES {
+        return Err(CARReaderError::InvalidHeader(format!(
+            "CAR header size {header_len} exceeds limit {MAXIMUM_HEADER_BYTES}"
+        )));
+    }
+    if header_len == 0 || cursor.saturating_add(header_len) > data.len() {
+        return Err(CARReaderError::Truncated);
+    }
+    let header_bytes = &data[cursor..cursor + header_len];
+    cursor += header_len;
+
+    let header_val = dagcbor::decode(header_bytes)
+        .map_err(|err| CARReaderError::InvalidHeader(err.to_string()))?;
+    let Value::Object(map) = header_val else {
+        return Err(CARReaderError::InvalidHeader(
+            "header must be a CBOR map".into(),
+        ));
+    };
+    for key in map.keys() {
+        if key != "version" && key != "roots" {
+            return Err(CARReaderError::InvalidHeader(format!(
+                "unexpected key {key:?} in header"
+            )));
+        }
+    }
+    match map.get("version") {
+        Some(Value::Integer(1)) => {}
+        Some(Value::Integer(other)) => return Err(CARReaderError::UnsupportedVersion(*other)),
+        _ => {
+            return Err(CARReaderError::InvalidHeader(
+                "missing integer version".into(),
+            ));
+        }
+    }
+    let Some(Value::Array(roots_arr)) = map.get("roots") else {
+        return Err(CARReaderError::InvalidHeader("missing roots array".into()));
+    };
+    if roots_arr.is_empty() {
+        return Err(CARReaderError::MissingRoots);
+    }
+
+    let mut roots = Vec::with_capacity(roots_arr.len());
+    for item in roots_arr {
+        let Value::Link(cid) = item else {
+            return Err(CARReaderError::InvalidHeader(
+                "root entry must be a CID link".into(),
+            ));
+        };
+        roots.push(cid.clone());
+    }
+
+    let est_blocks = (data.len() / 512).clamp(16, 8192);
+    let mut blocks: HashMap<Cid, Arc<[u8]>> =
+        HashMap::with_capacity(est_blocks.min(limits.max_block_count));
+    let mut seen_v0_digests: HashMap<[u8; 34], [u8; 32]> = HashMap::new();
+
+    while cursor < data.len() {
+        let block_len_u64 = read_car_reader_varint(data, &mut cursor)?;
+        let block_len =
+            usize::try_from(block_len_u64).map_err(|_| CARReaderError::InvalidVarint)?;
+        if block_len == 0 {
+            return Err(CARReaderError::InvalidCid("zero-length block frame".into()));
+        }
+        if cursor.saturating_add(block_len) > data.len() {
+            return Err(CARReaderError::Truncated);
+        }
+        let frame = &data[cursor..cursor + block_len];
+        cursor += block_len;
+
+        if frame.len() >= 34 && frame[0] == 0x12 && frame[1] == 0x20 {
+            let raw_cid: [u8; 34] = frame[..34].try_into().expect("slice len checked >= 34");
+            let payload = &frame[34..];
+            if payload.len() > limits.max_single_block_bytes {
+                return Err(CARReaderError::Limit(LimitError::Exceeded {
+                    kind: LimitKind::SingleBlockBytes,
+                    observed: payload.len(),
+                    limit: limits.max_single_block_bytes,
+                }));
+            }
+            let digest: [u8; 32] = Sha256::digest(payload).into();
+            if digest.as_slice() != &raw_cid[2..34] {
+                return Err(CARReaderError::HashMismatch("CIDv0".into()));
+            }
+            if let Some(prev_digest) = seen_v0_digests.get(&raw_cid) {
+                if prev_digest != &digest {
+                    return Err(CARReaderError::ConflictingDuplicateBlock("CIDv0".into()));
+                }
+            } else {
+                let total_seen = blocks.len().saturating_add(seen_v0_digests.len());
+                if total_seen >= limits.max_block_count {
+                    return Err(CARReaderError::Limit(LimitError::Exceeded {
+                        kind: LimitKind::BlockCount,
+                        observed: total_seen + 1,
+                        limit: limits.max_block_count,
+                    }));
+                }
+                seen_v0_digests.insert(raw_cid, digest);
+            }
+            continue;
+        }
+
+        let (cid, cid_len) = parse_cid_for_car_reader(frame)?;
+        if cid_len > frame.len() {
+            return Err(CARReaderError::Truncated);
+        }
+        let payload = &frame[cid_len..];
+        if payload.len() > limits.max_single_block_bytes {
+            return Err(CARReaderError::Limit(LimitError::Exceeded {
+                kind: LimitKind::SingleBlockBytes,
+                observed: payload.len(),
+                limit: limits.max_single_block_bytes,
+            }));
+        }
+        if cid.hash_code() != 0x12 {
+            return Err(CARReaderError::UnsupportedMultihash(cid.hash_code()));
+        }
+        if !cid.matches_content(payload) {
+            return Err(CARReaderError::HashMismatch(cid.to_string()));
+        }
+        if let Some(existing) = blocks.get(&cid) {
+            if existing.as_ref() != payload {
+                return Err(CARReaderError::ConflictingDuplicateBlock(cid.to_string()));
+            }
+        } else {
+            let total_seen = blocks.len().saturating_add(seen_v0_digests.len());
+            if total_seen >= limits.max_block_count {
+                return Err(CARReaderError::Limit(LimitError::Exceeded {
+                    kind: LimitKind::BlockCount,
+                    observed: total_seen + 1,
+                    limit: limits.max_block_count,
+                }));
+            }
+            blocks.insert(cid, Arc::from(payload));
+        }
+    }
+
+    Ok((roots, blocks))
 }
 
 struct MstTraverseState {
@@ -1042,12 +1551,13 @@ struct MstTraverseState {
     max_materialized_record_bytes: usize,
     last_key: Option<String>,
     collections: BTreeMap<String, BTreeMap<String, Cid>>,
-    record_cids: Vec<(String, Cid)>,
+    records: BTreeMap<String, Arc<[u8]>>,
 }
 
+#[allow(clippy::too_many_lines)]
 fn traverse_mst_node(
     node_cid: &Cid,
-    blocks: &BTreeMap<Cid, Vec<u8>>,
+    blocks: &HashMap<Cid, Arc<[u8]>>,
     depth: usize,
     state: &mut MstTraverseState,
 ) -> Result<(), CARReaderError> {
@@ -1102,7 +1612,6 @@ fn traverse_mst_node(
                 entry.key
             )));
         }
-        state.last_key = Some(entry.key.clone());
 
         let (collection, rkey) = entry.key.split_once('/').ok_or_else(|| {
             CARReaderError::InvalidMstNode(format!(
@@ -1118,10 +1627,6 @@ fn traverse_mst_node(
             }));
         }
         state.visited_record_count = state.visited_record_count.saturating_add(1);
-        // Retained keys count against the same budget as record bytes: each key
-        // is kept in `record_cids` and (as collection + rkey) in `collections`,
-        // so many near-maximum keys over a tiny shared record must not retain
-        // far more memory than the import cap allows.
         state.materialized_record_bytes = state
             .materialized_record_bytes
             .saturating_add(entry.key.len().saturating_mul(2));
@@ -1132,6 +1637,8 @@ fn traverse_mst_node(
                 limit: state.max_materialized_record_bytes,
             }));
         }
+        let rkey_owned = rkey.to_owned();
+        let collection_owned = collection.to_owned();
         if let Some(record_bytes) = blocks.get(&entry.value) {
             state.materialized_record_bytes = state
                 .materialized_record_bytes
@@ -1143,15 +1650,16 @@ fn traverse_mst_node(
                     limit: state.max_materialized_record_bytes,
                 }));
             }
-            state
-                .record_cids
-                .push((entry.key.clone(), entry.value.clone()));
+            state.last_key = Some(entry.key.clone());
+            state.records.insert(entry.key, Arc::clone(record_bytes));
+        } else {
+            state.last_key = Some(entry.key);
         }
         state
             .collections
-            .entry(collection.to_owned())
+            .entry(collection_owned)
             .or_default()
-            .insert(rkey.to_owned(), entry.value);
+            .insert(rkey_owned, entry.value);
 
         if let Some(right_cid) = entry.tree {
             traverse_mst_node(&right_cid, blocks, depth + 1, state)?;

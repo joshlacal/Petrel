@@ -14,6 +14,7 @@ class ATProtoClient(val networkService: NetworkService) {
         private set
 
     fun close() {
+        authService?.close()
         networkService.close()
     }
 
@@ -28,6 +29,9 @@ class ATProtoClient(val networkService: NetworkService) {
     // -- Auth mode --
 
     fun setAuthMode(mode: AuthMode) {
+        if (authMode == AuthMode.OAuth && mode != AuthMode.OAuth) {
+            authService?.detachNetworkSession()
+        }
         authMode = mode
     }
 
@@ -39,8 +43,11 @@ class ATProtoClient(val networkService: NetworkService) {
     // -- OAuth flow (delegated to AuthenticationService) --
 
     fun configureOAuth(config: OAuthConfig) {
+        authService?.close()
         authService = AuthenticationService(
-            baseUrl = config.authorizationEndpoint ?: networkService.getBaseUrl()
+            baseUrl = config.authorizationEndpoint ?: networkService.getBaseUrl(),
+            config = config,
+            networkService = networkService,
         )
         authMode = AuthMode.OAuth
     }

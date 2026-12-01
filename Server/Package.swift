@@ -21,6 +21,7 @@ let package = Package(
     .package(url: "https://github.com/apple/swift-nio.git", from: "2.105.0"),
     .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.37.6"),
     .package(url: "https://github.com/apple/swift-certificates.git", from: "1.21.1"),
+    .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", from: "2.12.1"),
     .package(name: "Petrel", path: "..", traits: ["OAuthServerHummingbird"]),
   ],
   targets: [
@@ -78,6 +79,7 @@ let package = Package(
         "petrel-oauth-server-example",
         .product(name: "PetrelOAuthServer", package: "Petrel"),
         .product(name: "HummingbirdTesting", package: "hummingbird"),
+        .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
         .product(name: "NIOConcurrencyHelpers", package: "swift-nio"),
         .product(name: "NIOCore", package: "swift-nio"),
         .product(name: "NIOPosix", package: "swift-nio"),

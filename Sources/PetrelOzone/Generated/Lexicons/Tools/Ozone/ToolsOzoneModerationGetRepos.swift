@@ -18,7 +18,7 @@ public enum ToolsOzoneModerationGetRepos {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let repos: [OutputReposUnion]
 
         public init(
@@ -28,19 +28,43 @@ public enum ToolsOzoneModerationGetRepos {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            repos = try container.decode([OutputReposUnion].self, forKey: .repos)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            repos = try container.decode([OutputReposUnion].self, forKey: "repos")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(repos, forKey: .repos)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let reposValue = try repos.toCBORValue()
-            map = map.adding(key: "repos", value: reposValue)
+            map.append(key: "repos", value: reposValue)
             return map
         }
 
@@ -64,15 +88,15 @@ public enum ToolsOzoneModerationGetRepos {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "tools.ozone.moderation.defs#repoViewDetail":
-                let value = try ToolsOzoneModerationDefs.RepoViewDetail(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewDetail.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsRepoViewDetail(value)
             case "tools.ozone.moderation.defs#repoViewNotFound":
-                let value = try ToolsOzoneModerationDefs.RepoViewNotFound(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewNotFound.self, from: container, decoder: decoder)
                 self = .toolsOzoneModerationDefsRepoViewNotFound(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -81,15 +105,11 @@ public enum ToolsOzoneModerationGetRepos {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .toolsOzoneModerationDefsRepoViewDetail(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#repoViewDetail", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewDetail", to: encoder)
             case let .toolsOzoneModerationDefsRepoViewNotFound(value):
-                try value.encode(to: encoder)
-                try container.encode("tools.ozone.moderation.defs#repoViewNotFound", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewNotFound", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -109,10 +129,6 @@ public enum ToolsOzoneModerationGetRepos {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: OutputReposUnion, rhs: OutputReposUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -126,7 +142,7 @@ public enum ToolsOzoneModerationGetRepos {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -137,46 +153,20 @@ public enum ToolsOzoneModerationGetRepos {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .toolsOzoneModerationDefsRepoViewDetail(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#repoViewDetail")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#repoViewDetail",
+                    payload: value.toCBORValue()
+                )
             case let .toolsOzoneModerationDefsRepoViewNotFound(value):
-                map = map.adding(key: "$type", value: "tools.ozone.moderation.defs#repoViewNotFound")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#repoViewNotFound",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

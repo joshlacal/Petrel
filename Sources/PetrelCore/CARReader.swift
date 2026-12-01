@@ -4,6 +4,7 @@
 // Reads CAR v1 (Content Addressable aRchive) files.
 // Spec: https://ipld.io/specs/transport/car/carv1/
 
+import Crypto
 import Foundation
 import SwiftCBOR
 
@@ -132,7 +133,7 @@ public class CARReader {
         offset += headerLength
 
         do {
-            try DAGCBOR.decodeCBORPreflight(Data(headerData))
+            try DAGCBOR.decodeCBORPreflight(headerData)
         } catch {
             throw CARReaderError.invalidHeader("CBOR preflight failed for header: \(error.localizedDescription)")
         }
@@ -251,7 +252,7 @@ public class CARReader {
                 throw CARReaderError.invalidCID("Unsupported CID version \(version)")
             }
 
-            let cidData = parsedCID.bytes
+            let cidData = version == 0x01 ? Data(data[blockDataStart ..< offset]) : parsedCID.bytes
             let dataOffset = offset
             let dataLength = totalLength - (offset - blockDataStart)
             let bodyData = data[dataOffset ..< (dataOffset + dataLength)]
@@ -263,8 +264,16 @@ public class CARReader {
                     "Unsupported or unverifiable multihash algorithm 0x\(String(format: "%02X", parsedCID.multihash.algorithm))"
                 )
             }
-            let computedMultihash = Multihash.sha256(Data(bodyData))
-            guard computedMultihash.digest == parsedCID.multihash.digest else {
+            let computedDigest = SHA256.hash(data: bodyData)
+            let digestMatches = computedDigest.withUnsafeBytes { computedPtr in
+                parsedCID.multihash.digest.withUnsafeBytes { expectedPtr in
+                    guard let a = computedPtr.baseAddress, let b = expectedPtr.baseAddress else {
+                        return false
+                    }
+                    return computedPtr.count == expectedPtr.count && memcmp(a, b, computedPtr.count) == 0
+                }
+            }
+            guard digestMatches else {
                 throw CARReaderError.blockCIDMismatch(
                     "Claimed CID \(parsedCID.string) does not match body digest"
                 )
@@ -306,7 +315,7 @@ public class CARReader {
         let blockData = data[location.dataOffset ..< (location.dataOffset + location.dataLength)]
 
         do {
-            try DAGCBOR.decodeCBORPreflight(Data(blockData), limits: limits)
+            try DAGCBOR.decodeCBORPreflight(blockData, limits: limits)
         } catch {
             throw CARReaderError.decodingFailed("CBOR preflight failed for block \(cidBytes.hexEncodedString()): \(error.localizedDescription)")
         }

@@ -343,7 +343,7 @@ impl SessionStore {
     }
 
     /// Saves a software DPoP key scalar. Browser embedders should prefer
-    /// [`crate::oauth::WebCryptoKeyStore`] via [`crate::oauth::OAuthClient::with_key_store`]
+    /// `crate::oauth::WebCryptoKeyStore` via [`crate::oauth::OAuthClient::with_key_store`]
     /// so non-extractable WebCrypto private keys never touch byte storage.
     pub async fn save_dpop_key(&self, id: &str, scalar: &[u8; 32]) -> Result<(), StoreError> {
         self.save(DPOP_KEY, id, scalar).await

@@ -35,65 +35,33 @@ object ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnionSerializer : k
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion")
 
-    private val TYPE_JoinLinkPreviewView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.group.defs#joinLinkPreviewView")
-    private val TYPE_DisabledJoinLinkPreviewView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.group.defs#disabledJoinLinkPreviewView")
-    private val TYPE_InvalidJoinLinkPreviewView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.group.defs#invalidJoinLinkPreviewView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.JoinLinkPreviewView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.JoinLinkPreviewView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.group.defs#joinLinkPreviewView",
                     blue.catbird.petrel.generated.ChatBskyGroupDefsJoinLinkPreviewView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_JoinLinkPreviewView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_JoinLinkPreviewView)
-                }
-                obj
-            }
-            is ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.DisabledJoinLinkPreviewView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.DisabledJoinLinkPreviewView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.group.defs#disabledJoinLinkPreviewView",
                     blue.catbird.petrel.generated.ChatBskyGroupDefsDisabledJoinLinkPreviewView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DisabledJoinLinkPreviewView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DisabledJoinLinkPreviewView)
-                }
-                obj
-            }
-            is ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.InvalidJoinLinkPreviewView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.InvalidJoinLinkPreviewView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.group.defs#invalidJoinLinkPreviewView",
                     blue.catbird.petrel.generated.ChatBskyGroupDefsInvalidJoinLinkPreviewView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_InvalidJoinLinkPreviewView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_InvalidJoinLinkPreviewView)
-                }
-                obj
-            }
-            is ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion {
@@ -106,15 +74,17 @@ object ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnionSerializer : k
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.group.defs#joinLinkPreviewView" -> ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.JoinLinkPreviewView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyGroupDefsJoinLinkPreviewView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyGroupDefsJoinLinkPreviewView.serializer(), payload)
             )
             "chat.bsky.group.defs#disabledJoinLinkPreviewView" -> ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.DisabledJoinLinkPreviewView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyGroupDefsDisabledJoinLinkPreviewView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyGroupDefsDisabledJoinLinkPreviewView.serializer(), payload)
             )
             "chat.bsky.group.defs#invalidJoinLinkPreviewView" -> ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.InvalidJoinLinkPreviewView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyGroupDefsInvalidJoinLinkPreviewView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyGroupDefsInvalidJoinLinkPreviewView.serializer(), payload)
             )
             else -> ChatBskyGroupGetJoinLinkPreviewsOutputJoinLinkPreviewsUnion.Unexpected(element)
         }

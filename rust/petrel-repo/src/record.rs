@@ -196,6 +196,21 @@ impl RecordCodec {
         Ok(PreparedRecord { record, bytes, cid })
     }
 
+    /// Validates raw DAG-CBOR record bytes without materializing a [`Record`]
+    /// map on the happy path, falling back to [`Self::validate_record_bytes`]
+    /// on any error to preserve exact diagnostics.
+    pub(crate) fn validate_record_bytes_fast(
+        bytes: &[u8],
+        expected_collection: Option<&str>,
+        policy: RepositoryReadPolicy,
+    ) -> Result<(), RecordCodecError> {
+        if validate_record_cbor_zero_alloc(bytes, expected_collection, policy) {
+            return Ok(());
+        }
+        let parsed_col = expected_collection.and_then(|c| Nsid::parse(c).ok());
+        Self::validate_record_bytes(bytes, parsed_col.as_ref(), &policy).map(|_| ())
+    }
+
     /// Validates raw DAG-CBOR record bytes retrieved from a CAR/store against
     /// `expected_collection` and `policy`.
     pub fn validate_record_bytes(
@@ -373,6 +388,334 @@ fn is_valid_mime_type(mime: &str) -> bool {
         && !subtype.is_empty()
         && !major.chars().any(char::is_whitespace)
         && !subtype.chars().any(char::is_whitespace)
+}
+
+struct FastRecordReader<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+    remaining_nodes: usize,
+    reserved_bytes: usize,
+    policy: RepositoryReadPolicy,
+}
+
+impl<'a> FastRecordReader<'a> {
+    #[inline]
+    fn unreserved(&self) -> usize {
+        self.bytes
+            .len()
+            .saturating_sub(self.pos)
+            .saturating_sub(self.reserved_bytes)
+    }
+
+    #[inline]
+    fn take(&mut self, len: usize) -> Option<&'a [u8]> {
+        let limit = self.bytes.len() - self.reserved_bytes;
+        let end = self.pos.checked_add(len).filter(|&end| end <= limit)?;
+        let slice = &self.bytes[self.pos..end];
+        self.pos = end;
+        Some(slice)
+    }
+
+    #[inline]
+    fn head(&mut self) -> Option<(u8, u64)> {
+        let first = self.take(1)?[0];
+        let (major, info) = (first >> 5, first & 0x1f);
+        if major == 7 {
+            return Some((major, u64::from(info)));
+        }
+        let arg = match info {
+            0..=23 => u64::from(info),
+            24..=27 => {
+                let width = 1_usize << (info - 24);
+                let mut buf = [0_u8; 8];
+                buf[8 - width..].copy_from_slice(self.take(width)?);
+                let arg = u64::from_be_bytes(buf);
+                let min = match info {
+                    24 => 24,
+                    25 => 0x100,
+                    26 => 0x1_0000,
+                    _ => 0x1_0000_0000,
+                };
+                if arg < min {
+                    return None;
+                }
+                arg
+            }
+            _ => return None,
+        };
+        Some((major, arg))
+    }
+
+    #[inline]
+    fn reserve(&mut self, arg: u64, bytes_per: usize, nodes_per: usize) -> Option<usize> {
+        let len = usize::try_from(arg).ok()?;
+        if len > dagcbor::Limits::REPOSITORY_BLOCK.max_container_elements {
+            return None;
+        }
+        let needed_bytes = len.checked_mul(bytes_per)?;
+        if needed_bytes > self.unreserved() {
+            return None;
+        }
+        let needed_nodes = len.checked_mul(nodes_per)?;
+        if needed_nodes > self.remaining_nodes {
+            return None;
+        }
+        self.reserved_bytes += needed_bytes;
+        self.remaining_nodes -= needed_nodes;
+        Some(len)
+    }
+
+    #[inline]
+    fn text(&mut self, arg: u64) -> Option<&'a str> {
+        let len = usize::try_from(arg)
+            .ok()
+            .filter(|&l| l <= self.unreserved())?;
+        std::str::from_utf8(self.take(len)?).ok()
+    }
+
+    #[inline]
+    fn link(&mut self, tag: u64) -> Option<Cid> {
+        if tag != 42 {
+            return None;
+        }
+        let (major, arg) = self.head()?;
+        if major != 2 {
+            return None;
+        }
+        let len = usize::try_from(arg)
+            .ok()
+            .filter(|&l| l <= self.unreserved())?;
+        let [0, cid_bytes @ ..] = self.take(len)? else {
+            return None;
+        };
+        if cid_bytes.is_empty() {
+            return None;
+        }
+        let cid = Cid::from_bytes(cid_bytes).ok()?;
+        if self.policy.requires_blessed_links_in_records && !cid.is_blessed() {
+            return None;
+        }
+        Some(cid)
+    }
+
+    fn value(&mut self, depth: usize) -> Option<()> {
+        if depth > MAX_RECORD_DEPTH {
+            return None;
+        }
+        let (major, arg) = self.head()?;
+        match major {
+            0 => {
+                let n = i64::try_from(arg).ok()?;
+                if self.policy.requires_safe_integers && n > MAX_SAFE_INT {
+                    return None;
+                }
+                Some(())
+            }
+            1 => {
+                let n = i64::try_from(arg).ok().map(|v| -1 - v)?;
+                if self.policy.requires_safe_integers && n < MIN_SAFE_INT {
+                    return None;
+                }
+                Some(())
+            }
+            2 => {
+                let len = usize::try_from(arg)
+                    .ok()
+                    .filter(|&l| l <= self.unreserved())?;
+                self.take(len).map(|_| ())
+            }
+            3 => self.text(arg).map(|_| ()),
+            4 => {
+                if depth >= dagcbor::Limits::REPOSITORY_BLOCK.max_depth {
+                    return None;
+                }
+                let len = self.reserve(arg, 1, 1)?;
+                for _ in 0..len {
+                    self.reserved_bytes -= 1;
+                    self.value(depth + 1)?;
+                }
+                Some(())
+            }
+            5 => self.nested_map(arg, depth),
+            6 => self.link(arg).map(|_| ()),
+            _ => matches!(arg, 20..=22).then_some(()),
+        }
+    }
+
+    fn nested_map(&mut self, arg: u64, depth: usize) -> Option<()> {
+        if depth >= dagcbor::Limits::REPOSITORY_BLOCK.max_depth {
+            return None;
+        }
+        let len = self.reserve(arg, 2, 2)?;
+        let mut prev_key: Option<&'a str> = None;
+        let mut is_blob = false;
+        let mut blob_ref_ok = false;
+        let mut blob_size_ok = false;
+        let mut blob_mime_ok = false;
+
+        for _ in 0..len {
+            self.reserved_bytes -= 1;
+            let (kmaj, karg) = self.head()?;
+            if kmaj != 3 {
+                return None;
+            }
+            let key = self.text(karg)?;
+            if let Some(prev) = prev_key
+                && prev
+                    .len()
+                    .cmp(&key.len())
+                    .then_with(|| prev.as_bytes().cmp(key.as_bytes()))
+                    .is_ge()
+            {
+                return None;
+            }
+            prev_key = Some(key);
+            if matches!(key, "$link" | "$bytes") {
+                return None;
+            }
+
+            self.reserved_bytes -= 1;
+            if depth + 1 > MAX_RECORD_DEPTH {
+                return None;
+            }
+            match key {
+                "ref" => {
+                    let saved = self.pos;
+                    if let Some((6, tag)) = self.head()
+                        && let Some(cid) = self.link(tag)
+                    {
+                        blob_ref_ok = !self.policy.requires_raw_blob_cids
+                            || cid.blessed_kind() == Some(petrel_core::cid::BlessedKind::Raw);
+                    } else {
+                        self.pos = saved;
+                        self.value(depth + 1)?;
+                    }
+                }
+                "size" => {
+                    let saved = self.pos;
+                    if let Some((0, s_arg)) = self.head()
+                        && let Ok(n) = i64::try_from(s_arg)
+                    {
+                        if self.policy.requires_safe_integers && n > MAX_SAFE_INT {
+                            return None;
+                        }
+                        blob_size_ok = true;
+                    } else {
+                        self.pos = saved;
+                        self.value(depth + 1)?;
+                    }
+                }
+                "$type" => {
+                    let (vmaj, varg) = self.head()?;
+                    if vmaj != 3 {
+                        return None;
+                    }
+                    let kind = self.text(varg)?;
+                    if kind.is_empty() {
+                        return None;
+                    }
+                    if kind == "blob" {
+                        is_blob = true;
+                    }
+                }
+                "mimeType" => {
+                    let saved = self.pos;
+                    if let Some((3, marg)) = self.head() {
+                        let mime = self.text(marg)?;
+                        blob_mime_ok = is_valid_mime_type(mime);
+                    } else {
+                        self.pos = saved;
+                        self.value(depth + 1)?;
+                    }
+                }
+                _ => {
+                    self.value(depth + 1)?;
+                }
+            }
+        }
+
+        if is_blob && !(blob_ref_ok && blob_size_ok && blob_mime_ok) {
+            return None;
+        }
+        Some(())
+    }
+
+    fn root_map(&mut self, expected_collection: Option<&str>) -> Option<()> {
+        let (major, arg) = self.head()?;
+        if major != 5 {
+            return None;
+        }
+        let len = self.reserve(arg, 2, 2)?;
+        let mut prev_key: Option<&'a str> = None;
+        let mut seen_matching_type = false;
+
+        for _ in 0..len {
+            self.reserved_bytes -= 1;
+            let (kmaj, karg) = self.head()?;
+            if kmaj != 3 {
+                return None;
+            }
+            let key = self.text(karg)?;
+            if let Some(prev) = prev_key
+                && prev
+                    .len()
+                    .cmp(&key.len())
+                    .then_with(|| prev.as_bytes().cmp(key.as_bytes()))
+                    .is_ge()
+            {
+                return None;
+            }
+            prev_key = Some(key);
+            if matches!(key, "$link" | "$bytes") {
+                return None;
+            }
+
+            self.reserved_bytes -= 1;
+            if key == "$type" {
+                let (vmaj, varg) = self.head()?;
+                if vmaj != 3 {
+                    return None;
+                }
+                let type_str = self.text(varg)?;
+                if !crate::types::is_valid_nsid_slice(type_str) {
+                    return None;
+                }
+                if self.policy.requires_record_type_to_match_collection
+                    && let Some(exp) = expected_collection
+                {
+                    if type_str != exp {
+                        return None;
+                    }
+                    seen_matching_type = true;
+                }
+            } else {
+                self.value(1)?;
+            }
+        }
+
+        if self.policy.requires_record_type_to_match_collection
+            && expected_collection.is_some()
+            && !seen_matching_type
+        {
+            return None;
+        }
+        (self.pos == self.bytes.len()).then_some(())
+    }
+}
+
+fn validate_record_cbor_zero_alloc(
+    bytes: &[u8],
+    expected_collection: Option<&str>,
+    policy: RepositoryReadPolicy,
+) -> bool {
+    let mut reader = FastRecordReader {
+        bytes,
+        pos: 0,
+        remaining_nodes: dagcbor::Limits::REPOSITORY_BLOCK.max_nodes - 1,
+        reserved_bytes: 0,
+        policy,
+    };
+    reader.root_map(expected_collection).is_some()
 }
 
 fn collect_typed_blobs(

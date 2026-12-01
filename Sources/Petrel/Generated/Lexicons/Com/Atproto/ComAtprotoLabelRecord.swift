@@ -4,7 +4,7 @@ import Foundation
 // lexicon: 1, id: com.atproto.label.record
 
 /// Metadata tag on an atproto resource (eg, repo or record), published as a record in the labeler's repository. Currently ONLY intended to be used in atproto space repos, not the public broadcast repository. For public data, continue to use signed label objects. This guidance may be updated in the future.
-public struct ComAtprotoLabelRecord: ATProtocolCodable, ATProtocolValue {
+public struct ComAtprotoLabelRecord: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.label.record"
 
     /// The record key type this collection declares (`key` in the Lexicon).
@@ -41,48 +41,69 @@ public struct ComAtprotoLabelRecord: ATProtocolCodable, ATProtocolValue {
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
         let strict = decoder.isATProtoStrictDecoding
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict: Bool,
+        hidingTypeTag _: Bool
+    ) throws {
         var malformedFields: Swift.Set<String> = []
-        uri = try container.decode(URI.self, forKey: .uri)
+        uri = try container.decode(URI.self, forKey: "uri")
         do {
-            cid = try container.decodeIfPresent(CIDString.self, forKey: .cid, rejectingNull: strict)
+            cid = try container.decodeIfPresent(CIDString.self, forKey: "cid", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'cid' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("cid", error)
             cid = nil
             malformedFields.insert("cid")
         }
-        val = try container.decode(String.self, forKey: .val)
-        cts = try container.decode(ATProtocolDate.self, forKey: .cts)
+        val = try container.decode(String.self, forKey: "val")
+        cts = try container.decode(ATProtocolDate.self, forKey: "cts")
         do {
-            exp = try container.decodeIfPresent(ATProtocolDate.self, forKey: .exp, rejectingNull: strict)
+            exp = try container.decodeIfPresent(ATProtocolDate.self, forKey: "exp", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'exp' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("exp", error)
             exp = nil
             malformedFields.insert("exp")
         }
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+        extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
         try container.encode(uri, forKey: .uri)
-        try container.encodeIfPresent(cid, forKey: .cid)
+        if let value = cid {
+            try container.encode(value, forKey: .cid)
+        }
         try container.encode(val, forKey: .val)
         try container.encode(cts, forKey: .cts)
-        try container.encodeIfPresent(exp, forKey: .exp)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        if let value = exp {
+            try container.encode(value, forKey: .exp)
+        }
+        if !extraFields.isEmpty {
+            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -104,44 +125,47 @@ public struct ComAtprotoLabelRecord: ATProtocolCodable, ATProtocolValue {
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if uri != other.uri {
-            return false
-        }
-        if cid != other.cid {
-            return false
-        }
-        if val != other.val {
-            return false
-        }
-        if cts != other.cts {
-            return false
-        }
-        if exp != other.exp {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.uri != rhs.uri {
+            return false
+        }
+        if lhs.cid != rhs.cid {
+            return false
+        }
+        if lhs.val != rhs.val {
+            return false
+        }
+        if lhs.cts != rhs.cts {
+            return false
+        }
+        if lhs.exp != rhs.exp {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
-        map = map.adding(key: "$type", value: Self.typeIdentifier)
+        var map = OrderedCBORMap(minimumCapacity: 6)
+        map.append(key: "$type", value: Self.typeIdentifier)
         let uriValue = try uri.toCBORValue()
-        map = map.adding(key: "uri", value: uriValue)
+        map.append(key: "uri", value: uriValue)
         if let value = cid {
             let cidValue = try value.toCBORValue()
-            map = map.adding(key: "cid", value: cidValue)
+            map.append(key: "cid", value: cidValue)
         }
         let valValue = try val.toCBORValue()
-        map = map.adding(key: "val", value: valValue)
+        map.append(key: "val", value: valValue)
         let ctsValue = try cts.toCBORValue()
-        map = map.adding(key: "cts", value: ctsValue)
+        map.append(key: "cts", value: ctsValue)
         if let value = exp {
             let expValue = try value.toCBORValue()
-            map = map.adding(key: "exp", value: expValue)
+            map.append(key: "exp", value: expValue)
+        }
+        if extraFields.isEmpty {
+            return map
         }
         return try ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))
     }

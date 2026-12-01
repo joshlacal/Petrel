@@ -1,5 +1,6 @@
 import Foundation
 @testable import Petrel
+@testable import PetrelCore
 import Testing
 
 @Suite("RFC 4648 bytes decoding")
@@ -15,7 +16,27 @@ struct BytesBase64DecodingTests {
             for encoded in [padded, unpadded] {
                 try expectDecodedBytes(encoded, equalTo: expected)
             }
+            let reencodedData = try JSONEncoder().encode(Bytes(data: expected))
+            let reencoded = String(decoding: reencodedData, as: UTF8.self)
+            #expect(!reencoded.contains("="))
+            #expect(try JSONDecoder().decode([String: String].self, from: reencodedData) == ["$bytes": unpadded])
         }
+    }
+
+    @Test("Bytes JSON and DAG-CBOR JSON bridge emit unpadded RFC 4648 base64")
+    func emitsUnpaddedBase64WireFormat() throws {
+        let sample = Data([0xDE, 0xAD, 0xBE, 0xEF, 0x01])
+        let encodedJSON = try String(decoding: JSONEncoder().encode(Bytes(data: sample)), as: UTF8.self)
+        #expect(encodedJSON == #"{"$bytes":"3q2+7wE"}"#)
+        #expect(!encodedJSON.contains("="))
+
+        let bridgedJSON = try String(decoding: DAGCBORJSONBridge.jsonData(from: sample), as: UTF8.self)
+        #expect(bridgedJSON == #"{"$bytes":"3q2+7wE"}"#)
+        #expect(!bridgedJSON.contains("="))
+
+        // Both unpadded and legacy padded forms decode back to the exact bytes.
+        #expect(try JSONDecoder().decode(Bytes.self, from: Data(#"{"$bytes":"3q2+7wE"}"#.utf8)).data == sample)
+        #expect(try JSONDecoder().decode(Bytes.self, from: Data(#"{"$bytes":"3q2+7wE="}"#.utf8)).data == sample)
     }
 
     /// RFC 4648 §3.5 lets a decoder ignore the bits of the last character that do not

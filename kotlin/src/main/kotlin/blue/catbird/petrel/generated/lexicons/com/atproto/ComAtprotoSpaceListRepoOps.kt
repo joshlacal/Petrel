@@ -29,7 +29,7 @@ object ComAtprotoSpaceListRepoOpsDefs {
         val prev: CID?,/** Omitted for deletes, if excludeValues is set, or if the record has since changed. */        @SerialName("value")
         val value: JsonElement? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSpaceListRepoOpsOpEntry"
+            const val TYPE_IDENTIFIER = "com.atproto.space.listRepoOps#opEntry"
         }
     }
 

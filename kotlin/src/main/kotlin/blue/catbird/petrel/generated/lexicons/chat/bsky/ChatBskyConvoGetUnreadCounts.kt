@@ -24,8 +24,8 @@ object ChatBskyConvoGetUnreadCountsDefs {
     @Serializable
     data class ChatBskyConvoGetUnreadCountsOutput(
 // Number of unread, unlocked accepted convos. Counts convos with unread messages and unread join requests. Capped at 100, where 100 means more than 99.        @SerialName("unreadAcceptedConvos")
-        val unreadAcceptedConvos: Int,// Number of unread, unlocked request convos. Includes convos with unread messages, but not with unread join request, since only the owner of a group has join requests to read, and the group would necessarily be accepted. Capped at 100, where 100 means more than 99.        @SerialName("unreadRequestConvos")
-        val unreadRequestConvos: Int    )
+        val unreadAcceptedConvos: Long,// Number of unread, unlocked request convos. Includes convos with unread messages, but not with unread join request, since only the owner of a group has join requests to read, and the group would necessarily be accepted. Capped at 100, where 100 means more than 99.        @SerialName("unreadRequestConvos")
+        val unreadRequestConvos: Long    )
 
 /**
  * Returns unread conversation counts for conversations that are unlocked, not muted, split by convo status. Direct convos are excluded when a block relationship exists between the actor and the other member, or when the other member's account is deleted or deactivated. Group convos are considered unread if they have unread join request counts.

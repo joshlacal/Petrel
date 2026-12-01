@@ -17,7 +17,7 @@ public enum ChatBskyConvoGetUnreadCounts {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// Number of unread, unlocked accepted convos. Counts convos with unread messages and unread join requests. Capped at 100, where 100 means more than 99.
         public let unreadAcceptedConvos: Int
         /// Number of unread, unlocked request convos. Includes convos with unread messages, but not with unread join request, since only the owner of a group has join requests to read, and the group would necessarily be accepted. Capped at 100, where 100 means more than 99.
@@ -32,23 +32,47 @@ public enum ChatBskyConvoGetUnreadCounts {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            unreadAcceptedConvos = try container.decode(Int.self, forKey: .unreadAcceptedConvos)
-            unreadRequestConvos = try container.decode(Int.self, forKey: .unreadRequestConvos)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            unreadAcceptedConvos = try container.decode(Int.self, forKey: "unreadAcceptedConvos")
+            unreadRequestConvos = try container.decode(Int.self, forKey: "unreadRequestConvos")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(unreadAcceptedConvos, forKey: .unreadAcceptedConvos)
             try container.encode(unreadRequestConvos, forKey: .unreadRequestConvos)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let unreadAcceptedConvosValue = try unreadAcceptedConvos.toCBORValue()
-            map = map.adding(key: "unreadAcceptedConvos", value: unreadAcceptedConvosValue)
+            map.append(key: "unreadAcceptedConvos", value: unreadAcceptedConvosValue)
             let unreadRequestConvosValue = try unreadRequestConvos.toCBORValue()
-            map = map.adding(key: "unreadRequestConvos", value: unreadRequestConvosValue)
+            map.append(key: "unreadRequestConvos", value: unreadRequestConvosValue)
             return map
         }
 

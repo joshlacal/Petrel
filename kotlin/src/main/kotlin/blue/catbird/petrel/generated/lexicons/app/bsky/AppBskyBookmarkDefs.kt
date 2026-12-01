@@ -35,65 +35,33 @@ object AppBskyBookmarkDefsBookmarkViewItemUnionSerializer : kotlinx.serializatio
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyBookmarkDefsBookmarkViewItemUnion")
 
-    private val TYPE_BlockedPost = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.defs#blockedPost")
-    private val TYPE_NotFoundPost = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.defs#notFoundPost")
-    private val TYPE_PostView = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.defs#postView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyBookmarkDefsBookmarkViewItemUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyBookmarkDefsBookmarkViewItemUnion.BlockedPost -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyBookmarkDefsBookmarkViewItemUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyBookmarkDefsBookmarkViewItemUnion.BlockedPost ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.defs#blockedPost",
                     blue.catbird.petrel.generated.AppBskyFeedDefsBlockedPost.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_BlockedPost
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_BlockedPost)
-                }
-                obj
-            }
-            is AppBskyBookmarkDefsBookmarkViewItemUnion.NotFoundPost -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyBookmarkDefsBookmarkViewItemUnion.NotFoundPost ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.defs#notFoundPost",
                     blue.catbird.petrel.generated.AppBskyFeedDefsNotFoundPost.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_NotFoundPost
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_NotFoundPost)
-                }
-                obj
-            }
-            is AppBskyBookmarkDefsBookmarkViewItemUnion.PostView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyBookmarkDefsBookmarkViewItemUnion.PostView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.defs#postView",
                     blue.catbird.petrel.generated.AppBskyFeedDefsPostView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_PostView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_PostView)
-                }
-                obj
-            }
-            is AppBskyBookmarkDefsBookmarkViewItemUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyBookmarkDefsBookmarkViewItemUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyBookmarkDefsBookmarkViewItemUnion {
@@ -106,15 +74,17 @@ object AppBskyBookmarkDefsBookmarkViewItemUnionSerializer : kotlinx.serializatio
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyBookmarkDefsBookmarkViewItemUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.feed.defs#blockedPost" -> AppBskyBookmarkDefsBookmarkViewItemUnion.BlockedPost(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsBlockedPost.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsBlockedPost.serializer(), payload)
             )
             "app.bsky.feed.defs#notFoundPost" -> AppBskyBookmarkDefsBookmarkViewItemUnion.NotFoundPost(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsNotFoundPost.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsNotFoundPost.serializer(), payload)
             )
             "app.bsky.feed.defs#postView" -> AppBskyBookmarkDefsBookmarkViewItemUnion.PostView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsPostView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedDefsPostView.serializer(), payload)
             )
             else -> AppBskyBookmarkDefsBookmarkViewItemUnion.Unexpected(element)
         }
@@ -129,7 +99,7 @@ object AppBskyBookmarkDefsBookmarkViewItemUnionSerializer : kotlinx.serializatio
 /** A strong ref to the record to be bookmarked. Currently, only `app.bsky.feed.post` records are supported. */        @SerialName("subject")
         val subject: ComAtprotoRepoStrongRef    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyBookmarkDefsBookmark"
+            const val TYPE_IDENTIFIER = "app.bsky.bookmark.defs#bookmark"
         }
     }
 
@@ -140,6 +110,6 @@ object AppBskyBookmarkDefsBookmarkViewItemUnionSerializer : kotlinx.serializatio
         val createdAt: ATProtocolDate? = null,        @SerialName("item")
         val item: AppBskyBookmarkDefsBookmarkViewItemUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyBookmarkDefsBookmarkView"
+            const val TYPE_IDENTIFIER = "app.bsky.bookmark.defs#bookmarkView"
         }
     }

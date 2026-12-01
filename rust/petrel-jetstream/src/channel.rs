@@ -1,4 +1,4 @@
-//! Bounded backpressure batch handoff between [`JetstreamClient`] and its consumer.
+//! Bounded backpressure batch handoff between [`crate::client::JetstreamClient`] and its consumer.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -90,7 +90,7 @@ impl Future for CancelFuture<'_> {
 /// Sequence numbers are far below this; Unix microsecond timestamps have exceeded it since 2001.
 pub(crate) const TIMESTAMP_CURSOR_FLOOR: i64 = 1_000_000_000_000_000;
 
-/// One batch of decoded Jetstream events emitted by [`JetstreamClient`].
+/// One batch of decoded Jetstream events emitted by [`crate::client::JetstreamClient`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct JetstreamBatch {
     /// Decoded events in ascending sequence order.
@@ -109,7 +109,7 @@ impl JetstreamBatch {
     }
 }
 
-/// Producer end of a [`JetstreamBatchChannel`].
+/// Producer end of [`jetstream_batch_channel`].
 #[derive(Debug, Clone)]
 pub struct JetstreamBatchSender<E> {
     tx: FirehoseBoundedSender<Result<JetstreamBatch, E>>,

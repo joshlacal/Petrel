@@ -91,20 +91,22 @@ class SwiftWarningFreeGenerationTests(unittest.TestCase):
     def test_main_object_without_properties_compiles_without_unused_values(self):
         generated = self.render("com/atproto/personalspace/policy.json")
 
-        # No declared properties: the only state is the undeclared wire fields.
+        # No declared properties: the only state is the undeclared wire fields and optional wireTypeTag.
         self.assertIn(
-            "self.extraFields = try ATProtocolValueContainer.decodeExtraFields("
-            "from: decoder, knownKeys: Self.knownFieldKeys)",
+            "self.extraFields = try ATProtocolValueContainer._decodeExtraFields("
+            "from: container, knownKeys: Self.knownFieldKeys)",
             generated,
         )
-        self.assertIn("_ = encoder.container(keyedBy: CodingKeys.self)", generated)
+        self.assertIn(
+            "wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)",
+            generated,
+        )
+        self.assertIn("var container = encoder.container(keyedBy: CodingKeys.self)", generated)
+        self.assertIn("try container.encode(tag, forKey: .typeIdentifier)", generated)
         self.assertIn("let map = OrderedCBORMap()", generated)
-        self.assertIn("return self.extraFields == other.extraFields", generated)
-        self.assertIn("private enum CodingKeys: CodingKey {", generated)
-        self.assertNotIn("let container =", generated)
-        self.assertNotIn("var container =", generated)
+        self.assertIn("return lhs.extraFields == rhs.extraFields", generated)
+        self.assertIn('case typeIdentifier = "$type"', generated)
         self.assertNotIn("var map =", generated)
-        self.assertNotIn("CodingKeys: String, CodingKey", generated)
 
 if __name__ == "__main__":
     unittest.main()

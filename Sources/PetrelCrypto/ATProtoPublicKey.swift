@@ -18,6 +18,21 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
     /// The 33-byte compressed SEC1 point (`0x02`/`0x03` followed by X).
     public let compressedRepresentation: Data
 
+    /// Cached P-256 / K-256 public keys so verification avoids repeated SEC1 point decompression.
+    private let cachedP256Key: P256.Signing.PublicKey?
+    private let cachedK256Key: K256Backend.CachedPublicKey?
+
+    /// Cached canonical multikey (`z...`) and `did:key:z...` strings.
+    private let cachedMultikey: String
+    private let cachedDidKey: String
+
+    private static func makeMultikey(curve: ATProtoKeyCurve, compressed: Data) -> String {
+        var bytes = Data(capacity: 2 + compressed.count)
+        bytes.append(curve.publicKeyMulticodecPrefix)
+        bytes.append(compressed)
+        return "z" + Base58BTC.encode(bytes)
+    }
+
     /// Creates a key from a SEC1 point: 33 bytes compressed or 65 bytes
     /// uncompressed (`0x04 || X || Y`). The point is checked against the
     /// curve equation and stored compressed.
@@ -25,6 +40,15 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
     /// - Throws: ``PetrelCryptoError/malformed(_:)`` if the bytes are not a
     ///   point on `curve`.
     public init(curve: ATProtoKeyCurve, sec1Representation: Data) throws {
+        try self.init(curve: curve, sec1Representation: sec1Representation, precomputedMultikey: nil, precomputedDidKey: nil)
+    }
+
+    private init(
+        curve: ATProtoKeyCurve,
+        sec1Representation: Data,
+        precomputedMultikey: String?,
+        precomputedDidKey: String?
+    ) throws {
         self.curve = curve
         switch curve {
         case .p256:
@@ -38,21 +62,48 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
                 default:
                     throw PetrelCryptoError.malformed("P-256 public key must be a 33- or 65-byte SEC1 point")
                 }
-                compressedRepresentation = key.compressedRepresentation
+                let compressed = key.compressedRepresentation
+                compressedRepresentation = compressed
+                cachedP256Key = key
+                cachedK256Key = nil
+                let mk = precomputedMultikey ?? Self.makeMultikey(curve: .p256, compressed: compressed)
+                cachedMultikey = mk
+                cachedDidKey = precomputedDidKey ?? (Self.didKeyPrefix + mk)
             } catch let error as PetrelCryptoError {
                 throw error
             } catch {
                 throw PetrelCryptoError.malformed("P-256 public key is not a point on the curve")
             }
         case .k256:
-            compressedRepresentation = try K256Backend.compressedPublicKey(fromSEC1: sec1Representation)
+            let parsed = try K256Backend.parsePublicKey(fromSEC1: sec1Representation)
+            compressedRepresentation = parsed.compressed
+            cachedP256Key = nil
+            cachedK256Key = parsed.key
+            let mk = precomputedMultikey ?? Self.makeMultikey(curve: .k256, compressed: parsed.compressed)
+            cachedMultikey = mk
+            cachedDidKey = precomputedDidKey ?? (Self.didKeyPrefix + mk)
         }
     }
 
     /// Wraps a Swift Crypto / CryptoKit P-256 public key.
     public init(_ key: P256.Signing.PublicKey) {
         curve = .p256
-        compressedRepresentation = key.compressedRepresentation
+        let compressed = key.compressedRepresentation
+        compressedRepresentation = compressed
+        cachedP256Key = key
+        cachedK256Key = nil
+        let mk = Self.makeMultikey(curve: .p256, compressed: compressed)
+        cachedMultikey = mk
+        cachedDidKey = Self.didKeyPrefix + mk
+    }
+
+    public static func == (lhs: ATProtoPublicKey, rhs: ATProtoPublicKey) -> Bool {
+        lhs.curve == rhs.curve && lhs.compressedRepresentation == rhs.compressedRepresentation
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(curve)
+        hasher.combine(compressedRepresentation)
     }
 
     // MARK: Multikey and did:key
@@ -65,7 +116,10 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
         guard didKey.hasPrefix(Self.didKeyPrefix) else {
             throw PetrelCryptoError.invalidIdentifier("did:key")
         }
-        try self.init(multikey: String(didKey.dropFirst(Self.didKeyPrefix.count)))
+        try self.init(
+            multikey: String(didKey.dropFirst(Self.didKeyPrefix.count)),
+            knownDidKey: didKey
+        )
     }
 
     /// Parses a multikey: `z` + base58btc(multicodec varint + compressed
@@ -77,6 +131,10 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
     ///
     /// - Throws: ``PetrelCryptoError/invalidIdentifier(_:)``.
     public init(multikey: String) throws {
+        try self.init(multikey: multikey, knownDidKey: nil)
+    }
+
+    private init(multikey: String, knownDidKey: String?) throws {
         let decoded = try Self.decodeBase58Multibase(multikey, context: "multikey")
         guard decoded.count == 35,
               let curve = ATProtoKeyCurve.allCases.first(where: {
@@ -86,7 +144,12 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
         }
         let point = Data(decoded.dropFirst(2))
         do {
-            try self.init(curve: curve, sec1Representation: point)
+            try self.init(
+                curve: curve,
+                sec1Representation: point,
+                precomputedMultikey: multikey,
+                precomputedDidKey: knownDidKey
+            )
         } catch {
             throw PetrelCryptoError.invalidIdentifier("multikey is not a point on its curve")
         }
@@ -135,14 +198,19 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
     public var jwtAlgorithm: String { curve.jwtAlgorithm }
 
     /// Multicodec prefix followed by the compressed point (35 bytes).
-    public var multikeyBytes: Data { curve.publicKeyMulticodecPrefix + compressedRepresentation }
+    public var multikeyBytes: Data {
+        var out = Data(capacity: 2 + compressedRepresentation.count)
+        out.append(curve.publicKeyMulticodecPrefix)
+        out.append(compressedRepresentation)
+        return out
+    }
 
     /// The multikey string, for a `Multikey` verification method's
     /// `publicKeyMultibase`.
-    public var multikey: String { "z" + Base58BTC.encode(multikeyBytes) }
+    public var multikey: String { cachedMultikey }
 
     /// The `did:key` identifier, as used for PLC rotation keys.
-    public var didKey: String { Self.didKeyPrefix + multikey }
+    public var didKey: String { cachedDidKey }
 
     /// The 65-byte uncompressed SEC1 point (`0x04 || X || Y`).
     public var uncompressedRepresentation: Data {
@@ -163,7 +231,7 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
     }
 
     /// Same as ``didKey``.
-    public var description: String { didKey }
+    public var description: String { cachedDidKey }
 
     // MARK: Verification
 
@@ -184,9 +252,18 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
         for message: Data,
         options: ATProtoSignatureVerificationOptions = .strict
     ) -> Bool {
+        if !options.allowDER {
+            guard ECDSAScalar.isStructurallyValid(compact: signature, curve: curve) else {
+                return false
+            }
+            if !options.allowHighS && !ECDSAScalar.isLowS(compact: signature, curve: curve) {
+                return false
+            }
+            return verifies(structurallyValidCompact: signature, message: message)
+        }
         for compact in ATProtoSignature.compactCandidates(signature, curve: curve, options: options) {
             guard ECDSAScalar.isStructurallyValid(compact: compact, curve: curve) else { continue }
-            let isLowS = ECDSAScalar.isLow(compact.suffix(ECDSAScalar.byteCount), curve: curve)
+            let isLowS = ECDSAScalar.isLowS(compact: compact, curve: curve)
             guard isLowS || options.allowHighS else { continue }
             if verifies(structurallyValidCompact: compact, message: message) {
                 return true
@@ -198,7 +275,7 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
     private func verifies(structurallyValidCompact compact: Data, message: Data) -> Bool {
         switch curve {
         case .p256:
-            guard let key = try? p256Key(),
+            guard let key = cachedP256Key,
                   let signature = try? P256.Signing.ECDSASignature(rawRepresentation: compact) else {
                 return false
             }
@@ -206,12 +283,13 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
             // gate above is what makes strict mode strict.
             return key.isValidSignature(signature, for: message)
         case .k256:
+            guard let key = cachedK256Key else { return false }
             // libsecp256k1 refuses high-S, so fold first. Whether a high-S
             // input is acceptable at all was decided by the caller.
             return K256Backend.isValidSignature(
                 lowSCompact: ECDSAScalar.lowSForm(ofStructurallyValid: compact, curve: .k256),
                 message: message,
-                compressedPublicKey: compressedRepresentation
+                publicKey: key
             )
         }
     }
@@ -220,14 +298,10 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
     ///
     /// - Throws: ``PetrelCryptoError/unsupportedAlgorithm(_:)`` for a K-256 key.
     public func p256Key() throws -> P256.Signing.PublicKey {
-        guard curve == .p256 else {
+        guard let key = cachedP256Key else {
             throw PetrelCryptoError.unsupportedAlgorithm("not a P-256 key")
         }
-        do {
-            return try P256.Signing.PublicKey(compressedRepresentation: compressedRepresentation)
-        } catch {
-            throw PetrelCryptoError.malformed("P-256 public key is not a point on the curve")
-        }
+        return key
     }
 
     private static let didKeyPrefix = "did:key:"

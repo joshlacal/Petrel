@@ -105,3 +105,32 @@ fn deep_thread_body(parents: usize) -> String {
     }
     format!(r#"{{"thread":{thread}}}"#)
 }
+
+#[test]
+fn streaming_union_handles_trailing_type_and_rejects_duplicate_type() {
+    // Trailing `$type` on an embed union member must decode identically to leading `$type`.
+    let trailing_embed = r#"{"$type":"app.bsky.feed.post","createdAt":"2026-11-30T00:00:00Z","embed":{"external":{"description":"d","title":"t","uri":"https://example.com"},"$type":"app.bsky.embed.external"},"text":"hi"}"#;
+    let post: Post = from_json(trailing_embed.as_bytes()).unwrap();
+    assert!(post.embed.is_some());
+
+    // Duplicate `$type` inside a union object must be rejected cleanly.
+    let dup_type = r#"{"$type":"app.bsky.feed.post","createdAt":"2026-11-30T00:00:00Z","embed":{"$type":"app.bsky.embed.external","external":{"description":"d","title":"t","uri":"https://example.com"},"$type":"app.bsky.embed.external"},"text":"hi"}"#;
+    assert!(from_json::<Post>(dup_type.as_bytes()).is_err());
+}
+
+#[test]
+fn degraded_optional_struct_and_union_preserve_raw_fields_and_explicit_nulls() {
+    // `reply` has required fields `parent` and `root`; when `root` is missing, `reply`
+    // degrades into `Post.extra_data["reply"]` preserving `parent`, explicit `null`, and unknown keys.
+    let raw_json = format!(
+        r#"{{"$type":"app.bsky.feed.post","createdAt":"2026-11-30T00:00:00Z","embed":{{"$type":"app.bsky.embed.external","external":null,"future":1}},"reply":{{"extraNull":null,"parent":{{"cid":"{CID}","uri":"at://did:plc:abc/app.bsky.feed.post/3k"}}}},"text":"degraded"}}"#
+    );
+    let expected_val: Value = from_json(raw_json.as_bytes()).unwrap();
+    let post: Post = from_json(raw_json.as_bytes()).unwrap();
+    assert!(post.reply.is_none());
+    assert!(post.embed.is_none());
+    assert_eq!(
+        to_dag_cbor(&post).unwrap(),
+        to_dag_cbor(&expected_val).unwrap()
+    );
+}

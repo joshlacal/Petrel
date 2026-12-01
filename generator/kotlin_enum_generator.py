@@ -20,16 +20,32 @@ class KotlinEnumGenerator:
         union_name = f"{current_struct_name}{convert_to_pascal_case(prop_name)}Union"
         self.emit_sealed_interface(union_name, refs, raw_refs=raw_refs)
 
-    def generate_sealed_interface_for_union_def(self, union_name: str, refs: List[str], raw_refs: List[str] = None):
+    def generate_sealed_interface_for_union_def(self, union_name: str, refs: List[str], raw_refs: List[str] = None, definition_ref: str = None):
         """Sealed interface for a named top-level union definition.
 
         Unlike property-level unions (named {Struct}{Prop}Union), convert_ref
         resolves refs to these as the bare {Class}{Def} name — locally and
         cross-lexicon alike — so the interface must carry exactly that name.
         """
-        self.emit_sealed_interface(union_name, refs, raw_refs=raw_refs)
+        self.emit_sealed_interface(union_name, refs, raw_refs=raw_refs, definition_ref=definition_ref)
 
-    def emit_sealed_interface(self, union_name: str, refs: List[str], raw_refs: List[str] = None):
+    def _is_subscription_message(self, union_name, definition_ref):
+        owner = self.code_generator
+        if owner.main_def.get('type') == 'subscription' and owner._resolve_message_union()[0] == union_name:
+            return True
+        if definition_ref:
+            registry = getattr(owner.cycle_detector, 'schemas_by_ref', {})
+            for source, schema in registry.items():
+                if schema.get('type') != 'subscription':
+                    continue
+                ref = schema.get('message', {}).get('schema', {}).get('ref', '')
+                if ref.startswith('#'):
+                    ref = source.split('#', 1)[0] + ref
+                if ref == definition_ref:
+                    return True
+        return False
+
+    def emit_sealed_interface(self, union_name: str, refs: List[str], raw_refs: List[str] = None, definition_ref: str = None):
         print(f"Generating union: {union_name}", flush=True)
 
         if union_name in self.generated_sealed_interfaces:
@@ -63,6 +79,7 @@ class KotlinEnumGenerator:
         sealed_code = template.render(
             union_name=union_name,
             variants=variants,
+            subscription_message=self._is_subscription_message(union_name, definition_ref),
             lexicon_id=self.code_generator.lexicon_id
         )
 

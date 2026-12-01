@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoAdminUpdateSubjectStatus {
     public static let typeIdentifier = "com.atproto.admin.updateSubjectStatus"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let subject: InputSubjectUnion
         public let takedown: ComAtprotoAdminDefs.StatusAttr?
         public let deactivated: ComAtprotoAdminDefs.StatusAttr?
@@ -23,31 +23,58 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            subject = try container.decode(InputSubjectUnion.self, forKey: .subject)
-            takedown = try container.decodeIfPresent(ComAtprotoAdminDefs.StatusAttr.self, forKey: .takedown, rejectingNull: strict)
-            deactivated = try container.decodeIfPresent(ComAtprotoAdminDefs.StatusAttr.self, forKey: .deactivated, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            subject = try container.decode(InputSubjectUnion.self, forKey: "subject")
+            takedown = try container.decodeIfPresent(ComAtprotoAdminDefs.StatusAttr.self, forKey: "takedown", rejectingNull: strict)
+            deactivated = try container.decodeIfPresent(ComAtprotoAdminDefs.StatusAttr.self, forKey: "deactivated", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(subject, forKey: .subject)
-            try container.encodeIfPresent(takedown, forKey: .takedown)
-            try container.encodeIfPresent(deactivated, forKey: .deactivated)
+            if let value = takedown {
+                try container.encode(value, forKey: .takedown)
+            }
+            if let value = deactivated {
+                try container.encode(value, forKey: .deactivated)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
             if let value = takedown {
                 let takedownValue = try value.toCBORValue()
-                map = map.adding(key: "takedown", value: takedownValue)
+                map.append(key: "takedown", value: takedownValue)
             }
             if let value = deactivated {
                 let deactivatedValue = try value.toCBORValue()
-                map = map.adding(key: "deactivated", value: deactivatedValue)
+                map.append(key: "deactivated", value: deactivatedValue)
             }
             return map
         }
@@ -59,7 +86,7 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let subject: OutputSubjectUnion
         public let takedown: ComAtprotoAdminDefs.StatusAttr?
 
@@ -72,34 +99,56 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            subject = try container.decode(OutputSubjectUnion.self, forKey: .subject)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            subject = try container.decode(OutputSubjectUnion.self, forKey: "subject")
             do {
-                takedown = try container.decodeIfPresent(ComAtprotoAdminDefs.StatusAttr.self, forKey: .takedown, rejectingNull: strict)
+                takedown = try container.decodeIfPresent(ComAtprotoAdminDefs.StatusAttr.self, forKey: "takedown", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'takedown' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("takedown", error)
                 takedown = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(subject, forKey: .subject)
-            try container.encodeIfPresent(takedown, forKey: .takedown)
+            if let value = takedown {
+                try container.encode(value, forKey: .takedown)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let subjectValue = try subject.toCBORValue()
-            map = map.adding(key: "subject", value: subjectValue)
+            map.append(key: "subject", value: subjectValue)
             if let value = takedown {
                 let takedownValue = try value.toCBORValue()
-                map = map.adding(key: "takedown", value: takedownValue)
+                map.append(key: "takedown", value: takedownValue)
             }
             return map
         }
@@ -130,18 +179,18 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "com.atproto.admin.defs#repoRef":
-                let value = try ComAtprotoAdminDefs.RepoRef(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoAdminDefs.RepoRef.self, from: container, decoder: decoder)
                 self = .comAtprotoAdminDefsRepoRef(value)
             case "com.atproto.repo.strongRef":
-                let value = try ComAtprotoRepoStrongRef(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: container, decoder: decoder)
                 self = .comAtprotoRepoStrongRef(value)
             case "com.atproto.admin.defs#repoBlobRef":
-                let value = try ComAtprotoAdminDefs.RepoBlobRef(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoAdminDefs.RepoBlobRef.self, from: container, decoder: decoder)
                 self = .comAtprotoAdminDefsRepoBlobRef(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -150,18 +199,13 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .comAtprotoAdminDefsRepoRef(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.admin.defs#repoRef", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoRef", to: encoder)
             case let .comAtprotoRepoStrongRef(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.repo.strongRef", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.repo.strongRef", to: encoder)
             case let .comAtprotoAdminDefsRepoBlobRef(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.admin.defs#repoBlobRef", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoBlobRef", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -184,10 +228,6 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: InputSubjectUnion, rhs: InputSubjectUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -206,7 +246,7 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -217,63 +257,25 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .comAtprotoAdminDefsRepoRef(value):
-                map = map.adding(key: "$type", value: "com.atproto.admin.defs#repoRef")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.admin.defs#repoRef",
+                    payload: value.toCBORValue()
+                )
             case let .comAtprotoRepoStrongRef(value):
-                map = map.adding(key: "$type", value: "com.atproto.repo.strongRef")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.repo.strongRef",
+                    payload: value.toCBORValue()
+                )
             case let .comAtprotoAdminDefsRepoBlobRef(value):
-                map = map.adding(key: "$type", value: "com.atproto.admin.defs#repoBlobRef")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.admin.defs#repoBlobRef",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
@@ -300,18 +302,18 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "com.atproto.admin.defs#repoRef":
-                let value = try ComAtprotoAdminDefs.RepoRef(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoAdminDefs.RepoRef.self, from: container, decoder: decoder)
                 self = .comAtprotoAdminDefsRepoRef(value)
             case "com.atproto.repo.strongRef":
-                let value = try ComAtprotoRepoStrongRef(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: container, decoder: decoder)
                 self = .comAtprotoRepoStrongRef(value)
             case "com.atproto.admin.defs#repoBlobRef":
-                let value = try ComAtprotoAdminDefs.RepoBlobRef(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoAdminDefs.RepoBlobRef.self, from: container, decoder: decoder)
                 self = .comAtprotoAdminDefsRepoBlobRef(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -320,18 +322,13 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .comAtprotoAdminDefsRepoRef(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.admin.defs#repoRef", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoRef", to: encoder)
             case let .comAtprotoRepoStrongRef(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.repo.strongRef", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.repo.strongRef", to: encoder)
             case let .comAtprotoAdminDefsRepoBlobRef(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.admin.defs#repoBlobRef", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoBlobRef", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -354,10 +351,6 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: OutputSubjectUnion, rhs: OutputSubjectUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -376,7 +369,7 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -387,63 +380,25 @@ public enum ComAtprotoAdminUpdateSubjectStatus {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .comAtprotoAdminDefsRepoRef(value):
-                map = map.adding(key: "$type", value: "com.atproto.admin.defs#repoRef")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.admin.defs#repoRef",
+                    payload: value.toCBORValue()
+                )
             case let .comAtprotoRepoStrongRef(value):
-                map = map.adding(key: "$type", value: "com.atproto.repo.strongRef")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.repo.strongRef",
+                    payload: value.toCBORValue()
+                )
             case let .comAtprotoAdminDefsRepoBlobRef(value):
-                map = map.adding(key: "$type", value: "com.atproto.admin.defs#repoBlobRef")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.admin.defs#repoBlobRef",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

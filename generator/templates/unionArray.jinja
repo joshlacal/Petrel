@@ -10,6 +10,9 @@ public struct {{ union_name | convertRefToSwift }}: Codable, ATProtocolCodable, 
     public init(from decoder: Decoder) throws {
         var container = try decoder.unkeyedContainer()
         var items = [{{ union_name | convertRefToSwift }}ForUnionArray]()
+        if let count = container.count {
+            items.reserveCapacity(count)
+        }
         while !container.isAtEnd {
             let item = try container.decode({{ union_name | convertRefToSwift }}ForUnionArray.self)
             items.append(item)
@@ -25,20 +28,19 @@ public struct {{ union_name | convertRefToSwift }}: Codable, ATProtocolCodable, 
         }
     }
 
+    public static func == (lhs: {{ union_name | convertRefToSwift }}, rhs: {{ union_name | convertRefToSwift }}) -> Bool {
+        lhs.items == rhs.items
+    }
+
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? {{ union_name | convertRefToSwift }} else { return false }
-        
-        if self.items != other.items {
-            return false
-        }
-
-        return true
+        return self.items == other.items
     }
     
-    // DAGCBOR encoding with field ordering
+    // DAG-CBOR encoding with field ordering
     public func toCBORValue() throws -> Any {
-        // For union arrays, we need to encode each item while preserving its order
         var itemsArray = [Any]()
+        itemsArray.reserveCapacity(items.count)
         
         for item in items {
             let itemValue = try item.toCBORValue()
@@ -67,19 +69,19 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
     {%- endfor %}
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let typeValue = try container.decode(String.self, forKey: .type)
+        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+        let typeValue = try container.decode(String.self, forKey: "$type")
 
         switch typeValue {
         {%- for ref in refs %}
         case "{{ ref.ref | escapeStringLiteral }}":
-            let value = try {{ ref.swift_ref }}(from: ATProtoUnionMemberDecoder(decoder))
+            let value = try _LexiconUnionCoding.decodeMember({{ ref.swift_ref }}.self, from: container, decoder: decoder)
             self = .{{ ref.camel_case_label | lowerCamelCase }}(value)
         {%- endfor %}
         default:
             {%- if closed %}
             throw DecodingError.dataCorruptedError(
-                forKey: .type,
+                forKey: "$type",
                 in: container,
                 debugDescription: "'\(typeValue)' is not a member of this closed union"
             )
@@ -91,15 +93,10 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
     }
 
     public func encode(to encoder: Encoder) throws {
-        {%- if refs %}
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        {%- endif %}
-
         switch self {
         {%- for ref in refs %}
         case .{{ ref.camel_case_label | lowerCamelCase }}(let value):
-            try value.encode(to: encoder)
-            try container.encode("{{ ref.ref | escapeStringLiteral }}", forKey: .type)
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "{{ ref.ref | escapeStringLiteral }}", to: encoder)
         {%- endfor %}
         {%- if not closed %}
         case .unexpected(let unknownValue):
@@ -123,18 +120,16 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
         }
     }
 
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherValue = other as? {{ union_name | convertRefToSwift }}ForUnionArray else { return false }
-
-        switch (self, otherValue) {
+    public static func == (lhs: {{ union_name | convertRefToSwift }}ForUnionArray, rhs: {{ union_name | convertRefToSwift }}ForUnionArray) -> Bool {
+        switch (lhs, rhs) {
         {%- for ref in refs %}
-        case (.{{ ref.camel_case_label | lowerCamelCase }}(let selfValue), 
+        case (.{{ ref.camel_case_label | lowerCamelCase }}(let selfValue),
               .{{ ref.camel_case_label | lowerCamelCase }}(let otherValue)):
             return selfValue == otherValue
         {%- endfor %}
         {%- if not closed %}
         case (.unexpected(let selfValue), .unexpected(let otherValue)):
-            return selfValue.isEqual(to: otherValue)
+            return selfValue == otherValue
         {%- endif %}
         {%- if (refs | length) + (0 if closed else 1) > 1 %}
         default:
@@ -143,35 +138,35 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
         }
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case type = "$type"
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let otherValue = other as? {{ union_name | convertRefToSwift }}ForUnionArray else { return false }
+
+        switch (self, otherValue) {
+        {%- for ref in refs %}
+        case (.{{ ref.camel_case_label | lowerCamelCase }}(let selfValue),
+              .{{ ref.camel_case_label | lowerCamelCase }}(let otherValue)):
+            return selfValue == otherValue
+        {%- endfor %}
+        {%- if not closed %}
+        case (.unexpected(let selfValue), .unexpected(let otherValue)):
+            return selfValue == otherValue
+        {%- endif %}
+        {%- if (refs | length) + (0 if closed else 1) > 1 %}
+        default:
+            return false
+        {%- endif %}
+        }
     }
     
-    // DAGCBOR encoding with field ordering
+    // DAG-CBOR encoding with field ordering
     public func toCBORValue() throws -> Any {
-        {%- if refs %}
-        var map = OrderedCBORMap()
-        {%- endif %}
-        
         switch self {
         {%- for ref in refs %}
         case .{{ ref.camel_case_label | lowerCamelCase }}(let value):
-            map = map.adding(key: "$type", value: "{{ ref.ref | escapeStringLiteral }}")
-            
-            let valueDict = try value.toCBORValue()
-
-            // If the value is already an OrderedCBORMap, merge its entries
-            if let orderedMap = valueDict as? OrderedCBORMap {
-                for (key, value) in orderedMap.entries where key != "$type" {
-                    map = map.adding(key: key, value: value)
-                }
-            } else if let dict = valueDict as? [String: Any] {
-                // Otherwise add each key-value pair from the dictionary
-                for (key, value) in dict where key != "$type" {
-                    map = map.adding(key: key, value: value)
-                }
-            }
-            return map
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "{{ ref.ref | escapeStringLiteral }}",
+                payload: value.toCBORValue()
+            )
         {%- endfor %}
         {%- if not closed %}
         case .unexpected(let container):

@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoServerRequestEmailUpdate {
     public static let typeIdentifier = "com.atproto.server.requestEmailUpdate"
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let tokenRequired: Bool
 
         public init(
@@ -17,19 +17,43 @@ public enum ComAtprotoServerRequestEmailUpdate {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            tokenRequired = try container.decode(Bool.self, forKey: .tokenRequired)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            tokenRequired = try container.decode(Bool.self, forKey: "tokenRequired")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(tokenRequired, forKey: .tokenRequired)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let tokenRequiredValue = try tokenRequired.toCBORValue()
-            map = map.adding(key: "tokenRequired", value: tokenRequiredValue)
+            map.append(key: "tokenRequired", value: tokenRequiredValue)
             return map
         }
 

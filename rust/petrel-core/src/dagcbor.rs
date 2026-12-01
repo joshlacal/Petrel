@@ -58,7 +58,7 @@ impl Default for Limits {
 /// those of a data-model value and [`decode`] refuses them. Use [`try_encode`]
 /// to refuse such a value instead.
 pub fn encode(value: &Value) -> Vec<u8> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(128);
     encode_into(value, &mut out);
     out
 }
@@ -128,12 +128,38 @@ fn encode_into(value: &Value, out: &mut Vec<u8>) {
         }
         Value::Object(map) => {
             write_head(5, map.len() as u64, out);
-            let mut entries: Vec<(&String, &Value)> = map.iter().collect();
-            entries.sort_by(|(a, _), (b, _)| canonical_order(a.as_bytes(), b.as_bytes()));
-            for (key, item) in entries {
-                write_head(3, key.len() as u64, out);
-                out.extend_from_slice(key.as_bytes());
-                encode_into(item, out);
+            if map.is_empty() {
+                return;
+            }
+            if map.len() == 1 {
+                if let Some((key, item)) = map.iter().next() {
+                    write_head(3, key.len() as u64, out);
+                    out.extend_from_slice(key.as_bytes());
+                    encode_into(item, out);
+                }
+            } else if map.len() <= 16 {
+                let mut stack_entries: [(&str, &Value); 16] = [("", &Value::Null); 16];
+                for (slot, (key, item)) in stack_entries.iter_mut().zip(map.iter()) {
+                    *slot = (key.as_str(), item);
+                }
+                let entries = &mut stack_entries[..map.len()];
+                entries
+                    .sort_unstable_by(|(a, _), (b, _)| canonical_order(a.as_bytes(), b.as_bytes()));
+                for &(key, item) in &*entries {
+                    write_head(3, key.len() as u64, out);
+                    out.extend_from_slice(key.as_bytes());
+                    encode_into(item, out);
+                }
+            } else {
+                let mut entries: Vec<(&str, &Value)> =
+                    map.iter().map(|(k, v)| (k.as_str(), v)).collect();
+                entries
+                    .sort_unstable_by(|(a, _), (b, _)| canonical_order(a.as_bytes(), b.as_bytes()));
+                for (key, item) in entries {
+                    write_head(3, key.len() as u64, out);
+                    out.extend_from_slice(key.as_bytes());
+                    encode_into(item, out);
+                }
             }
         }
         Value::Float(number) => {

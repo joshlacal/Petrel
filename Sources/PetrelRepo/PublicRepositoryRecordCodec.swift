@@ -1,5 +1,6 @@
 import Foundation
 import Petrel
+import PetrelCore
 
 /// The AT data-model subset accepted by public repository records.
 ///
@@ -331,7 +332,10 @@ public enum PublicRepositoryRecordCodec {
     /// The writer is strict, as the specification asks of writers: integers
     /// stay within ±(2^53 − 1) and every link is a blessed CID.
     static func encodeValue(_ value: PublicRecordValue, maximumDepth: Int) throws -> Data {
-        try DAGCBOR.encodeValue(encode(value, depth: 0, maximumDepth: maximumDepth))
+        var buffer: [UInt8] = []
+        buffer.reserveCapacity(256)
+        try appendValue(value, depth: 0, maximumDepth: maximumDepth, to: &buffer)
+        return Data(buffer)
     }
 
     public static func prepare(
@@ -343,12 +347,15 @@ public enum PublicRepositoryRecordCodec {
             throw PublicRepositoryDomainError.invalidRecordType
         }
 
-        let encodedValue = try encodeObject(
+        var buffer: [UInt8] = []
+        buffer.reserveCapacity(256)
+        try appendObject(
             record.fields,
             depth: 1,
-            maximumDepth: limits.maximumCBORNestingDepth
+            maximumDepth: limits.maximumCBORNestingDepth,
+            to: &buffer
         )
-        let bytes = try DAGCBOR.encodeValue(encodedValue)
+        let bytes = Data(buffer)
         guard bytes.count <= limits.maximumRecordBlockBytes else {
             throw PublicRepositoryDomainError.recordTooLarge
         }
@@ -415,50 +422,67 @@ public enum PublicRepositoryRecordCodec {
         return references
     }
 
-    private static func encodeObject(
+    private static func appendObject(
         _ object: [String: PublicRecordValue],
         depth: Int,
-        maximumDepth: Int
-    ) throws -> OrderedCBORMap {
+        maximumDepth: Int,
+        to buffer: inout [UInt8]
+    ) throws {
         guard depth <= maximumDepth else {
             throw PublicRepositoryDomainError.recordNestingTooDeep
         }
-        return try OrderedCBORMap(entries: object.map { key, value in
-            (key: key, value: try encode(value, depth: depth, maximumDepth: maximumDepth))
-        })
+        let count = object.count
+        if count == 0 {
+            buffer.append(0xa0)
+            return
+        }
+        var pairs = Array(object)
+        if count > 1 {
+            pairs.sort { DAGCBOR.canonicalKeyPrecedes($0.key, $1.key) }
+        }
+        DAGCBOR.appendMajorHeader(major: 5, argument: UInt64(count), to: &buffer)
+        for (key, val) in pairs {
+            DAGCBOR.appendUTF8Text(key, to: &buffer)
+            try appendValue(val, depth: depth, maximumDepth: maximumDepth, to: &buffer)
+        }
     }
 
-    private static func encode(
+    private static func appendValue(
         _ value: PublicRecordValue,
         depth: Int,
-        maximumDepth: Int
-    ) throws -> Any {
+        maximumDepth: Int,
+        to buffer: inout [UInt8]
+    ) throws {
         switch value {
         case .null:
-            return NSNull()
-        case let .bool(value):
-            return value
-        case let .integer(value):
-            guard (minimumSafeInteger...maximumSafeInteger).contains(value) else {
+            buffer.append(0xf6)
+        case let .bool(flag):
+            buffer.append(flag ? 0xf5 : 0xf4)
+        case let .integer(number):
+            guard (minimumSafeInteger...maximumSafeInteger).contains(number) else {
                 throw PublicRepositoryDomainError.invalidRecordInteger
             }
-            return value
-        case let .string(value):
-            return value
-        case let .bytes(value):
-            return value
+            DAGCBOR.appendSignedInt64(Int64(number), to: &buffer)
+        case let .string(text):
+            DAGCBOR.appendUTF8Text(text, to: &buffer)
+        case let .bytes(data):
+            DAGCBOR.appendMajorHeader(major: 2, argument: UInt64(data.count), to: &buffer)
+            buffer.append(contentsOf: data)
         case let .link(cid):
             guard cid.isBlessed else {
                 throw PublicRepositoryDomainError.invalidRecordLink
             }
-            return ATProtoLink(cid: cid)
+            DAGCBOR.appendCIDTag42(cid, to: &buffer)
         case let .array(values):
             guard depth < maximumDepth else {
                 throw PublicRepositoryDomainError.recordNestingTooDeep
             }
-            return try values.map { try encode($0, depth: depth + 1, maximumDepth: maximumDepth) }
+            DAGCBOR.appendMajorHeader(major: 4, argument: UInt64(values.count), to: &buffer)
+            for elem in values {
+                try appendValue(elem, depth: depth + 1, maximumDepth: maximumDepth, to: &buffer)
+            }
         case let .object(object):
-            return try encodeObject(object, depth: depth + 1, maximumDepth: maximumDepth)
+            try appendObject(object, depth: depth + 1, maximumDepth: maximumDepth, to: &buffer)
         }
     }
 }

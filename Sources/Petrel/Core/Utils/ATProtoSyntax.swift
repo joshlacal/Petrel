@@ -50,12 +50,12 @@ enum SyntaxByte {
 @inline(__always)
 func withSyntaxBytes<Result>(
     _ string: String,
-    _ body: (UnsafeBufferPointer<UInt8>) -> Result
-) -> Result {
-    if let result = string.utf8.withContiguousStorageIfAvailable(body) {
+    _ body: (UnsafeBufferPointer<UInt8>) throws -> Result
+) rethrows -> Result {
+    if let result = try string.utf8.withContiguousStorageIfAvailable(body) {
         return result
     }
-    return Array(string.utf8).withUnsafeBufferPointer(body)
+    return try Array(string.utf8).withUnsafeBufferPointer(body)
 }
 
 /// Quotes an input for an error message, shortened so that an 8 KB rejected
@@ -73,155 +73,208 @@ enum ATProtoSyntax {
     // MARK: DID
 
     /// https://atproto.com/specs/did — "DID Identifier Syntax".
-    static func didFailure(_ did: String) -> String? {
-        withSyntaxBytes(did) { bytes -> String? in
-            let count = bytes.count
-            guard count <= 2048 else { return "longer than 2048 characters" }
-            guard count >= 4, bytes[0] == 0x64, bytes[1] == 0x69, bytes[2] == 0x64,
-                  bytes[3] == SyntaxByte.colon
-            else {
-                return "must start with lowercase \"did:\""
-            }
+    /// Validates DID bytes and returns `(methodEnd, secondColon)` offsets on success.
+    @inline(__always)
+    static func parseDIDOffsets(_ bytes: UnsafeBufferPointer<UInt8>) -> Result<(methodEnd: Int, secondColon: Int), SyntaxFailure> {
+        let count = bytes.count
+        guard count <= 2048 else { return .failure("longer than 2048 characters") }
+        guard count >= 4, bytes[0] == 0x64, bytes[1] == 0x69, bytes[2] == 0x64,
+              bytes[3] == SyntaxByte.colon
+        else {
+            return .failure("must start with lowercase \"did:\"")
+        }
 
-            var index = 4
-            while index < count, SyntaxByte.isLower(bytes[index]) {
-                index += 1
-            }
-            guard index > 4 else { return "method must be one or more lowercase letters" }
-            guard index < count, bytes[index] == SyntaxByte.colon else {
-                return "method must be lowercase letters followed by \":\""
+        var index = 4
+        while index < count, SyntaxByte.isLower(bytes[index]) {
+            index += 1
+        }
+        guard index > 4 else { return .failure("method must be one or more lowercase letters") }
+        guard index < count, bytes[index] == SyntaxByte.colon else {
+            return .failure("method must be lowercase letters followed by \":\"")
+        }
+        let methodEnd = index
+        index += 1
+        guard index < count else { return .failure("method-specific identifier is empty") }
+
+        var secondColon = -1
+        while index < count {
+            let byte = bytes[index]
+            if byte == SyntaxByte.colon {
+                if secondColon == -1 { secondColon = index }
+            } else {
+                guard SyntaxByte.isAlphanumeric(byte) || byte == SyntaxByte.dot
+                    || byte == SyntaxByte.underscore || byte == SyntaxByte.percent
+                    || byte == SyntaxByte.hyphen
+                else {
+                    return .failure("contains a character outside A-Z a-z 0-9 . _ : % -")
+                }
             }
             index += 1
-            guard index < count else { return "method-specific identifier is empty" }
-
-            while index < count {
-                let byte = bytes[index]
-                guard SyntaxByte.isAlphanumeric(byte) || byte == SyntaxByte.dot
-                    || byte == SyntaxByte.underscore || byte == SyntaxByte.colon
-                    || byte == SyntaxByte.percent || byte == SyntaxByte.hyphen
-                else {
-                    return "contains a character outside A-Z a-z 0-9 . _ : % -"
-                }
-                index += 1
-            }
-
-            let last = bytes[count - 1]
-            guard last != SyntaxByte.colon, last != SyntaxByte.percent else {
-                return "must not end in \":\" or \"%\""
-            }
-            return nil
         }
+
+        let last = bytes[count - 1]
+        guard last != SyntaxByte.colon, last != SyntaxByte.percent else {
+            return .failure("must not end in \":\" or \"%\"")
+        }
+        return .success((methodEnd, secondColon))
+    }
+
+    @inline(__always)
+    static func didFailureBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> String? {
+        switch parseDIDOffsets(bytes) {
+        case .success: return nil
+        case let .failure(f): return f.reason
+        }
+    }
+
+    static func didFailure(_ did: String) -> String? {
+        withSyntaxBytes(did, didFailureBytes)
     }
 
     // MARK: Handle
 
     /// https://atproto.com/specs/handle — "Handle Identifier Syntax".
-    static func handleFailure(_ handle: String) -> String? {
-        withSyntaxBytes(handle) { bytes -> String? in
-            let count = bytes.count
-            guard count > 0 else { return "is empty" }
-            guard count <= 253 else { return "longer than 253 characters" }
+    /// Returns `hasUppercase` on success.
+    @inline(__always)
+    static func validateHandleBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> Result<Bool, SyntaxFailure> {
+        let count = bytes.count
+        guard count > 0 else { return .failure("is empty") }
+        guard count <= 253 else { return .failure("longer than 253 characters") }
 
-            var labelCount = 0
-            var labelStart = 0
-            var lastLabelStart = 0
-            for index in 0 ... count {
-                if index == count || bytes[index] == SyntaxByte.dot {
-                    let length = index - labelStart
-                    guard length >= 1 else { return "has an empty label" }
-                    guard length <= 63 else { return "has a label longer than 63 characters" }
-                    guard bytes[labelStart] != SyntaxByte.hyphen, bytes[index - 1] != SyntaxByte.hyphen else {
-                        return "has a label that starts or ends with a hyphen"
-                    }
-                    labelCount += 1
-                    lastLabelStart = labelStart
-                    labelStart = index + 1
+        var labelCount = 0
+        var labelStart = 0
+        var lastLabelStart = 0
+        var hasUppercase = false
+        for index in 0 ... count {
+            if index == count || bytes[index] == SyntaxByte.dot {
+                let length = index - labelStart
+                guard length >= 1 else { return .failure("has an empty label") }
+                guard length <= 63 else { return .failure("has a label longer than 63 characters") }
+                guard bytes[labelStart] != SyntaxByte.hyphen, bytes[index - 1] != SyntaxByte.hyphen else {
+                    return .failure("has a label that starts or ends with a hyphen")
+                }
+                labelCount += 1
+                lastLabelStart = labelStart
+                labelStart = index + 1
+            } else {
+                let byte = bytes[index]
+                if SyntaxByte.isLower(byte) || SyntaxByte.isDigit(byte) || byte == SyntaxByte.hyphen {
+                    continue
+                } else if SyntaxByte.isUpper(byte) {
+                    hasUppercase = true
                 } else {
-                    let byte = bytes[index]
-                    guard SyntaxByte.isAlphanumeric(byte) || byte == SyntaxByte.hyphen else {
-                        return "contains a character outside A-Z a-z 0-9 . -"
-                    }
+                    return .failure("contains a character outside A-Z a-z 0-9 . -")
                 }
             }
-
-            guard labelCount >= 2 else { return "needs at least two labels" }
-            guard SyntaxByte.isAlpha(bytes[lastLabelStart]) else {
-                return "top-level domain must start with a letter"
-            }
-            return nil
         }
+
+        guard labelCount >= 2 else { return .failure("needs at least two labels") }
+        guard SyntaxByte.isAlpha(bytes[lastLabelStart]) else {
+            return .failure("top-level domain must start with a letter")
+        }
+        return .success(hasUppercase)
+    }
+
+    @inline(__always)
+    static func handleFailureBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> String? {
+        switch validateHandleBytes(bytes) {
+        case .success: return nil
+        case let .failure(f): return f.reason
+        }
+    }
+
+    static func handleFailure(_ handle: String) -> String? {
+        withSyntaxBytes(handle, handleFailureBytes)
     }
 
     // MARK: NSID
 
     /// https://atproto.com/specs/nsid — "NSID Syntax".
-    static func nsidFailure(_ nsid: String) -> String? {
-        withSyntaxBytes(nsid) { bytes -> String? in
-            let count = bytes.count
-            guard count > 0 else { return "is empty" }
-            guard count <= 317 else { return "longer than 317 characters" }
+    /// Returns the byte offset of the last `.` separator on success.
+    @inline(__always)
+    static func validateNSIDBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> Result<Int, SyntaxFailure> {
+        let count = bytes.count
+        guard count > 0 else { return .failure("is empty") }
+        guard count <= 317 else { return .failure("longer than 317 characters") }
 
-            var segmentCount = 0
-            var segmentStart = 0
-            var lastSegmentStart = 0
-            for index in 0 ... count {
-                if index == count || bytes[index] == SyntaxByte.dot {
-                    let length = index - segmentStart
-                    guard length >= 1 else { return "has an empty segment" }
-                    guard length <= 63 else { return "has a segment longer than 63 characters" }
-                    guard bytes[segmentStart] != SyntaxByte.hyphen, bytes[index - 1] != SyntaxByte.hyphen else {
-                        return "has a segment that starts or ends with a hyphen"
-                    }
-                    segmentCount += 1
-                    lastSegmentStart = segmentStart
-                    segmentStart = index + 1
-                } else {
-                    let byte = bytes[index]
-                    guard SyntaxByte.isAlphanumeric(byte) || byte == SyntaxByte.hyphen else {
-                        return "contains a character outside A-Z a-z 0-9 . -"
-                    }
+        var segmentCount = 0
+        var segmentStart = 0
+        var lastSegmentStart = 0
+        for index in 0 ... count {
+            if index == count || bytes[index] == SyntaxByte.dot {
+                let length = index - segmentStart
+                guard length >= 1 else { return .failure("has an empty segment") }
+                guard length <= 63 else { return .failure("has a segment longer than 63 characters") }
+                guard bytes[segmentStart] != SyntaxByte.hyphen, bytes[index - 1] != SyntaxByte.hyphen else {
+                    return .failure("has a segment that starts or ends with a hyphen")
+                }
+                segmentCount += 1
+                lastSegmentStart = segmentStart
+                segmentStart = index + 1
+            } else {
+                let byte = bytes[index]
+                guard SyntaxByte.isAlphanumeric(byte) || byte == SyntaxByte.hyphen else {
+                    return .failure("contains a character outside A-Z a-z 0-9 . -")
                 }
             }
-
-            guard segmentCount >= 3 else { return "needs at least three segments" }
-            guard SyntaxByte.isAlpha(bytes[0]) else {
-                return "first segment must start with a letter"
-            }
-            // The specification text caps the domain authority at 253 characters, but
-            // the official nsid_syntax_valid vectors include a 317-character NSID whose
-            // authority is longer, and the reference implementation enforces only the
-            // 317 total. The vectors are followed here.
-            guard SyntaxByte.isAlpha(bytes[lastSegmentStart]) else {
-                return "name segment must start with a letter"
-            }
-            for index in lastSegmentStart ..< count where !SyntaxByte.isAlphanumeric(bytes[index]) {
-                return "name segment must contain only letters and digits"
-            }
-            return nil
         }
+
+        guard segmentCount >= 3 else { return .failure("needs at least three segments") }
+        guard SyntaxByte.isAlpha(bytes[0]) else {
+            return .failure("first segment must start with a letter")
+        }
+        // The specification text caps the domain authority at 253 characters, but
+        // the official nsid_syntax_valid vectors include a 317-character NSID whose
+        // authority is longer, and the reference implementation enforces only the
+        // 317 total. The vectors are followed here.
+        guard SyntaxByte.isAlpha(bytes[lastSegmentStart]) else {
+            return .failure("name segment must start with a letter")
+        }
+        for index in lastSegmentStart ..< count where !SyntaxByte.isAlphanumeric(bytes[index]) {
+            return .failure("name segment must contain only letters and digits")
+        }
+        return .success(lastSegmentStart - 1)
+    }
+
+    @inline(__always)
+    static func nsidFailureBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> String? {
+        switch validateNSIDBytes(bytes) {
+        case .success: return nil
+        case let .failure(f): return f.reason
+        }
+    }
+
+    static func nsidFailure(_ nsid: String) -> String? {
+        withSyntaxBytes(nsid, nsidFailureBytes)
     }
 
     // MARK: Record key
 
     /// https://atproto.com/specs/record-key — "Record Key Syntax".
-    static func recordKeyFailure(_ key: String) -> String? {
-        withSyntaxBytes(key) { bytes -> String? in
-            let count = bytes.count
-            guard count >= 1 else { return "is empty" }
-            guard count <= 512 else { return "longer than 512 characters" }
-            for byte in bytes {
-                guard SyntaxByte.isAlphanumeric(byte) || byte == SyntaxByte.dot
-                    || byte == SyntaxByte.hyphen || byte == SyntaxByte.underscore
-                    || byte == SyntaxByte.colon || byte == SyntaxByte.tilde
-                else {
-                    return "contains a character outside A-Z a-z 0-9 . - _ : ~"
-                }
+    @inline(__always)
+    static func recordKeyFailureBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> String? {
+        let count = bytes.count
+        guard count >= 1 else { return "is empty" }
+        guard count <= 512 else { return "longer than 512 characters" }
+        for byte in bytes {
+            guard SyntaxByte.isAlphanumeric(byte) || byte == SyntaxByte.dot
+                || byte == SyntaxByte.hyphen || byte == SyntaxByte.underscore
+                || byte == SyntaxByte.colon || byte == SyntaxByte.tilde
+            else {
+                return "contains a character outside A-Z a-z 0-9 . - _ : ~"
             }
-            if count <= 2, bytes.allSatisfy({ $0 == SyntaxByte.dot }) {
-                return "must not be \".\" or \"..\""
-            }
-            return nil
         }
+        if count == 1 && bytes[0] == SyntaxByte.dot {
+            return "must not be \".\" or \"..\""
+        }
+        if count == 2 && bytes[0] == SyntaxByte.dot && bytes[1] == SyntaxByte.dot {
+            return "must not be \".\" or \"..\""
+        }
+        return nil
+    }
+
+    static func recordKeyFailure(_ key: String) -> String? {
+        withSyntaxBytes(key, recordKeyFailureBytes)
     }
 
     // MARK: TID
@@ -298,20 +351,58 @@ enum ATProtoSyntax {
     /// a colon, and a non-empty remainder with no whitespace or control
     /// characters, at most 8 KB in total.
     static func uriFailure(_ uri: String) -> String? {
-        guard uri.utf8.count <= 8192 else { return "longer than 8192 bytes" }
+        // Fast byte-level path for pure ASCII URIs; falls back to scalar checks only when non-ASCII bytes appear.
+        let fastResult: (handled: Bool, failure: String?) = withSyntaxBytes(uri) { bytes in
+            let count = bytes.count
+            guard count <= 8192 else { return (true, "longer than 8192 bytes") }
+            guard count > 0, SyntaxByte.isAlpha(bytes[0]) else {
+                if count > 0 && bytes[0] >= 0x80 {
+                    return (true, "must start with a scheme (a letter, then letters, digits, \"+\", \"-\" or \".\")")
+                }
+                return (true, "must start with a scheme (a letter, then letters, digits, \"+\", \"-\" or \".\")")
+            }
+            var idx = 1
+            while idx < count, bytes[idx] != SyntaxByte.colon {
+                let b = bytes[idx]
+                guard SyntaxByte.isAlphanumeric(b) || b == SyntaxByte.plus
+                    || b == SyntaxByte.hyphen || b == SyntaxByte.dot
+                else {
+                    return (true, "scheme contains a character other than a letter, digit, \"+\", \"-\" or \".\"")
+                }
+                idx += 1
+            }
+            guard idx < count else { return (true, "has no scheme") }
+            idx += 1 // past ':'
+            let remStart = idx
+            var sawNonASCII = false
+            while idx < count {
+                let b = bytes[idx]
+                if b <= 0x20 || b == 0x7F {
+                    return (true, "contains whitespace or a control character")
+                }
+                if b >= 0x80 {
+                    sawNonASCII = true
+                    break
+                }
+                idx += 1
+            }
+            if sawNonASCII {
+                return (false, nil)
+            }
+            var afterScheme = remStart
+            if count - afterScheme >= 2, bytes[afterScheme] == SyntaxByte.slash, bytes[afterScheme + 1] == SyntaxByte.slash {
+                afterScheme += 2
+            }
+            guard afterScheme < count else { return (true, "has nothing after the scheme") }
+            return (true, nil)
+        }
+        if fastResult.handled {
+            return fastResult.failure
+        }
 
         let scalars = uri.unicodeScalars
         var index = scalars.startIndex
-        guard index < scalars.endIndex, isASCIIAlpha(scalars[index]) else {
-            return "must start with a scheme (a letter, then letters, digits, \"+\", \"-\" or \".\")"
-        }
-        index = scalars.index(after: index)
         while index < scalars.endIndex, scalars[index] != ":" {
-            let scalar = scalars[index]
-            guard isASCIIAlpha(scalar) || isASCIIDigit(scalar) || scalar == "+" || scalar == "-" || scalar == "."
-            else {
-                return "scheme contains a character other than a letter, digit, \"+\", \"-\" or \".\""
-            }
             index = scalars.index(after: index)
         }
         guard index < scalars.endIndex else { return "has no scheme" }
@@ -330,14 +421,6 @@ enum ATProtoSyntax {
         }
         guard !remainder.isEmpty else { return "has nothing after the scheme" }
         return nil
-    }
-
-    @inline(__always) private static func isASCIIAlpha(_ scalar: Unicode.Scalar) -> Bool {
-        (scalar.value >= 0x41 && scalar.value <= 0x5A) || (scalar.value >= 0x61 && scalar.value <= 0x7A)
-    }
-
-    @inline(__always) private static func isASCIIDigit(_ scalar: Unicode.Scalar) -> Bool {
-        scalar.value >= 0x30 && scalar.value <= 0x39
     }
 }
 

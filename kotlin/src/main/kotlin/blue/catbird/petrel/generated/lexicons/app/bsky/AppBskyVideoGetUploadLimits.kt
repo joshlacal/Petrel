@@ -20,7 +20,7 @@ object AppBskyVideoGetUploadLimitsDefs {
     data class AppBskyVideoGetUploadLimitsOutput(
         @SerialName("canUpload")
         val canUpload: Boolean,        @SerialName("remainingDailyVideos")
-        val remainingDailyVideos: Int? = null,        @SerialName("remainingDailyBytes")
+        val remainingDailyVideos: Long? = null,        @SerialName("remainingDailyBytes")
         val remainingDailyBytes: Long? = null,        @SerialName("message")
         val message: String? = null,        @SerialName("error")
         val error: String? = null    )

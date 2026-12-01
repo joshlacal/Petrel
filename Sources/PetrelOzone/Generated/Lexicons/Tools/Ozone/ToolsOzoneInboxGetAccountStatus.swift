@@ -18,7 +18,7 @@ public enum ToolsOzoneInboxGetAccountStatus {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// DID of the moderation service returning this status.
         public let src: DID
         public let standing: String
@@ -48,72 +48,92 @@ public enum ToolsOzoneInboxGetAccountStatus {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            src = try container.decode(DID.self, forKey: .src)
-            standing = try container.decode(String.self, forKey: .standing)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            src = try container.decode(DID.self, forKey: "src")
+            standing = try container.decode(String.self, forKey: "standing")
             do {
-                hasActiveStrikes = try container.decodeIfPresent(Bool.self, forKey: .hasActiveStrikes, rejectingNull: strict)
+                hasActiveStrikes = try container.decodeIfPresent(Bool.self, forKey: "hasActiveStrikes", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'hasActiveStrikes' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("hasActiveStrikes", error)
                 hasActiveStrikes = nil
             }
             do {
-                enforcement = try container.decodeIfPresent(ToolsOzoneInboxDefs.EnforcementView.self, forKey: .enforcement, rejectingNull: strict)
+                enforcement = try container.decodeIfPresent(ToolsOzoneInboxDefs.EnforcementView.self, forKey: "enforcement", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'enforcement' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("enforcement", error)
                 enforcement = nil
             }
-            updatedAt = try container.decode(ATProtocolDate.self, forKey: .updatedAt)
+            updatedAt = try container.decode(ATProtocolDate.self, forKey: "updatedAt")
             do {
-                expiresAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .expiresAt, rejectingNull: strict)
+                expiresAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "expiresAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'expiresAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("expiresAt", error)
                 expiresAt = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(src, forKey: .src)
             try container.encode(standing, forKey: .standing)
-            try container.encodeIfPresent(hasActiveStrikes, forKey: .hasActiveStrikes)
-            try container.encodeIfPresent(enforcement, forKey: .enforcement)
+            if let value = hasActiveStrikes {
+                try container.encode(value, forKey: .hasActiveStrikes)
+            }
+            if let value = enforcement {
+                try container.encode(value, forKey: .enforcement)
+            }
             try container.encode(updatedAt, forKey: .updatedAt)
-            try container.encodeIfPresent(expiresAt, forKey: .expiresAt)
+            if let value = expiresAt {
+                try container.encode(value, forKey: .expiresAt)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             let srcValue = try src.toCBORValue()
-            map = map.adding(key: "src", value: srcValue)
+            map.append(key: "src", value: srcValue)
             let standingValue = try standing.toCBORValue()
-            map = map.adding(key: "standing", value: standingValue)
+            map.append(key: "standing", value: standingValue)
             if let value = hasActiveStrikes {
                 let hasActiveStrikesValue = try value.toCBORValue()
-                map = map.adding(key: "hasActiveStrikes", value: hasActiveStrikesValue)
+                map.append(key: "hasActiveStrikes", value: hasActiveStrikesValue)
             }
             if let value = enforcement {
                 let enforcementValue = try value.toCBORValue()
-                map = map.adding(key: "enforcement", value: enforcementValue)
+                map.append(key: "enforcement", value: enforcementValue)
             }
             let updatedAtValue = try updatedAt.toCBORValue()
-            map = map.adding(key: "updatedAt", value: updatedAtValue)
+            map.append(key: "updatedAt", value: updatedAtValue)
             if let value = expiresAt {
                 let expiresAtValue = try value.toCBORValue()
-                map = map.adding(key: "expiresAt", value: expiresAtValue)
+                map.append(key: "expiresAt", value: expiresAtValue)
             }
             return map
         }

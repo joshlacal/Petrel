@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import PetrelCore
 
 /// A DID document, reduced to the parts AT Protocol reads.
 ///
@@ -41,7 +42,7 @@ public struct DIDDocument: ATProtocolCodable, ATProtocolValue {
     let unreadableServices: [UnreadableService]
 
     /// A `service` entry that has an `id` but no string `serviceEndpoint` or no `type`.
-    struct UnreadableService: Sendable, Hashable {
+    struct UnreadableService: Hashable {
         /// Index among the document's service entries that have an `id`.
         let position: Int
         let id: String
@@ -60,18 +61,20 @@ public struct DIDDocument: ATProtocolCodable, ATProtocolValue {
         self.alsoKnownAs = alsoKnownAs
         self.verificationMethod = verificationMethod
         self.service = service
-        self.unreadableServices = []
+        unreadableServices = []
     }
+
     public init(from decoder: Decoder) throws {
+        _PetrelPureDecodeScope.markImpure()
         let container = try decoder.container(keyedBy: CodingKeys.self)
         if let single = try? container.decode(String.self, forKey: .context) {
-            self.context = [single]
+            context = [single]
         } else {
-            self.context = Self.decodeTolerantly(String.self, from: container, forKey: .context)
+            context = Self.decodeTolerantly(String.self, from: container, forKey: .context)
         }
-        self.id = try container.decode(String.self, forKey: .id)
-        self.alsoKnownAs = Self.decodeTolerantly(String.self, from: container, forKey: .alsoKnownAs)
-        self.verificationMethod = Self.decodeTolerantly(
+        id = try container.decode(String.self, forKey: .id)
+        alsoKnownAs = Self.decodeTolerantly(String.self, from: container, forKey: .alsoKnownAs)
+        verificationMethod = Self.decodeTolerantly(
             VerificationMethod.self, from: container, forKey: .verificationMethod
         )
         let slots = Self.decodeTolerantly(ServiceSlot.self, from: container, forKey: .service)
@@ -85,8 +88,8 @@ public struct DIDDocument: ATProtocolCodable, ATProtocolValue {
                 unreadable.append(UnreadableService(position: position, id: id, type: type))
             }
         }
-        self.service = readable
-        self.unreadableServices = unreadable
+        service = readable
+        unreadableServices = unreadable
     }
 
     /// One `service` entry: a readable ``Service``, or just the `id` (and `type`) of one that
@@ -187,11 +190,12 @@ public struct Service: ATProtocolCodable, ATProtocolValue {
         self.type = type
         self.serviceEndpoint = serviceEndpoint
     }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(String.self, forKey: .id)
-        self.type = try container.decode(String.self, forKey: .type)
-        self.serviceEndpoint = try container.decode(String.self, forKey: .serviceEndpoint)
+        id = try container.decode(String.self, forKey: .id)
+        type = try container.decode(String.self, forKey: .type)
+        serviceEndpoint = try container.decode(String.self, forKey: .serviceEndpoint)
     }
 
     enum CodingKeys: String, CodingKey {
@@ -231,12 +235,13 @@ public struct VerificationMethod: ATProtocolCodable, ATProtocolValue {
         self.controller = controller
         self.publicKeyMultibase = publicKeyMultibase
     }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(String.self, forKey: .id)
-        self.type = try container.decode(String.self, forKey: .type)
-        self.controller = try container.decode(String.self, forKey: .controller)
-        self.publicKeyMultibase = try container.decodeIfPresent(String.self, forKey: .publicKeyMultibase) ?? ""
+        id = try container.decode(String.self, forKey: .id)
+        type = try container.decode(String.self, forKey: .type)
+        controller = try container.decode(String.self, forKey: .controller)
+        publicKeyMultibase = try container.decodeIfPresent(String.self, forKey: .publicKeyMultibase) ?? ""
     }
 
     enum CodingKeys: String, CodingKey {

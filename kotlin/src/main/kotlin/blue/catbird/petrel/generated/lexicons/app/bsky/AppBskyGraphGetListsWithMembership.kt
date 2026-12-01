@@ -25,7 +25,7 @@ object AppBskyGraphGetListsWithMembershipDefs {
         val list: AppBskyGraphDefsListView,        @SerialName("listItem")
         val listItem: AppBskyGraphDefsListItemView? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyGraphGetListsWithMembershipListWithMembership"
+            const val TYPE_IDENTIFIER = "app.bsky.graph.getListsWithMembership#listWithMembership"
         }
     }
 

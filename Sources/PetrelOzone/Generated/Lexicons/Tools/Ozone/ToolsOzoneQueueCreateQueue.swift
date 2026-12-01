@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneQueueCreateQueue {
     public static let typeIdentifier = "tools.ozone.queue.createQueue"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Display name for the queue (must be unique)
         public let name: String
         /// Subject types this queue accepts
@@ -55,73 +55,114 @@ public enum ToolsOzoneQueueCreateQueue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            name = try container.decode(String.self, forKey: .name)
-            subjectTypes = try container.decodeIfPresent([String].self, forKey: .subjectTypes, rejectingNull: strict)
-            collection = try container.decodeIfPresent(NSID.self, forKey: .collection, rejectingNull: strict)
-            reportTypes = try container.decodeIfPresent([String].self, forKey: .reportTypes, rejectingNull: strict)
-            reporterTags = try container.decodeIfPresent([String].self, forKey: .reporterTags, rejectingNull: strict)
-            accountTags = try container.decodeIfPresent([String].self, forKey: .accountTags, rejectingNull: strict)
-            description = try container.decodeIfPresent(String.self, forKey: .description, rejectingNull: strict)
-            recommendedPolicies = try container.decodeIfPresent([String].self, forKey: .recommendedPolicies, rejectingNull: strict)
-            recommendedLabels = try container.decodeIfPresent([String].self, forKey: .recommendedLabels, rejectingNull: strict)
-            strictAccess = try container.decodeIfPresent(Bool.self, forKey: .strictAccess, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            name = try container.decode(String.self, forKey: "name")
+            subjectTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "subjectTypes", rejectingNull: strict)?.values
+            collection = try container.decodeIfPresent(NSID.self, forKey: "collection", rejectingNull: strict)
+            reportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reportTypes", rejectingNull: strict)?.values
+            reporterTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reporterTags", rejectingNull: strict)?.values
+            accountTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "accountTags", rejectingNull: strict)?.values
+            description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
+            recommendedPolicies = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedPolicies", rejectingNull: strict)?.values
+            recommendedLabels = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedLabels", rejectingNull: strict)?.values
+            strictAccess = try container.decodeIfPresent(Bool.self, forKey: "strictAccess", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(name, forKey: .name)
-            try container.encodeIfPresent(subjectTypes, forKey: .subjectTypes)
-            try container.encodeIfPresent(collection, forKey: .collection)
-            try container.encodeIfPresent(reportTypes, forKey: .reportTypes)
-            try container.encodeIfPresent(reporterTags, forKey: .reporterTags)
-            try container.encodeIfPresent(accountTags, forKey: .accountTags)
-            try container.encodeIfPresent(description, forKey: .description)
-            try container.encodeIfPresent(recommendedPolicies, forKey: .recommendedPolicies)
-            try container.encodeIfPresent(recommendedLabels, forKey: .recommendedLabels)
-            try container.encodeIfPresent(strictAccess, forKey: .strictAccess)
+            if let value = subjectTypes {
+                try container.encode(value, forKey: .subjectTypes)
+            }
+            if let value = collection {
+                try container.encode(value, forKey: .collection)
+            }
+            if let value = reportTypes {
+                try container.encode(value, forKey: .reportTypes)
+            }
+            if let value = reporterTags {
+                try container.encode(value, forKey: .reporterTags)
+            }
+            if let value = accountTags {
+                try container.encode(value, forKey: .accountTags)
+            }
+            if let value = description {
+                try container.encode(value, forKey: .description)
+            }
+            if let value = recommendedPolicies {
+                try container.encode(value, forKey: .recommendedPolicies)
+            }
+            if let value = recommendedLabels {
+                try container.encode(value, forKey: .recommendedLabels)
+            }
+            if let value = strictAccess {
+                try container.encode(value, forKey: .strictAccess)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 10)
             let nameValue = try name.toCBORValue()
-            map = map.adding(key: "name", value: nameValue)
+            map.append(key: "name", value: nameValue)
             if let value = subjectTypes {
                 let subjectTypesValue = try value.toCBORValue()
-                map = map.adding(key: "subjectTypes", value: subjectTypesValue)
+                map.append(key: "subjectTypes", value: subjectTypesValue)
             }
             if let value = collection {
                 let collectionValue = try value.toCBORValue()
-                map = map.adding(key: "collection", value: collectionValue)
+                map.append(key: "collection", value: collectionValue)
             }
             if let value = reportTypes {
                 let reportTypesValue = try value.toCBORValue()
-                map = map.adding(key: "reportTypes", value: reportTypesValue)
+                map.append(key: "reportTypes", value: reportTypesValue)
             }
             if let value = reporterTags {
                 let reporterTagsValue = try value.toCBORValue()
-                map = map.adding(key: "reporterTags", value: reporterTagsValue)
+                map.append(key: "reporterTags", value: reporterTagsValue)
             }
             if let value = accountTags {
                 let accountTagsValue = try value.toCBORValue()
-                map = map.adding(key: "accountTags", value: accountTagsValue)
+                map.append(key: "accountTags", value: accountTagsValue)
             }
             if let value = description {
                 let descriptionValue = try value.toCBORValue()
-                map = map.adding(key: "description", value: descriptionValue)
+                map.append(key: "description", value: descriptionValue)
             }
             if let value = recommendedPolicies {
                 let recommendedPoliciesValue = try value.toCBORValue()
-                map = map.adding(key: "recommendedPolicies", value: recommendedPoliciesValue)
+                map.append(key: "recommendedPolicies", value: recommendedPoliciesValue)
             }
             if let value = recommendedLabels {
                 let recommendedLabelsValue = try value.toCBORValue()
-                map = map.adding(key: "recommendedLabels", value: recommendedLabelsValue)
+                map.append(key: "recommendedLabels", value: recommendedLabelsValue)
             }
             if let value = strictAccess {
                 let strictAccessValue = try value.toCBORValue()
-                map = map.adding(key: "strictAccess", value: strictAccessValue)
+                map.append(key: "strictAccess", value: strictAccessValue)
             }
             return map
         }
@@ -140,7 +181,7 @@ public enum ToolsOzoneQueueCreateQueue {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let queue: ToolsOzoneQueueDefs.QueueView
 
         public init(
@@ -150,19 +191,43 @@ public enum ToolsOzoneQueueCreateQueue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            queue = try container.decode(ToolsOzoneQueueDefs.QueueView.self, forKey: .queue)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            queue = try container.decode(ToolsOzoneQueueDefs.QueueView.self, forKey: "queue")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(queue, forKey: .queue)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let queueValue = try queue.toCBORValue()
-            map = map.adding(key: "queue", value: queueValue)
+            map.append(key: "queue", value: queueValue)
             return map
         }
 

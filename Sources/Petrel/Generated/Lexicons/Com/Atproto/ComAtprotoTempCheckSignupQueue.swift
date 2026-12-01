@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoTempCheckSignupQueue {
     public static let typeIdentifier = "com.atproto.temp.checkSignupQueue"
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let activated: Bool
         public let placeInQueue: Int?
         public let estimatedTimeMs: Int?
@@ -23,49 +23,70 @@ public enum ComAtprotoTempCheckSignupQueue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            activated = try container.decode(Bool.self, forKey: .activated)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            activated = try container.decode(Bool.self, forKey: "activated")
             do {
-                placeInQueue = try container.decodeIfPresent(Int.self, forKey: .placeInQueue, rejectingNull: strict)
+                placeInQueue = try container.decodeIfPresent(Int.self, forKey: "placeInQueue", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'placeInQueue' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("placeInQueue", error)
                 placeInQueue = nil
             }
             do {
-                estimatedTimeMs = try container.decodeIfPresent(Int.self, forKey: .estimatedTimeMs, rejectingNull: strict)
+                estimatedTimeMs = try container.decodeIfPresent(Int.self, forKey: "estimatedTimeMs", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'estimatedTimeMs' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("estimatedTimeMs", error)
                 estimatedTimeMs = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(activated, forKey: .activated)
-            try container.encodeIfPresent(placeInQueue, forKey: .placeInQueue)
-            try container.encodeIfPresent(estimatedTimeMs, forKey: .estimatedTimeMs)
+            if let value = placeInQueue {
+                try container.encode(value, forKey: .placeInQueue)
+            }
+            if let value = estimatedTimeMs {
+                try container.encode(value, forKey: .estimatedTimeMs)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let activatedValue = try activated.toCBORValue()
-            map = map.adding(key: "activated", value: activatedValue)
+            map.append(key: "activated", value: activatedValue)
             if let value = placeInQueue {
                 let placeInQueueValue = try value.toCBORValue()
-                map = map.adding(key: "placeInQueue", value: placeInQueueValue)
+                map.append(key: "placeInQueue", value: placeInQueueValue)
             }
             if let value = estimatedTimeMs {
                 let estimatedTimeMsValue = try value.toCBORValue()
-                map = map.adding(key: "estimatedTimeMs", value: estimatedTimeMsValue)
+                map.append(key: "estimatedTimeMs", value: estimatedTimeMsValue)
             }
             return map
         }

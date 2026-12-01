@@ -41,95 +41,56 @@ object ComAtprotoSyncSubscribeReposMessageUnionSerializer : kotlinx.serializatio
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoSyncSubscribeReposMessageUnion")
 
-    private val TYPE_Commit = kotlinx.serialization.json.JsonPrimitive("com.atproto.sync.subscribeRepos#commit")
-    private val TYPE_Sync = kotlinx.serialization.json.JsonPrimitive("com.atproto.sync.subscribeRepos#sync")
-    private val TYPE_Identity = kotlinx.serialization.json.JsonPrimitive("com.atproto.sync.subscribeRepos#identity")
-    private val TYPE_Account = kotlinx.serialization.json.JsonPrimitive("com.atproto.sync.subscribeRepos#account")
-    private val TYPE_Info = kotlinx.serialization.json.JsonPrimitive("com.atproto.sync.subscribeRepos#info")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoSyncSubscribeReposMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoSyncSubscribeReposMessageUnion.Commit -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoSyncSubscribeReposMessageUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoSyncSubscribeReposMessageUnion.Commit ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.sync.subscribeRepos#commit",
                     blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposCommit.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Commit
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Commit)
-                }
-                obj
-            }
-            is ComAtprotoSyncSubscribeReposMessageUnion.Sync -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoSyncSubscribeReposMessageUnion.Sync ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.sync.subscribeRepos#sync",
                     blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposSync.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Sync
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Sync)
-                }
-                obj
-            }
-            is ComAtprotoSyncSubscribeReposMessageUnion.Identity -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoSyncSubscribeReposMessageUnion.Identity ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.sync.subscribeRepos#identity",
                     blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposIdentity.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Identity
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Identity)
-                }
-                obj
-            }
-            is ComAtprotoSyncSubscribeReposMessageUnion.Account -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoSyncSubscribeReposMessageUnion.Account ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.sync.subscribeRepos#account",
                     blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposAccount.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Account
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Account)
-                }
-                obj
-            }
-            is ComAtprotoSyncSubscribeReposMessageUnion.Info -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoSyncSubscribeReposMessageUnion.Info ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.sync.subscribeRepos#info",
                     blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposInfo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Info
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Info)
-                }
-                obj
-            }
-            is ComAtprotoSyncSubscribeReposMessageUnion.Unexpected -> value.value
+                )
+            is ComAtprotoSyncSubscribeReposMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
             // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
             // subscription codegen) are runtime-only sentinels; JSON round-trip
             // serialises them as an empty object tagged with the variant class
             // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+            is ComAtprotoSyncSubscribeReposMessageUnionError, is ComAtprotoSyncSubscribeReposMessageUnionUnexpected -> jsonEncoder.encodeJsonElement(
+                kotlinx.serialization.json.buildJsonObject {
+                    put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
+                }
+            )
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoSyncSubscribeReposMessageUnion {
@@ -142,21 +103,23 @@ object ComAtprotoSyncSubscribeReposMessageUnionSerializer : kotlinx.serializatio
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoSyncSubscribeReposMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.sync.subscribeRepos#commit" -> ComAtprotoSyncSubscribeReposMessageUnion.Commit(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposCommit.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposCommit.serializer(), payload)
             )
             "com.atproto.sync.subscribeRepos#sync" -> ComAtprotoSyncSubscribeReposMessageUnion.Sync(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposSync.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposSync.serializer(), payload)
             )
             "com.atproto.sync.subscribeRepos#identity" -> ComAtprotoSyncSubscribeReposMessageUnion.Identity(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposIdentity.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposIdentity.serializer(), payload)
             )
             "com.atproto.sync.subscribeRepos#account" -> ComAtprotoSyncSubscribeReposMessageUnion.Account(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposAccount.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposAccount.serializer(), payload)
             )
             "com.atproto.sync.subscribeRepos#info" -> ComAtprotoSyncSubscribeReposMessageUnion.Info(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposInfo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposInfo.serializer(), payload)
             )
             else -> ComAtprotoSyncSubscribeReposMessageUnion.Unexpected(element)
         }
@@ -182,7 +145,7 @@ object ComAtprotoSyncSubscribeReposMessageUnionSerializer : kotlinx.serializatio
         val prevData: JsonElement? = null,/** Timestamp of when this message was originally broadcast. */        @SerialName("time")
         val time: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSyncSubscribeReposCommit"
+            const val TYPE_IDENTIFIER = "com.atproto.sync.subscribeRepos#commit"
         }
     }
 
@@ -198,7 +161,7 @@ object ComAtprotoSyncSubscribeReposMessageUnionSerializer : kotlinx.serializatio
         val rev: String,/** Timestamp of when this message was originally broadcast. */        @SerialName("time")
         val time: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSyncSubscribeReposSync"
+            const val TYPE_IDENTIFIER = "com.atproto.sync.subscribeRepos#sync"
         }
     }
 
@@ -213,7 +176,7 @@ object ComAtprotoSyncSubscribeReposMessageUnionSerializer : kotlinx.serializatio
         val time: ATProtocolDate,/** The current handle for the account, or 'handle.invalid' if validation fails. This field is optional, might have been validated or passed-through from an upstream source. Semantics and behaviors for PDS vs Relay may evolve in the future; see atproto specs for more details. */        @SerialName("handle")
         val handle: Handle? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSyncSubscribeReposIdentity"
+            const val TYPE_IDENTIFIER = "com.atproto.sync.subscribeRepos#identity"
         }
     }
 
@@ -229,7 +192,7 @@ object ComAtprotoSyncSubscribeReposMessageUnionSerializer : kotlinx.serializatio
         val active: Boolean,/** If active=false, this optional field indicates a reason for why the account is not active. */        @SerialName("status")
         val status: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSyncSubscribeReposAccount"
+            const val TYPE_IDENTIFIER = "com.atproto.sync.subscribeRepos#account"
         }
     }
 
@@ -239,7 +202,7 @@ object ComAtprotoSyncSubscribeReposMessageUnionSerializer : kotlinx.serializatio
         val name: String,        @SerialName("message")
         val message: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSyncSubscribeReposInfo"
+            const val TYPE_IDENTIFIER = "com.atproto.sync.subscribeRepos#info"
         }
     }
 
@@ -254,7 +217,7 @@ object ComAtprotoSyncSubscribeReposMessageUnionSerializer : kotlinx.serializatio
         val cid: JsonElement?,/** For updates and deletes, the previous record CID (required for inductive firehose). For creations, field should not be defined. */        @SerialName("prev")
         val prev: JsonElement? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSyncSubscribeReposRepoOp"
+            const val TYPE_IDENTIFIER = "com.atproto.sync.subscribeRepos#repoOp"
         }
     }
 
@@ -306,44 +269,42 @@ hostOverride: String? = null,
             is blue.catbird.petrel.runtime.subscription.CborFrame.Error ->
                 ComAtprotoSyncSubscribeReposMessageUnionError(frame.name, frame.message)
             is blue.catbird.petrel.runtime.subscription.CborFrame.Message -> {
-                val json = kotlinx.serialization.json.Json {
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                }
                 try {
                     when (frame.header.t) {
                         "#commit" -> ComAtprotoSyncSubscribeReposMessageUnion.Commit(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposCommit.serializer(),
                                 frame.payload
                             )
                         )
                         "#sync" -> ComAtprotoSyncSubscribeReposMessageUnion.Sync(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposSync.serializer(),
                                 frame.payload
                             )
                         )
                         "#identity" -> ComAtprotoSyncSubscribeReposMessageUnion.Identity(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposIdentity.serializer(),
                                 frame.payload
                             )
                         )
                         "#account" -> ComAtprotoSyncSubscribeReposMessageUnion.Account(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposAccount.serializer(),
                                 frame.payload
                             )
                         )
                         "#info" -> ComAtprotoSyncSubscribeReposMessageUnion.Info(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposInfo.serializer(),
                                 frame.payload
                             )
                         )
                         else -> ComAtprotoSyncSubscribeReposMessageUnionUnexpected(frame.header.t, frame.payload)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     ComAtprotoSyncSubscribeReposMessageUnionUnexpected(frame.header.t, frame.payload)
                 }

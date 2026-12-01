@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoMemberspaceRemoveMembers {
     public static let typeIdentifier = "com.atproto.memberspace.removeMembers"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef
         public let dids: [DID]
 
@@ -20,23 +20,47 @@ public enum ComAtprotoMemberspaceRemoveMembers {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            space = try container.decode(SpaceRef.self, forKey: .space)
-            dids = try container.decode([DID].self, forKey: .dids)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            space = try container.decode(SpaceRef.self, forKey: "space")
+            dids = try container.decode([DID].self, forKey: "dids")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(space, forKey: .space)
             try container.encode(dids, forKey: .dids)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let spaceValue = try space.toCBORValue()
-            map = map.adding(key: "space", value: spaceValue)
+            map.append(key: "space", value: spaceValue)
             let didsValue = try dids.toCBORValue()
-            map = map.adding(key: "dids", value: didsValue)
+            map.append(key: "dids", value: didsValue)
             return map
         }
 

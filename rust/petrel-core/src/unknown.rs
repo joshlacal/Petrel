@@ -42,6 +42,31 @@ pub fn untagged(value: Value) -> Value {
     }
 }
 
+/// Removes `$type` while returning it alongside the untagged object so a
+/// fallible decode can restore the exact original wire object on error.
+#[doc(hidden)]
+pub fn take_type_tag(value: Value) -> (Option<Value>, Value) {
+    match value {
+        Value::Object(mut map) => {
+            let tag = map.remove("$type");
+            (tag, Value::Object(map))
+        }
+        other => (None, other),
+    }
+}
+
+/// Restores a previously removed `$type` entry into `value`.
+#[doc(hidden)]
+pub fn restore_type_tag(value: Value, tag: Option<Value>) -> Value {
+    match (value, tag) {
+        (Value::Object(mut map), Some(tag)) => {
+            map.insert("$type".to_owned(), tag);
+            Value::Object(map)
+        }
+        (other, _) => other,
+    }
+}
+
 /// Sets `$type` on an encoded union member.
 ///
 /// If the object already carries a tag, it must be the expected one.

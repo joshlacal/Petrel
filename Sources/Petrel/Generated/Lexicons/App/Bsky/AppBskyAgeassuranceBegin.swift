@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyAgeassuranceBegin {
     public static let typeIdentifier = "app.bsky.ageassurance.begin"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The user's email address to receive Age Assurance instructions.
         public let email: String
         /// The user's preferred language for communication during the Age Assurance process.
@@ -30,33 +30,58 @@ public enum AppBskyAgeassuranceBegin {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            email = try container.decode(String.self, forKey: .email)
-            language = try container.decode(String.self, forKey: .language)
-            countryCode = try container.decode(String.self, forKey: .countryCode)
-            regionCode = try container.decodeIfPresent(String.self, forKey: .regionCode, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            email = try container.decode(String.self, forKey: "email")
+            language = try container.decode(String.self, forKey: "language")
+            countryCode = try container.decode(String.self, forKey: "countryCode")
+            regionCode = try container.decodeIfPresent(String.self, forKey: "regionCode", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(email, forKey: .email)
             try container.encode(language, forKey: .language)
             try container.encode(countryCode, forKey: .countryCode)
-            try container.encodeIfPresent(regionCode, forKey: .regionCode)
+            if let value = regionCode {
+                try container.encode(value, forKey: .regionCode)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let emailValue = try email.toCBORValue()
-            map = map.adding(key: "email", value: emailValue)
+            map.append(key: "email", value: emailValue)
             let languageValue = try language.toCBORValue()
-            map = map.adding(key: "language", value: languageValue)
+            map.append(key: "language", value: languageValue)
             let countryCodeValue = try countryCode.toCBORValue()
-            map = map.adding(key: "countryCode", value: countryCodeValue)
+            map.append(key: "countryCode", value: countryCodeValue)
             if let value = regionCode {
                 let regionCodeValue = try value.toCBORValue()
-                map = map.adding(key: "regionCode", value: regionCodeValue)
+                map.append(key: "regionCode", value: regionCodeValue)
             }
             return map
         }

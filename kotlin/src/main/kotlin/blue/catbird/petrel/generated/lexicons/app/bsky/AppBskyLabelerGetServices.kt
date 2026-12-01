@@ -32,50 +32,26 @@ object AppBskyLabelerGetServicesOutputViewsUnionSerializer : kotlinx.serializati
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyLabelerGetServicesOutputViewsUnion")
 
-    private val TYPE_LabelerView = kotlinx.serialization.json.JsonPrimitive("app.bsky.labeler.defs#labelerView")
-    private val TYPE_LabelerViewDetailed = kotlinx.serialization.json.JsonPrimitive("app.bsky.labeler.defs#labelerViewDetailed")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyLabelerGetServicesOutputViewsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyLabelerGetServicesOutputViewsUnion.LabelerView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyLabelerGetServicesOutputViewsUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyLabelerGetServicesOutputViewsUnion.LabelerView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.labeler.defs#labelerView",
                     blue.catbird.petrel.generated.AppBskyLabelerDefsLabelerView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LabelerView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LabelerView)
-                }
-                obj
-            }
-            is AppBskyLabelerGetServicesOutputViewsUnion.LabelerViewDetailed -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyLabelerGetServicesOutputViewsUnion.LabelerViewDetailed ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.labeler.defs#labelerViewDetailed",
                     blue.catbird.petrel.generated.AppBskyLabelerDefsLabelerViewDetailed.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LabelerViewDetailed
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LabelerViewDetailed)
-                }
-                obj
-            }
-            is AppBskyLabelerGetServicesOutputViewsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyLabelerGetServicesOutputViewsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyLabelerGetServicesOutputViewsUnion {
@@ -88,12 +64,14 @@ object AppBskyLabelerGetServicesOutputViewsUnionSerializer : kotlinx.serializati
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyLabelerGetServicesOutputViewsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.labeler.defs#labelerView" -> AppBskyLabelerGetServicesOutputViewsUnion.LabelerView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyLabelerDefsLabelerView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyLabelerDefsLabelerView.serializer(), payload)
             )
             "app.bsky.labeler.defs#labelerViewDetailed" -> AppBskyLabelerGetServicesOutputViewsUnion.LabelerViewDetailed(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyLabelerDefsLabelerViewDetailed.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyLabelerDefsLabelerViewDetailed.serializer(), payload)
             )
             else -> AppBskyLabelerGetServicesOutputViewsUnion.Unexpected(element)
         }

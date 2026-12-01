@@ -1,16 +1,25 @@
 import kotlinx.benchmark.gradle.JvmBenchmarkTarget
 
+buildscript {
+    // The Android app compiles this directory as a subproject and uses its own plugin classpath.
+    if (project == rootProject) {
+        repositories { mavenCentral() }
+        dependencies { classpath("org.jetbrains.dokka:dokka-gradle-plugin:2.3.0") }
+    }
+}
+
 plugins {
     kotlin("jvm")
     kotlin("plugin.serialization")
     kotlin("plugin.allopen")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlinx.benchmark") version "0.5.0"
+    `java-library`
     `maven-publish`
 }
 
 group = "blue.catbird"
-version = providers.gradleProperty("version").orNull?.takeIf { it != "unspecified" } ?: "2.0.0"
+version = providers.gradleProperty("version").orNull?.takeIf { it != "unspecified" } ?: "2.1.0"
 
 // JMH requires classes annotated with @State to be non-final
 allOpen {
@@ -28,23 +37,24 @@ tasks.withType<ProcessResources> {
 
 dependencies {
     // Kotlin standard library
-    implementation(kotlin("stdlib"))
+    api(kotlin("stdlib"))
 
     // Compose runtime (required for Compose compiler stability metadata)
     implementation("androidx.compose.runtime:runtime:1.12.1")
 
     // Kotlin Coroutines
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 
     // Kotlin Serialization for JSON and CBOR (DAG-CBOR WebSocket frames).
     // 1.12+ is built with Kotlin 2.4, which the Catbird Android app's Kotlin
     // 2.2 compiler cannot read; keep this at the newest 2.3-built release.
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-cbor:1.11.0")
 
     // Ktor client for HTTP networking
-    implementation("io.ktor:ktor-client-core:3.6.1")
+    api("io.ktor:ktor-client-core:3.6.1")
     implementation("io.ktor:ktor-client-cio:3.6.1") // CIO engine
+    implementation("io.ktor:ktor-client-okhttp:3.6.1") // Bind public-network requests to vetted DNS answers.
     implementation("io.ktor:ktor-client-content-negotiation:3.6.1")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.1")
     implementation("io.ktor:ktor-client-logging:3.6.1")
@@ -76,11 +86,36 @@ kotlin {
 
 java {
     withSourcesJar()
-    withJavadocJar()
+}
+
+// The standalone SDK build owns publication, including the HTML API reference.
+if (project == rootProject) {
+    apply(plugin = "org.jetbrains.dokka")
+    java.withJavadocJar()
+    tasks.named<Jar>("javadocJar") {
+        from(tasks.named("dokkaGeneratePublicationHtml"))
+    }
+}
+
+tasks.withType<Jar>().matching { it.name in setOf("jar", "sourcesJar", "javadocJar") }.configureEach {
+    from(layout.projectDirectory.file("../LICENSE")) { into("META-INF") }
 }
 
 tasks.test {
     useJUnitPlatform()
+    val liveInterop = providers.environmentVariable("PETREL_TS_INTEROP_DIR").isPresent
+    inputs.property("liveNodeInterop", liveInterop)
+    if (liveInterop) {
+        outputs.upToDateWhen { false }
+        outputs.doNotCacheIf("Live interop must run against the requested reference client") { true }
+    }
+}
+
+tasks.register<JavaExec>("runOAuthLoopbackServer") {
+    group = "verification"
+    description = "Start the Kotlin OAuth development server on loopback for interoperability tests"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("blue.catbird.petrel.oauth.server.JdkOAuthLoopbackServer")
 }
 
 publishing {

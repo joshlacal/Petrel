@@ -21,7 +21,7 @@ object AppBskyUnspeccedGetAtmosphereExploreArticleRecommendationsDefs {
         @SerialName("uri")
         val uri: ATProtocolURI    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreArticleRecommendationsArticle"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article"
         }
     }
 

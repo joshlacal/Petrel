@@ -6,7 +6,7 @@ import Foundation
 public enum ChatBskyModerationGetActorMetadata {
     public static let typeIdentifier = "chat.bsky.moderation.getActorMetadata"
 
-    public struct Metadata: ATProtocolCodable, ATProtocolValue {
+    public struct Metadata: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.getActorMetadata#metadata"
 
         public let messagesSent: Int
@@ -34,23 +34,51 @@ public enum ChatBskyModerationGetActorMetadata {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            messagesSent = try container.decode(Int.self, forKey: .messagesSent)
-            messagesReceived = try container.decode(Int.self, forKey: .messagesReceived)
-            convos = try container.decode(Int.self, forKey: .convos)
-            convosStarted = try container.decode(Int.self, forKey: .convosStarted)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            messagesSent = try container.decode(Int.self, forKey: "messagesSent")
+            messagesReceived = try container.decode(Int.self, forKey: "messagesReceived")
+            convos = try container.decode(Int.self, forKey: "convos")
+            convosStarted = try container.decode(Int.self, forKey: "convosStarted")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(messagesSent, forKey: .messagesSent)
             try container.encode(messagesReceived, forKey: .messagesReceived)
             try container.encode(convos, forKey: .convos)
             try container.encode(convosStarted, forKey: .convosStarted)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -63,41 +91,45 @@ public enum ChatBskyModerationGetActorMetadata {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if messagesSent != other.messagesSent {
-                return false
-            }
-            if messagesReceived != other.messagesReceived {
-                return false
-            }
-            if convos != other.convos {
-                return false
-            }
-            if convosStarted != other.convosStarted {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.messagesSent != rhs.messagesSent {
+                return false
+            }
+            if lhs.messagesReceived != rhs.messagesReceived {
+                return false
+            }
+            if lhs.convos != rhs.convos {
+                return false
+            }
+            if lhs.convosStarted != rhs.convosStarted {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let messagesSentValue = try messagesSent.toCBORValue()
-            map = map.adding(key: "messagesSent", value: messagesSentValue)
+            map.append(key: "messagesSent", value: messagesSentValue)
             let messagesReceivedValue = try messagesReceived.toCBORValue()
-            map = map.adding(key: "messagesReceived", value: messagesReceivedValue)
+            map.append(key: "messagesReceived", value: messagesReceivedValue)
             let convosValue = try convos.toCBORValue()
-            map = map.adding(key: "convos", value: convosValue)
+            map.append(key: "convos", value: convosValue)
             let convosStartedValue = try convosStarted.toCBORValue()
-            map = map.adding(key: "convosStarted", value: convosStartedValue)
+            map.append(key: "convosStarted", value: convosStartedValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "messagesSent", "messagesReceived", "convos", "convosStarted"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case messagesSent
             case messagesReceived
             case convos
@@ -115,7 +147,7 @@ public enum ChatBskyModerationGetActorMetadata {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let day: Metadata
         public let month: Metadata
         public let all: Metadata
@@ -131,13 +163,37 @@ public enum ChatBskyModerationGetActorMetadata {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            day = try container.decode(Metadata.self, forKey: .day)
-            month = try container.decode(Metadata.self, forKey: .month)
-            all = try container.decode(Metadata.self, forKey: .all)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            day = try container.decode(Metadata.self, forKey: "day")
+            month = try container.decode(Metadata.self, forKey: "month")
+            all = try container.decode(Metadata.self, forKey: "all")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(day, forKey: .day)
             try container.encode(month, forKey: .month)
@@ -145,13 +201,13 @@ public enum ChatBskyModerationGetActorMetadata {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let dayValue = try day.toCBORValue()
-            map = map.adding(key: "day", value: dayValue)
+            map.append(key: "day", value: dayValue)
             let monthValue = try month.toCBORValue()
-            map = map.adding(key: "month", value: monthValue)
+            map.append(key: "month", value: monthValue)
             let allValue = try all.toCBORValue()
-            map = map.adding(key: "all", value: allValue)
+            map.append(key: "all", value: allValue)
             return map
         }
 

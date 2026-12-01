@@ -37,7 +37,7 @@ object AppBskyUnspeccedSearchPostsSkeletonDefs {
     data class AppBskyUnspeccedSearchPostsSkeletonOutput(
         @SerialName("cursor")
         val cursor: String? = null,// Count of search hits. Optional, may be rounded/truncated, and may not be possible to paginate through all hits.        @SerialName("hitsTotal")
-        val hitsTotal: Int? = null,        @SerialName("posts")
+        val hitsTotal: Long? = null,        @SerialName("posts")
         val posts: List<AppBskyUnspeccedDefsSkeletonSearchPost>    )
 
 sealed class AppBskyUnspeccedSearchPostsSkeletonError(val name: String, val description: String?) {

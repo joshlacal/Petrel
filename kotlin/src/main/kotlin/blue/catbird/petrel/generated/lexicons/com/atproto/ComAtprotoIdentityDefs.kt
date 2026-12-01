@@ -23,6 +23,6 @@ object ComAtprotoIdentityDefsDefs {
         val handle: Handle,/** The complete DID document for the identity. */        @SerialName("didDoc")
         val didDoc: JsonElement    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoIdentityDefsIdentityInfo"
+            const val TYPE_IDENTIFIER = "com.atproto.identity.defs#identityInfo"
         }
     }

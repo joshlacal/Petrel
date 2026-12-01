@@ -101,14 +101,53 @@ enum ECDSAScalar {
     /// the curve: both scalars in `1 ..< n`.
     static func isStructurallyValid(compact: Data, curve: ATProtoKeyCurve) -> Bool {
         guard compact.count == compactSignatureByteCount else { return false }
-        return isValid(compact.prefix(byteCount), curve: curve)
-            && isValid(compact.suffix(byteCount), curve: curve)
+        let n = order(of: curve)
+        return compact.withUnsafeBytes { rawBuf in
+            guard let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return false }
+            return isValidPtr(ptr, order: n) && isValidPtr(ptr + byteCount, order: n)
+        }
+    }
+
+    @inline(__always)
+    static func isLowS(compact: Data, curve: ATProtoKeyCurve) -> Bool {
+        guard compact.count == compactSignatureByteCount else { return false }
+        let half = halfOrder(of: curve)
+        return compact.withUnsafeBytes { rawBuf in
+            guard let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return false }
+            let s = ptr + byteCount
+            for i in 0 ..< byteCount {
+                if s[i] < half[i] { return true }
+                if s[i] > half[i] { return false }
+            }
+            return true
+        }
+    }
+
+    @inline(__always)
+    private static func isValidPtr(_ scalar: UnsafePointer<UInt8>, order: [UInt8]) -> Bool {
+        var nonZero: UInt8 = 0
+        var decidedLess = false
+        for i in 0 ..< byteCount {
+            let b = scalar[i]
+            nonZero |= b
+            if !decidedLess {
+                if b < order[i] {
+                    decidedLess = true
+                } else if b > order[i] {
+                    return false
+                }
+            }
+        }
+        return nonZero != 0 && decidedLess
     }
 
     /// Folds a structurally valid compact signature to its low-S twin.
     static func lowSForm(ofStructurallyValid compact: Data, curve: ATProtoKeyCurve) -> Data {
+        guard !isLowS(compact: compact, curve: curve) else { return compact }
         let s = compact.suffix(byteCount)
-        guard !isLow(s, curve: curve) else { return compact }
-        return Data(compact.prefix(byteCount)) + Data(negated(s, curve: curve))
+        var result = Data(capacity: compactSignatureByteCount)
+        result.append(compact.prefix(byteCount))
+        result.append(contentsOf: negated(s, curve: curve))
+        return result
     }
 }

@@ -9,6 +9,9 @@ public struct {{ enum_struct_name }}: Codable, ATProtocolCodable, ATProtocolValu
     public init(from decoder: Decoder) throws {
         var container = try decoder.unkeyedContainer()
         var items: [{{ name }}] = []
+        if let count = container.count {
+            items.reserveCapacity(count)
+        }
         while !container.isAtEnd {
             let item = try container.decode({{ name }}.self)
             items.append(item)
@@ -53,19 +56,19 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
     {%- endfor %}
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let typeValue = try container.decode(String.self, forKey: .type)
+        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+        let typeValue = try container.decode(String.self, forKey: "$type")
 
         switch typeValue {
         {%- for variant in variants %}
         case "{{ variant | escapeStringLiteral }}":
-            let value = try {{ variant | convertRefToSwift }}(from: ATProtoUnionMemberDecoder(decoder))
+            let value = try _LexiconUnionCoding.decodeMember({{ variant | convertRefToSwift }}.self, from: container, decoder: decoder)
             self = .{{ variant | convertRefToSwift | lowerCamelCase }}(value)
         {%- endfor %}
         default:
             {%- if closed %}
             throw DecodingError.dataCorruptedError(
-                forKey: .type,
+                forKey: "$type",
                 in: container,
                 debugDescription: "'\(typeValue)' is not a member of this closed union"
             )
@@ -77,15 +80,10 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
     }
 
     public func encode(to encoder: Encoder) throws {
-        {%- if variants %}
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        {%- endif %}
-
         switch self {
         {%- for variant in variants %}
         case .{{ variant | convertRefToSwift | lowerCamelCase }}(let value):
-            try value.encode(to: encoder)
-            try container.encode("{{ variant | escapeStringLiteral }}", forKey: .type)
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "{{ variant | escapeStringLiteral }}", to: encoder)
         {%- endfor %}
         {%- if not closed %}
         case .unexpected(let container):
@@ -109,10 +107,6 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
         }
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case type = "$type"
-    }
-    
     public static func == (lhs: {{ name }}, rhs: {{ name }}) -> Bool {
         switch (lhs, rhs) {
         {%- for variant in variants %}
@@ -122,7 +116,7 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
         {%- endfor %}
         {%- if not closed %}
         case (.unexpected(let lhsValue), .unexpected(let rhsValue)):
-            return lhsValue.isEqual(to: rhsValue)
+            return lhsValue == rhsValue
         {%- endif %}
         {%- if (variants | length) + (0 if closed else 1) > 1 %}
         default:
@@ -136,32 +130,16 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
         return self == other
     }
     
-    // DAGCBOR encoding with field ordering
+    // DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+    // own entries in order (see OrderedCBORMap.unionVariant).
     public func toCBORValue() throws -> Any {
-        {%- if variants %}
-        // Create an ordered map to maintain field order
-        var map = OrderedCBORMap()
-        {%- endif %}
-        
         switch self {
         {%- for variant in variants %}
         case .{{ variant | convertRefToSwift | lowerCamelCase }}(let value):
-            map = map.adding(key: "$type", value: "{{ variant | escapeStringLiteral }}")
-            
-            let valueDict = try value.toCBORValue()
-
-            // If the value is already an OrderedCBORMap, merge its entries
-            if let orderedMap = valueDict as? OrderedCBORMap {
-                for (key, value) in orderedMap.entries where key != "$type" {
-                    map = map.adding(key: key, value: value)
-                }
-            } else if let dict = valueDict as? [String: Any] {
-                // Otherwise add each key-value pair from the dictionary
-                for (key, value) in dict where key != "$type" {
-                    map = map.adding(key: key, value: value)
-                }
-            }
-            return map
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "{{ variant | escapeStringLiteral }}",
+                payload: value.toCBORValue()
+            )
         {%- endfor %}
         {%- if not closed %}
         case .unexpected(let container):

@@ -22,14 +22,16 @@ object ComGermnetworkDeclarationDefs {
         val messageMeUrl: URI,/** The policy of who can message the account, this value is included in the keyPackage, but is duplicated here to allow applications to decide if they should show a 'Message on Germ' button to the viewer. */        @SerialName("showButtonTo")
         val showButtonTo: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comGermnetworkDeclarationMessageMe"
+            const val TYPE_IDENTIFIER = "com.germnetwork.declaration#messageMe"
         }
     }
 
     /**
      * A declaration of a Germ Network account
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = ComGermnetworkDeclarationSerializer::class)
     data class ComGermnetworkDeclaration(
 /** Semver version number, without pre-release or build information, for the format of opaque content */        @SerialName("version")
         val version: String,/** Opaque value, an ed25519 public key prefixed with a byte enum */        @SerialName("currentKey")
@@ -38,6 +40,12 @@ object ComGermnetworkDeclarationDefs {
         val keyPackage: Bytes? = null,/** Array of opaque values to allow for key rolling */        @SerialName("continuityProofs")
         val continuityProofs: List<JsonElement>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "com.germnetwork.declaration"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object ComGermnetworkDeclarationSerializer : RecordTaggedSerializer<ComGermnetworkDeclaration>(
+        ComGermnetworkDeclaration.TYPE_IDENTIFIER,
+        ComGermnetworkDeclaration.generatedSerializer(),
+    )

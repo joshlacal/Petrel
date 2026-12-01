@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyUnspeccedGetAtmosphereExploreTab {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab"
 
-    public struct ArticleList: ATProtocolCodable, ATProtocolValue {
+    public struct ArticleList: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#articleList"
 
         public let items: [ArticleItem]
@@ -30,32 +30,57 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            items = try container.decode([ArticleItem].self, forKey: .items)
+            items = try container.decode([ArticleItem].self, forKey: "items")
             do {
-                recIdStr = try container.decodeIfPresent(String.self, forKey: .recIdStr, rejectingNull: strict)
+                recIdStr = try container.decodeIfPresent(String.self, forKey: "recIdStr", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'recIdStr' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", error)
                 recIdStr = nil
                 malformedFields.insert("recIdStr")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(items, forKey: .items)
-            try container.encodeIfPresent(recIdStr, forKey: .recIdStr)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = recIdStr {
+                try container.encode(value, forKey: .recIdStr)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -70,26 +95,29 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if items != other.items {
-                return false
-            }
-            if recIdStr != other.recIdStr {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.items != rhs.items {
+                return false
+            }
+            if lhs.recIdStr != rhs.recIdStr {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let itemsValue = try items.toCBORValue()
-            map = map.adding(key: "items", value: itemsValue)
+            map.append(key: "items", value: itemsValue)
             if let value = recIdStr {
                 let recIdStrValue = try value.toCBORValue()
-                map = map.adding(key: "recIdStr", value: recIdStrValue)
+                map.append(key: "recIdStr", value: recIdStrValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -107,12 +135,13 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case items
             case recIdStr
         }
     }
 
-    public struct PublicationList: ATProtocolCodable, ATProtocolValue {
+    public struct PublicationList: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#publicationList"
 
         public let items: [PublicationItem]
@@ -135,32 +164,57 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            items = try container.decode([PublicationItem].self, forKey: .items)
+            items = try container.decode([PublicationItem].self, forKey: "items")
             do {
-                recIdStr = try container.decodeIfPresent(String.self, forKey: .recIdStr, rejectingNull: strict)
+                recIdStr = try container.decodeIfPresent(String.self, forKey: "recIdStr", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'recIdStr' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", error)
                 recIdStr = nil
                 malformedFields.insert("recIdStr")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(items, forKey: .items)
-            try container.encodeIfPresent(recIdStr, forKey: .recIdStr)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = recIdStr {
+                try container.encode(value, forKey: .recIdStr)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -175,26 +229,29 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if items != other.items {
-                return false
-            }
-            if recIdStr != other.recIdStr {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.items != rhs.items {
+                return false
+            }
+            if lhs.recIdStr != rhs.recIdStr {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let itemsValue = try items.toCBORValue()
-            map = map.adding(key: "items", value: itemsValue)
+            map.append(key: "items", value: itemsValue)
             if let value = recIdStr {
                 let recIdStrValue = try value.toCBORValue()
-                map = map.adding(key: "recIdStr", value: recIdStrValue)
+                map.append(key: "recIdStr", value: recIdStrValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -212,12 +269,13 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case items
             case recIdStr
         }
     }
 
-    public struct GalleryList: ATProtocolCodable, ATProtocolValue {
+    public struct GalleryList: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#galleryList"
 
         public let items: [GalleryItem]
@@ -240,32 +298,57 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            items = try container.decode([GalleryItem].self, forKey: .items)
+            items = try container.decode([GalleryItem].self, forKey: "items")
             do {
-                recIdStr = try container.decodeIfPresent(String.self, forKey: .recIdStr, rejectingNull: strict)
+                recIdStr = try container.decodeIfPresent(String.self, forKey: "recIdStr", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'recIdStr' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", error)
                 recIdStr = nil
                 malformedFields.insert("recIdStr")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(items, forKey: .items)
-            try container.encodeIfPresent(recIdStr, forKey: .recIdStr)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = recIdStr {
+                try container.encode(value, forKey: .recIdStr)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -280,26 +363,29 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if items != other.items {
-                return false
-            }
-            if recIdStr != other.recIdStr {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.items != rhs.items {
+                return false
+            }
+            if lhs.recIdStr != rhs.recIdStr {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let itemsValue = try items.toCBORValue()
-            map = map.adding(key: "items", value: itemsValue)
+            map.append(key: "items", value: itemsValue)
             if let value = recIdStr {
                 let recIdStrValue = try value.toCBORValue()
-                map = map.adding(key: "recIdStr", value: recIdStrValue)
+                map.append(key: "recIdStr", value: recIdStrValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -317,12 +403,13 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case items
             case recIdStr
         }
     }
 
-    public struct LivestreamList: ATProtocolCodable, ATProtocolValue {
+    public struct LivestreamList: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#livestreamList"
 
         public let items: [LivestreamItem]
@@ -345,32 +432,57 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            items = try container.decode([LivestreamItem].self, forKey: .items)
+            items = try container.decode([LivestreamItem].self, forKey: "items")
             do {
-                recIdStr = try container.decodeIfPresent(String.self, forKey: .recIdStr, rejectingNull: strict)
+                recIdStr = try container.decodeIfPresent(String.self, forKey: "recIdStr", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'recIdStr' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", error)
                 recIdStr = nil
                 malformedFields.insert("recIdStr")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(items, forKey: .items)
-            try container.encodeIfPresent(recIdStr, forKey: .recIdStr)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = recIdStr {
+                try container.encode(value, forKey: .recIdStr)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -385,26 +497,29 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if items != other.items {
-                return false
-            }
-            if recIdStr != other.recIdStr {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.items != rhs.items {
+                return false
+            }
+            if lhs.recIdStr != rhs.recIdStr {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let itemsValue = try items.toCBORValue()
-            map = map.adding(key: "items", value: itemsValue)
+            map.append(key: "items", value: itemsValue)
             if let value = recIdStr {
                 let recIdStrValue = try value.toCBORValue()
-                map = map.adding(key: "recIdStr", value: recIdStrValue)
+                map.append(key: "recIdStr", value: recIdStrValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -422,12 +537,13 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case items
             case recIdStr
         }
     }
 
-    public struct ArticleItem: ATProtocolCodable, ATProtocolValue {
+    public struct ArticleItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#articleItem"
 
         public let featured: Bool
@@ -449,19 +565,47 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            featured = try container.decode(Bool.self, forKey: .featured)
-            view = try container.decode(AppBskyEmbedExternal.ViewArticle.self, forKey: .view)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            featured = try container.decode(Bool.self, forKey: "featured")
+            view = try container.decode(AppBskyEmbedExternal.ViewArticle.self, forKey: "view")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(featured, forKey: .featured)
             try container.encode(view, forKey: .view)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -472,37 +616,41 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if featured != other.featured {
-                return false
-            }
-            if view != other.view {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.featured != rhs.featured {
+                return false
+            }
+            if lhs.view != rhs.view {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let featuredValue = try featured.toCBORValue()
-            map = map.adding(key: "featured", value: featuredValue)
+            map.append(key: "featured", value: featuredValue)
             let viewValue = try view.toCBORValue()
-            map = map.adding(key: "view", value: viewValue)
+            map.append(key: "view", value: viewValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "featured", "view"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case featured
             case view
         }
     }
 
-    public struct PublicationItem: ATProtocolCodable, ATProtocolValue {
+    public struct PublicationItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#publicationItem"
 
         public let featured: Bool
@@ -524,19 +672,47 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            featured = try container.decode(Bool.self, forKey: .featured)
-            view = try container.decode(AppBskyEmbedExternal.ViewArticlePublication.self, forKey: .view)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            featured = try container.decode(Bool.self, forKey: "featured")
+            view = try container.decode(AppBskyEmbedExternal.ViewArticlePublication.self, forKey: "view")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(featured, forKey: .featured)
             try container.encode(view, forKey: .view)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -547,37 +723,41 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if featured != other.featured {
-                return false
-            }
-            if view != other.view {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.featured != rhs.featured {
+                return false
+            }
+            if lhs.view != rhs.view {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let featuredValue = try featured.toCBORValue()
-            map = map.adding(key: "featured", value: featuredValue)
+            map.append(key: "featured", value: featuredValue)
             let viewValue = try view.toCBORValue()
-            map = map.adding(key: "view", value: viewValue)
+            map.append(key: "view", value: viewValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "featured", "view"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case featured
             case view
         }
     }
 
-    public struct GalleryItem: ATProtocolCodable, ATProtocolValue {
+    public struct GalleryItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#galleryItem"
 
         public let featured: Bool
@@ -599,19 +779,47 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            featured = try container.decode(Bool.self, forKey: .featured)
-            view = try container.decode(AppBskyEmbedExternal.ViewGallery.self, forKey: .view)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            featured = try container.decode(Bool.self, forKey: "featured")
+            view = try container.decode(AppBskyEmbedExternal.ViewGallery.self, forKey: "view")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(featured, forKey: .featured)
             try container.encode(view, forKey: .view)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -622,37 +830,41 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if featured != other.featured {
-                return false
-            }
-            if view != other.view {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.featured != rhs.featured {
+                return false
+            }
+            if lhs.view != rhs.view {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let featuredValue = try featured.toCBORValue()
-            map = map.adding(key: "featured", value: featuredValue)
+            map.append(key: "featured", value: featuredValue)
             let viewValue = try view.toCBORValue()
-            map = map.adding(key: "view", value: viewValue)
+            map.append(key: "view", value: viewValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "featured", "view"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case featured
             case view
         }
     }
 
-    public struct LivestreamItem: ATProtocolCodable, ATProtocolValue {
+    public struct LivestreamItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem"
 
         public let featured: Bool
@@ -674,19 +886,47 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            featured = try container.decode(Bool.self, forKey: .featured)
-            view = try container.decode(AppBskyEmbedExternal.ViewLivestream.self, forKey: .view)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            featured = try container.decode(Bool.self, forKey: "featured")
+            view = try container.decode(AppBskyEmbedExternal.ViewLivestream.self, forKey: "view")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(featured, forKey: .featured)
             try container.encode(view, forKey: .view)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -697,37 +937,41 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if featured != other.featured {
-                return false
-            }
-            if view != other.view {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.featured != rhs.featured {
+                return false
+            }
+            if lhs.view != rhs.view {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let featuredValue = try featured.toCBORValue()
-            map = map.adding(key: "featured", value: featuredValue)
+            map.append(key: "featured", value: featuredValue)
             let viewValue = try view.toCBORValue()
-            map = map.adding(key: "view", value: viewValue)
+            map.append(key: "view", value: viewValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "featured", "view"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case featured
             case view
         }
     }
 
-    public struct AnnouncementBanner: ATProtocolCodable, ATProtocolValue {
+    public struct AnnouncementBanner: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#announcementBanner"
 
         public let id: String?
@@ -764,108 +1008,121 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                id = try container.decodeIfPresent(String.self, forKey: .id, rejectingNull: strict)
+                id = try container.decodeIfPresent(String.self, forKey: "id", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'id' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("id", error)
                 id = nil
                 malformedFields.insert("id")
             }
             do {
-                title = try container.decodeIfPresent(String.self, forKey: .title, rejectingNull: strict)
+                title = try container.decodeIfPresent(String.self, forKey: "title", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'title' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("title", error)
                 title = nil
                 malformedFields.insert("title")
             }
             do {
-                description = try container.decodeIfPresent(String.self, forKey: .description, rejectingNull: strict)
+                description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'description' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", error)
                 description = nil
                 malformedFields.insert("description")
             }
             do {
-                url = try container.decodeIfPresent(URI.self, forKey: .url, rejectingNull: strict)
+                url = try container.decodeIfPresent(URI.self, forKey: "url", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'url' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("url", error)
                 url = nil
                 malformedFields.insert("url")
             }
             do {
-                image = try container.decodeIfPresent(URI.self, forKey: .image, rejectingNull: strict)
+                image = try container.decodeIfPresent(URI.self, forKey: "image", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'image' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("image", error)
                 image = nil
                 malformedFields.insert("image")
             }
             do {
-                overlayColor = try container.decodeIfPresent(String.self, forKey: .overlayColor, rejectingNull: strict)
+                overlayColor = try container.decodeIfPresent(String.self, forKey: "overlayColor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'overlayColor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("overlayColor", error)
                 overlayColor = nil
                 malformedFields.insert("overlayColor")
             }
             do {
-                textColor = try container.decodeIfPresent(String.self, forKey: .textColor, rejectingNull: strict)
+                textColor = try container.decodeIfPresent(String.self, forKey: "textColor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'textColor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("textColor", error)
                 textColor = nil
                 malformedFields.insert("textColor")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(id, forKey: .id)
-            try container.encodeIfPresent(title, forKey: .title)
-            try container.encodeIfPresent(description, forKey: .description)
-            try container.encodeIfPresent(url, forKey: .url)
-            try container.encodeIfPresent(image, forKey: .image)
-            try container.encodeIfPresent(overlayColor, forKey: .overlayColor)
-            try container.encodeIfPresent(textColor, forKey: .textColor)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = id {
+                try container.encode(value, forKey: .id)
+            }
+            if let value = title {
+                try container.encode(value, forKey: .title)
+            }
+            if let value = description {
+                try container.encode(value, forKey: .description)
+            }
+            if let value = url {
+                try container.encode(value, forKey: .url)
+            }
+            if let value = image {
+                try container.encode(value, forKey: .image)
+            }
+            if let value = overlayColor {
+                try container.encode(value, forKey: .overlayColor)
+            }
+            if let value = textColor {
+                try container.encode(value, forKey: .textColor)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -909,63 +1166,66 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if id != other.id {
-                return false
-            }
-            if title != other.title {
-                return false
-            }
-            if description != other.description {
-                return false
-            }
-            if url != other.url {
-                return false
-            }
-            if image != other.image {
-                return false
-            }
-            if overlayColor != other.overlayColor {
-                return false
-            }
-            if textColor != other.textColor {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.id != rhs.id {
+                return false
+            }
+            if lhs.title != rhs.title {
+                return false
+            }
+            if lhs.description != rhs.description {
+                return false
+            }
+            if lhs.url != rhs.url {
+                return false
+            }
+            if lhs.image != rhs.image {
+                return false
+            }
+            if lhs.overlayColor != rhs.overlayColor {
+                return false
+            }
+            if lhs.textColor != rhs.textColor {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 7)
             if let value = id {
                 let idValue = try value.toCBORValue()
-                map = map.adding(key: "id", value: idValue)
+                map.append(key: "id", value: idValue)
             }
             if let value = title {
                 let titleValue = try value.toCBORValue()
-                map = map.adding(key: "title", value: titleValue)
+                map.append(key: "title", value: titleValue)
             }
             if let value = description {
                 let descriptionValue = try value.toCBORValue()
-                map = map.adding(key: "description", value: descriptionValue)
+                map.append(key: "description", value: descriptionValue)
             }
             if let value = url {
                 let urlValue = try value.toCBORValue()
-                map = map.adding(key: "url", value: urlValue)
+                map.append(key: "url", value: urlValue)
             }
             if let value = image {
                 let imageValue = try value.toCBORValue()
-                map = map.adding(key: "image", value: imageValue)
+                map.append(key: "image", value: imageValue)
             }
             if let value = overlayColor {
                 let overlayColorValue = try value.toCBORValue()
-                map = map.adding(key: "overlayColor", value: overlayColorValue)
+                map.append(key: "overlayColor", value: overlayColorValue)
             }
             if let value = textColor {
                 let textColorValue = try value.toCBORValue()
-                map = map.adding(key: "textColor", value: textColorValue)
+                map.append(key: "textColor", value: textColorValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -988,6 +1248,7 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case id
             case title
             case description
@@ -998,7 +1259,7 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
     }
 
-    public struct AppCard: ATProtocolCodable, ATProtocolValue {
+    public struct AppCard: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#appCard"
 
         public let id: String?
@@ -1041,134 +1302,143 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                id = try container.decodeIfPresent(String.self, forKey: .id, rejectingNull: strict)
+                id = try container.decodeIfPresent(String.self, forKey: "id", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'id' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("id", error)
                 id = nil
                 malformedFields.insert("id")
             }
             do {
-                title = try container.decodeIfPresent(String.self, forKey: .title, rejectingNull: strict)
+                title = try container.decodeIfPresent(String.self, forKey: "title", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'title' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("title", error)
                 title = nil
                 malformedFields.insert("title")
             }
             do {
-                description = try container.decodeIfPresent(String.self, forKey: .description, rejectingNull: strict)
+                description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'description' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", error)
                 description = nil
                 malformedFields.insert("description")
             }
             do {
-                logo = try container.decodeIfPresent(URI.self, forKey: .logo, rejectingNull: strict)
+                logo = try container.decodeIfPresent(URI.self, forKey: "logo", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'logo' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("logo", error)
                 logo = nil
                 malformedFields.insert("logo")
             }
             do {
-                backgroundImage = try container.decodeIfPresent(URI.self, forKey: .backgroundImage, rejectingNull: strict)
+                backgroundImage = try container.decodeIfPresent(URI.self, forKey: "backgroundImage", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'backgroundImage' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("backgroundImage", error)
                 backgroundImage = nil
                 malformedFields.insert("backgroundImage")
             }
             do {
-                overlayColor = try container.decodeIfPresent(String.self, forKey: .overlayColor, rejectingNull: strict)
+                overlayColor = try container.decodeIfPresent(String.self, forKey: "overlayColor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'overlayColor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("overlayColor", error)
                 overlayColor = nil
                 malformedFields.insert("overlayColor")
             }
             do {
-                textColor = try container.decodeIfPresent(String.self, forKey: .textColor, rejectingNull: strict)
+                textColor = try container.decodeIfPresent(String.self, forKey: "textColor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'textColor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("textColor", error)
                 textColor = nil
                 malformedFields.insert("textColor")
             }
             do {
-                url = try container.decodeIfPresent(URI.self, forKey: .url, rejectingNull: strict)
+                url = try container.decodeIfPresent(URI.self, forKey: "url", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'url' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("url", error)
                 url = nil
                 malformedFields.insert("url")
             }
             do {
-                category = try container.decodeIfPresent(String.self, forKey: .category, rejectingNull: strict)
+                category = try container.decodeIfPresent(String.self, forKey: "category", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'category' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("category", error)
                 category = nil
                 malformedFields.insert("category")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(id, forKey: .id)
-            try container.encodeIfPresent(title, forKey: .title)
-            try container.encodeIfPresent(description, forKey: .description)
-            try container.encodeIfPresent(logo, forKey: .logo)
-            try container.encodeIfPresent(backgroundImage, forKey: .backgroundImage)
-            try container.encodeIfPresent(overlayColor, forKey: .overlayColor)
-            try container.encodeIfPresent(textColor, forKey: .textColor)
-            try container.encodeIfPresent(url, forKey: .url)
-            try container.encodeIfPresent(category, forKey: .category)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = id {
+                try container.encode(value, forKey: .id)
+            }
+            if let value = title {
+                try container.encode(value, forKey: .title)
+            }
+            if let value = description {
+                try container.encode(value, forKey: .description)
+            }
+            if let value = logo {
+                try container.encode(value, forKey: .logo)
+            }
+            if let value = backgroundImage {
+                try container.encode(value, forKey: .backgroundImage)
+            }
+            if let value = overlayColor {
+                try container.encode(value, forKey: .overlayColor)
+            }
+            if let value = textColor {
+                try container.encode(value, forKey: .textColor)
+            }
+            if let value = url {
+                try container.encode(value, forKey: .url)
+            }
+            if let value = category {
+                try container.encode(value, forKey: .category)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -1222,77 +1492,80 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if id != other.id {
-                return false
-            }
-            if title != other.title {
-                return false
-            }
-            if description != other.description {
-                return false
-            }
-            if logo != other.logo {
-                return false
-            }
-            if backgroundImage != other.backgroundImage {
-                return false
-            }
-            if overlayColor != other.overlayColor {
-                return false
-            }
-            if textColor != other.textColor {
-                return false
-            }
-            if url != other.url {
-                return false
-            }
-            if category != other.category {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.id != rhs.id {
+                return false
+            }
+            if lhs.title != rhs.title {
+                return false
+            }
+            if lhs.description != rhs.description {
+                return false
+            }
+            if lhs.logo != rhs.logo {
+                return false
+            }
+            if lhs.backgroundImage != rhs.backgroundImage {
+                return false
+            }
+            if lhs.overlayColor != rhs.overlayColor {
+                return false
+            }
+            if lhs.textColor != rhs.textColor {
+                return false
+            }
+            if lhs.url != rhs.url {
+                return false
+            }
+            if lhs.category != rhs.category {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 9)
             if let value = id {
                 let idValue = try value.toCBORValue()
-                map = map.adding(key: "id", value: idValue)
+                map.append(key: "id", value: idValue)
             }
             if let value = title {
                 let titleValue = try value.toCBORValue()
-                map = map.adding(key: "title", value: titleValue)
+                map.append(key: "title", value: titleValue)
             }
             if let value = description {
                 let descriptionValue = try value.toCBORValue()
-                map = map.adding(key: "description", value: descriptionValue)
+                map.append(key: "description", value: descriptionValue)
             }
             if let value = logo {
                 let logoValue = try value.toCBORValue()
-                map = map.adding(key: "logo", value: logoValue)
+                map.append(key: "logo", value: logoValue)
             }
             if let value = backgroundImage {
                 let backgroundImageValue = try value.toCBORValue()
-                map = map.adding(key: "backgroundImage", value: backgroundImageValue)
+                map.append(key: "backgroundImage", value: backgroundImageValue)
             }
             if let value = overlayColor {
                 let overlayColorValue = try value.toCBORValue()
-                map = map.adding(key: "overlayColor", value: overlayColorValue)
+                map.append(key: "overlayColor", value: overlayColorValue)
             }
             if let value = textColor {
                 let textColorValue = try value.toCBORValue()
-                map = map.adding(key: "textColor", value: textColorValue)
+                map.append(key: "textColor", value: textColorValue)
             }
             if let value = url {
                 let urlValue = try value.toCBORValue()
-                map = map.adding(key: "url", value: urlValue)
+                map.append(key: "url", value: urlValue)
             }
             if let value = category {
                 let categoryValue = try value.toCBORValue()
-                map = map.adding(key: "category", value: categoryValue)
+                map.append(key: "category", value: categoryValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -1317,6 +1590,7 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case id
             case title
             case description
@@ -1345,7 +1619,7 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let announcementBanner: AnnouncementBanner?
         public let articles: ArticleList
         public let publications: PublicationList
@@ -1370,28 +1644,50 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                announcementBanner = try container.decodeIfPresent(AnnouncementBanner.self, forKey: .announcementBanner, rejectingNull: strict)
+                announcementBanner = try container.decodeIfPresent(AnnouncementBanner.self, forKey: "announcementBanner", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'announcementBanner' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("announcementBanner", error)
                 announcementBanner = nil
             }
-            articles = try container.decode(ArticleList.self, forKey: .articles)
-            publications = try container.decode(PublicationList.self, forKey: .publications)
-            photos = try container.decode(GalleryList.self, forKey: .photos)
-            livestreams = try container.decode(LivestreamList.self, forKey: .livestreams)
-            apps = try container.decode([AppCard].self, forKey: .apps)
+            articles = try container.decode(ArticleList.self, forKey: "articles")
+            publications = try container.decode(PublicationList.self, forKey: "publications")
+            photos = try container.decode(GalleryList.self, forKey: "photos")
+            livestreams = try container.decode(LivestreamList.self, forKey: "livestreams")
+            apps = try container.decode([AppCard].self, forKey: "apps")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(announcementBanner, forKey: .announcementBanner)
+            if let value = announcementBanner {
+                try container.encode(value, forKey: .announcementBanner)
+            }
             try container.encode(articles, forKey: .articles)
             try container.encode(publications, forKey: .publications)
             try container.encode(photos, forKey: .photos)
@@ -1400,21 +1696,21 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             if let value = announcementBanner {
                 let announcementBannerValue = try value.toCBORValue()
-                map = map.adding(key: "announcementBanner", value: announcementBannerValue)
+                map.append(key: "announcementBanner", value: announcementBannerValue)
             }
             let articlesValue = try articles.toCBORValue()
-            map = map.adding(key: "articles", value: articlesValue)
+            map.append(key: "articles", value: articlesValue)
             let publicationsValue = try publications.toCBORValue()
-            map = map.adding(key: "publications", value: publicationsValue)
+            map.append(key: "publications", value: publicationsValue)
             let photosValue = try photos.toCBORValue()
-            map = map.adding(key: "photos", value: photosValue)
+            map.append(key: "photos", value: photosValue)
             let livestreamsValue = try livestreams.toCBORValue()
-            map = map.adding(key: "livestreams", value: livestreamsValue)
+            map.append(key: "livestreams", value: livestreamsValue)
             let appsValue = try apps.toCBORValue()
-            map = map.adding(key: "apps", value: appsValue)
+            map.append(key: "apps", value: appsValue)
             return map
         }
 

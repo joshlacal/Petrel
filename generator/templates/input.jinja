@@ -1,4 +1,4 @@
 {%- from 'objectMembers.jinja' import object_members -%}
-public struct Input: ATProtocolCodable {
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 {{ object_members(properties, ctx) }}
     }

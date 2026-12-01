@@ -27,18 +27,11 @@ object SiteStandardDocumentContentUnionSerializer : kotlinx.serialization.KSeria
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("SiteStandardDocumentContentUnion")
 
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: SiteStandardDocumentContentUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is SiteStandardDocumentContentUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("SiteStandardDocumentContentUnion can only be serialized to JSON")
+        when (value) {
+            is SiteStandardDocumentContentUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): SiteStandardDocumentContentUnion {
@@ -51,6 +44,8 @@ object SiteStandardDocumentContentUnionSerializer : kotlinx.serialization.KSeria
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return SiteStandardDocumentContentUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             else -> SiteStandardDocumentContentUnion.Unexpected(element)
         }
@@ -70,35 +65,19 @@ object SiteStandardDocumentLabelsUnionSerializer : kotlinx.serialization.KSerial
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("SiteStandardDocumentLabelsUnion")
 
-    private val TYPE_SelfLabels = kotlinx.serialization.json.JsonPrimitive("com.atproto.label.defs#selfLabels")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: SiteStandardDocumentLabelsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is SiteStandardDocumentLabelsUnion.SelfLabels -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("SiteStandardDocumentLabelsUnion can only be serialized to JSON")
+        when (value) {
+            is SiteStandardDocumentLabelsUnion.SelfLabels ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.label.defs#selfLabels",
                     blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SelfLabels
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SelfLabels)
-                }
-                obj
-            }
-            is SiteStandardDocumentLabelsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is SiteStandardDocumentLabelsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): SiteStandardDocumentLabelsUnion {
@@ -111,9 +90,11 @@ object SiteStandardDocumentLabelsUnionSerializer : kotlinx.serialization.KSerial
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return SiteStandardDocumentLabelsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.label.defs#selfLabels" -> SiteStandardDocumentLabelsUnion.SelfLabels(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelDefsSelfLabels.serializer(), payload)
             )
             else -> SiteStandardDocumentLabelsUnion.Unexpected(element)
         }
@@ -131,18 +112,11 @@ object SiteStandardDocumentLinksUnionSerializer : kotlinx.serialization.KSeriali
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("SiteStandardDocumentLinksUnion")
 
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: SiteStandardDocumentLinksUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is SiteStandardDocumentLinksUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("SiteStandardDocumentLinksUnion can only be serialized to JSON")
+        when (value) {
+            is SiteStandardDocumentLinksUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): SiteStandardDocumentLinksUnion {
@@ -155,6 +129,8 @@ object SiteStandardDocumentLinksUnionSerializer : kotlinx.serialization.KSeriali
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return SiteStandardDocumentLinksUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             else -> SiteStandardDocumentLinksUnion.Unexpected(element)
         }
@@ -168,14 +144,16 @@ object SiteStandardDocumentLinksUnionSerializer : kotlinx.serialization.KSeriali
         val displayName: String? = null,        @SerialName("role")
         val role: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#siteStandardDocumentContributor"
+            const val TYPE_IDENTIFIER = "site.standard.document#contributor"
         }
     }
 
     /**
      * A document record representing a published article, blog post, or other content. Documents can belong to a publication or exist independently.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = SiteStandardDocumentSerializer::class)
     data class SiteStandardDocument(
 /** Strong reference to a Bluesky post. Useful to keep track of comments off-platform. */        @SerialName("bskyPostRef")
         val bskyPostRef: ComAtprotoRepoStrongRef? = null,/** Open union used to define the record's content. Each entry must specify a \$type and may be extended with other lexicons to support additional content formats. */        @SerialName("content")
@@ -193,6 +171,12 @@ object SiteStandardDocumentLinksUnionSerializer : kotlinx.serialization.KSeriali
         val title: String,/** Timestamp of the documents last edit. */        @SerialName("updatedAt")
         val updatedAt: ATProtocolDate? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "site.standard.document"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object SiteStandardDocumentSerializer : RecordTaggedSerializer<SiteStandardDocument>(
+        SiteStandardDocument.TYPE_IDENTIFIER,
+        SiteStandardDocument.generatedSerializer(),
+    )

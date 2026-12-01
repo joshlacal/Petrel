@@ -22,15 +22,15 @@ object ComAtprotoServerCreateInviteCodesDefs {
         val account: String,        @SerialName("codes")
         val codes: List<String>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoServerCreateInviteCodesAccountCodes"
+            const val TYPE_IDENTIFIER = "com.atproto.server.createInviteCodes#accountCodes"
         }
     }
 
 @Serializable
     data class ComAtprotoServerCreateInviteCodesInput(
         @SerialName("codeCount")
-        val codeCount: Int,        @SerialName("useCount")
-        val useCount: Int,        @SerialName("forAccounts")
+        val codeCount: Long,        @SerialName("useCount")
+        val useCount: Long,        @SerialName("forAccounts")
         val forAccounts: List<DID>? = null    )
 
     @Serializable

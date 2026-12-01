@@ -74,260 +74,124 @@ object AppBskyActorDefsPreferencesPreferencesUnionSerializer : kotlinx.serializa
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyActorDefsPreferencesPreferencesUnion")
 
-    private val TYPE_AdultContentPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#adultContentPref")
-    private val TYPE_ContentLabelPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#contentLabelPref")
-    private val TYPE_SavedFeedsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#savedFeedsPref")
-    private val TYPE_SavedFeedsPrefV2 = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#savedFeedsPrefV2")
-    private val TYPE_PersonalDetailsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#personalDetailsPref")
-    private val TYPE_DeclaredAgePref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#declaredAgePref")
-    private val TYPE_FeedViewPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#feedViewPref")
-    private val TYPE_ThreadViewPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#threadViewPref")
-    private val TYPE_InterestsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#interestsPref")
-    private val TYPE_MutedWordsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#mutedWordsPref")
-    private val TYPE_HiddenPostsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#hiddenPostsPref")
-    private val TYPE_BskyAppStatePref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#bskyAppStatePref")
-    private val TYPE_LabelersPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#labelersPref")
-    private val TYPE_PostInteractionSettingsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#postInteractionSettingsPref")
-    private val TYPE_VerificationPrefs = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#verificationPrefs")
-    private val TYPE_LiveEventPreferences = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#liveEventPreferences")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyActorDefsPreferencesPreferencesUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyActorDefsPreferencesPreferencesUnion.AdultContentPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyActorDefsPreferencesPreferencesUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyActorDefsPreferencesPreferencesUnion.AdultContentPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#adultContentPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsAdultContentPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_AdultContentPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_AdultContentPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.ContentLabelPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.ContentLabelPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#contentLabelPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsContentLabelPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ContentLabelPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ContentLabelPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.SavedFeedsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.SavedFeedsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#savedFeedsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SavedFeedsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SavedFeedsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.SavedFeedsPrefV2 -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.SavedFeedsPrefV2 ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#savedFeedsPrefV2",
                     blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPrefV2.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SavedFeedsPrefV2
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SavedFeedsPrefV2)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.PersonalDetailsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.PersonalDetailsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#personalDetailsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsPersonalDetailsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_PersonalDetailsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_PersonalDetailsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.DeclaredAgePref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.DeclaredAgePref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#declaredAgePref",
                     blue.catbird.petrel.generated.AppBskyActorDefsDeclaredAgePref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeclaredAgePref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeclaredAgePref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.FeedViewPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.FeedViewPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#feedViewPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsFeedViewPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_FeedViewPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_FeedViewPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.ThreadViewPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.ThreadViewPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#threadViewPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsThreadViewPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ThreadViewPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ThreadViewPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.InterestsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.InterestsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#interestsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsInterestsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_InterestsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_InterestsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.MutedWordsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.MutedWordsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#mutedWordsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsMutedWordsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MutedWordsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MutedWordsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.HiddenPostsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.HiddenPostsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#hiddenPostsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsHiddenPostsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_HiddenPostsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_HiddenPostsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.BskyAppStatePref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.BskyAppStatePref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#bskyAppStatePref",
                     blue.catbird.petrel.generated.AppBskyActorDefsBskyAppStatePref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_BskyAppStatePref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_BskyAppStatePref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.LabelersPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.LabelersPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#labelersPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsLabelersPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LabelersPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LabelersPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.PostInteractionSettingsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.PostInteractionSettingsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#postInteractionSettingsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsPostInteractionSettingsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_PostInteractionSettingsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_PostInteractionSettingsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.VerificationPrefs -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.VerificationPrefs ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#verificationPrefs",
                     blue.catbird.petrel.generated.AppBskyActorDefsVerificationPrefs.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_VerificationPrefs
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_VerificationPrefs)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.LiveEventPreferences -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.LiveEventPreferences ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#liveEventPreferences",
                     blue.catbird.petrel.generated.AppBskyActorDefsLiveEventPreferences.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LiveEventPreferences
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LiveEventPreferences)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesPreferencesUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyActorDefsPreferencesPreferencesUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyActorDefsPreferencesPreferencesUnion {
@@ -340,54 +204,56 @@ object AppBskyActorDefsPreferencesPreferencesUnionSerializer : kotlinx.serializa
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyActorDefsPreferencesPreferencesUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.actor.defs#adultContentPref" -> AppBskyActorDefsPreferencesPreferencesUnion.AdultContentPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsAdultContentPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsAdultContentPref.serializer(), payload)
             )
             "app.bsky.actor.defs#contentLabelPref" -> AppBskyActorDefsPreferencesPreferencesUnion.ContentLabelPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsContentLabelPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsContentLabelPref.serializer(), payload)
             )
             "app.bsky.actor.defs#savedFeedsPref" -> AppBskyActorDefsPreferencesPreferencesUnion.SavedFeedsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#savedFeedsPrefV2" -> AppBskyActorDefsPreferencesPreferencesUnion.SavedFeedsPrefV2(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPrefV2.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPrefV2.serializer(), payload)
             )
             "app.bsky.actor.defs#personalDetailsPref" -> AppBskyActorDefsPreferencesPreferencesUnion.PersonalDetailsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsPersonalDetailsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsPersonalDetailsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#declaredAgePref" -> AppBskyActorDefsPreferencesPreferencesUnion.DeclaredAgePref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsDeclaredAgePref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsDeclaredAgePref.serializer(), payload)
             )
             "app.bsky.actor.defs#feedViewPref" -> AppBskyActorDefsPreferencesPreferencesUnion.FeedViewPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsFeedViewPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsFeedViewPref.serializer(), payload)
             )
             "app.bsky.actor.defs#threadViewPref" -> AppBskyActorDefsPreferencesPreferencesUnion.ThreadViewPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsThreadViewPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsThreadViewPref.serializer(), payload)
             )
             "app.bsky.actor.defs#interestsPref" -> AppBskyActorDefsPreferencesPreferencesUnion.InterestsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsInterestsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsInterestsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#mutedWordsPref" -> AppBskyActorDefsPreferencesPreferencesUnion.MutedWordsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsMutedWordsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsMutedWordsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#hiddenPostsPref" -> AppBskyActorDefsPreferencesPreferencesUnion.HiddenPostsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsHiddenPostsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsHiddenPostsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#bskyAppStatePref" -> AppBskyActorDefsPreferencesPreferencesUnion.BskyAppStatePref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsBskyAppStatePref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsBskyAppStatePref.serializer(), payload)
             )
             "app.bsky.actor.defs#labelersPref" -> AppBskyActorDefsPreferencesPreferencesUnion.LabelersPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsLabelersPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsLabelersPref.serializer(), payload)
             )
             "app.bsky.actor.defs#postInteractionSettingsPref" -> AppBskyActorDefsPreferencesPreferencesUnion.PostInteractionSettingsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsPostInteractionSettingsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsPostInteractionSettingsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#verificationPrefs" -> AppBskyActorDefsPreferencesPreferencesUnion.VerificationPrefs(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsVerificationPrefs.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsVerificationPrefs.serializer(), payload)
             )
             "app.bsky.actor.defs#liveEventPreferences" -> AppBskyActorDefsPreferencesPreferencesUnion.LiveEventPreferences(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsLiveEventPreferences.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsLiveEventPreferences.serializer(), payload)
             )
             else -> AppBskyActorDefsPreferencesPreferencesUnion.Unexpected(element)
         }
@@ -452,260 +318,124 @@ object AppBskyActorDefsPreferencesUnionSerializer : kotlinx.serialization.KSeria
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyActorDefsPreferencesUnion")
 
-    private val TYPE_AdultContentPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#adultContentPref")
-    private val TYPE_ContentLabelPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#contentLabelPref")
-    private val TYPE_SavedFeedsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#savedFeedsPref")
-    private val TYPE_SavedFeedsPrefV2 = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#savedFeedsPrefV2")
-    private val TYPE_PersonalDetailsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#personalDetailsPref")
-    private val TYPE_DeclaredAgePref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#declaredAgePref")
-    private val TYPE_FeedViewPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#feedViewPref")
-    private val TYPE_ThreadViewPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#threadViewPref")
-    private val TYPE_InterestsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#interestsPref")
-    private val TYPE_MutedWordsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#mutedWordsPref")
-    private val TYPE_HiddenPostsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#hiddenPostsPref")
-    private val TYPE_BskyAppStatePref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#bskyAppStatePref")
-    private val TYPE_LabelersPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#labelersPref")
-    private val TYPE_PostInteractionSettingsPref = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#postInteractionSettingsPref")
-    private val TYPE_VerificationPrefs = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#verificationPrefs")
-    private val TYPE_LiveEventPreferences = kotlinx.serialization.json.JsonPrimitive("app.bsky.actor.defs#liveEventPreferences")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyActorDefsPreferencesUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyActorDefsPreferencesUnion.AdultContentPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyActorDefsPreferencesUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyActorDefsPreferencesUnion.AdultContentPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#adultContentPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsAdultContentPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_AdultContentPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_AdultContentPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.ContentLabelPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.ContentLabelPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#contentLabelPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsContentLabelPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ContentLabelPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ContentLabelPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.SavedFeedsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.SavedFeedsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#savedFeedsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SavedFeedsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SavedFeedsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.SavedFeedsPrefV2 -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.SavedFeedsPrefV2 ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#savedFeedsPrefV2",
                     blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPrefV2.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_SavedFeedsPrefV2
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_SavedFeedsPrefV2)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.PersonalDetailsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.PersonalDetailsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#personalDetailsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsPersonalDetailsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_PersonalDetailsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_PersonalDetailsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.DeclaredAgePref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.DeclaredAgePref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#declaredAgePref",
                     blue.catbird.petrel.generated.AppBskyActorDefsDeclaredAgePref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DeclaredAgePref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DeclaredAgePref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.FeedViewPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.FeedViewPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#feedViewPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsFeedViewPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_FeedViewPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_FeedViewPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.ThreadViewPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.ThreadViewPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#threadViewPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsThreadViewPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ThreadViewPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ThreadViewPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.InterestsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.InterestsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#interestsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsInterestsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_InterestsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_InterestsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.MutedWordsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.MutedWordsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#mutedWordsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsMutedWordsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MutedWordsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MutedWordsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.HiddenPostsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.HiddenPostsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#hiddenPostsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsHiddenPostsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_HiddenPostsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_HiddenPostsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.BskyAppStatePref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.BskyAppStatePref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#bskyAppStatePref",
                     blue.catbird.petrel.generated.AppBskyActorDefsBskyAppStatePref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_BskyAppStatePref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_BskyAppStatePref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.LabelersPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.LabelersPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#labelersPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsLabelersPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LabelersPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LabelersPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.PostInteractionSettingsPref -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.PostInteractionSettingsPref ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#postInteractionSettingsPref",
                     blue.catbird.petrel.generated.AppBskyActorDefsPostInteractionSettingsPref.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_PostInteractionSettingsPref
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_PostInteractionSettingsPref)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.VerificationPrefs -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.VerificationPrefs ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#verificationPrefs",
                     blue.catbird.petrel.generated.AppBskyActorDefsVerificationPrefs.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_VerificationPrefs
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_VerificationPrefs)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.LiveEventPreferences -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPreferencesUnion.LiveEventPreferences ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.actor.defs#liveEventPreferences",
                     blue.catbird.petrel.generated.AppBskyActorDefsLiveEventPreferences.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_LiveEventPreferences
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_LiveEventPreferences)
-                }
-                obj
-            }
-            is AppBskyActorDefsPreferencesUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyActorDefsPreferencesUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyActorDefsPreferencesUnion {
@@ -718,54 +448,56 @@ object AppBskyActorDefsPreferencesUnionSerializer : kotlinx.serialization.KSeria
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyActorDefsPreferencesUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.actor.defs#adultContentPref" -> AppBskyActorDefsPreferencesUnion.AdultContentPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsAdultContentPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsAdultContentPref.serializer(), payload)
             )
             "app.bsky.actor.defs#contentLabelPref" -> AppBskyActorDefsPreferencesUnion.ContentLabelPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsContentLabelPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsContentLabelPref.serializer(), payload)
             )
             "app.bsky.actor.defs#savedFeedsPref" -> AppBskyActorDefsPreferencesUnion.SavedFeedsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#savedFeedsPrefV2" -> AppBskyActorDefsPreferencesUnion.SavedFeedsPrefV2(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPrefV2.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsSavedFeedsPrefV2.serializer(), payload)
             )
             "app.bsky.actor.defs#personalDetailsPref" -> AppBskyActorDefsPreferencesUnion.PersonalDetailsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsPersonalDetailsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsPersonalDetailsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#declaredAgePref" -> AppBskyActorDefsPreferencesUnion.DeclaredAgePref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsDeclaredAgePref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsDeclaredAgePref.serializer(), payload)
             )
             "app.bsky.actor.defs#feedViewPref" -> AppBskyActorDefsPreferencesUnion.FeedViewPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsFeedViewPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsFeedViewPref.serializer(), payload)
             )
             "app.bsky.actor.defs#threadViewPref" -> AppBskyActorDefsPreferencesUnion.ThreadViewPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsThreadViewPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsThreadViewPref.serializer(), payload)
             )
             "app.bsky.actor.defs#interestsPref" -> AppBskyActorDefsPreferencesUnion.InterestsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsInterestsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsInterestsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#mutedWordsPref" -> AppBskyActorDefsPreferencesUnion.MutedWordsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsMutedWordsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsMutedWordsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#hiddenPostsPref" -> AppBskyActorDefsPreferencesUnion.HiddenPostsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsHiddenPostsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsHiddenPostsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#bskyAppStatePref" -> AppBskyActorDefsPreferencesUnion.BskyAppStatePref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsBskyAppStatePref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsBskyAppStatePref.serializer(), payload)
             )
             "app.bsky.actor.defs#labelersPref" -> AppBskyActorDefsPreferencesUnion.LabelersPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsLabelersPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsLabelersPref.serializer(), payload)
             )
             "app.bsky.actor.defs#postInteractionSettingsPref" -> AppBskyActorDefsPreferencesUnion.PostInteractionSettingsPref(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsPostInteractionSettingsPref.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsPostInteractionSettingsPref.serializer(), payload)
             )
             "app.bsky.actor.defs#verificationPrefs" -> AppBskyActorDefsPreferencesUnion.VerificationPrefs(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsVerificationPrefs.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsVerificationPrefs.serializer(), payload)
             )
             "app.bsky.actor.defs#liveEventPreferences" -> AppBskyActorDefsPreferencesUnion.LiveEventPreferences(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsLiveEventPreferences.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyActorDefsLiveEventPreferences.serializer(), payload)
             )
             else -> AppBskyActorDefsPreferencesUnion.Unexpected(element)
         }
@@ -794,80 +526,40 @@ object AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnionSeria
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion")
 
-    private val TYPE_MentionRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#mentionRule")
-    private val TYPE_FollowerRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#followerRule")
-    private val TYPE_FollowingRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#followingRule")
-    private val TYPE_ListRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.threadgate#listRule")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.MentionRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.MentionRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#mentionRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateMentionRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_MentionRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_MentionRule)
-                }
-                obj
-            }
-            is AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.FollowerRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.FollowerRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#followerRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowerRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_FollowerRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_FollowerRule)
-                }
-                obj
-            }
-            is AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.FollowingRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.FollowingRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#followingRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowingRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_FollowingRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_FollowingRule)
-                }
-                obj
-            }
-            is AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.ListRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.ListRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.threadgate#listRule",
                     blue.catbird.petrel.generated.AppBskyFeedThreadgateListRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ListRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ListRule)
-                }
-                obj
-            }
-            is AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion {
@@ -880,18 +572,20 @@ object AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnionSeria
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.feed.threadgate#mentionRule" -> AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.MentionRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateMentionRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateMentionRule.serializer(), payload)
             )
             "app.bsky.feed.threadgate#followerRule" -> AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.FollowerRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowerRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowerRule.serializer(), payload)
             )
             "app.bsky.feed.threadgate#followingRule" -> AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.FollowingRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowingRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateFollowingRule.serializer(), payload)
             )
             "app.bsky.feed.threadgate#listRule" -> AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.ListRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateListRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedThreadgateListRule.serializer(), payload)
             )
             else -> AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion.Unexpected(element)
         }
@@ -911,35 +605,19 @@ object AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnionSer
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion")
 
-    private val TYPE_DisableRule = kotlinx.serialization.json.JsonPrimitive("app.bsky.feed.postgate#disableRule")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion.DisableRule -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion.DisableRule ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.feed.postgate#disableRule",
                     blue.catbird.petrel.generated.AppBskyFeedPostgateDisableRule.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DisableRule
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DisableRule)
-                }
-                obj
-            }
-            is AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion {
@@ -952,9 +630,11 @@ object AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnionSer
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.feed.postgate#disableRule" -> AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion.DisableRule(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedPostgateDisableRule.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyFeedPostgateDisableRule.serializer(), payload)
             )
             else -> AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion.Unexpected(element)
         }
@@ -974,35 +654,19 @@ object AppBskyActorDefsStatusViewEmbedUnionSerializer : kotlinx.serialization.KS
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyActorDefsStatusViewEmbedUnion")
 
-    private val TYPE_View = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.external#view")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyActorDefsStatusViewEmbedUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyActorDefsStatusViewEmbedUnion.View -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyActorDefsStatusViewEmbedUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyActorDefsStatusViewEmbedUnion.View ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#view",
                     blue.catbird.petrel.generated.AppBskyEmbedExternalView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_View
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_View)
-                }
-                obj
-            }
-            is AppBskyActorDefsStatusViewEmbedUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyActorDefsStatusViewEmbedUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyActorDefsStatusViewEmbedUnion {
@@ -1015,9 +679,11 @@ object AppBskyActorDefsStatusViewEmbedUnionSerializer : kotlinx.serialization.KS
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyActorDefsStatusViewEmbedUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.embed.external#view" -> AppBskyActorDefsStatusViewEmbedUnion.View(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalView.serializer(), payload)
             )
             else -> AppBskyActorDefsStatusViewEmbedUnion.Unexpected(element)
         }
@@ -1086,7 +752,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val status: AppBskyActorDefsStatusView? = null,/** Debug information for internal development */        @SerialName("debug")
         val debug: JsonElement? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsProfileViewBasic"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#profileViewBasic"
         }
     }
 
@@ -1108,7 +774,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val status: AppBskyActorDefsStatusView? = null,/** Debug information for internal development */        @SerialName("debug")
         val debug: JsonElement? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsProfileView"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#profileView"
         }
     }
 
@@ -1123,9 +789,9 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val website: URI? = null,        @SerialName("avatar")
         val avatar: URI? = null,        @SerialName("banner")
         val banner: URI? = null,        @SerialName("followersCount")
-        val followersCount: Int? = null,        @SerialName("followsCount")
-        val followsCount: Int? = null,        @SerialName("postsCount")
-        val postsCount: Int? = null,        @SerialName("associated")
+        val followersCount: Long? = null,        @SerialName("followsCount")
+        val followsCount: Long? = null,        @SerialName("postsCount")
+        val postsCount: Long? = null,        @SerialName("associated")
         val associated: AppBskyActorDefsProfileAssociated? = null,        @SerialName("joinedViaStarterPack")
         val joinedViaStarterPack: AppBskyGraphDefsStarterPackViewBasic? = null,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate? = null,        @SerialName("createdAt")
@@ -1138,22 +804,22 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val status: AppBskyActorDefsStatusView? = null,/** Debug information for internal development */        @SerialName("debug")
         val debug: JsonElement? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsProfileViewDetailed"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#profileViewDetailed"
         }
     }
 
     @Serializable
     data class AppBskyActorDefsProfileAssociated(
         @SerialName("lists")
-        val lists: Int? = null,        @SerialName("feedgens")
-        val feedgens: Int? = null,        @SerialName("starterPacks")
-        val starterPacks: Int? = null,        @SerialName("labeler")
+        val lists: Long? = null,        @SerialName("feedgens")
+        val feedgens: Long? = null,        @SerialName("starterPacks")
+        val starterPacks: Long? = null,        @SerialName("labeler")
         val labeler: Boolean? = null,        @SerialName("chat")
         val chat: AppBskyActorDefsProfileAssociatedChat? = null,        @SerialName("activitySubscription")
         val activitySubscription: AppBskyActorDefsProfileAssociatedActivitySubscription? = null,        @SerialName("germ")
         val germ: AppBskyActorDefsProfileAssociatedGerm? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsProfileAssociated"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#profileAssociated"
         }
     }
 
@@ -1163,7 +829,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val allowIncoming: String,        @SerialName("allowGroupInvites")
         val allowGroupInvites: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsProfileAssociatedChat"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#profileAssociatedChat"
         }
     }
 
@@ -1173,7 +839,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val messageMeUrl: URI,        @SerialName("showButtonTo")
         val showButtonTo: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsProfileAssociatedGerm"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#profileAssociatedGerm"
         }
     }
 
@@ -1187,7 +853,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val icon: URI? = null,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsProfileLinkView"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#profileLinkView"
         }
     }
 
@@ -1196,7 +862,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         @SerialName("allowSubscriptions")
         val allowSubscriptions: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsProfileAssociatedActivitySubscription"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#profileAssociatedActivitySubscription"
         }
     }
 
@@ -1218,7 +884,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val knownFollowers: AppBskyActorDefsKnownFollowers? = null,/** This property is present only in selected cases, as an optimization. */        @SerialName("activitySubscription")
         val activitySubscription: AppBskyNotificationDefsActivitySubscription? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsViewerState"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#viewerState"
         }
     }
 
@@ -1228,10 +894,10 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
     @Serializable
     data class AppBskyActorDefsKnownFollowers(
         @SerialName("count")
-        val count: Int,        @SerialName("followers")
+        val count: Long,        @SerialName("followers")
         val followers: List<AppBskyActorDefsProfileViewBasic>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsKnownFollowers"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#knownFollowers"
         }
     }
 
@@ -1245,7 +911,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val verifiedStatus: String,/** The user's status as a trusted verifier. */        @SerialName("trustedVerifierStatus")
         val trustedVerifierStatus: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsVerificationState"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#verificationState"
         }
     }
 
@@ -1262,7 +928,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val isValid: Boolean,/** Timestamp when the verification was created. */        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsVerificationView"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#verificationView"
         }
     }
 
@@ -1273,7 +939,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         @SerialName("enabled")
         val enabled: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsAdultContentPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#adultContentPref"
         }
     }
 
@@ -1284,7 +950,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val label: String,        @SerialName("visibility")
         val visibility: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsContentLabelPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#contentLabelPref"
         }
     }
 
@@ -1296,7 +962,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val value: String,        @SerialName("pinned")
         val pinned: Boolean    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsSavedFeed"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#savedFeed"
         }
     }
 
@@ -1305,7 +971,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         @SerialName("items")
         val items: List<AppBskyActorDefsSavedFeed>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsSavedFeedsPrefV2"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#savedFeedsPrefV2"
         }
     }
 
@@ -1314,9 +980,9 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         @SerialName("pinned")
         val pinned: List<ATProtocolURI>,        @SerialName("saved")
         val saved: List<ATProtocolURI>,        @SerialName("timelineIndex")
-        val timelineIndex: Int? = null    ) {
+        val timelineIndex: Long? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsSavedFeedsPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#savedFeedsPref"
         }
     }
 
@@ -1325,7 +991,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
 /** The birth date of account owner. */        @SerialName("birthDate")
         val birthDate: ATProtocolDate? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsPersonalDetailsPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#personalDetailsPref"
         }
     }
 
@@ -1339,7 +1005,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val isOverAge16: Boolean? = null,/** Indicates if the user has declared that they are over 18 years of age. */        @SerialName("isOverAge18")
         val isOverAge18: Boolean? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsDeclaredAgePref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#declaredAgePref"
         }
     }
 
@@ -1349,11 +1015,11 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val feed: String,/** Hide replies in the feed. */        @SerialName("hideReplies")
         val hideReplies: Boolean? = null,/** Hide replies in the feed if they are not by followed users. */        @SerialName("hideRepliesByUnfollowed")
         val hideRepliesByUnfollowed: Boolean? = null,/** Hide replies in the feed if they do not have this number of likes. */        @SerialName("hideRepliesByLikeCount")
-        val hideRepliesByLikeCount: Int? = null,/** Hide reposts in the feed. */        @SerialName("hideReposts")
+        val hideRepliesByLikeCount: Long? = null,/** Hide reposts in the feed. */        @SerialName("hideReposts")
         val hideReposts: Boolean? = null,/** Hide quote posts in the feed. */        @SerialName("hideQuotePosts")
         val hideQuotePosts: Boolean? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsFeedViewPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#feedViewPref"
         }
     }
 
@@ -1362,7 +1028,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
 /** Sorting mode for threads. */        @SerialName("sort")
         val sort: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsThreadViewPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#threadViewPref"
         }
     }
 
@@ -1372,7 +1038,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val updatedAt: ATProtocolDate? = null,/** A list of tags which describe the account owner's interests gathered during onboarding. */        @SerialName("tags")
         val tags: List<String>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsInterestsPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#interestsPref"
         }
     }
 
@@ -1388,7 +1054,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val actorTarget: String? = null,/** The date and time at which the muted word will expire and no longer be applied. */        @SerialName("expiresAt")
         val expiresAt: ATProtocolDate? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsMutedWord"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#mutedWord"
         }
     }
 
@@ -1397,7 +1063,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
 /** A list of words the account owner has muted. */        @SerialName("items")
         val items: List<AppBskyActorDefsMutedWord>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsMutedWordsPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#mutedWordsPref"
         }
     }
 
@@ -1406,7 +1072,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
 /** A list of URIs of posts the account owner has hidden. */        @SerialName("items")
         val items: List<ATProtocolURI>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsHiddenPostsPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#hiddenPostsPref"
         }
     }
 
@@ -1415,7 +1081,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         @SerialName("labelers")
         val labelers: List<AppBskyActorDefsLabelerPrefItem>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsLabelersPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#labelersPref"
         }
     }
 
@@ -1424,7 +1090,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         @SerialName("did")
         val did: DID    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsLabelerPrefItem"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#labelerPrefItem"
         }
     }
 
@@ -1439,7 +1105,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val queuedNudges: List<String>? = null,/** Storage for NUXs the user has encountered. */        @SerialName("nuxs")
         val nuxs: List<AppBskyActorDefsNux>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsBskyAppStatePref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#bskyAppStatePref"
         }
     }
 
@@ -1451,7 +1117,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         @SerialName("guide")
         val guide: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsBskyAppProgressGuide"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#bskyAppProgressGuide"
         }
     }
 
@@ -1466,7 +1132,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val `data`: String? = null,/** The date and time at which the NUX will expire and should be considered completed. */        @SerialName("expiresAt")
         val expiresAt: ATProtocolDate? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsNux"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#nux"
         }
     }
 
@@ -1478,7 +1144,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
 /** Hide the blue check badges for verified accounts and trusted verifiers. */        @SerialName("hideBadges")
         val hideBadges: Boolean? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsVerificationPrefs"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#verificationPrefs"
         }
     }
 
@@ -1491,7 +1157,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val hiddenFeedIds: List<String>? = null,/** Whether to hide all feeds from live events. */        @SerialName("hideAllFeeds")
         val hideAllFeeds: Boolean? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsLiveEventPreferences"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#liveEventPreferences"
         }
     }
 
@@ -1504,7 +1170,7 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val threadgateAllowRules: List<AppBskyActorDefsPostInteractionSettingsPrefThreadgateAllowRulesUnion>? = null,/** Matches postgate record. List of rules defining who can embed this users posts. If value is an empty array or is undefined, no particular rules apply and anyone can embed. */        @SerialName("postgateEmbeddingRules")
         val postgateEmbeddingRules: List<AppBskyActorDefsPostInteractionSettingsPrefPostgateEmbeddingRulesUnion>? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsPostInteractionSettingsPref"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#postInteractionSettingsPref"
         }
     }
 
@@ -1521,6 +1187,6 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val isActive: Boolean? = null,/** True if the user's go-live access has been disabled by a moderator, false otherwise. */        @SerialName("isDisabled")
         val isDisabled: Boolean? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyActorDefsStatusView"
+            const val TYPE_IDENTIFIER = "app.bsky.actor.defs#statusView"
         }
     }

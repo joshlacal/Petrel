@@ -308,8 +308,13 @@ public struct ATProtocolValueContainerDecoder: Decoder {
         let decoder: ATProtocolValueContainerDecoder
         let dictionary: [String: ATProtocolValueContainer]
 
-        var codingPath: [CodingKey] { decoder.codingPath }
-        var allKeys: [Key] { dictionary.keys.compactMap { Key(stringValue: $0) } }
+        var codingPath: [CodingKey] {
+            decoder.codingPath
+        }
+
+        var allKeys: [Key] {
+            dictionary.keys.compactMap { Key(stringValue: $0) }
+        }
 
         func contains(_ key: Key) -> Bool {
             dictionary[key.stringValue] != nil
@@ -436,6 +441,7 @@ public struct ATProtocolValueContainerDecoder: Decoder {
             }
             return result
         }
+
         func decode(_ type: UInt32.Type, forKey key: Key) throws -> UInt32 {
             let u = try decode(UInt.self, forKey: key)
             guard let result = UInt32(exactly: u) else {
@@ -474,7 +480,7 @@ public struct ATProtocolValueContainerDecoder: Decoder {
             if T.self == Bytes.self {
                 if case let .bytes(bytes) = val { return bytes as! T }
                 if case let .object(obj) = val, obj.count == 1, case let .string(b64)? = obj["$bytes"] {
-                    guard let d = Data(base64Encoded: b64) else {
+                    guard let d = Bytes.decodeRFC4648Base64(b64) else {
                         throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: nestedPath(key), debugDescription: "Invalid base64 in $bytes"))
                     }
                     return Bytes(data: d) as! T
@@ -548,9 +554,17 @@ public struct ATProtocolValueContainerDecoder: Decoder {
             self.array = array
         }
 
-        var codingPath: [CodingKey] { decoder.codingPath }
-        var count: Int? { array.count }
-        var isAtEnd: Bool { currentIndex >= array.count }
+        var codingPath: [CodingKey] {
+            decoder.codingPath
+        }
+
+        var count: Int? {
+            array.count
+        }
+
+        var isAtEnd: Bool {
+            currentIndex >= array.count
+        }
 
         mutating func decodeNil() throws -> Bool {
             guard !isAtEnd else { return false }
@@ -584,6 +598,7 @@ public struct ATProtocolValueContainerDecoder: Decoder {
             if case let .string(s) = val { return s }
             throw DecodingError.typeMismatch(type, DecodingError.Context(codingPath: codingPath, debugDescription: "Expected String, got \(val)"))
         }
+
         mutating func decode(_ type: Double.Type) throws -> Double {
             let val = try nextValue()
             if case let .number(n) = val { return Double(n) }
@@ -603,6 +618,7 @@ public struct ATProtocolValueContainerDecoder: Decoder {
             if case let .number(n) = val { return n }
             throw DecodingError.typeMismatch(type, DecodingError.Context(codingPath: codingPath, debugDescription: "Expected Int, got \(val)"))
         }
+
         mutating func decode(_ type: Int8.Type) throws -> Int8 {
             let n = try decode(Int.self)
             guard let result = Int8(exactly: n) else {
@@ -690,7 +706,7 @@ public struct ATProtocolValueContainerDecoder: Decoder {
             if T.self == Bytes.self {
                 if case let .bytes(bytes) = val { return bytes as! T }
                 if case let .object(obj) = val, obj.count == 1, case let .string(b64)? = obj["$bytes"] {
-                    guard let d = Data(base64Encoded: b64) else {
+                    guard let d = Bytes.decodeRFC4648Base64(b64) else {
                         throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: codingPath, debugDescription: "Invalid base64 in $bytes"))
                     }
                     return Bytes(data: d) as! T
@@ -737,7 +753,9 @@ public struct ATProtocolValueContainerDecoder: Decoder {
     private struct SingleValueContainer: SingleValueDecodingContainer {
         let decoder: ATProtocolValueContainerDecoder
 
-        var codingPath: [CodingKey] { decoder.codingPath }
+        var codingPath: [CodingKey] {
+            decoder.codingPath
+        }
 
         func decodeNil() -> Bool {
             decoder.value == .null
@@ -752,6 +770,7 @@ public struct ATProtocolValueContainerDecoder: Decoder {
             if case let .string(s) = decoder.value { return s }
             throw DecodingError.typeMismatch(type, DecodingError.Context(codingPath: codingPath, debugDescription: "Expected String, got \(decoder.value)"))
         }
+
         func decode(_ type: Double.Type) throws -> Double {
             if case let .number(n) = decoder.value { return Double(n) }
             if case let .float(f) = decoder.value { return Double(f) }
@@ -768,6 +787,7 @@ public struct ATProtocolValueContainerDecoder: Decoder {
             if case let .number(n) = decoder.value { return n }
             throw DecodingError.typeMismatch(type, DecodingError.Context(codingPath: codingPath, debugDescription: "Expected Int, got \(decoder.value)"))
         }
+
         func decode(_ type: Int8.Type) throws -> Int8 {
             let n = try decode(Int.self)
             guard let result = Int8(exactly: n) else {
@@ -830,6 +850,7 @@ public struct ATProtocolValueContainerDecoder: Decoder {
             if case let .number(n) = decoder.value, n >= 0 { return UInt64(n) }
             throw DecodingError.typeMismatch(type, DecodingError.Context(codingPath: codingPath, debugDescription: "Expected UInt64, got \(decoder.value)"))
         }
+
         func decode<T: Decodable>(_ type: T.Type) throws -> T {
             if T.self == ATProtocolValueContainer.self {
                 return decoder.value as! T
@@ -850,7 +871,7 @@ public struct ATProtocolValueContainerDecoder: Decoder {
             if T.self == Bytes.self {
                 if case let .bytes(bytes) = decoder.value { return bytes as! T }
                 if case let .object(obj) = decoder.value, obj.count == 1, case let .string(b64)? = obj["$bytes"] {
-                    guard let d = Data(base64Encoded: b64) else {
+                    guard let d = Bytes.decodeRFC4648Base64(b64) else {
                         throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: codingPath, debugDescription: "Invalid base64 in $bytes"))
                     }
                     return Bytes(data: d) as! T
@@ -864,18 +885,28 @@ public struct ATProtocolValueContainerDecoder: Decoder {
 // MARK: - Undeclared fields
 
 /// A coding key for any string, used to read and write fields a Lexicon does not declare.
+@usableFromInline
 struct UndeclaredFieldKey: CodingKey {
+    @usableFromInline
     let stringValue: String
-    let intValue: Int? = nil
+    @usableFromInline
+    var intValue: Int? {
+        nil
+    }
 
+    @usableFromInline
+    @inline(__always)
     init(_ stringValue: String) {
         self.stringValue = stringValue
     }
 
+    @usableFromInline
+    @inline(__always)
     init?(stringValue: String) {
         self.stringValue = stringValue
     }
 
+    @usableFromInline
     init?(intValue _: Int) {
         nil
     }
@@ -892,19 +923,38 @@ public extension ATProtocolValueContainer {
     /// - Parameters:
     ///   - decoder: The decoder positioned at the object.
     ///   - knownKeys: The wire names the type decodes itself, plus `$type`.
+    @inlinable
     static func decodeExtraFields(
         from decoder: Decoder,
         knownKeys: Set<String>
     ) throws -> [String: ATProtocolValueContainer] {
+        if let memDecoder = decoder as? ATProtocolValueContainerDecoder {
+            switch memDecoder.value {
+            case let .object(dict), let .unknownType(_, .object(dict)):
+                var fields: [String: ATProtocolValueContainer] = [:]
+                for (name, value) in dict where !knownKeys.contains(name) {
+                    fields[name] = value
+                }
+                return fields
+            default:
+                break
+            }
+        }
         let container = try decoder.container(keyedBy: UndeclaredFieldKey.self)
+        let keys = container.allKeys
+        if keys.isEmpty { return [:] }
         var fields: [String: ATProtocolValueContainer] = [:]
-        for key in container.allKeys where !knownKeys.contains(key.stringValue) {
-            fields[key.stringValue] = try container.decode(ATProtocolValueContainer.self, forKey: key)
+        for key in keys {
+            let name = key.stringValue
+            if !knownKeys.contains(name) {
+                fields[name] = try container.decode(ATProtocolValueContainer.self, forKey: key)
+            }
         }
         return fields
     }
 
     /// Writes undeclared fields next to the fields the type encoded itself.
+    @inlinable
     static func encodeExtraFields(
         _ fields: [String: ATProtocolValueContainer],
         to encoder: Encoder
@@ -918,14 +968,16 @@ public extension ATProtocolValueContainer {
 
     /// Adds undeclared fields to the DAG-CBOR map of an object. The canonical key order
     /// is applied when the map is encoded.
+    @inlinable
     static func addingExtraFields(
         _ fields: [String: ATProtocolValueContainer],
         to map: OrderedCBORMap
     ) throws -> OrderedCBORMap {
         guard !fields.isEmpty else { return map }
         var result = map
+        result.reserveCapacity(result.entries.count + fields.count)
         for (name, value) in fields.sorted(by: { $0.key < $1.key }) {
-            result = try result.adding(key: name, value: value.toCBORValue())
+            try result.append(key: name, value: value.toCBORValue())
         }
         return result
     }
@@ -944,14 +996,40 @@ public extension ATProtocolValueContainer {
     ///   - decoder: The decoder positioned at the object.
     ///   - knownKeys: The wire names the type decodes itself, plus `$type`.
     ///   - malformed: Declared wire names whose values failed to decode and were read as `nil`.
+    @inlinable
     static func decodeExtraFields(
         from decoder: Decoder,
         knownKeys: Set<String>,
         keepingMalformed malformed: Set<String>
     ) throws -> [String: ATProtocolValueContainer] {
-        var fields = try decodeExtraFields(from: decoder, knownKeys: knownKeys)
-        guard !malformed.isEmpty else { return fields }
+        if malformed.isEmpty {
+            return try decodeExtraFields(from: decoder, knownKeys: knownKeys)
+        }
+        if let memDecoder = decoder as? ATProtocolValueContainerDecoder {
+            switch memDecoder.value {
+            case let .object(dict), let .unknownType(_, .object(dict)):
+                var fields: [String: ATProtocolValueContainer] = [:]
+                for (name, value) in dict where !knownKeys.contains(name) {
+                    fields[name] = value
+                }
+                for name in malformed {
+                    if let raw = dict[name] {
+                        fields[name] = raw
+                    }
+                }
+                return fields
+            default:
+                break
+            }
+        }
         let container = try decoder.container(keyedBy: UndeclaredFieldKey.self)
+        var fields: [String: ATProtocolValueContainer] = [:]
+        for key in container.allKeys {
+            let name = key.stringValue
+            if !knownKeys.contains(name) {
+                fields[name] = try container.decode(ATProtocolValueContainer.self, forKey: key)
+            }
+        }
         for name in malformed {
             if let raw = try? container.decode(ATProtocolValueContainer.self, forKey: UndeclaredFieldKey(name)) {
                 fields[name] = raw
@@ -967,22 +1045,26 @@ public extension ATProtocolValueContainer {
     /// ``decodeExtraFields(from:knownKeys:keepingMalformed:)``, or one a caller copied
     /// into `extraFields`) is written only when the type does not, so a value set on the
     /// property always wins.
+    @inlinable
     static func encodeExtraFields(
         _ fields: [String: ATProtocolValueContainer],
         to encoder: Encoder,
         unlessSet isSet: (String) -> Bool
     ) throws {
+        guard !fields.isEmpty else { return }
         try encodeExtraFields(fields.filter { !isSet($0.key) }, to: encoder)
     }
 
     /// Adds the extra fields the type does not write itself to its DAG-CBOR map. See
     /// ``encodeExtraFields(_:to:unlessSet:)``.
+    @inlinable
     static func addingExtraFields(
         _ fields: [String: ATProtocolValueContainer],
         to map: OrderedCBORMap,
         unlessSet isSet: (String) -> Bool
     ) throws -> OrderedCBORMap {
-        try addingExtraFields(fields.filter { !isSet($0.key) }, to: map)
+        guard !fields.isEmpty else { return map }
+        return try addingExtraFields(fields.filter { !isSet($0.key) }, to: map)
     }
 }
 
@@ -991,36 +1073,86 @@ public extension ATProtocolValueContainer {
 public extension CodingUserInfoKey {
     /// Set to `true` in a decoder's `userInfo` to make generated types reject malformed
     /// optional fields instead of dropping them. See ``ATProtoDecoding``.
-    static var atprotoStrictDecoding: CodingUserInfoKey {
-        // The raw value is a non-empty literal, so the failable initializer cannot fail.
-        // Only the key's identity matters; it is never persisted or sent.
-        CodingUserInfoKey(rawValue: "Petrel.atprotoStrictDecoding")!
-    }
+    static let atprotoStrictDecoding = CodingUserInfoKey(rawValue: "Petrel.atprotoStrictDecoding")!
 }
 
 public extension Decoder {
     /// Whether this decoder was configured for strict Lexicon decoding.
+    @inlinable
     var isATProtoStrictDecoding: Bool {
-        userInfo[.atprotoStrictDecoding] as? Bool ?? false
+        let info = userInfo
+        if info.isEmpty { return false }
+        return info[.atprotoStrictDecoding] as? Bool ?? false
     }
 }
 
 public extension KeyedDecodingContainer {
+    @inlinable
+    @inline(never)
+    func _throwUnexpectedNull<T>(_ type: T.Type, forKey key: Key) throws -> Never {
+        throw DecodingError.valueNotFound(
+            type,
+            DecodingError.Context(
+                codingPath: codingPath + [key],
+                debugDescription: "Property '\(key.stringValue)' is not nullable and must not be null"
+            )
+        )
+    }
+
+    @inlinable
+    @inline(__always)
+    func decodeIfPresent(_ type: Bool.Type, forKey key: Key, rejectingNull: Bool) throws -> Bool? {
+        if rejectingNull {
+            guard contains(key) else { return nil }
+            if try decodeNil(forKey: key) {
+                try _throwUnexpectedNull(type, forKey: key)
+            }
+            return try decode(type, forKey: key)
+        }
+        return try decodeIfPresent(Bool.self, forKey: key)
+    }
+
+    @inlinable
+    @inline(__always)
+    func decodeIfPresent(_ type: Int.Type, forKey key: Key, rejectingNull: Bool) throws -> Int? {
+        if rejectingNull {
+            guard contains(key) else { return nil }
+            if try decodeNil(forKey: key) {
+                try _throwUnexpectedNull(type, forKey: key)
+            }
+            return try decode(type, forKey: key)
+        }
+        return try decodeIfPresent(Int.self, forKey: key)
+    }
+
+    @inlinable
+    @inline(__always)
+    func decodeIfPresent(_ type: String.Type, forKey key: Key, rejectingNull: Bool) throws -> String? {
+        if rejectingNull {
+            guard contains(key) else { return nil }
+            if try decodeNil(forKey: key) {
+                try _throwUnexpectedNull(type, forKey: key)
+            }
+            return try decode(type, forKey: key)
+        }
+        return try decodeIfPresent(String.self, forKey: key)
+    }
+
     /// `decodeIfPresent`, except that an explicit `null` is an error when `rejectingNull`
     /// is true.
     ///
     /// Generated types use it for optional properties that are not nullable. Lexicon
     /// distinguishes "absent" from `null`, and only a property listed in `nullable` may be
     /// `null`; strict decoders enforce that, the default treats the two alike.
+    @inlinable
+    @inline(__always)
     func decodeIfPresent<T: Decodable>(_ type: T.Type, forKey key: Key, rejectingNull: Bool) throws -> T? {
-        if rejectingNull, contains(key), try decodeNil(forKey: key) {
-            throw DecodingError.valueNotFound(
-                type,
-                DecodingError.Context(
-                    codingPath: codingPath + [key],
-                    debugDescription: "Property '\(key.stringValue)' is not nullable and must not be null"
-                )
-            )
+        if rejectingNull {
+            guard contains(key) else { return nil }
+            if try decodeNil(forKey: key) {
+                try _throwUnexpectedNull(type, forKey: key)
+            }
+            return try decode(type, forKey: key)
         }
         return try decodeIfPresent(type, forKey: key)
     }

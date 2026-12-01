@@ -60,6 +60,18 @@ const ALICE_PASSWORD: &str = "alice-password";
 const BOB_DID: &str = "did:plc:bob1234567890abcdefgh";
 const BOB_HANDLE: &str = "bob.example";
 const BOB_PASSWORD: &str = "bob-password";
+const DEMO_DID: &str = "did:plc:petrelexampledemoaccount";
+const DEMO_HANDLE: &str = "demo.test";
+const DEMO_PASSWORD: &str = "petrel-demo";
+
+fn match_test_credentials(ident: &str, password: &str) -> Option<(&'static str, &'static str)> {
+    match (ident, password) {
+        (ALICE_HANDLE | ALICE_DID, ALICE_PASSWORD) => Some((ALICE_DID, ALICE_HANDLE)),
+        (BOB_HANDLE | BOB_DID, BOB_PASSWORD) => Some((BOB_DID, BOB_HANDLE)),
+        (DEMO_HANDLE | DEMO_DID, DEMO_PASSWORD) => Some((DEMO_DID, DEMO_HANDLE)),
+        _ => None,
+    }
+}
 
 #[derive(Debug, Default)]
 struct TestAccounts;
@@ -72,11 +84,7 @@ impl OAuthAccountAuthenticating for TestAccounts {
         Box::pin(async move {
             let ident = req.form_fields.get("identifier").map_or("", String::as_str);
             let password = req.form_fields.get("password").map_or("", String::as_str);
-            let matched = match (ident, password) {
-                (ALICE_HANDLE | ALICE_DID, ALICE_PASSWORD) => Some((ALICE_DID, ALICE_HANDLE)),
-                (BOB_HANDLE | BOB_DID, BOB_PASSWORD) => Some((BOB_DID, BOB_HANDLE)),
-                _ => None,
-            };
+            let matched = match_test_credentials(ident, password);
             Ok(matched.map(|(did, handle)| OAuthAuthenticatedAccount {
                 binding: OAuthGrantBinding::Subject {
                     did: did.to_owned(),
@@ -174,8 +182,13 @@ async fn get_session_dpop(
     let handle = match grant.did.as_str() {
         ALICE_DID => ALICE_HANDLE,
         BOB_DID => BOB_HANDLE,
+        DEMO_DID => DEMO_HANDLE,
         _ => "user.example",
     };
+    let can_post = grant
+        .expanded_scopes
+        .require_repo("app.bsky.feed.post", "create")
+        .is_ok();
     let nonce = st.dpop.verifier.current_nonce();
     let mut headers = HeaderMap::new();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
@@ -186,6 +199,7 @@ async fn get_session_dpop(
         "did": grant.did,
         "handle": handle,
         "active": true,
+        "canPost": can_post,
         "scope": grant.expanded_scopes.scope_string(),
     }))
     .unwrap_or_else(|_| b"{}".to_vec());
@@ -274,9 +288,10 @@ fn json_response<T: Serialize>(status: StatusCode, payload: &T) -> Response {
     (status, headers, bytes).into_response()
 }
 
-fn parse_bind_addr() -> (String, String) {
+fn parse_cli_args() -> (String, String, Vec<String>) {
     let mut host = "127.0.0.1".to_owned();
     let mut port = "0".to_owned();
+    let mut register_clients = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -290,16 +305,21 @@ fn parse_bind_addr() -> (String, String) {
                     port = v;
                 }
             }
+            "--register-client" => {
+                if let Some(v) = args.next() {
+                    register_clients.push(v);
+                }
+            }
             _ => {}
         }
     }
-    (host, port)
+    (host, port, register_clients)
 }
 
 #[tokio::main]
 #[allow(clippy::too_many_lines)]
 async fn main() {
-    let (host, port) = parse_bind_addr();
+    let (host, port, register_client_paths) = parse_cli_args();
     let bind: SocketAddr = format!("{host}:{port}").parse().expect("valid socket addr");
     let listener = TcpListener::bind(bind).await.expect("bind test server");
     let local_addr = listener.local_addr().expect("local_addr");
@@ -307,6 +327,23 @@ async fn main() {
 
     let store = Arc::new(InMemoryOAuthStore::new());
     let client_resolver = Arc::new(StaticOAuthClientResolver::new());
+    for client_path in register_client_paths {
+        let raw = std::fs::read(&client_path)
+            .unwrap_or_else(|e| panic!("failed to read --register-client {client_path}: {e}"));
+        let metadata: OAuthClientMetadata = serde_json::from_slice(&raw)
+            .unwrap_or_else(|e| panic!("invalid OAuthClientMetadata in {client_path}: {e}"));
+        metadata
+            .validate_for_client(&metadata.client_id)
+            .unwrap_or_else(|e| panic!("rejected OAuthClientMetadata in {client_path}: {e}"));
+        let key_set = metadata.jwks.clone();
+        client_resolver
+            .register(OAuthResolvedClientMetadata {
+                kind: OAuthClientKind::Trusted,
+                metadata,
+                key_set,
+            })
+            .await;
+    }
     let cab_signing_key =
         OAuthSigningKey::generate(OAuthJwsAlgorithm::Es256, Some("cab-e2e-1".into()))
             .expect("generate cab key");

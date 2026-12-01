@@ -23,7 +23,7 @@ public enum AppBskyEmbedGetEmbedExternalView {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// Legacy hydrated view of the embed, returned for Standard.site records only. Present only when validation passed and the records supply enough information to populate the required `viewExternal` fields.
         public let view: AppBskyEmbedExternal.View?
         /// Preferred to #view. Hydrated data of the embed. Present only when validation passed and the records supply enough information to populate the required fields.
@@ -52,105 +52,122 @@ public enum AppBskyEmbedGetEmbedExternalView {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                view = try container.decodeIfPresent(AppBskyEmbedExternal.View.self, forKey: .view, rejectingNull: strict)
+                view = try container.decodeIfPresent(AppBskyEmbedExternal.View.self, forKey: "view", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'view' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("view", error)
                 view = nil
             }
             do {
-                data = try container.decodeIfPresent(OutputDataUnion.self, forKey: .data, rejectingNull: strict)
+                data = try container.decodeIfPresent(OutputDataUnion.self, forKey: "data", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'data' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("data", error)
                 data = nil
             }
             do {
-                associatedRefs = try container.decodeIfPresent([ComAtprotoRepoStrongRef].self, forKey: .associatedRefs, rejectingNull: strict)
+                associatedRefs = try container.decodeIfPresent([ComAtprotoRepoStrongRef].self, forKey: "associatedRefs", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'associatedRefs' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("associatedRefs", error)
                 associatedRefs = nil
             }
             do {
-                associatedRecords = try container.decodeIfPresent([ATProtocolValueContainer].self, forKey: .associatedRecords, rejectingNull: strict)
+                associatedRecords = try container.decodeIfPresent([ATProtocolValueContainer].self, forKey: "associatedRecords", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'associatedRecords' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("associatedRecords", error)
                 associatedRecords = nil
             }
             do {
-                unverifiedAssociatedRefs = try container.decodeIfPresent([ComAtprotoRepoStrongRef].self, forKey: .unverifiedAssociatedRefs, rejectingNull: strict)
+                unverifiedAssociatedRefs = try container.decodeIfPresent([ComAtprotoRepoStrongRef].self, forKey: "unverifiedAssociatedRefs", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'unverifiedAssociatedRefs' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("unverifiedAssociatedRefs", error)
                 unverifiedAssociatedRefs = nil
             }
             do {
-                unverifiedAssociatedRecords = try container.decodeIfPresent([ATProtocolValueContainer].self, forKey: .unverifiedAssociatedRecords, rejectingNull: strict)
+                unverifiedAssociatedRecords = try container.decodeIfPresent([ATProtocolValueContainer].self, forKey: "unverifiedAssociatedRecords", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'unverifiedAssociatedRecords' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("unverifiedAssociatedRecords", error)
                 unverifiedAssociatedRecords = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(view, forKey: .view)
-            try container.encodeIfPresent(data, forKey: .data)
-            try container.encodeIfPresent(associatedRefs, forKey: .associatedRefs)
-            try container.encodeIfPresent(associatedRecords, forKey: .associatedRecords)
-            try container.encodeIfPresent(unverifiedAssociatedRefs, forKey: .unverifiedAssociatedRefs)
-            try container.encodeIfPresent(unverifiedAssociatedRecords, forKey: .unverifiedAssociatedRecords)
+            if let value = view {
+                try container.encode(value, forKey: .view)
+            }
+            if let value = data {
+                try container.encode(value, forKey: .data)
+            }
+            if let value = associatedRefs {
+                try container.encode(value, forKey: .associatedRefs)
+            }
+            if let value = associatedRecords {
+                try container.encode(value, forKey: .associatedRecords)
+            }
+            if let value = unverifiedAssociatedRefs {
+                try container.encode(value, forKey: .unverifiedAssociatedRefs)
+            }
+            if let value = unverifiedAssociatedRecords {
+                try container.encode(value, forKey: .unverifiedAssociatedRecords)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             if let value = view {
                 let viewValue = try value.toCBORValue()
-                map = map.adding(key: "view", value: viewValue)
+                map.append(key: "view", value: viewValue)
             }
             if let value = data {
                 let dataValue = try value.toCBORValue()
-                map = map.adding(key: "data", value: dataValue)
+                map.append(key: "data", value: dataValue)
             }
             if let value = associatedRefs {
                 let associatedRefsValue = try value.toCBORValue()
-                map = map.adding(key: "associatedRefs", value: associatedRefsValue)
+                map.append(key: "associatedRefs", value: associatedRefsValue)
             }
             if let value = associatedRecords {
                 let associatedRecordsValue = try value.toCBORValue()
-                map = map.adding(key: "associatedRecords", value: associatedRecordsValue)
+                map.append(key: "associatedRecords", value: associatedRecordsValue)
             }
             if let value = unverifiedAssociatedRefs {
                 let unverifiedAssociatedRefsValue = try value.toCBORValue()
-                map = map.adding(key: "unverifiedAssociatedRefs", value: unverifiedAssociatedRefsValue)
+                map.append(key: "unverifiedAssociatedRefs", value: unverifiedAssociatedRefsValue)
             }
             if let value = unverifiedAssociatedRecords {
                 let unverifiedAssociatedRecordsValue = try value.toCBORValue()
-                map = map.adding(key: "unverifiedAssociatedRecords", value: unverifiedAssociatedRecordsValue)
+                map.append(key: "unverifiedAssociatedRecords", value: unverifiedAssociatedRecordsValue)
             }
             return map
         }
@@ -190,21 +207,21 @@ public enum AppBskyEmbedGetEmbedExternalView {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "app.bsky.embed.external#viewArticle":
-                let value = try AppBskyEmbedExternal.ViewArticle(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyEmbedExternal.ViewArticle.self, from: container, decoder: decoder)
                 self = .appBskyEmbedExternalViewArticle(value)
             case "app.bsky.embed.external#viewArticlePublication":
-                let value = try AppBskyEmbedExternal.ViewArticlePublication(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyEmbedExternal.ViewArticlePublication.self, from: container, decoder: decoder)
                 self = .appBskyEmbedExternalViewArticlePublication(value)
             case "app.bsky.embed.external#viewGallery":
-                let value = try AppBskyEmbedExternal.ViewGallery(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyEmbedExternal.ViewGallery.self, from: container, decoder: decoder)
                 self = .appBskyEmbedExternalViewGallery(value)
             case "app.bsky.embed.external#viewLivestream":
-                let value = try AppBskyEmbedExternal.ViewLivestream(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyEmbedExternal.ViewLivestream.self, from: container, decoder: decoder)
                 self = .appBskyEmbedExternalViewLivestream(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -213,21 +230,15 @@ public enum AppBskyEmbedGetEmbedExternalView {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .appBskyEmbedExternalViewArticle(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.embed.external#viewArticle", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewArticle", to: encoder)
             case let .appBskyEmbedExternalViewArticlePublication(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.embed.external#viewArticlePublication", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewArticlePublication", to: encoder)
             case let .appBskyEmbedExternalViewGallery(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.embed.external#viewGallery", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewGallery", to: encoder)
             case let .appBskyEmbedExternalViewLivestream(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.embed.external#viewLivestream", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewLivestream", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -253,10 +264,6 @@ public enum AppBskyEmbedGetEmbedExternalView {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: OutputDataUnion, rhs: OutputDataUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -280,7 +287,7 @@ public enum AppBskyEmbedGetEmbedExternalView {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -291,80 +298,30 @@ public enum AppBskyEmbedGetEmbedExternalView {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .appBskyEmbedExternalViewArticle(value):
-                map = map.adding(key: "$type", value: "app.bsky.embed.external#viewArticle")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.embed.external#viewArticle",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyEmbedExternalViewArticlePublication(value):
-                map = map.adding(key: "$type", value: "app.bsky.embed.external#viewArticlePublication")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.embed.external#viewArticlePublication",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyEmbedExternalViewGallery(value):
-                map = map.adding(key: "$type", value: "app.bsky.embed.external#viewGallery")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.embed.external#viewGallery",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyEmbedExternalViewLivestream(value):
-                map = map.adding(key: "$type", value: "app.bsky.embed.external#viewLivestream")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.embed.external#viewLivestream",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

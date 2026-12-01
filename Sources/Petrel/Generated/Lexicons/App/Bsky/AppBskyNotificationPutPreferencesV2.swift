@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyNotificationPutPreferencesV2 {
     public static let typeIdentifier = "app.bsky.notification.putPreferencesV2"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Deprecated: use chat.bsky.notification preferences instead. Setting this won't stick and the default values will be returned.
         public let chat: AppBskyNotificationDefs.ChatPreference?
         public let follow: AppBskyNotificationDefs.FilterablePreference?
@@ -54,93 +54,142 @@ public enum AppBskyNotificationPutPreferencesV2 {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            chat = try container.decodeIfPresent(AppBskyNotificationDefs.ChatPreference.self, forKey: .chat, rejectingNull: strict)
-            follow = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: .follow, rejectingNull: strict)
-            like = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: .like, rejectingNull: strict)
-            likeViaRepost = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: .likeViaRepost, rejectingNull: strict)
-            mention = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: .mention, rejectingNull: strict)
-            quote = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: .quote, rejectingNull: strict)
-            reply = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: .reply, rejectingNull: strict)
-            repost = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: .repost, rejectingNull: strict)
-            repostViaRepost = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: .repostViaRepost, rejectingNull: strict)
-            starterpackJoined = try container.decodeIfPresent(AppBskyNotificationDefs.Preference.self, forKey: .starterpackJoined, rejectingNull: strict)
-            subscribedPost = try container.decodeIfPresent(AppBskyNotificationDefs.Preference.self, forKey: .subscribedPost, rejectingNull: strict)
-            unverified = try container.decodeIfPresent(AppBskyNotificationDefs.Preference.self, forKey: .unverified, rejectingNull: strict)
-            verified = try container.decodeIfPresent(AppBskyNotificationDefs.Preference.self, forKey: .verified, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            chat = try container.decodeIfPresent(AppBskyNotificationDefs.ChatPreference.self, forKey: "chat", rejectingNull: strict)
+            follow = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: "follow", rejectingNull: strict)
+            like = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: "like", rejectingNull: strict)
+            likeViaRepost = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: "likeViaRepost", rejectingNull: strict)
+            mention = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: "mention", rejectingNull: strict)
+            quote = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: "quote", rejectingNull: strict)
+            reply = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: "reply", rejectingNull: strict)
+            repost = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: "repost", rejectingNull: strict)
+            repostViaRepost = try container.decodeIfPresent(AppBskyNotificationDefs.FilterablePreference.self, forKey: "repostViaRepost", rejectingNull: strict)
+            starterpackJoined = try container.decodeIfPresent(AppBskyNotificationDefs.Preference.self, forKey: "starterpackJoined", rejectingNull: strict)
+            subscribedPost = try container.decodeIfPresent(AppBskyNotificationDefs.Preference.self, forKey: "subscribedPost", rejectingNull: strict)
+            unverified = try container.decodeIfPresent(AppBskyNotificationDefs.Preference.self, forKey: "unverified", rejectingNull: strict)
+            verified = try container.decodeIfPresent(AppBskyNotificationDefs.Preference.self, forKey: "verified", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(chat, forKey: .chat)
-            try container.encodeIfPresent(follow, forKey: .follow)
-            try container.encodeIfPresent(like, forKey: .like)
-            try container.encodeIfPresent(likeViaRepost, forKey: .likeViaRepost)
-            try container.encodeIfPresent(mention, forKey: .mention)
-            try container.encodeIfPresent(quote, forKey: .quote)
-            try container.encodeIfPresent(reply, forKey: .reply)
-            try container.encodeIfPresent(repost, forKey: .repost)
-            try container.encodeIfPresent(repostViaRepost, forKey: .repostViaRepost)
-            try container.encodeIfPresent(starterpackJoined, forKey: .starterpackJoined)
-            try container.encodeIfPresent(subscribedPost, forKey: .subscribedPost)
-            try container.encodeIfPresent(unverified, forKey: .unverified)
-            try container.encodeIfPresent(verified, forKey: .verified)
+            if let value = chat {
+                try container.encode(value, forKey: .chat)
+            }
+            if let value = follow {
+                try container.encode(value, forKey: .follow)
+            }
+            if let value = like {
+                try container.encode(value, forKey: .like)
+            }
+            if let value = likeViaRepost {
+                try container.encode(value, forKey: .likeViaRepost)
+            }
+            if let value = mention {
+                try container.encode(value, forKey: .mention)
+            }
+            if let value = quote {
+                try container.encode(value, forKey: .quote)
+            }
+            if let value = reply {
+                try container.encode(value, forKey: .reply)
+            }
+            if let value = repost {
+                try container.encode(value, forKey: .repost)
+            }
+            if let value = repostViaRepost {
+                try container.encode(value, forKey: .repostViaRepost)
+            }
+            if let value = starterpackJoined {
+                try container.encode(value, forKey: .starterpackJoined)
+            }
+            if let value = subscribedPost {
+                try container.encode(value, forKey: .subscribedPost)
+            }
+            if let value = unverified {
+                try container.encode(value, forKey: .unverified)
+            }
+            if let value = verified {
+                try container.encode(value, forKey: .verified)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 13)
             if let value = chat {
                 let chatValue = try value.toCBORValue()
-                map = map.adding(key: "chat", value: chatValue)
+                map.append(key: "chat", value: chatValue)
             }
             if let value = follow {
                 let followValue = try value.toCBORValue()
-                map = map.adding(key: "follow", value: followValue)
+                map.append(key: "follow", value: followValue)
             }
             if let value = like {
                 let likeValue = try value.toCBORValue()
-                map = map.adding(key: "like", value: likeValue)
+                map.append(key: "like", value: likeValue)
             }
             if let value = likeViaRepost {
                 let likeViaRepostValue = try value.toCBORValue()
-                map = map.adding(key: "likeViaRepost", value: likeViaRepostValue)
+                map.append(key: "likeViaRepost", value: likeViaRepostValue)
             }
             if let value = mention {
                 let mentionValue = try value.toCBORValue()
-                map = map.adding(key: "mention", value: mentionValue)
+                map.append(key: "mention", value: mentionValue)
             }
             if let value = quote {
                 let quoteValue = try value.toCBORValue()
-                map = map.adding(key: "quote", value: quoteValue)
+                map.append(key: "quote", value: quoteValue)
             }
             if let value = reply {
                 let replyValue = try value.toCBORValue()
-                map = map.adding(key: "reply", value: replyValue)
+                map.append(key: "reply", value: replyValue)
             }
             if let value = repost {
                 let repostValue = try value.toCBORValue()
-                map = map.adding(key: "repost", value: repostValue)
+                map.append(key: "repost", value: repostValue)
             }
             if let value = repostViaRepost {
                 let repostViaRepostValue = try value.toCBORValue()
-                map = map.adding(key: "repostViaRepost", value: repostViaRepostValue)
+                map.append(key: "repostViaRepost", value: repostViaRepostValue)
             }
             if let value = starterpackJoined {
                 let starterpackJoinedValue = try value.toCBORValue()
-                map = map.adding(key: "starterpackJoined", value: starterpackJoinedValue)
+                map.append(key: "starterpackJoined", value: starterpackJoinedValue)
             }
             if let value = subscribedPost {
                 let subscribedPostValue = try value.toCBORValue()
-                map = map.adding(key: "subscribedPost", value: subscribedPostValue)
+                map.append(key: "subscribedPost", value: subscribedPostValue)
             }
             if let value = unverified {
                 let unverifiedValue = try value.toCBORValue()
-                map = map.adding(key: "unverified", value: unverifiedValue)
+                map.append(key: "unverified", value: unverifiedValue)
             }
             if let value = verified {
                 let verifiedValue = try value.toCBORValue()
-                map = map.adding(key: "verified", value: verifiedValue)
+                map.append(key: "verified", value: verifiedValue)
             }
             return map
         }
@@ -162,7 +211,7 @@ public enum AppBskyNotificationPutPreferencesV2 {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: AppBskyNotificationDefs.Preferences
 
         public init(
@@ -172,19 +221,43 @@ public enum AppBskyNotificationPutPreferencesV2 {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            preferences = try container.decode(AppBskyNotificationDefs.Preferences.self, forKey: .preferences)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            preferences = try container.decode(AppBskyNotificationDefs.Preferences.self, forKey: "preferences")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(preferences, forKey: .preferences)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let preferencesValue = try preferences.toCBORValue()
-            map = map.adding(key: "preferences", value: preferencesValue)
+            map.append(key: "preferences", value: preferencesValue)
             return map
         }
 

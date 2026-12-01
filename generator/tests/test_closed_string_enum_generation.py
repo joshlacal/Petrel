@@ -389,20 +389,20 @@ class ClosedStringEnumGenerationTests(unittest.TestCase):
         self.assertNotIn("An error occurred during the Swift code generation", generated)
         self.assertIn("public let receipt: Receipt", generated)
         self.assertIn(
-            "decodeStrictReference(Receipt.self, from: container, forKey: .receipt, "
-            "allowedKeys: [\"sequence\"], expectedTypeIdentifier: "
-            "\"blue.catbird.mls.finalizeGroupChange#receipt\")",
+            'decodeStrictReference(Receipt.self, from: container, forKey: "receipt", '
+            'allowedKeys: ["sequence"], expectedTypeIdentifier: '
+            '"blue.catbird.mls.finalizeGroupChange#receipt")',
             generated,
         )
         self.assertIn(
-            "decodeStrictReference(Receipt.self, from: container, forKey: "
-            ".optionalStrict, allowedKeys: [\"sequence\"], expectedTypeIdentifier: "
-            "\"blue.catbird.mls.finalizeGroupChange#receipt\")",
+            'decodeStrictReference(Receipt.self, from: container, forKey: '
+            '"optionalStrict", allowedKeys: ["sequence"], expectedTypeIdentifier: '
+            '"blue.catbird.mls.finalizeGroupChange#receipt")',
             generated,
         )
-        self.assertNotIn("property 'optionalStrict' — degrading to nil", generated)
+        self.assertNotIn('optionalPropertyDegraded("optionalStrict"', generated)
         self.assertIn(
-            "decodeIfPresent(Receipt.self, forKey: .optionalOrdinary, rejectingNull: strict)",
+            'decodeIfPresent(Receipt.self, forKey: "optionalOrdinary", rejectingNull: strict)',
             generated,
         )
 

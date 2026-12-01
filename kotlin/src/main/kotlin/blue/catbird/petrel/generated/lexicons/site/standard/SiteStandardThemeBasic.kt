@@ -29,35 +29,19 @@ object SiteStandardThemeBasicAccentUnionSerializer : kotlinx.serialization.KSeri
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("SiteStandardThemeBasicAccentUnion")
 
-    private val TYPE_Rgb = kotlinx.serialization.json.JsonPrimitive("site.standard.theme.color#rgb")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: SiteStandardThemeBasicAccentUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is SiteStandardThemeBasicAccentUnion.Rgb -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("SiteStandardThemeBasicAccentUnion can only be serialized to JSON")
+        when (value) {
+            is SiteStandardThemeBasicAccentUnion.Rgb ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "site.standard.theme.color#rgb",
                     blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Rgb
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Rgb)
-                }
-                obj
-            }
-            is SiteStandardThemeBasicAccentUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is SiteStandardThemeBasicAccentUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): SiteStandardThemeBasicAccentUnion {
@@ -70,9 +54,11 @@ object SiteStandardThemeBasicAccentUnionSerializer : kotlinx.serialization.KSeri
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return SiteStandardThemeBasicAccentUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "site.standard.theme.color#rgb" -> SiteStandardThemeBasicAccentUnion.Rgb(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(), payload)
             )
             else -> SiteStandardThemeBasicAccentUnion.Unexpected(element)
         }
@@ -92,35 +78,19 @@ object SiteStandardThemeBasicAccentForegroundUnionSerializer : kotlinx.serializa
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("SiteStandardThemeBasicAccentForegroundUnion")
 
-    private val TYPE_Rgb = kotlinx.serialization.json.JsonPrimitive("site.standard.theme.color#rgb")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: SiteStandardThemeBasicAccentForegroundUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is SiteStandardThemeBasicAccentForegroundUnion.Rgb -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("SiteStandardThemeBasicAccentForegroundUnion can only be serialized to JSON")
+        when (value) {
+            is SiteStandardThemeBasicAccentForegroundUnion.Rgb ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "site.standard.theme.color#rgb",
                     blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Rgb
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Rgb)
-                }
-                obj
-            }
-            is SiteStandardThemeBasicAccentForegroundUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is SiteStandardThemeBasicAccentForegroundUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): SiteStandardThemeBasicAccentForegroundUnion {
@@ -133,9 +103,11 @@ object SiteStandardThemeBasicAccentForegroundUnionSerializer : kotlinx.serializa
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return SiteStandardThemeBasicAccentForegroundUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "site.standard.theme.color#rgb" -> SiteStandardThemeBasicAccentForegroundUnion.Rgb(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(), payload)
             )
             else -> SiteStandardThemeBasicAccentForegroundUnion.Unexpected(element)
         }
@@ -155,35 +127,19 @@ object SiteStandardThemeBasicBackgroundUnionSerializer : kotlinx.serialization.K
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("SiteStandardThemeBasicBackgroundUnion")
 
-    private val TYPE_Rgb = kotlinx.serialization.json.JsonPrimitive("site.standard.theme.color#rgb")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: SiteStandardThemeBasicBackgroundUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is SiteStandardThemeBasicBackgroundUnion.Rgb -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("SiteStandardThemeBasicBackgroundUnion can only be serialized to JSON")
+        when (value) {
+            is SiteStandardThemeBasicBackgroundUnion.Rgb ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "site.standard.theme.color#rgb",
                     blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Rgb
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Rgb)
-                }
-                obj
-            }
-            is SiteStandardThemeBasicBackgroundUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is SiteStandardThemeBasicBackgroundUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): SiteStandardThemeBasicBackgroundUnion {
@@ -196,9 +152,11 @@ object SiteStandardThemeBasicBackgroundUnionSerializer : kotlinx.serialization.K
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return SiteStandardThemeBasicBackgroundUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "site.standard.theme.color#rgb" -> SiteStandardThemeBasicBackgroundUnion.Rgb(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(), payload)
             )
             else -> SiteStandardThemeBasicBackgroundUnion.Unexpected(element)
         }
@@ -218,35 +176,19 @@ object SiteStandardThemeBasicForegroundUnionSerializer : kotlinx.serialization.K
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("SiteStandardThemeBasicForegroundUnion")
 
-    private val TYPE_Rgb = kotlinx.serialization.json.JsonPrimitive("site.standard.theme.color#rgb")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: SiteStandardThemeBasicForegroundUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is SiteStandardThemeBasicForegroundUnion.Rgb -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("SiteStandardThemeBasicForegroundUnion can only be serialized to JSON")
+        when (value) {
+            is SiteStandardThemeBasicForegroundUnion.Rgb ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "site.standard.theme.color#rgb",
                     blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Rgb
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Rgb)
-                }
-                obj
-            }
-            is SiteStandardThemeBasicForegroundUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is SiteStandardThemeBasicForegroundUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): SiteStandardThemeBasicForegroundUnion {
@@ -259,9 +201,11 @@ object SiteStandardThemeBasicForegroundUnionSerializer : kotlinx.serialization.K
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return SiteStandardThemeBasicForegroundUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "site.standard.theme.color#rgb" -> SiteStandardThemeBasicForegroundUnion.Rgb(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.SiteStandardThemeColorRgb.serializer(), payload)
             )
             else -> SiteStandardThemeBasicForegroundUnion.Unexpected(element)
         }
@@ -271,7 +215,9 @@ object SiteStandardThemeBasicForegroundUnionSerializer : kotlinx.serialization.K
     /**
      * A simplified theme definition for publications, providing basic color customization for content display across different platforms and applications.
      */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = SiteStandardThemeBasicSerializer::class)
     data class SiteStandardThemeBasic(
 /** Color used for links and button backgrounds. */        @SerialName("accent")
         val accent: SiteStandardThemeBasicAccentUnion,/** Color used for button text. */        @SerialName("accentForeground")
@@ -279,6 +225,12 @@ object SiteStandardThemeBasicForegroundUnionSerializer : kotlinx.serialization.K
         val background: SiteStandardThemeBasicBackgroundUnion,/** Color used for content text. */        @SerialName("foreground")
         val foreground: SiteStandardThemeBasicForegroundUnion    ) {
         companion object {
-            const val TYPE_IDENTIFIER = ""
+            const val TYPE_IDENTIFIER = "site.standard.theme.basic"
         }
     }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    object SiteStandardThemeBasicSerializer : RecordTaggedSerializer<SiteStandardThemeBasic>(
+        SiteStandardThemeBasic.TYPE_IDENTIFIER,
+        SiteStandardThemeBasic.generatedSerializer(),
+    )

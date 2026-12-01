@@ -23,7 +23,7 @@ object AppBskyFeedGetLikesDefs {
         val createdAt: ATProtocolDate,        @SerialName("actor")
         val actor: AppBskyActorDefsProfileView    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyFeedGetLikesLike"
+            const val TYPE_IDENTIFIER = "app.bsky.feed.getLikes#like"
         }
     }
 

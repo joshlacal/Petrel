@@ -22,7 +22,7 @@ object ComAtprotoSpaceAuthorizeSpaceSyncDefs {
         val endpoint: URI,/** Opaque secret, included in the body of each request to the endpoint. The endpoint and token together identify the registration, so the token should stay the same across authorizations. */        @SerialName("token")
         val token: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoSpaceAuthorizeSpaceSyncNotify"
+            const val TYPE_IDENTIFIER = "com.atproto.space.authorizeSpaceSync#notify"
         }
     }
 

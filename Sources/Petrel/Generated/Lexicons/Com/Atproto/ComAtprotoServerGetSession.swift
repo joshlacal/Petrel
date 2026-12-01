@@ -7,7 +7,7 @@ import Foundation
 public enum ComAtprotoServerGetSession {
     public static let typeIdentifier = "com.atproto.server.getSession"
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let handle: Handle
         public let did: DID
         public let didDoc: DIDDocument?
@@ -39,113 +39,130 @@ public enum ComAtprotoServerGetSession {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            handle = try container.decode(Handle.self, forKey: .handle)
-            did = try container.decode(DID.self, forKey: .did)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            handle = try container.decode(Handle.self, forKey: "handle")
+            did = try container.decode(DID.self, forKey: "did")
             do {
-                didDoc = try container.decodeIfPresent(DIDDocument.self, forKey: .didDoc, rejectingNull: strict)
+                didDoc = try container.decodeIfPresent(DIDDocument.self, forKey: "didDoc", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'didDoc' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("didDoc", error)
                 didDoc = nil
             }
             do {
-                email = try container.decodeIfPresent(String.self, forKey: .email, rejectingNull: strict)
+                email = try container.decodeIfPresent(String.self, forKey: "email", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'email' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("email", error)
                 email = nil
             }
             do {
-                emailConfirmed = try container.decodeIfPresent(Bool.self, forKey: .emailConfirmed, rejectingNull: strict)
+                emailConfirmed = try container.decodeIfPresent(Bool.self, forKey: "emailConfirmed", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'emailConfirmed' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("emailConfirmed", error)
                 emailConfirmed = nil
             }
             do {
-                emailAuthFactor = try container.decodeIfPresent(Bool.self, forKey: .emailAuthFactor, rejectingNull: strict)
+                emailAuthFactor = try container.decodeIfPresent(Bool.self, forKey: "emailAuthFactor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'emailAuthFactor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("emailAuthFactor", error)
                 emailAuthFactor = nil
             }
             do {
-                active = try container.decodeIfPresent(Bool.self, forKey: .active, rejectingNull: strict)
+                active = try container.decodeIfPresent(Bool.self, forKey: "active", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'active' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("active", error)
                 active = nil
             }
             do {
-                status = try container.decodeIfPresent(String.self, forKey: .status, rejectingNull: strict)
+                status = try container.decodeIfPresent(String.self, forKey: "status", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'status' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("status", error)
                 status = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(handle, forKey: .handle)
             try container.encode(did, forKey: .did)
-            try container.encodeIfPresent(didDoc, forKey: .didDoc)
-            try container.encodeIfPresent(email, forKey: .email)
-            try container.encodeIfPresent(emailConfirmed, forKey: .emailConfirmed)
-            try container.encodeIfPresent(emailAuthFactor, forKey: .emailAuthFactor)
-            try container.encodeIfPresent(active, forKey: .active)
-            try container.encodeIfPresent(status, forKey: .status)
+            if let value = didDoc {
+                try container.encode(value, forKey: .didDoc)
+            }
+            if let value = email {
+                try container.encode(value, forKey: .email)
+            }
+            if let value = emailConfirmed {
+                try container.encode(value, forKey: .emailConfirmed)
+            }
+            if let value = emailAuthFactor {
+                try container.encode(value, forKey: .emailAuthFactor)
+            }
+            if let value = active {
+                try container.encode(value, forKey: .active)
+            }
+            if let value = status {
+                try container.encode(value, forKey: .status)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 8)
             let handleValue = try handle.toCBORValue()
-            map = map.adding(key: "handle", value: handleValue)
+            map.append(key: "handle", value: handleValue)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             if let value = didDoc {
                 let didDocValue = try value.toCBORValue()
-                map = map.adding(key: "didDoc", value: didDocValue)
+                map.append(key: "didDoc", value: didDocValue)
             }
             if let value = email {
                 let emailValue = try value.toCBORValue()
-                map = map.adding(key: "email", value: emailValue)
+                map.append(key: "email", value: emailValue)
             }
             if let value = emailConfirmed {
                 let emailConfirmedValue = try value.toCBORValue()
-                map = map.adding(key: "emailConfirmed", value: emailConfirmedValue)
+                map.append(key: "emailConfirmed", value: emailConfirmedValue)
             }
             if let value = emailAuthFactor {
                 let emailAuthFactorValue = try value.toCBORValue()
-                map = map.adding(key: "emailAuthFactor", value: emailAuthFactorValue)
+                map.append(key: "emailAuthFactor", value: emailAuthFactorValue)
             }
             if let value = active {
                 let activeValue = try value.toCBORValue()
-                map = map.adding(key: "active", value: activeValue)
+                map.append(key: "active", value: activeValue)
             }
             if let value = status {
                 let statusValue = try value.toCBORValue()
-                map = map.adding(key: "status", value: statusValue)
+                map.append(key: "status", value: statusValue)
             }
             return map
         }

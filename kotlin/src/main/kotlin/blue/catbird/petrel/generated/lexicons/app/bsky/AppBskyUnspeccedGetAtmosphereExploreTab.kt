@@ -22,7 +22,7 @@ object AppBskyUnspeccedGetAtmosphereExploreTabDefs {
         val items: List<AppBskyUnspeccedGetAtmosphereExploreTabArticleItem>,/** Snowflake for this list's recommendation, use when submitting recommendation events. Omitted when the list is not algorithmically recommended. */        @SerialName("recIdStr")
         val recIdStr: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreTabArticleList"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreTab#articleList"
         }
     }
 
@@ -32,7 +32,7 @@ object AppBskyUnspeccedGetAtmosphereExploreTabDefs {
         val items: List<AppBskyUnspeccedGetAtmosphereExploreTabPublicationItem>,/** Snowflake for this list's recommendation, use when submitting recommendation events. Omitted when the list is not algorithmically recommended. */        @SerialName("recIdStr")
         val recIdStr: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreTabPublicationList"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreTab#publicationList"
         }
     }
 
@@ -42,7 +42,7 @@ object AppBskyUnspeccedGetAtmosphereExploreTabDefs {
         val items: List<AppBskyUnspeccedGetAtmosphereExploreTabGalleryItem>,/** Snowflake for this list's recommendation, use when submitting recommendation events. Omitted when the list is not algorithmically recommended. */        @SerialName("recIdStr")
         val recIdStr: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreTabGalleryList"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreTab#galleryList"
         }
     }
 
@@ -52,7 +52,7 @@ object AppBskyUnspeccedGetAtmosphereExploreTabDefs {
         val items: List<AppBskyUnspeccedGetAtmosphereExploreTabLivestreamItem>,/** Snowflake for this list's recommendation, use when submitting recommendation events. Omitted when the list is not algorithmically recommended. */        @SerialName("recIdStr")
         val recIdStr: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreTabLivestreamList"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreTab#livestreamList"
         }
     }
 
@@ -62,7 +62,7 @@ object AppBskyUnspeccedGetAtmosphereExploreTabDefs {
         val featured: Boolean,        @SerialName("view")
         val view: AppBskyEmbedExternalViewArticle    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreTabArticleItem"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreTab#articleItem"
         }
     }
 
@@ -72,7 +72,7 @@ object AppBskyUnspeccedGetAtmosphereExploreTabDefs {
         val featured: Boolean,        @SerialName("view")
         val view: AppBskyEmbedExternalViewArticlePublication    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreTabPublicationItem"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreTab#publicationItem"
         }
     }
 
@@ -82,7 +82,7 @@ object AppBskyUnspeccedGetAtmosphereExploreTabDefs {
         val featured: Boolean,        @SerialName("view")
         val view: AppBskyEmbedExternalViewGallery    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreTabGalleryItem"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreTab#galleryItem"
         }
     }
 
@@ -92,7 +92,7 @@ object AppBskyUnspeccedGetAtmosphereExploreTabDefs {
         val featured: Boolean,        @SerialName("view")
         val view: AppBskyEmbedExternalViewLivestream    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreTabLivestreamItem"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem"
         }
     }
 
@@ -107,7 +107,7 @@ object AppBskyUnspeccedGetAtmosphereExploreTabDefs {
         val overlayColor: String? = null,        @SerialName("textColor")
         val textColor: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreTabAnnouncementBanner"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreTab#announcementBanner"
         }
     }
 
@@ -124,7 +124,7 @@ object AppBskyUnspeccedGetAtmosphereExploreTabDefs {
         val url: URI? = null,        @SerialName("category")
         val category: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#appBskyUnspeccedGetAtmosphereExploreTabAppCard"
+            const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereExploreTab#appCard"
         }
     }
 

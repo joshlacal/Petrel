@@ -39,8 +39,15 @@ class BytesSerializerTest {
     }
 
     @Test
-    fun `encodes padded standard base64 as before`() {
+    fun `encodes canonical unpadded standard base64`() {
         val json = Json.encodeToString(BytesSerializer, Bytes(expected))
-        assertEquals("""{"${'$'}bytes":"+/+/AQ=="}""", json)
+        assertEquals("""{"${'$'}bytes":"+/+/AQ"}""", json)
+    }
+
+    @Test
+    fun `refuses extra keys in $bytes json object`() {
+        assertFailsWith<kotlinx.serialization.SerializationException> {
+            Json.decodeFromString(BytesSerializer, """{"${'$'}bytes":"+/+/AQ","other":"blah"}""")
+        }
     }
 }

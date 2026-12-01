@@ -1,11 +1,14 @@
 [package]
 name = "petrel-server"
-description = "Petrel AT Protocol server building blocks: OAuth 2.1 authorization server, resource server DPoP verifier, CAB core, service auth JWT verification, and typed XRPC routing."
+description = "AT Protocol server building blocks for Petrel: OAuth 2.1 authorization server, DPoP resource verifier, CAB core, service-auth verifier, and typed Axum XRPC router."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+keywords = ["atproto", "bluesky", "oauth", "dpop", "axum"]
+categories = ["authentication", "web-programming", "network-programming"]
 
 [features]
 default = ["native", "axum"]

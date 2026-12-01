@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneModerationListScheduledActions {
     public static let typeIdentifier = "tools.ozone.moderation.listScheduledActions"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Filter actions scheduled to execute after this time
         public let startsAfter: ATProtocolDate?
         /// Filter actions scheduled to execute before this time
@@ -39,49 +39,82 @@ public enum ToolsOzoneModerationListScheduledActions {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            startsAfter = try container.decodeIfPresent(ATProtocolDate.self, forKey: .startsAfter, rejectingNull: strict)
-            endsBefore = try container.decodeIfPresent(ATProtocolDate.self, forKey: .endsBefore, rejectingNull: strict)
-            subjects = try container.decodeIfPresent([DID].self, forKey: .subjects, rejectingNull: strict)
-            statuses = try container.decode([String].self, forKey: .statuses)
-            limit = try container.decodeIfPresent(Int.self, forKey: .limit, rejectingNull: strict)
-            cursor = try container.decodeIfPresent(String.self, forKey: .cursor, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            startsAfter = try container.decodeIfPresent(ATProtocolDate.self, forKey: "startsAfter", rejectingNull: strict)
+            endsBefore = try container.decodeIfPresent(ATProtocolDate.self, forKey: "endsBefore", rejectingNull: strict)
+            subjects = try container.decodeIfPresent([DID].self, forKey: "subjects", rejectingNull: strict)
+            statuses = try container.decode(_LexiconStringArray.self, forKey: "statuses").values
+            limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
+            cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(startsAfter, forKey: .startsAfter)
-            try container.encodeIfPresent(endsBefore, forKey: .endsBefore)
-            try container.encodeIfPresent(subjects, forKey: .subjects)
+            if let value = startsAfter {
+                try container.encode(value, forKey: .startsAfter)
+            }
+            if let value = endsBefore {
+                try container.encode(value, forKey: .endsBefore)
+            }
+            if let value = subjects {
+                try container.encode(value, forKey: .subjects)
+            }
             try container.encode(statuses, forKey: .statuses)
-            try container.encodeIfPresent(limit, forKey: .limit)
-            try container.encodeIfPresent(cursor, forKey: .cursor)
+            if let value = limit {
+                try container.encode(value, forKey: .limit)
+            }
+            if let value = cursor {
+                try container.encode(value, forKey: .cursor)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             if let value = startsAfter {
                 let startsAfterValue = try value.toCBORValue()
-                map = map.adding(key: "startsAfter", value: startsAfterValue)
+                map.append(key: "startsAfter", value: startsAfterValue)
             }
             if let value = endsBefore {
                 let endsBeforeValue = try value.toCBORValue()
-                map = map.adding(key: "endsBefore", value: endsBeforeValue)
+                map.append(key: "endsBefore", value: endsBeforeValue)
             }
             if let value = subjects {
                 let subjectsValue = try value.toCBORValue()
-                map = map.adding(key: "subjects", value: subjectsValue)
+                map.append(key: "subjects", value: subjectsValue)
             }
             let statusesValue = try statuses.toCBORValue()
-            map = map.adding(key: "statuses", value: statusesValue)
+            map.append(key: "statuses", value: statusesValue)
             if let value = limit {
                 let limitValue = try value.toCBORValue()
-                map = map.adding(key: "limit", value: limitValue)
+                map.append(key: "limit", value: limitValue)
             }
             if let value = cursor {
                 let cursorValue = try value.toCBORValue()
-                map = map.adding(key: "cursor", value: cursorValue)
+                map.append(key: "cursor", value: cursorValue)
             }
             return map
         }
@@ -96,7 +129,7 @@ public enum ToolsOzoneModerationListScheduledActions {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let actions: [ToolsOzoneModerationDefs.ScheduledActionView]
         /// Cursor for next page of results
         public let cursor: String?
@@ -110,34 +143,56 @@ public enum ToolsOzoneModerationListScheduledActions {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            actions = try container.decode([ToolsOzoneModerationDefs.ScheduledActionView].self, forKey: .actions)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            actions = try container.decode([ToolsOzoneModerationDefs.ScheduledActionView].self, forKey: "actions")
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: .cursor, rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'cursor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
                 cursor = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(actions, forKey: .actions)
-            try container.encodeIfPresent(cursor, forKey: .cursor)
+            if let value = cursor {
+                try container.encode(value, forKey: .cursor)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let actionsValue = try actions.toCBORValue()
-            map = map.adding(key: "actions", value: actionsValue)
+            map.append(key: "actions", value: actionsValue)
             if let value = cursor {
                 let cursorValue = try value.toCBORValue()
-                map = map.adding(key: "cursor", value: cursorValue)
+                map.append(key: "cursor", value: cursorValue)
             }
             return map
         }

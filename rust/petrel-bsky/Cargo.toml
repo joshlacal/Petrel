@@ -1,11 +1,14 @@
 [package]
 name = "petrel-bsky"
-description = "Bluesky application helpers for Petrel: BskyAgent, RichText facet detection/editing, moderation decision engine, LabelSet, BskyAppURL, and preferences."
+description = "Bluesky application helpers for Petrel: BskyAgent, RichText facet detection, moderation decision engine, LabelSet, BskyAppURL, and preferences."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+keywords = ["atproto", "bluesky", "richtext", "moderation", "xrpc"]
+categories = ["api-bindings", "web-programming"]
 
 [features]
 default = ["native"]

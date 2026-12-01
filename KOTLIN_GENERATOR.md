@@ -1,8 +1,6 @@
 # Kotlin code generator
 
-The Petrel generator includes a Kotlin code generation backend that emits strongly typed Kotlin models, sealed interfaces, and client endpoints from AT Protocol Lexicon definitions.
-
-The `2.0.0` package release is scoped to the Swift Package Manager product. Kotlin generator output is repository-internal tooling, not a shipped product of this Swift package. Kotlin artifact publication and Kotlin/Swift feature parity are outside the `2.0.0` SPM release gate.
+The Petrel generator includes a Kotlin code generation backend that emits strongly typed Kotlin 2.2 models, sealed interfaces, `$type`-tagged record classes, and XRPC client endpoints from AT Protocol Lexicon definitions. Alongside the handwritten runtime packages in `kotlin/` (cryptography, `DAG-CBOR` / `CIDv1`, `MST` / `CAR v1` repositories, identity & `did:plc` audit verification, Bluesky rich-text/moderation helpers, service-auth JWTs, ATProto OAuth scopes, direct OAuth 2.1 client, and embeddable OAuth 2.1 server), it powers the `blue.catbird:petrel-kotlin` SDK (see [`kotlin/README.md`](kotlin/README.md)).
 
 ## Generator architecture
 
@@ -86,16 +84,21 @@ Generated Kotlin code is written to `kotlin/src/main/kotlin/blue/catbird/petrel/
 
 ```
 kotlin/
-├── build.gradle.kts                         # Gradle build configuration
+├── README.md                                # Kotlin SDK documentation & capability matrix
+├── build.gradle.kts                         # Gradle build configuration (Kotlin 2.2, JVM 17)
 ├── settings.gradle.kts                      # Gradle settings
 ├── gradle.properties                        # Gradle properties
 └── src/main/kotlin/blue/catbird/petrel/
-    ├── auth/                                # Authentication strategies
-    ├── client/                              # Base client classes
-    ├── core/                                # Core types (DID, URI, Handle, etc.)
-    ├── network/                             # HTTP and WebSocket networking
-    ├── runtime/                             # Runtime utilities
-    └── generated/                           # Generator output
+    ├── auth/                                # Direct OAuth 2.1 client (PKCE+PAR+DPoP+CAB), serviceAuth JWTs, gateway
+    ├── bsky/                                # Bluesky helpers (RichText facets, BskyAppUrl, ModerationEngine, BskyAgent)
+    ├── client/                              # Base ATProtoClient & auth mode configuration
+    ├── core/                                # Identifiers (536/536 vectors), DAG-CBOR, CIDv1, P-256/K-256 crypto, CAR/MST repo
+    ├── identity/                            # Handle (DNS TXT + HTTPS) & DID (did:plc + did:web) bidirectional resolution
+    ├── network/                             # SSRF-hardened Ktor HTTP & XRPC networking
+    ├── oauth/                               # 7-family OAuth scope grammar & embeddable OAuth 2.1 authorization/resource server
+    ├── plc/                                 # PLC operations, genesis derivation, audit-log verifier & directory client
+    ├── runtime/                             # Event-stream DAG-CBOR frame decoder & reconnecting subscription transport
+    └── generated/                           # Deterministic Lexicon generator output
         ├── client/
         │   └── ATProtoClientGenerated.kt    # Generated namespace client extensions
         └── lexicons/                        # Generated lexicon models

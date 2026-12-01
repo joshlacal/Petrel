@@ -12,7 +12,8 @@ import Foundation
 /// Only the top-level object is affected; nested values decode through the wrapped
 /// decoder unchanged.
 public struct ATProtoUnionMemberDecoder: Decoder {
-    private let base: Decoder
+    @usableFromInline
+    let base: Decoder
 
     public init(_ base: Decoder) {
         self.base = base
@@ -28,6 +29,12 @@ public struct ATProtoUnionMemberDecoder: Decoder {
 
     public func container<Key: CodingKey>(keyedBy _: Key.Type) throws -> KeyedDecodingContainer<Key> {
         try KeyedDecodingContainer(TypeTagHidingContainer(base: base.container(keyedBy: Key.self)))
+    }
+
+    @inlinable
+    @inline(__always)
+    public func _baseContainer<Key: CodingKey>(keyedBy _: Key.Type) throws -> KeyedDecodingContainer<Key> {
+        try base.container(keyedBy: Key.self)
     }
 
     public func unkeyedContainer() throws -> UnkeyedDecodingContainer {
@@ -64,7 +71,9 @@ public extension ATProtocolValueContainer {
     /// Adds a `$type` the value was decoded with to its DAG-CBOR map.
     static func addingTypeTag(_ tag: String?, to map: OrderedCBORMap) -> OrderedCBORMap {
         guard let tag else { return map }
-        return map.adding(key: typeTagKey, value: tag)
+        var result = map
+        result.append(key: typeTagKey, value: tag)
+        return result
     }
 }
 

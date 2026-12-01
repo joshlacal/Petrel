@@ -7,7 +7,7 @@ import Foundation
 public enum AppBskyContactImportContacts {
     public static let typeIdentifier = "app.bsky.contact.importContacts"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// JWT to authenticate the call. Use the JWT received as a response to the call to `app.bsky.contact.verifyPhone`.
         public let token: String
         /// List of phone numbers in global E.164 format (e.g., '+12125550123'). Phone numbers that cannot be normalized into a valid phone number will be discarded. Should not repeat the 'phone' input used in `app.bsky.contact.verifyPhone`.
@@ -22,23 +22,47 @@ public enum AppBskyContactImportContacts {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            token = try container.decode(String.self, forKey: .token)
-            contacts = try container.decode([String].self, forKey: .contacts)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            token = try container.decode(String.self, forKey: "token")
+            contacts = try container.decode(_LexiconStringArray.self, forKey: "contacts").values
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(token, forKey: .token)
             try container.encode(contacts, forKey: .contacts)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let tokenValue = try token.toCBORValue()
-            map = map.adding(key: "token", value: tokenValue)
+            map.append(key: "token", value: tokenValue)
             let contactsValue = try contacts.toCBORValue()
-            map = map.adding(key: "contacts", value: contactsValue)
+            map.append(key: "contacts", value: contactsValue)
             return map
         }
 
@@ -48,7 +72,7 @@ public enum AppBskyContactImportContacts {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// The users that matched during import and their indexes on the input contacts, so the client can correlate with its local list.
         public let matchesAndContactIndexes: [AppBskyContactDefs.MatchAndContactIndex]
 
@@ -59,19 +83,43 @@ public enum AppBskyContactImportContacts {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            matchesAndContactIndexes = try container.decode([AppBskyContactDefs.MatchAndContactIndex].self, forKey: .matchesAndContactIndexes)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            matchesAndContactIndexes = try container.decode([AppBskyContactDefs.MatchAndContactIndex].self, forKey: "matchesAndContactIndexes")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(matchesAndContactIndexes, forKey: .matchesAndContactIndexes)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let matchesAndContactIndexesValue = try matchesAndContactIndexes.toCBORValue()
-            map = map.adding(key: "matchesAndContactIndexes", value: matchesAndContactIndexesValue)
+            map.append(key: "matchesAndContactIndexes", value: matchesAndContactIndexesValue)
             return map
         }
 

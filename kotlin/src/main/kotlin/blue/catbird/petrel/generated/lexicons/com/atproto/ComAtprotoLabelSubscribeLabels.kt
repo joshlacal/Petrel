@@ -32,50 +32,35 @@ object ComAtprotoLabelSubscribeLabelsMessageUnionSerializer : kotlinx.serializat
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ComAtprotoLabelSubscribeLabelsMessageUnion")
 
-    private val TYPE_Labels = kotlinx.serialization.json.JsonPrimitive("com.atproto.label.subscribeLabels#labels")
-    private val TYPE_Info = kotlinx.serialization.json.JsonPrimitive("com.atproto.label.subscribeLabels#info")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoLabelSubscribeLabelsMessageUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ComAtprotoLabelSubscribeLabelsMessageUnion.Labels -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ComAtprotoLabelSubscribeLabelsMessageUnion can only be serialized to JSON")
+        when (value) {
+            is ComAtprotoLabelSubscribeLabelsMessageUnion.Labels ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.label.subscribeLabels#labels",
                     blue.catbird.petrel.generated.ComAtprotoLabelSubscribeLabelsLabels.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Labels
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Labels)
-                }
-                obj
-            }
-            is ComAtprotoLabelSubscribeLabelsMessageUnion.Info -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ComAtprotoLabelSubscribeLabelsMessageUnion.Info ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "com.atproto.label.subscribeLabels#info",
                     blue.catbird.petrel.generated.ComAtprotoLabelSubscribeLabelsInfo.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_Info
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_Info)
-                }
-                obj
-            }
-            is ComAtprotoLabelSubscribeLabelsMessageUnion.Unexpected -> value.value
+                )
+            is ComAtprotoLabelSubscribeLabelsMessageUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
             // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
             // subscription codegen) are runtime-only sentinels; JSON round-trip
             // serialises them as an empty object tagged with the variant class
             // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+            is ComAtprotoLabelSubscribeLabelsMessageUnionError, is ComAtprotoLabelSubscribeLabelsMessageUnionUnexpected -> jsonEncoder.encodeJsonElement(
+                kotlinx.serialization.json.buildJsonObject {
+                    put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
+                }
+            )
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoLabelSubscribeLabelsMessageUnion {
@@ -88,12 +73,14 @@ object ComAtprotoLabelSubscribeLabelsMessageUnionSerializer : kotlinx.serializat
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ComAtprotoLabelSubscribeLabelsMessageUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "com.atproto.label.subscribeLabels#labels" -> ComAtprotoLabelSubscribeLabelsMessageUnion.Labels(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelSubscribeLabelsLabels.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelSubscribeLabelsLabels.serializer(), payload)
             )
             "com.atproto.label.subscribeLabels#info" -> ComAtprotoLabelSubscribeLabelsMessageUnion.Info(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelSubscribeLabelsInfo.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ComAtprotoLabelSubscribeLabelsInfo.serializer(), payload)
             )
             else -> ComAtprotoLabelSubscribeLabelsMessageUnion.Unexpected(element)
         }
@@ -106,7 +93,7 @@ object ComAtprotoLabelSubscribeLabelsMessageUnionSerializer : kotlinx.serializat
         val seq: Long,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoLabelSubscribeLabelsLabels"
+            const val TYPE_IDENTIFIER = "com.atproto.label.subscribeLabels#labels"
         }
     }
 
@@ -116,7 +103,7 @@ object ComAtprotoLabelSubscribeLabelsMessageUnionSerializer : kotlinx.serializat
         val name: String,        @SerialName("message")
         val message: String? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#comAtprotoLabelSubscribeLabelsInfo"
+            const val TYPE_IDENTIFIER = "com.atproto.label.subscribeLabels#info"
         }
     }
 
@@ -167,26 +154,24 @@ hostOverride: String? = null,
             is blue.catbird.petrel.runtime.subscription.CborFrame.Error ->
                 ComAtprotoLabelSubscribeLabelsMessageUnionError(frame.name, frame.message)
             is blue.catbird.petrel.runtime.subscription.CborFrame.Message -> {
-                val json = kotlinx.serialization.json.Json {
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                }
                 try {
                     when (frame.header.t) {
                         "#labels" -> ComAtprotoLabelSubscribeLabelsMessageUnion.Labels(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ComAtprotoLabelSubscribeLabelsLabels.serializer(),
                                 frame.payload
                             )
                         )
                         "#info" -> ComAtprotoLabelSubscribeLabelsMessageUnion.Info(
-                            json.decodeFromJsonElement(
+                            blue.catbird.petrel.network.DEFAULT_JSON.decodeFromJsonElement(
                                 blue.catbird.petrel.generated.ComAtprotoLabelSubscribeLabelsInfo.serializer(),
                                 frame.payload
                             )
                         )
                         else -> ComAtprotoLabelSubscribeLabelsMessageUnionUnexpected(frame.header.t, frame.payload)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     ComAtprotoLabelSubscribeLabelsMessageUnionUnexpected(frame.header.t, frame.payload)
                 }

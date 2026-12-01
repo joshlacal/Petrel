@@ -59,24 +59,130 @@
 //! provided `try_from_value` that hands the value back on error; the
 //! generated code does not need to change.
 
+use std::borrow::Cow;
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
-use serde::de::Error as _;
+use serde::de::{self, DeserializeSeed, Error as _, MapAccess, SeqAccess, Visitor};
 use serde::ser::Error as _;
 
 use crate::cid::Cid;
 use crate::dagcbor;
 use crate::error::{DecodeError, EncodeError};
-use crate::value::{Nullable, Value, ValueVisitor};
+use crate::value::{
+    Float, MAX_EXACT_F64_INTEGER, MAX_JSON_DEPTH, Nullable, Value, ValueVisitor, decode_base64,
+};
 
 /// A type that can be written to the data model.
 pub trait ToValue {
     /// Builds the wire value.
     fn to_value(&self) -> Result<Value, EncodeError>;
+
+    /// Streams this value directly to a serde serializer without allocating an
+    /// intermediate [`Value`] tree when possible.
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serde::Serialize::serialize(&self.to_value().map_err(S::Error::custom)?, serializer)
+    }
+
+    /// Streams this value as a `$type`-tagged union member object.
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let tagged = crate::unknown::tagged(self.to_value().map_err(S::Error::custom)?, type_id)
+            .map_err(S::Error::custom)?;
+        serde::Serialize::serialize(&tagged, serializer)
+    }
+}
+
+/// Thin adapter routing [`serde::Serialize`] through [`ToValue::serialize_value`].
+#[doc(hidden)]
+pub struct SerializeValue<'a, T: ?Sized>(pub &'a T);
+
+impl<T: ?Sized> fmt::Debug for SerializeValue<'_, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("SerializeValue").finish_non_exhaustive()
+    }
+}
+
+impl<T: ToValue + ?Sized> serde::Serialize for SerializeValue<'_, T> {
+    #[inline]
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize_value(serializer)
+    }
+}
+
+/// Thin adapter for required-nullable (`Option<T>`) fields during streaming serialization.
+#[doc(hidden)]
+pub struct SerializeNullableField<'a, T>(pub &'a Option<T>);
+
+impl<T> fmt::Debug for SerializeNullableField<'_, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("SerializeNullableField")
+            .finish_non_exhaustive()
+    }
+}
+
+impl<T: ToValue> serde::Serialize for SerializeNullableField<'_, T> {
+    #[inline]
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.0 {
+            Some(value) => value.serialize_value(serializer),
+            None => serializer.serialize_unit(),
+        }
+    }
+}
+
+/// Streams a required field into `map`.
+#[doc(hidden)]
+#[inline]
+pub fn ser_field<M: serde::ser::SerializeMap, T: ToValue + ?Sized>(
+    map: &mut M,
+    name: &str,
+    value: &T,
+) -> Result<(), M::Error> {
+    map.serialize_entry(name, &SerializeValue(value))
+}
+
+/// Streams an optional (or optional-nullable) field into `map` when `Some`.
+#[doc(hidden)]
+#[inline]
+pub fn ser_optional<M: serde::ser::SerializeMap, T: ToValue>(
+    map: &mut M,
+    name: &str,
+    value: &Option<T>,
+) -> Result<(), M::Error> {
+    if let Some(inner) = value {
+        map.serialize_entry(name, &SerializeValue(inner))?;
+    }
+    Ok(())
+}
+
+/// Streams a required-nullable field into `map` (`null` when `None`).
+#[doc(hidden)]
+#[inline]
+pub fn ser_required_nullable<M: serde::ser::SerializeMap, T: ToValue>(
+    map: &mut M,
+    name: &str,
+    value: &Option<T>,
+) -> Result<(), M::Error> {
+    map.serialize_entry(name, &SerializeNullableField(value))
 }
 
 /// A type that can be read from the data model.
 pub trait FromValue: Sized {
+    /// Whether [`into_lossless_value`](Self::into_lossless_value) always
+    /// reconstructs the exact wire [`Value`] this instance was decoded from.
+    #[doc(hidden)]
+    const IS_LOSSLESS_FROM_VALUE: bool = false;
+
+    /// Whether [`into_raw_value_lossy`](Self::into_raw_value_lossy) can recover
+    /// a [`Value`] when an enclosing optional container degrades on a sibling item.
+    #[doc(hidden)]
+    const SUPPORTS_RAW_RECOVERY: bool = Self::IS_LOSSLESS_FROM_VALUE;
+
     /// Reads the typed value, consuming the wire value.
     fn from_value(value: Value) -> Result<Self, DecodeError>;
 
@@ -89,6 +195,105 @@ pub trait FromValue: Sized {
     /// to pass the strictness on to what it holds.
     fn from_value_strict(value: Value) -> Result<Self, DecodeError> {
         Self::from_value(value)
+    }
+
+    /// Reads the typed value leniently, returning the untouched wire value on
+    /// error so [`ObjectReader::optional`] can retain degraded values without
+    /// cloning upfront.
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        let backup = value.clone();
+        Self::from_value(value).map_err(|error| (error, backup))
+    }
+
+    /// Reconstructs the exact wire [`Value`] when `Self::IS_LOSSLESS_FROM_VALUE` is true.
+    #[doc(hidden)]
+    fn into_lossless_value(self) -> Option<Value> {
+        None
+    }
+
+    /// Reconstructs a wire [`Value`] for degraded optional recovery when
+    /// `Self::SUPPORTS_RAW_RECOVERY` is true.
+    #[doc(hidden)]
+    fn into_raw_value_lossy(self) -> Option<Value> {
+        self.into_lossless_value()
+    }
+
+    /// Streams this value leniently directly from a serde deserializer without
+    /// allocating an intermediate [`Value`] tree when possible.
+    #[doc(hidden)]
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        let value =
+            ValueVisitor::lenient_at_depth(current_stream_depth()).deserialize(deserializer)?;
+        Self::from_value(value).map_err(D::Error::custom)
+    }
+
+    /// Streams an optional field value leniently without allocating [`Value`] on
+    /// the happy path when specialized.
+    #[doc(hidden)]
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<LenientOpt<Self>, D::Error> {
+        let value =
+            ValueVisitor::lenient_at_depth(current_stream_depth()).deserialize(deserializer)?;
+        if matches!(value, Value::Null) {
+            return Ok(LenientOpt::Null);
+        }
+        match Self::try_from_value(value) {
+            Ok(typed) => Ok(LenientOpt::Some(typed)),
+            Err((_, raw)) => Ok(LenientOpt::Degraded(raw)),
+        }
+    }
+
+    /// Streams a union member object whose leading `"$type"` key has already
+    /// been consumed.
+    #[doc(hidden)]
+    fn deserialize_untagged_after_type<'de, A: MapAccess<'de>>(
+        mut access: A,
+    ) -> Result<Self, A::Error> {
+        let _depth = enter_stream_depth::<A::Error>()?;
+        let child = ValueVisitor::lenient_at_depth(current_stream_depth());
+        let mut map = BTreeMap::new();
+        while let Some(key) = access.next_key::<String>()? {
+            if key == "$type" {
+                return Err(de::Error::custom("duplicate JSON object key"));
+            }
+            let val = access.next_value_seed(child)?;
+            if map.insert(key, val).is_some() {
+                return Err(de::Error::custom("duplicate JSON object key"));
+            }
+        }
+        Self::from_value(Value::Object(map)).map_err(de::Error::custom)
+    }
+
+    /// Streams an optional union member object whose leading `"$type"` key has
+    /// already been consumed, recovering the full tagged [`Value`] if the
+    /// member fails to decode.
+    #[doc(hidden)]
+    fn deserialize_untagged_after_type_opt<'de, A: MapAccess<'de>>(
+        type_tag: &str,
+        mut access: A,
+    ) -> Result<Result<Self, Value>, A::Error> {
+        let _depth = enter_stream_depth::<A::Error>()?;
+        let child = ValueVisitor::lenient_at_depth(current_stream_depth());
+        let mut map = BTreeMap::new();
+        while let Some(key) = access.next_key::<String>()? {
+            if key == "$type" {
+                return Err(de::Error::custom("duplicate JSON object key"));
+            }
+            let val = access.next_value_seed(child)?;
+            if map.insert(key, val).is_some() {
+                return Err(de::Error::custom("duplicate JSON object key"));
+            }
+        }
+        Ok(match Self::try_from_value(Value::Object(map)) {
+            Ok(typed) => Ok(typed),
+            Err((_, raw)) => Err(crate::unknown::restore_type_tag(
+                raw,
+                Some(Value::String(type_tag.to_owned())),
+            )),
+        })
     }
 }
 
@@ -104,7 +309,8 @@ pub fn decode_value<T: FromValue>(value: Value, strict: bool) -> Result<T, Decod
 
 /// Encodes a typed value as JSON. Object keys are written in sorted order.
 pub fn to_json<T: ToValue + ?Sized>(value: &T) -> Result<Vec<u8>, EncodeError> {
-    serde_json::to_vec(&value.to_value()?).map_err(|error| EncodeError::Custom(error.to_string()))
+    serde_json::to_vec(&SerializeValue(value))
+        .map_err(|error| EncodeError::Custom(error.to_string()))
 }
 
 /// Decodes a typed value from JSON. Duplicate keys are refused. A number
@@ -112,6 +318,25 @@ pub fn to_json<T: ToValue + ?Sized>(value: &T) -> Result<Vec<u8>, EncodeError> {
 /// and refused by every typed field; one that is an exact integer (`1.0`)
 /// reads as an integer.
 pub fn from_json<T: FromValue>(json: &[u8]) -> Result<T, DecodeError> {
+    // Validating once lets serde_json borrow keys and string values without
+    // validating UTF-8 again at every field. Keep the original JSON error
+    // reporting for malformed byte input.
+    let Ok(text) = std::str::from_utf8(json) else {
+        return from_json_fallback(json);
+    };
+    let reset = StreamDepthReset::new();
+    let mut deserializer = serde_json::Deserializer::from_str(text);
+    if let Ok(typed) = T::deserialize_lenient(&mut deserializer)
+        && deserializer.end().is_ok()
+    {
+        return Ok(typed);
+    }
+    drop(reset);
+    from_json_fallback(json)
+}
+
+#[cold]
+fn from_json_fallback<T: FromValue>(json: &[u8]) -> Result<T, DecodeError> {
     let value: Value =
         serde_json::from_slice(json).map_err(|error| DecodeError::Json(error.to_string()))?;
     T::from_value(value)
@@ -178,7 +403,7 @@ where
     T: ToValue + ?Sized,
     S: serde::Serializer,
 {
-    serde::Serialize::serialize(&value.to_value().map_err(S::Error::custom)?, serializer)
+    value.serialize_value(serializer)
 }
 
 /// Body of a generated `impl serde::Deserialize`.
@@ -187,13 +412,13 @@ where
     T: FromValue,
     D: serde::Deserializer<'de>,
 {
-    let value = <Value as serde::Deserialize>::deserialize(deserializer)?;
-    T::from_value(value).map_err(D::Error::custom)
+    let _reset = StreamDepthReset::new_if_outermost();
+    T::deserialize_lenient(deserializer)
 }
 
 /// Body of a strict generated `impl serde::Deserialize` (XRPC inputs).
 ///
-/// Parses the wire value with [`ValueVisitor::STRICT`] (rejecting JSON floats,
+/// Parses the wire value with `ValueVisitor::STRICT` (rejecting JSON floats,
 /// duplicate keys, and malformed `$link`/`$bytes` lookalikes even in untyped
 /// [`Value`] positions) and decodes via [`FromValue::from_value_strict`].
 ///
@@ -251,9 +476,15 @@ impl ToValue for Value {
     fn to_value(&self) -> Result<Value, EncodeError> {
         Ok(self.clone())
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serde::Serialize::serialize(self, serializer)
+    }
 }
 
 impl FromValue for Value {
+    const IS_LOSSLESS_FROM_VALUE: bool = true;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         Ok(value)
     }
@@ -262,11 +493,41 @@ impl FromValue for Value {
         reject_floats(&value)?;
         Ok(value)
     }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        Ok(value)
+    }
+
+    fn into_lossless_value(self) -> Option<Value> {
+        Some(self)
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        ValueVisitor::lenient_at_depth(current_stream_depth()).deserialize(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<LenientOpt<Self>, D::Error> {
+        let value =
+            ValueVisitor::lenient_at_depth(current_stream_depth()).deserialize(deserializer)?;
+        if matches!(value, Value::Null) {
+            Ok(LenientOpt::Null)
+        } else {
+            Ok(LenientOpt::Some(value))
+        }
+    }
 }
 
 impl ToValue for String {
     fn to_value(&self) -> Result<Value, EncodeError> {
         self.as_str().to_value()
+    }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self)
     }
 }
 
@@ -274,14 +535,43 @@ impl ToValue for str {
     fn to_value(&self) -> Result<Value, EncodeError> {
         Ok(Value::String(self.to_owned()))
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self)
+    }
 }
 
 impl FromValue for String {
+    const IS_LOSSLESS_FROM_VALUE: bool = true;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         match value {
             Value::String(text) => Ok(text),
             other => Err(mismatch("string", &other)),
         }
+    }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        match value {
+            Value::String(text) => Ok(text),
+            other => Err((mismatch("string", &other), other)),
+        }
+    }
+
+    fn into_lossless_value(self) -> Option<Value> {
+        Some(Value::String(self))
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        <Self as serde::Deserialize>::deserialize(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<LenientOpt<Self>, D::Error> {
+        deserializer.deserialize_any(StringOptVisitor)
     }
 }
 
@@ -289,14 +579,43 @@ impl ToValue for bool {
     fn to_value(&self) -> Result<Value, EncodeError> {
         Ok(Value::Bool(*self))
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_bool(*self)
+    }
 }
 
 impl FromValue for bool {
+    const IS_LOSSLESS_FROM_VALUE: bool = true;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         match value {
             Value::Bool(flag) => Ok(flag),
             other => Err(mismatch("boolean", &other)),
         }
+    }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        match value {
+            Value::Bool(flag) => Ok(flag),
+            other => Err((mismatch("boolean", &other), other)),
+        }
+    }
+
+    fn into_lossless_value(self) -> Option<Value> {
+        Some(Value::Bool(self))
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        <Self as serde::Deserialize>::deserialize(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<LenientOpt<Self>, D::Error> {
+        deserializer.deserialize_any(BoolOptVisitor)
     }
 }
 
@@ -304,14 +623,43 @@ impl ToValue for i64 {
     fn to_value(&self) -> Result<Value, EncodeError> {
         Ok(Value::Integer(*self))
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_i64(*self)
+    }
 }
 
 impl FromValue for i64 {
+    const IS_LOSSLESS_FROM_VALUE: bool = true;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         match value {
             Value::Integer(number) => Ok(number),
             other => Err(mismatch("integer", &other)),
         }
+    }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        match value {
+            Value::Integer(number) => Ok(number),
+            other => Err((mismatch("integer", &other), other)),
+        }
+    }
+
+    fn into_lossless_value(self) -> Option<Value> {
+        Some(Value::Integer(self))
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(I64LenientVisitor)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<LenientOpt<Self>, D::Error> {
+        deserializer.deserialize_any(I64OptVisitor)
     }
 }
 
@@ -322,9 +670,21 @@ impl<T: ToValue> ToValue for Vec<T> {
             .collect::<Result<_, _>>()
             .map(Value::Array)
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq as _;
+        let mut seq = serializer.serialize_seq(Some(self.len()))?;
+        for item in self {
+            seq.serialize_element(&SerializeValue(item))?;
+        }
+        seq.end()
+    }
 }
 
 impl<T: FromValue> FromValue for Vec<T> {
+    const IS_LOSSLESS_FROM_VALUE: bool = T::IS_LOSSLESS_FROM_VALUE;
+    const SUPPORTS_RAW_RECOVERY: bool = T::SUPPORTS_RAW_RECOVERY;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         match value {
             Value::Array(items) => items.into_iter().map(T::from_value).collect(),
@@ -338,21 +698,154 @@ impl<T: FromValue> FromValue for Vec<T> {
             other => Err(mismatch("array", &other)),
         }
     }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        let Value::Array(items) = value else {
+            return Err((mismatch("array", &value), value));
+        };
+        if items.is_empty() {
+            return Ok(Self::new());
+        }
+        if T::SUPPORTS_RAW_RECOVERY {
+            let mut out = Self::with_capacity(items.len());
+            let mut iter = items.into_iter();
+            while let Some(item) = iter.next() {
+                match T::try_from_value(item) {
+                    Ok(typed) => out.push(typed),
+                    Err((err, failed)) => {
+                        let mut restored = Vec::with_capacity(out.len() + 1 + iter.len());
+                        for prev in out {
+                            if let Some(val) = prev.into_raw_value_lossy() {
+                                restored.push(val);
+                            }
+                        }
+                        restored.push(failed);
+                        restored.extend(iter);
+                        return Err((err, Value::Array(restored)));
+                    }
+                }
+            }
+            return Ok(out);
+        }
+        if items.len() == 1 {
+            let only = items.into_iter().next().expect("checked len == 1");
+            return match T::try_from_value(only) {
+                Ok(typed) => Ok(vec![typed]),
+                Err((err, raw)) => Err((err, Value::Array(vec![raw]))),
+            };
+        }
+        let backup = Value::Array(items.clone());
+        items
+            .into_iter()
+            .map(T::from_value)
+            .collect::<Result<Self, _>>()
+            .map_err(|err| (err, backup))
+    }
+
+    fn into_lossless_value(self) -> Option<Value> {
+        if !T::IS_LOSSLESS_FROM_VALUE {
+            return None;
+        }
+        let mut out = Vec::with_capacity(self.len());
+        for item in self {
+            out.push(item.into_lossless_value()?);
+        }
+        Some(Value::Array(out))
+    }
+
+    fn into_raw_value_lossy(self) -> Option<Value> {
+        if !T::SUPPORTS_RAW_RECOVERY {
+            return None;
+        }
+        let mut out = Vec::with_capacity(self.len());
+        for item in self {
+            out.push(item.into_raw_value_lossy()?);
+        }
+        Some(Value::Array(out))
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        deserializer.deserialize_seq(VecLenientVisitor::<T>(std::marker::PhantomData))
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<LenientOpt<Self>, D::Error> {
+        deserializer.deserialize_any(VecOptVisitor::<T>(std::marker::PhantomData))
+    }
 }
 
 impl<T: ToValue + ?Sized> ToValue for Box<T> {
     fn to_value(&self) -> Result<Value, EncodeError> {
         (**self).to_value()
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        (**self).serialize_value(serializer)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        (**self).serialize_tagged_value(type_id, serializer)
+    }
 }
 
 impl<T: FromValue> FromValue for Box<T> {
+    const IS_LOSSLESS_FROM_VALUE: bool = T::IS_LOSSLESS_FROM_VALUE;
+    const SUPPORTS_RAW_RECOVERY: bool = T::SUPPORTS_RAW_RECOVERY;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         T::from_value(value).map(Box::new)
     }
 
     fn from_value_strict(value: Value) -> Result<Self, DecodeError> {
         T::from_value_strict(value).map(Box::new)
+    }
+
+    fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+        T::try_from_value(value).map(Box::new)
+    }
+
+    fn into_lossless_value(self) -> Option<Value> {
+        (*self).into_lossless_value()
+    }
+
+    fn into_raw_value_lossy(self) -> Option<Value> {
+        (*self).into_raw_value_lossy()
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        T::deserialize_lenient(deserializer).map(Self::new)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<LenientOpt<Self>, D::Error> {
+        Ok(match T::deserialize_lenient_opt(deserializer)? {
+            LenientOpt::Null => LenientOpt::Null,
+            LenientOpt::Some(inner) => LenientOpt::Some(Self::new(inner)),
+            LenientOpt::Degraded(raw) => LenientOpt::Degraded(raw),
+        })
+    }
+
+    fn deserialize_untagged_after_type<'de, A: MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        T::deserialize_untagged_after_type(access).map(Self::new)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, Value>, A::Error> {
+        Ok(T::deserialize_untagged_after_type_opt(type_tag, access)?.map(Self::new))
     }
 }
 
@@ -363,9 +856,29 @@ impl<T: ToValue> ToValue for BTreeMap<String, T> {
             .collect::<Result<_, _>>()
             .map(Value::Object)
     }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap as _;
+        if self.len() == 1
+            && let Some((key, _)) = self.iter().next()
+            && matches!(key.as_str(), "$link" | "$bytes")
+        {
+            return serde::Serialize::serialize(
+                &self.to_value().map_err(S::Error::custom)?,
+                serializer,
+            );
+        }
+        let mut map = serializer.serialize_map(Some(self.len()))?;
+        for (key, item) in self {
+            map.serialize_entry(key, &SerializeValue(item))?;
+        }
+        map.end()
+    }
 }
 
 impl<T: FromValue> FromValue for BTreeMap<String, T> {
+    const SUPPORTS_RAW_RECOVERY: bool = T::SUPPORTS_RAW_RECOVERY;
+
     fn from_value(value: Value) -> Result<Self, DecodeError> {
         match value {
             Value::Object(map) => map
@@ -387,6 +900,17 @@ impl<T: FromValue> FromValue for BTreeMap<String, T> {
                 .collect(),
             other => Err(mismatch("object", &other)),
         }
+    }
+
+    fn into_raw_value_lossy(self) -> Option<Value> {
+        if !T::SUPPORTS_RAW_RECOVERY {
+            return None;
+        }
+        let mut out = BTreeMap::new();
+        for (key, item) in self {
+            out.insert(key, item.into_raw_value_lossy()?);
+        }
+        Some(Value::Object(out))
     }
 }
 
@@ -414,6 +938,19 @@ impl ObjectReader {
     /// the value is not an object.
     pub fn new_strict(value: Value) -> Result<Self, DecodeError> {
         Self::with_mode(value, true)
+    }
+
+    /// Starts reading an object leniently, returning the untouched value if it
+    /// is not an object.
+    pub fn try_new(value: Value) -> Result<Self, (DecodeError, Value)> {
+        match value {
+            Value::Object(fields) => Ok(Self {
+                fields,
+                degraded: BTreeMap::new(),
+                strict: false,
+            }),
+            other => Err((mismatch("object", &other), other)),
+        }
     }
 
     fn with_mode(value: Value, strict: bool) -> Result<Self, DecodeError> {
@@ -499,11 +1036,12 @@ impl ObjectReader {
 
     /// Decodes leniently, keeping the raw value when it does not decode.
     fn lenient<T: FromValue>(&mut self, name: &str, value: Value) -> Option<T> {
-        if let Ok(typed) = T::from_value(value.clone()) {
-            Some(typed)
-        } else {
-            self.degraded.insert(name.to_owned(), value);
-            None
+        match T::try_from_value(value) {
+            Ok(typed) => Some(typed),
+            Err((_, raw)) => {
+                self.degraded.insert(name.to_owned(), raw);
+                None
+            }
         }
     }
 
@@ -626,11 +1164,26 @@ impl ObjectReader {
     }
 }
 
+const ABSENT_DECLARED_INLINE_CAP: usize = 256;
+
 /// Writes the fields of one object. See the [module docs](self) for the rules.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct ObjectWriter {
     fields: BTreeMap<String, Value>,
-    declared_fields: BTreeSet<String>,
+    absent_buf: [u8; ABSENT_DECLARED_INLINE_CAP],
+    absent_len: u16,
+    absent_overflow: Vec<String>,
+}
+
+impl Default for ObjectWriter {
+    fn default() -> Self {
+        Self {
+            fields: BTreeMap::new(),
+            absent_buf: [0; ABSENT_DECLARED_INLINE_CAP],
+            absent_len: 0,
+            absent_overflow: Vec::new(),
+        }
+    }
 }
 
 impl ObjectWriter {
@@ -648,6 +1201,39 @@ impl ObjectWriter {
         writer
     }
 
+    fn record_absent_declared(&mut self, name: &str) {
+        let cur = usize::from(self.absent_len);
+        if let Ok(len_u8) = u8::try_from(name.len())
+            && let Some(end) = cur.checked_add(1 + name.len())
+            && end <= ABSENT_DECLARED_INLINE_CAP
+            && let Ok(end_u16) = u16::try_from(end)
+        {
+            self.absent_buf[cur] = len_u8;
+            self.absent_buf[cur + 1..end].copy_from_slice(name.as_bytes());
+            self.absent_len = end_u16;
+        } else {
+            self.absent_overflow.push(name.to_owned());
+        }
+    }
+
+    fn is_declared(&self, key: &str) -> bool {
+        if self.fields.contains_key(key) {
+            return true;
+        }
+        let target = key.as_bytes();
+        let end = usize::from(self.absent_len);
+        let mut cursor = 0;
+        while cursor < end {
+            let entry_len = usize::from(self.absent_buf[cursor]);
+            cursor += 1;
+            if &self.absent_buf[cursor..cursor + entry_len] == target {
+                return true;
+            }
+            cursor += entry_len;
+        }
+        self.absent_overflow.iter().any(|item| item == key)
+    }
+
     fn put(&mut self, name: &str, value: &(impl ToValue + ?Sized)) -> Result<(), EncodeError> {
         let value = value.to_value().map_err(|error| EncodeError::Field {
             field: name.to_owned(),
@@ -663,7 +1249,6 @@ impl ObjectWriter {
         name: &str,
         value: &(impl ToValue + ?Sized),
     ) -> Result<(), EncodeError> {
-        self.declared_fields.insert(name.to_owned());
         self.put(name, value)
     }
 
@@ -673,10 +1258,11 @@ impl ObjectWriter {
         name: &str,
         value: &Option<T>,
     ) -> Result<(), EncodeError> {
-        self.declared_fields.insert(name.to_owned());
-        match value {
-            Some(value) => self.put(name, value),
-            None => Ok(()),
+        if let Some(value) = value {
+            self.put(name, value)
+        } else {
+            self.record_absent_declared(name);
+            Ok(())
         }
     }
 
@@ -686,7 +1272,6 @@ impl ObjectWriter {
         name: &str,
         value: &Option<T>,
     ) -> Result<(), EncodeError> {
-        self.declared_fields.insert(name.to_owned());
         match value {
             Some(value) => self.put(name, value),
             None => self.put(name, &Value::Null),
@@ -710,7 +1295,7 @@ impl ObjectWriter {
         skip_declared: bool,
     ) {
         for (key, value) in extra.into_iter().flatten() {
-            if skip_declared && self.declared_fields.contains(key.as_str()) {
+            if skip_declared && self.is_declared(key.as_str()) {
                 continue;
             }
             if key == "$type" {
@@ -800,6 +1385,1708 @@ pub fn strip_declared_extra_keys(extra: &mut Option<BTreeMap<String, Value>>, de
         if map.is_empty() {
             *extra = None;
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Direct streaming lenient deserialization support
+// ---------------------------------------------------------------------------
+
+/// Direct streaming switches to compact [`ValueVisitor`] frames past this depth
+/// so pathological recursive unions (up to [`MAX_JSON_DEPTH`] = 64) never blow
+/// a 2 MiB debug-build thread stack while normal ATProto payloads (depth <= 12)
+/// stream 100% zero-`BTreeMap`.
+const STREAM_DIRECT_MAX_DEPTH: usize = 12;
+
+thread_local! {
+    static STREAM_DEPTH: Cell<usize> = const { Cell::new(0) };
+}
+
+#[inline]
+pub(crate) fn current_stream_depth() -> usize {
+    STREAM_DEPTH.with(Cell::get)
+}
+
+struct StreamDepthReset {
+    active: bool,
+}
+
+impl StreamDepthReset {
+    #[inline]
+    fn new() -> Self {
+        STREAM_DEPTH.with(|d| d.set(0));
+        Self { active: true }
+    }
+
+    #[inline]
+    fn new_if_outermost() -> Self {
+        let is_outer = STREAM_DEPTH.with(|d| d.get() == 0);
+        Self { active: is_outer }
+    }
+}
+
+impl Drop for StreamDepthReset {
+    #[inline]
+    fn drop(&mut self) {
+        if self.active {
+            STREAM_DEPTH.with(|d| d.set(0));
+        }
+    }
+}
+
+/// RAII guard enforcing [`MAX_JSON_DEPTH`] across streaming containers.
+#[doc(hidden)]
+pub struct StreamDepthGuard(());
+
+impl fmt::Debug for StreamDepthGuard {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("StreamDepthGuard").finish()
+    }
+}
+
+impl Drop for StreamDepthGuard {
+    #[inline]
+    fn drop(&mut self) {
+        STREAM_DEPTH.with(|d| d.set(d.get().saturating_sub(1)));
+    }
+}
+
+#[doc(hidden)]
+#[inline]
+pub fn enter_stream_depth<E: de::Error>() -> Result<StreamDepthGuard, E> {
+    STREAM_DEPTH.with(|d| {
+        let cur = d.get();
+        if cur >= MAX_JSON_DEPTH {
+            Err(E::custom(DecodeError::JsonDepthExceeded(MAX_JSON_DEPTH)))
+        } else {
+            d.set(cur + 1);
+            Ok(StreamDepthGuard(()))
+        }
+    })
+}
+
+/// Outcome of reading an optional wire value in lenient mode.
+#[doc(hidden)]
+#[derive(Debug)]
+pub enum LenientOpt<T> {
+    Null,
+    Some(T),
+    Degraded(Value),
+}
+
+struct DeserializeLenientSeed<T>(std::marker::PhantomData<T>);
+
+impl<'de, T: FromValue> DeserializeSeed<'de> for DeserializeLenientSeed<T> {
+    type Value = T;
+
+    #[inline]
+    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<T, D::Error> {
+        T::deserialize_lenient(deserializer)
+    }
+}
+
+struct DeserializeLenientOptSeed<T>(std::marker::PhantomData<T>);
+
+impl<'de, T: FromValue> DeserializeSeed<'de> for DeserializeLenientOptSeed<T> {
+    type Value = LenientOpt<T>;
+
+    #[inline]
+    fn deserialize<D: serde::Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<LenientOpt<T>, D::Error> {
+        T::deserialize_lenient_opt(deserializer)
+    }
+}
+
+macro_rules! forward_non_matching_to_lenient_value {
+    ($($method:ident($arg:ident: $ty:ty)),+ $(,)?) => {
+        $(
+            #[cold]
+            fn $method<DeErr: de::Error>(self, $arg: $ty) -> Result<Self::Value, DeErr> {
+                ValueVisitor::lenient_at_depth(current_stream_depth())
+                    .$method($arg)
+                    .map(LenientOpt::Degraded)
+            }
+        )+
+    };
+}
+
+struct StringOptVisitor;
+
+impl<'de> Visitor<'de> for StringOptVisitor {
+    type Value = LenientOpt<String>;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("an optional string")
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Null)
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Null)
+    }
+
+    fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Some(v.to_owned()))
+    }
+
+    fn visit_string<E: de::Error>(self, v: String) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Some(v))
+    }
+
+    forward_non_matching_to_lenient_value!(
+        visit_bool(v: bool),
+        visit_i64(v: i64),
+        visit_u64(v: u64),
+        visit_f64(v: f64),
+        visit_bytes(v: &[u8]),
+        visit_byte_buf(v: Vec<u8>),
+    );
+
+    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+        ValueVisitor::lenient_at_depth(current_stream_depth())
+            .visit_seq(seq)
+            .map(LenientOpt::Degraded)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+        ValueVisitor::lenient_at_depth(current_stream_depth())
+            .visit_map(map)
+            .map(LenientOpt::Degraded)
+    }
+}
+
+struct BoolOptVisitor;
+
+impl<'de> Visitor<'de> for BoolOptVisitor {
+    type Value = LenientOpt<bool>;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("an optional boolean")
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Null)
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Null)
+    }
+
+    fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Some(v))
+    }
+
+    forward_non_matching_to_lenient_value!(
+        visit_i64(v: i64),
+        visit_u64(v: u64),
+        visit_f64(v: f64),
+        visit_str(v: &str),
+        visit_string(v: String),
+        visit_bytes(v: &[u8]),
+        visit_byte_buf(v: Vec<u8>),
+    );
+
+    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+        ValueVisitor::lenient_at_depth(current_stream_depth())
+            .visit_seq(seq)
+            .map(LenientOpt::Degraded)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+        ValueVisitor::lenient_at_depth(current_stream_depth())
+            .visit_map(map)
+            .map(LenientOpt::Degraded)
+    }
+}
+
+struct I64LenientVisitor;
+
+impl Visitor<'_> for I64LenientVisitor {
+    type Value = i64;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a 64-bit signed integer")
+    }
+
+    fn visit_i64<E: de::Error>(self, v: i64) -> Result<i64, E> {
+        Ok(v)
+    }
+
+    fn visit_u64<E: de::Error>(self, v: u64) -> Result<i64, E> {
+        i64::try_from(v).map_err(|_| E::custom("integer outside the signed 64-bit range"))
+    }
+
+    fn visit_f64<E: de::Error>(self, v: f64) -> Result<i64, E> {
+        if v.fract() == 0.0 && v.abs() < MAX_EXACT_F64_INTEGER {
+            #[allow(clippy::cast_possible_truncation)]
+            Ok(v as i64)
+        } else {
+            Err(E::custom("expected integer, got float"))
+        }
+    }
+}
+
+struct I64OptVisitor;
+
+impl<'de> Visitor<'de> for I64OptVisitor {
+    type Value = LenientOpt<i64>;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("an optional 64-bit signed integer")
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Null)
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Null)
+    }
+
+    fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Some(v))
+    }
+
+    fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
+        i64::try_from(v)
+            .map(LenientOpt::Some)
+            .map_err(|_| E::custom("integer outside the signed 64-bit range"))
+    }
+
+    fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
+        if v.fract() == 0.0 && v.abs() < MAX_EXACT_F64_INTEGER {
+            #[allow(clippy::cast_possible_truncation)]
+            return Ok(LenientOpt::Some(v as i64));
+        }
+        Float::new(v)
+            .map(|f| LenientOpt::Degraded(Value::Float(f)))
+            .ok_or_else(|| E::custom("floats are not allowed in the AT Protocol data model"))
+    }
+
+    forward_non_matching_to_lenient_value!(
+        visit_bool(v: bool),
+        visit_str(v: &str),
+        visit_string(v: String),
+        visit_bytes(v: &[u8]),
+        visit_byte_buf(v: Vec<u8>),
+    );
+
+    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+        ValueVisitor::lenient_at_depth(current_stream_depth())
+            .visit_seq(seq)
+            .map(LenientOpt::Degraded)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+        ValueVisitor::lenient_at_depth(current_stream_depth())
+            .visit_map(map)
+            .map(LenientOpt::Degraded)
+    }
+}
+
+// Returning unit from the seed avoids moving a large generated record through
+// SeqAccess's Option before placing it in its destination vector.
+struct AppendLenientElement<'a, T>(&'a mut Vec<T>);
+
+impl<'de, T: FromValue> DeserializeSeed<'de> for AppendLenientElement<'_, T> {
+    type Value = ();
+
+    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        self.0.push(T::deserialize_lenient(deserializer)?);
+        Ok(())
+    }
+}
+
+struct VecLenientVisitor<T>(std::marker::PhantomData<T>);
+
+impl<'de, T: FromValue> Visitor<'de> for VecLenientVisitor<T> {
+    type Value = Vec<T>;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a sequence")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<T>, A::Error> {
+        if current_stream_depth() >= STREAM_DIRECT_MAX_DEPTH {
+            let val = ValueVisitor::lenient_at_depth(current_stream_depth()).visit_seq(seq)?;
+            return Vec::<T>::from_value(val).map_err(de::Error::custom);
+        }
+        let _depth = enter_stream_depth::<A::Error>()?;
+        let mut out = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(64));
+        while seq
+            .next_element_seed(AppendLenientElement(&mut out))?
+            .is_some()
+        {}
+        Ok(out)
+    }
+}
+
+struct VecOptVisitor<T>(std::marker::PhantomData<T>);
+
+impl<'de, T: FromValue> Visitor<'de> for VecOptVisitor<T> {
+    type Value = LenientOpt<Vec<T>>;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("an optional sequence")
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Null)
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(LenientOpt::Null)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        if current_stream_depth() >= STREAM_DIRECT_MAX_DEPTH {
+            let val = ValueVisitor::lenient_at_depth(current_stream_depth()).visit_seq(seq)?;
+            return Ok(match Vec::<T>::try_from_value(val) {
+                Ok(typed) => LenientOpt::Some(typed),
+                Err((_, raw)) => LenientOpt::Degraded(raw),
+            });
+        }
+        let _depth = enter_stream_depth::<A::Error>()?;
+        if T::SUPPORTS_RAW_RECOVERY {
+            let mut out = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(64));
+            while let Some(step) =
+                seq.next_element_seed(DeserializeLenientOptSeed::<T>(std::marker::PhantomData))?
+            {
+                match step {
+                    LenientOpt::Some(item) => out.push(item),
+                    LenientOpt::Null => {
+                        return finish_degraded_seq(out, Value::Null, &mut seq);
+                    }
+                    LenientOpt::Degraded(raw) => {
+                        return finish_degraded_seq(out, raw, &mut seq);
+                    }
+                }
+            }
+            return Ok(LenientOpt::Some(out));
+        }
+        let child = ValueVisitor::lenient_at_depth(current_stream_depth());
+        let Some(first) = seq.next_element_seed(child)? else {
+            return Ok(LenientOpt::Some(Vec::new()));
+        };
+        let mut items = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(64) + 1);
+        items.push(first);
+        while let Some(rest) = seq.next_element_seed(child)? {
+            items.push(rest);
+        }
+        Ok(match Vec::<T>::try_from_value(Value::Array(items)) {
+            Ok(typed) => LenientOpt::Some(typed),
+            Err((_, raw)) => LenientOpt::Degraded(raw),
+        })
+    }
+
+    forward_non_matching_to_lenient_value!(
+        visit_bool(v: bool),
+        visit_i64(v: i64),
+        visit_u64(v: u64),
+        visit_f64(v: f64),
+        visit_str(v: &str),
+        visit_string(v: String),
+        visit_bytes(v: &[u8]),
+        visit_byte_buf(v: Vec<u8>),
+    );
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+        ValueVisitor::lenient_at_depth(current_stream_depth())
+            .visit_map(map)
+            .map(LenientOpt::Degraded)
+    }
+}
+
+#[cold]
+fn finish_degraded_seq<'de, T: FromValue, A: SeqAccess<'de>>(
+    prior: Vec<T>,
+    failed: Value,
+    seq: &mut A,
+) -> Result<LenientOpt<Vec<T>>, A::Error> {
+    let mut restored = Vec::with_capacity(prior.len() + 2);
+    for item in prior {
+        if let Some(val) = item.into_raw_value_lossy() {
+            restored.push(val);
+        }
+    }
+    restored.push(failed);
+    let child = ValueVisitor::lenient_at_depth(current_stream_depth());
+    while let Some(rest) = seq.next_element_seed(child)? {
+        restored.push(rest);
+    }
+    Ok(LenientOpt::Degraded(Value::Array(restored)))
+}
+
+/// Streams a string-backed syntax value without allocating a [`Value`].
+#[doc(hidden)]
+#[inline]
+pub fn deserialize_str_parsed<'de, D, T, E, FStr, FOwned>(
+    deserializer: D,
+    parse_str: FStr,
+    parse_owned: FOwned,
+) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    E: fmt::Display,
+    FStr: FnOnce(&str) -> Result<T, E>,
+    FOwned: FnOnce(String) -> Result<T, E>,
+{
+    struct StrParsedVisitor<FStr, FOwned> {
+        parse_str: FStr,
+        parse_owned: FOwned,
+    }
+
+    impl<T, E, FStr, FOwned> Visitor<'_> for StrParsedVisitor<FStr, FOwned>
+    where
+        E: fmt::Display,
+        FStr: FnOnce(&str) -> Result<T, E>,
+        FOwned: FnOnce(String) -> Result<T, E>,
+    {
+        type Value = T;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a string")
+        }
+
+        #[inline]
+        fn visit_str<Err: de::Error>(self, v: &str) -> Result<T, Err> {
+            (self.parse_str)(v).map_err(Err::custom)
+        }
+
+        #[inline]
+        fn visit_string<Err: de::Error>(self, v: String) -> Result<T, Err> {
+            (self.parse_owned)(v).map_err(Err::custom)
+        }
+    }
+
+    deserializer.deserialize_str(StrParsedVisitor {
+        parse_str,
+        parse_owned,
+    })
+}
+
+/// Streams an optional string-backed syntax value leniently.
+#[doc(hidden)]
+#[inline]
+pub fn deserialize_str_parsed_opt<'de, D, T, E, FStr, FOwned>(
+    deserializer: D,
+    parse_str: FStr,
+    try_parse_owned: FOwned,
+) -> Result<LenientOpt<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    FStr: FnOnce(&str) -> Result<T, E>,
+    FOwned: FnOnce(String) -> Result<T, (E, String)>,
+{
+    struct StrParsedOptVisitor<FStr, FOwned> {
+        parse_str: FStr,
+        try_parse_owned: FOwned,
+    }
+
+    impl<'de, T, E, FStr, FOwned> Visitor<'de> for StrParsedOptVisitor<FStr, FOwned>
+    where
+        FStr: FnOnce(&str) -> Result<T, E>,
+        FOwned: FnOnce(String) -> Result<T, (E, String)>,
+    {
+        type Value = LenientOpt<T>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("an optional string")
+        }
+
+        #[inline]
+        fn visit_unit<Err: de::Error>(self) -> Result<Self::Value, Err> {
+            Ok(LenientOpt::Null)
+        }
+
+        #[inline]
+        fn visit_none<Err: de::Error>(self) -> Result<Self::Value, Err> {
+            Ok(LenientOpt::Null)
+        }
+
+        #[inline]
+        fn visit_str<Err: de::Error>(self, v: &str) -> Result<Self::Value, Err> {
+            Ok(match (self.parse_str)(v) {
+                Ok(typed) => LenientOpt::Some(typed),
+                Err(_) => LenientOpt::Degraded(Value::String(v.to_owned())),
+            })
+        }
+
+        #[inline]
+        fn visit_string<Err: de::Error>(self, v: String) -> Result<Self::Value, Err> {
+            Ok(match (self.try_parse_owned)(v) {
+                Ok(typed) => LenientOpt::Some(typed),
+                Err((_, raw)) => LenientOpt::Degraded(Value::String(raw)),
+            })
+        }
+
+        forward_non_matching_to_lenient_value!(
+            visit_bool(v: bool),
+            visit_i64(v: i64),
+            visit_u64(v: u64),
+            visit_f64(v: f64),
+            visit_bytes(v: &[u8]),
+            visit_byte_buf(v: Vec<u8>),
+        );
+
+        fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+            ValueVisitor::lenient_at_depth(current_stream_depth())
+                .visit_seq(seq)
+                .map(LenientOpt::Degraded)
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+            ValueVisitor::lenient_at_depth(current_stream_depth())
+                .visit_map(map)
+                .map(LenientOpt::Degraded)
+        }
+    }
+
+    deserializer.deserialize_any(StrParsedOptVisitor {
+        parse_str,
+        try_parse_owned,
+    })
+}
+
+/// Streams a string enum implementing `FromStr<Err = Infallible>` without
+/// allocating an intermediate `String` for known variants.
+#[doc(hidden)]
+#[inline]
+pub fn deserialize_infallible_str<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: std::str::FromStr<Err = core::convert::Infallible>,
+{
+    struct InfallibleStrVisitor<T>(std::marker::PhantomData<T>);
+
+    impl<T: std::str::FromStr<Err = core::convert::Infallible>> Visitor<'_>
+        for InfallibleStrVisitor<T>
+    {
+        type Value = T;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a string")
+        }
+
+        #[inline]
+        fn visit_str<E: de::Error>(self, v: &str) -> Result<T, E> {
+            let Ok(parsed) = T::from_str(v);
+            Ok(parsed)
+        }
+    }
+
+    deserializer.deserialize_str(InfallibleStrVisitor(std::marker::PhantomData))
+}
+
+/// Streams an optional string enum implementing `FromStr<Err = Infallible>`.
+#[doc(hidden)]
+#[inline]
+pub fn deserialize_infallible_str_opt<'de, D, T>(deserializer: D) -> Result<LenientOpt<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: std::str::FromStr<Err = core::convert::Infallible>,
+{
+    struct InfallibleStrOptVisitor<T>(std::marker::PhantomData<T>);
+
+    impl<'de, T: std::str::FromStr<Err = core::convert::Infallible>> Visitor<'de>
+        for InfallibleStrOptVisitor<T>
+    {
+        type Value = LenientOpt<T>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("an optional string")
+        }
+
+        #[inline]
+        fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+            Ok(LenientOpt::Null)
+        }
+
+        #[inline]
+        fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+            Ok(LenientOpt::Null)
+        }
+
+        #[inline]
+        fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
+            let Ok(parsed) = T::from_str(v);
+            Ok(LenientOpt::Some(parsed))
+        }
+
+        forward_non_matching_to_lenient_value!(
+            visit_bool(v: bool),
+            visit_i64(v: i64),
+            visit_u64(v: u64),
+            visit_f64(v: f64),
+            visit_bytes(v: &[u8]),
+            visit_byte_buf(v: Vec<u8>),
+        );
+
+        fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+            ValueVisitor::lenient_at_depth(current_stream_depth())
+                .visit_seq(seq)
+                .map(LenientOpt::Degraded)
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+            ValueVisitor::lenient_at_depth(current_stream_depth())
+                .visit_map(map)
+                .map(LenientOpt::Degraded)
+        }
+    }
+
+    deserializer.deserialize_any(InfallibleStrOptVisitor(std::marker::PhantomData))
+}
+
+/// Trait implemented by generated lenient structs to decode directly from a
+/// [`serde::de::MapAccess`] without building an intermediate [`Value::Object`].
+#[doc(hidden)]
+pub trait StreamLenientMap: FromValue {
+    const HAS_EXTRA: bool;
+
+    fn deserialize_stream_map_with_state<'de, A: MapAccess<'de>>(
+        access: A,
+        state: StreamMapState<'_>,
+    ) -> Result<Result<Self, Value>, A::Error>;
+
+    #[inline]
+    fn deserialize_stream_map<'de, A: MapAccess<'de>>(
+        access: A,
+    ) -> Result<Result<Self, Value>, A::Error> {
+        Self::deserialize_stream_map_with_state(access, StreamMapState::new(Self::HAS_EXTRA))
+    }
+}
+
+/// Deserializes a [`StreamLenientMap`] struct in required position.
+#[doc(hidden)]
+#[inline]
+pub fn deserialize_map_struct<'de, T, D>(deserializer: D) -> Result<T, D::Error>
+where
+    T: StreamLenientMap,
+    D: serde::Deserializer<'de>,
+{
+    struct MapStructVisitor<T>(std::marker::PhantomData<T>);
+
+    impl<'de, T: StreamLenientMap> Visitor<'de> for MapStructVisitor<T> {
+        type Value = T;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("an object")
+        }
+
+        #[inline]
+        fn visit_map<A: MapAccess<'de>>(self, access: A) -> Result<T, A::Error> {
+            if current_stream_depth() >= STREAM_DIRECT_MAX_DEPTH {
+                let val =
+                    ValueVisitor::lenient_at_depth(current_stream_depth()).visit_map(access)?;
+                return T::from_value(val).map_err(de::Error::custom);
+            }
+            match T::deserialize_stream_map_with_state(access, StreamMapState::new(T::HAS_EXTRA))? {
+                Ok(typed) => Ok(typed),
+                Err(_) => Err(de::Error::custom("type mismatch: expected object")),
+            }
+        }
+    }
+
+    deserializer.deserialize_map(MapStructVisitor(std::marker::PhantomData))
+}
+
+/// Deserializes a [`StreamLenientMap`] struct in optional position, recovering
+/// the raw [`Value`] when a required field is missing or malformed.
+#[doc(hidden)]
+#[inline]
+pub fn deserialize_map_struct_opt<'de, T, D>(deserializer: D) -> Result<LenientOpt<T>, D::Error>
+where
+    T: StreamLenientMap,
+    D: serde::Deserializer<'de>,
+{
+    struct MapStructOptVisitor<T>(std::marker::PhantomData<T>);
+
+    impl<'de, T: StreamLenientMap> Visitor<'de> for MapStructOptVisitor<T> {
+        type Value = LenientOpt<T>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("an optional object")
+        }
+
+        #[inline]
+        fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+            Ok(LenientOpt::Null)
+        }
+
+        #[inline]
+        fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+            Ok(LenientOpt::Null)
+        }
+
+        #[inline]
+        fn visit_map<A: MapAccess<'de>>(self, access: A) -> Result<Self::Value, A::Error> {
+            if current_stream_depth() >= STREAM_DIRECT_MAX_DEPTH {
+                let val =
+                    ValueVisitor::lenient_at_depth(current_stream_depth()).visit_map(access)?;
+                return Ok(match T::try_from_value(val) {
+                    Ok(typed) => LenientOpt::Some(typed),
+                    Err((_, raw)) => LenientOpt::Degraded(raw),
+                });
+            }
+            Ok(
+                match T::deserialize_stream_map_with_state(
+                    access,
+                    StreamMapState::new_recoverable(T::HAS_EXTRA),
+                )? {
+                    Ok(typed) => LenientOpt::Some(typed),
+                    Err(degraded_val) => LenientOpt::Degraded(degraded_val),
+                },
+            )
+        }
+
+        forward_non_matching_to_lenient_value!(
+            visit_bool(v: bool),
+            visit_i64(v: i64),
+            visit_u64(v: u64),
+            visit_f64(v: f64),
+            visit_str(v: &str),
+            visit_string(v: String),
+            visit_bytes(v: &[u8]),
+            visit_byte_buf(v: Vec<u8>),
+        );
+
+        fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+            ValueVisitor::lenient_at_depth(current_stream_depth())
+                .visit_seq(seq)
+                .map(LenientOpt::Degraded)
+        }
+    }
+
+    deserializer.deserialize_any(MapStructOptVisitor(std::marker::PhantomData))
+}
+
+/// Deserializes a [`StreamLenientMap`] union member after its leading `"$type"` key.
+#[doc(hidden)]
+#[inline]
+pub fn deserialize_map_struct_after_type<'de, T, A>(access: A) -> Result<T, A::Error>
+where
+    T: StreamLenientMap,
+    A: MapAccess<'de>,
+{
+    match T::deserialize_stream_map_with_state(
+        access,
+        StreamMapState::after_union_type(T::HAS_EXTRA),
+    )? {
+        Ok(typed) => Ok(typed),
+        Err(_) => Err(de::Error::custom("type mismatch: expected object")),
+    }
+}
+
+/// Deserializes an optional [`StreamLenientMap`] union member after its leading `"$type"` key.
+#[doc(hidden)]
+#[inline]
+pub fn deserialize_map_struct_after_type_opt<'de, T, A>(
+    type_tag: &str,
+    access: A,
+) -> Result<Result<T, Value>, A::Error>
+where
+    T: StreamLenientMap,
+    A: MapAccess<'de>,
+{
+    T::deserialize_stream_map_with_state(
+        access,
+        StreamMapState::after_union_type_recoverable(T::HAS_EXTRA, type_tag),
+    )
+}
+
+/// Trait implemented by generated lenient unions to dispatch directly on a
+/// leading `"$type"` entry without building an intermediate [`Value::Object`].
+#[doc(hidden)]
+pub trait StreamLenientUnion: FromValue {
+    fn decode_stream_variant<'de, A: MapAccess<'de>>(
+        tag: Cow<'de, str>,
+        access: A,
+    ) -> Result<Self, A::Error>;
+
+    fn decode_stream_variant_opt<'de, A: MapAccess<'de>>(
+        tag: Cow<'de, str>,
+        access: A,
+    ) -> Result<LenientOpt<Self>, A::Error>;
+}
+
+fn read_union_type_tag_required<'de, A: MapAccess<'de>>(
+    access: &mut A,
+) -> Result<Cow<'de, str>, A::Error> {
+    struct UnionTypeReqSeed;
+
+    impl<'de> DeserializeSeed<'de> for UnionTypeReqSeed {
+        type Value = Cow<'de, str>;
+
+        #[inline]
+        fn deserialize<D: serde::Deserializer<'de>>(
+            self,
+            deserializer: D,
+        ) -> Result<Cow<'de, str>, D::Error> {
+            struct V;
+
+            impl<'de> Visitor<'de> for V {
+                type Value = Cow<'de, str>;
+
+                fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    f.write_str("a nonempty $type string")
+                }
+
+                #[inline]
+                fn visit_borrowed_str<E: de::Error>(self, v: &'de str) -> Result<Cow<'de, str>, E> {
+                    if v.is_empty() {
+                        Err(E::custom(DecodeError::InvalidType))
+                    } else {
+                        Ok(Cow::Borrowed(v))
+                    }
+                }
+
+                #[inline]
+                fn visit_str<E: de::Error>(self, v: &str) -> Result<Cow<'de, str>, E> {
+                    if v.is_empty() {
+                        Err(E::custom(DecodeError::InvalidType))
+                    } else {
+                        Ok(Cow::Owned(v.to_owned()))
+                    }
+                }
+
+                #[inline]
+                fn visit_string<E: de::Error>(self, v: String) -> Result<Cow<'de, str>, E> {
+                    if v.is_empty() {
+                        Err(E::custom(DecodeError::InvalidType))
+                    } else {
+                        Ok(Cow::Owned(v))
+                    }
+                }
+            }
+
+            deserializer.deserialize_str(V)
+        }
+    }
+
+    let _depth = enter_stream_depth::<A::Error>()?;
+    access.next_value_seed(UnionTypeReqSeed)
+}
+
+fn read_union_type_tag_opt<'de, A: MapAccess<'de>>(
+    access: &mut A,
+) -> Result<Result<Cow<'de, str>, Value>, A::Error> {
+    struct UnionTypeOptSeed(usize);
+
+    impl<'de> DeserializeSeed<'de> for UnionTypeOptSeed {
+        type Value = Result<Cow<'de, str>, Value>;
+
+        #[inline]
+        fn deserialize<D: serde::Deserializer<'de>>(
+            self,
+            deserializer: D,
+        ) -> Result<Self::Value, D::Error> {
+            deserializer.deserialize_any(self)
+        }
+    }
+
+    impl<'de> Visitor<'de> for UnionTypeOptSeed {
+        type Value = Result<Cow<'de, str>, Value>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a $type value")
+        }
+
+        #[inline]
+        fn visit_borrowed_str<E: de::Error>(self, v: &'de str) -> Result<Self::Value, E> {
+            if v.is_empty() {
+                Ok(Err(Value::String(String::new())))
+            } else {
+                Ok(Ok(Cow::Borrowed(v)))
+            }
+        }
+
+        #[inline]
+        fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
+            if v.is_empty() {
+                Ok(Err(Value::String(String::new())))
+            } else {
+                Ok(Ok(Cow::Owned(v.to_owned())))
+            }
+        }
+
+        #[inline]
+        fn visit_string<E: de::Error>(self, v: String) -> Result<Self::Value, E> {
+            if v.is_empty() {
+                Ok(Err(Value::String(v)))
+            } else {
+                Ok(Ok(Cow::Owned(v)))
+            }
+        }
+
+        fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+            Ok(Err(Value::Null))
+        }
+
+        fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+            Ok(Err(Value::Null))
+        }
+
+        fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
+            Ok(Err(Value::Bool(v)))
+        }
+
+        fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
+            Ok(Err(Value::Integer(v)))
+        }
+
+        fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
+            ValueVisitor::lenient_at_depth(self.0).visit_u64(v).map(Err)
+        }
+
+        fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
+            ValueVisitor::lenient_at_depth(self.0).visit_f64(v).map(Err)
+        }
+
+        fn visit_bytes<E: de::Error>(self, v: &[u8]) -> Result<Self::Value, E> {
+            Ok(Err(Value::Bytes(v.to_vec())))
+        }
+
+        fn visit_byte_buf<E: de::Error>(self, v: Vec<u8>) -> Result<Self::Value, E> {
+            Ok(Err(Value::Bytes(v)))
+        }
+
+        fn visit_seq<S: SeqAccess<'de>>(self, seq: S) -> Result<Self::Value, S::Error> {
+            ValueVisitor::lenient_at_depth(self.0)
+                .visit_seq(seq)
+                .map(Err)
+        }
+
+        fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Self::Value, M::Error> {
+            ValueVisitor::lenient_at_depth(self.0)
+                .visit_map(map)
+                .map(Err)
+        }
+    }
+
+    let _depth = enter_stream_depth::<A::Error>()?;
+    access.next_value_seed(UnionTypeOptSeed(current_stream_depth()))
+}
+
+/// Finishes reading an unknown or degraded union map whose leading `"$type"`
+/// string was already read.
+#[doc(hidden)]
+pub fn finish_union_unknown_map<'de, A: MapAccess<'de>>(
+    mut access: A,
+    tag: String,
+) -> Result<Value, A::Error> {
+    let _depth = enter_stream_depth::<A::Error>()?;
+    let child = ValueVisitor::lenient_at_depth(current_stream_depth());
+    let mut map = BTreeMap::new();
+    map.insert("$type".to_owned(), Value::String(tag));
+    crate::value::finish_remaining_map(&mut access, child, map)
+}
+
+/// Deserializes a [`StreamLenientUnion`] in required position.
+#[doc(hidden)]
+#[inline]
+pub fn deserialize_union<'de, T, D>(deserializer: D) -> Result<T, D::Error>
+where
+    T: StreamLenientUnion,
+    D: serde::Deserializer<'de>,
+{
+    struct UnionVisitor<T>(std::marker::PhantomData<T>);
+
+    impl<'de, T: StreamLenientUnion> Visitor<'de> for UnionVisitor<T> {
+        type Value = T;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a $type-tagged object")
+        }
+
+        #[inline]
+        fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<T, A::Error> {
+            if current_stream_depth() >= STREAM_DIRECT_MAX_DEPTH {
+                let val =
+                    ValueVisitor::lenient_at_depth(current_stream_depth()).visit_map(access)?;
+                return T::from_value(val).map_err(de::Error::custom);
+            }
+            let Some(first_key) = de_map_key(&mut access)? else {
+                return Err(de::Error::custom(DecodeError::MissingType));
+            };
+            if first_key == "$type" {
+                let tag = read_union_type_tag_required(&mut access)?;
+                return T::decode_stream_variant(tag, access);
+            }
+            let val = ValueVisitor::lenient_at_depth(current_stream_depth())
+                .visit_map_after_first_key(first_key, access)?;
+            T::from_value(val).map_err(de::Error::custom)
+        }
+    }
+
+    deserializer.deserialize_map(UnionVisitor(std::marker::PhantomData))
+}
+
+/// Deserializes a [`StreamLenientUnion`] in optional position.
+#[doc(hidden)]
+#[inline]
+pub fn deserialize_union_opt<'de, T, D>(deserializer: D) -> Result<LenientOpt<T>, D::Error>
+where
+    T: StreamLenientUnion,
+    D: serde::Deserializer<'de>,
+{
+    struct UnionOptVisitor<T>(std::marker::PhantomData<T>);
+
+    impl<'de, T: StreamLenientUnion> Visitor<'de> for UnionOptVisitor<T> {
+        type Value = LenientOpt<T>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("an optional $type-tagged object")
+        }
+
+        #[inline]
+        fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+            Ok(LenientOpt::Null)
+        }
+
+        #[inline]
+        fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+            Ok(LenientOpt::Null)
+        }
+
+        #[inline]
+        fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Self::Value, A::Error> {
+            if current_stream_depth() >= STREAM_DIRECT_MAX_DEPTH {
+                let val =
+                    ValueVisitor::lenient_at_depth(current_stream_depth()).visit_map(access)?;
+                return Ok(match T::try_from_value(val) {
+                    Ok(typed) => LenientOpt::Some(typed),
+                    Err((_, raw)) => LenientOpt::Degraded(raw),
+                });
+            }
+            let Some(first_key) = de_map_key(&mut access)? else {
+                return Ok(LenientOpt::Degraded(Value::Object(BTreeMap::new())));
+            };
+            if first_key == "$type" {
+                return match read_union_type_tag_opt(&mut access)? {
+                    Ok(tag) => T::decode_stream_variant_opt(tag, access),
+                    Err(bad_type_val) => {
+                        let _depth = enter_stream_depth::<A::Error>()?;
+                        let child = ValueVisitor::lenient_at_depth(current_stream_depth());
+                        let mut map = BTreeMap::new();
+                        map.insert("$type".to_owned(), bad_type_val);
+                        crate::value::finish_remaining_map(&mut access, child, map)
+                            .map(LenientOpt::Degraded)
+                    }
+                };
+            }
+            let val = ValueVisitor::lenient_at_depth(current_stream_depth())
+                .visit_map_after_first_key(first_key, access)?;
+            Ok(match T::try_from_value(val) {
+                Ok(typed) => LenientOpt::Some(typed),
+                Err((_, raw)) => LenientOpt::Degraded(raw),
+            })
+        }
+
+        forward_non_matching_to_lenient_value!(
+            visit_bool(v: bool),
+            visit_i64(v: i64),
+            visit_u64(v: u64),
+            visit_f64(v: f64),
+            visit_str(v: &str),
+            visit_string(v: String),
+            visit_bytes(v: &[u8]),
+            visit_byte_buf(v: Vec<u8>),
+        );
+
+        fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+            ValueVisitor::lenient_at_depth(current_stream_depth())
+                .visit_seq(seq)
+                .map(LenientOpt::Degraded)
+        }
+    }
+
+    deserializer.deserialize_any(UnionOptVisitor(std::marker::PhantomData))
+}
+
+struct BorrowedMapKeySeed;
+
+impl<'de> DeserializeSeed<'de> for BorrowedMapKeySeed {
+    type Value = Cow<'de, str>;
+
+    #[inline]
+    fn deserialize<D: serde::Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<Cow<'de, str>, D::Error> {
+        struct KeyVisitor;
+
+        impl<'de> Visitor<'de> for KeyVisitor {
+            type Value = Cow<'de, str>;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a map key")
+            }
+
+            #[inline]
+            fn visit_borrowed_str<E: de::Error>(self, v: &'de str) -> Result<Cow<'de, str>, E> {
+                Ok(Cow::Borrowed(v))
+            }
+
+            #[inline]
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Cow<'de, str>, E> {
+                Ok(Cow::Owned(v.to_owned()))
+            }
+
+            #[inline]
+            fn visit_string<E: de::Error>(self, v: String) -> Result<Cow<'de, str>, E> {
+                Ok(Cow::Owned(v))
+            }
+        }
+
+        deserializer.deserialize_str(KeyVisitor)
+    }
+}
+
+/// Reads the next map key without heap allocation when borrowed from JSON slice.
+#[doc(hidden)]
+#[inline]
+pub fn de_map_key<'de, A: MapAccess<'de>>(
+    access: &mut A,
+) -> Result<Option<Cow<'de, str>>, A::Error> {
+    access.next_key_seed(BorrowedMapKeySeed)
+}
+
+/// Reads a required field value during streaming struct deserialization.
+#[doc(hidden)]
+#[inline]
+pub fn de_required<'de, A: MapAccess<'de>, T: FromValue>(access: &mut A) -> Result<T, A::Error> {
+    access.next_value_seed(DeserializeLenientSeed::<T>(std::marker::PhantomData))
+}
+
+/// Reads a required field value, recovering into `state` when decoding an optional enclosing struct.
+#[doc(hidden)]
+#[inline]
+pub fn de_required_field<'de, A: MapAccess<'de>, T: FromValue>(
+    access: &mut A,
+    name: &'static str,
+    state: &mut StreamMapState<'_>,
+) -> Result<Option<T>, A::Error> {
+    if state.is_recovering() {
+        de_required_recoverable(access, name, state)
+    } else {
+        access
+            .next_value_seed(DeserializeLenientSeed::<T>(std::marker::PhantomData))
+            .map(Some)
+    }
+}
+
+#[inline]
+fn de_required_recoverable<'de, A: MapAccess<'de>, T: FromValue>(
+    access: &mut A,
+    name: &'static str,
+    state: &mut StreamMapState<'_>,
+) -> Result<Option<T>, A::Error> {
+    match access.next_value_seed(DeserializeLenientOptSeed::<T>(std::marker::PhantomData))? {
+        LenientOpt::Some(typed) => Ok(Some(typed)),
+        LenientOpt::Null => {
+            state.record_failed_required(name, Value::Null);
+            Ok(None)
+        }
+        LenientOpt::Degraded(raw) => {
+            state.record_failed_required(name, raw);
+            Ok(None)
+        }
+    }
+}
+
+/// Reads a required-nullable field value (`null` -> `None`, invalid -> error).
+#[doc(hidden)]
+#[inline]
+pub fn de_required_nullable<'de, A: MapAccess<'de>, T: FromValue>(
+    access: &mut A,
+) -> Result<Option<T>, A::Error> {
+    match access.next_value_seed(DeserializeLenientOptSeed::<T>(std::marker::PhantomData))? {
+        LenientOpt::Null => Ok(None),
+        LenientOpt::Some(typed) => Ok(Some(typed)),
+        LenientOpt::Degraded(_) => Err(de::Error::custom("invalid nullable field value")),
+    }
+}
+
+/// Reads a required-nullable field value, recovering into `state` when decoding an optional enclosing struct.
+#[doc(hidden)]
+#[inline]
+#[allow(clippy::option_option)]
+pub fn de_required_nullable_field<'de, A: MapAccess<'de>, T: FromValue>(
+    access: &mut A,
+    name: &'static str,
+    state: &mut StreamMapState<'_>,
+) -> Result<Option<Option<T>>, A::Error> {
+    if state.is_recovering() {
+        de_required_nullable_recoverable(access, name, state)
+    } else {
+        de_required_nullable(access).map(Some)
+    }
+}
+
+#[inline]
+#[allow(clippy::option_option)]
+fn de_required_nullable_recoverable<'de, A: MapAccess<'de>, T: FromValue>(
+    access: &mut A,
+    name: &'static str,
+    state: &mut StreamMapState<'_>,
+) -> Result<Option<Option<T>>, A::Error> {
+    match access.next_value_seed(DeserializeLenientOptSeed::<T>(std::marker::PhantomData))? {
+        LenientOpt::Null => Ok(Some(None)),
+        LenientOpt::Some(typed) => Ok(Some(Some(typed))),
+        LenientOpt::Degraded(raw) => {
+            state.record_failed_required(name, raw);
+            Ok(None)
+        }
+    }
+}
+
+/// Reads an optional field value leniently (`null` -> `None`, invalid -> degraded).
+#[doc(hidden)]
+#[inline]
+pub fn de_optional<'de, A: MapAccess<'de>, T: FromValue>(
+    access: &mut A,
+    name: &str,
+    state: &mut StreamMapState<'_>,
+) -> Result<Option<T>, A::Error> {
+    match access.next_value_seed(DeserializeLenientOptSeed::<T>(std::marker::PhantomData))? {
+        LenientOpt::Null => Ok(None),
+        LenientOpt::Some(typed) => Ok(Some(typed)),
+        LenientOpt::Degraded(raw) => {
+            state.record_degraded(name, raw);
+            Ok(None)
+        }
+    }
+}
+
+/// Reads an indexed optional field value leniently, recording explicit `null` bitmask when recovering.
+#[doc(hidden)]
+#[inline]
+pub fn de_optional_indexed<'de, A: MapAccess<'de>, T: FromValue>(
+    access: &mut A,
+    name: &str,
+    idx: u8,
+    state: &mut StreamMapState<'_>,
+) -> Result<Option<T>, A::Error> {
+    match access.next_value_seed(DeserializeLenientOptSeed::<T>(std::marker::PhantomData))? {
+        LenientOpt::Null => {
+            state.record_explicit_null(idx);
+            Ok(None)
+        }
+        LenientOpt::Some(typed) => Ok(Some(typed)),
+        LenientOpt::Degraded(raw) => {
+            state.record_degraded(name, raw);
+            Ok(None)
+        }
+    }
+}
+
+/// Reads a tri-state optional-nullable field value leniently.
+#[doc(hidden)]
+#[inline]
+pub fn de_optional_nullable<'de, A: MapAccess<'de>, T: FromValue>(
+    access: &mut A,
+    name: &str,
+    state: &mut StreamMapState<'_>,
+) -> Result<Option<Nullable<T>>, A::Error> {
+    match access.next_value_seed(DeserializeLenientOptSeed::<T>(std::marker::PhantomData))? {
+        LenientOpt::Null => Ok(Some(Nullable::Null)),
+        LenientOpt::Some(typed) => Ok(Some(Nullable::Value(typed))),
+        LenientOpt::Degraded(raw) => {
+            state.record_degraded(name, raw);
+            Ok(None)
+        }
+    }
+}
+
+/// Restores a decoded field into `map` when recovering a degraded enclosing struct.
+#[doc(hidden)]
+#[cold]
+pub fn recover_field<T: ToValue>(map: &mut BTreeMap<String, Value>, name: &str, val: Option<&T>) {
+    if let Some(v) = val
+        && let Ok(raw) = v.to_value()
+    {
+        map.insert(name.to_owned(), raw);
+    }
+}
+
+/// Restores a decoded required-nullable field into `map` when recovering a degraded enclosing struct.
+#[doc(hidden)]
+#[cold]
+pub fn recover_req_nullable<T: ToValue>(
+    map: &mut BTreeMap<String, Value>,
+    name: &str,
+    val: Option<&Option<T>>,
+) {
+    match val {
+        Some(Some(v)) => {
+            if let Ok(raw) = v.to_value() {
+                map.insert(name.to_owned(), raw);
+            }
+        }
+        Some(None) => {
+            map.insert(name.to_owned(), Value::Null);
+        }
+        None => {}
+    }
+}
+
+const FLAG_KEEP_EXTRA: u8 = 1 << 0;
+const FLAG_SEEN_TYPE: u8 = 1 << 1;
+const FLAG_RECOVER: u8 = 1 << 2;
+
+#[derive(Debug, Default)]
+struct StreamMapColdState {
+    has_failed_required: bool,
+    wrapper_lookalike: Option<Value>,
+    raw_type: Option<Value>,
+    extra: Option<BTreeMap<String, Value>>,
+    degraded: Option<BTreeMap<String, Value>>,
+    failed_required: Option<BTreeMap<String, Value>>,
+    discarded_unknown: Option<BTreeSet<String>>,
+}
+
+/// Per-object bookkeeping during [`StreamLenientMap::deserialize_stream_map`].
+/// Fits in 40 bytes on the stack with a single null-pointer drop check and zero
+/// heap allocations on normal objects with no unknown/degraded fields.
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct StreamMapState<'a> {
+    flags: u8,
+    total_keys: u32,
+    null_mask: u64,
+    union_type_tag: Option<&'a str>,
+    cold: Option<Box<StreamMapColdState>>,
+}
+
+impl<'a> StreamMapState<'a> {
+    #[inline]
+    pub const fn new(keep_extra: bool) -> Self {
+        Self {
+            flags: if keep_extra { FLAG_KEEP_EXTRA } else { 0 },
+            total_keys: 0,
+            null_mask: 0,
+            union_type_tag: None,
+            cold: None,
+        }
+    }
+
+    #[inline]
+    pub const fn new_recoverable(keep_extra: bool) -> Self {
+        Self {
+            flags: FLAG_RECOVER | if keep_extra { FLAG_KEEP_EXTRA } else { 0 },
+            total_keys: 0,
+            null_mask: 0,
+            union_type_tag: None,
+            cold: None,
+        }
+    }
+
+    #[inline]
+    pub const fn after_union_type(keep_extra: bool) -> Self {
+        Self {
+            flags: FLAG_SEEN_TYPE | if keep_extra { FLAG_KEEP_EXTRA } else { 0 },
+            total_keys: 1,
+            null_mask: 0,
+            union_type_tag: None,
+            cold: None,
+        }
+    }
+
+    #[inline]
+    pub const fn after_union_type_recoverable(keep_extra: bool, type_tag: &'a str) -> Self {
+        Self {
+            flags: FLAG_SEEN_TYPE | FLAG_RECOVER | if keep_extra { FLAG_KEEP_EXTRA } else { 0 },
+            total_keys: 1,
+            null_mask: 0,
+            union_type_tag: Some(type_tag),
+            cold: None,
+        }
+    }
+
+    #[inline]
+    pub const fn is_recovering(&self) -> bool {
+        (self.flags & FLAG_RECOVER) != 0
+    }
+
+    #[inline]
+    pub fn has_failed_required(&self) -> bool {
+        self.cold.as_ref().is_some_and(|c| c.has_failed_required)
+    }
+
+    #[cold]
+    fn cold_mut(&mut self) -> &mut StreamMapColdState {
+        self.cold.get_or_insert_with(Box::default)
+    }
+
+    #[inline]
+    pub fn note_key(&mut self) {
+        self.total_keys = self.total_keys.saturating_add(1);
+        if self.total_keys > 1
+            && let Some(cold) = self.cold.as_mut()
+        {
+            cold.wrapper_lookalike = None;
+        }
+    }
+
+    #[allow(clippy::too_many_lines)]
+    pub fn read_type_tag<'de, A: MapAccess<'de>>(
+        &mut self,
+        access: &mut A,
+        preserve_matching: Option<&str>,
+    ) -> Result<(), A::Error> {
+        enum TypeVal<'d> {
+            Borrowed(&'d str),
+            Owned(String),
+            Other(Value),
+        }
+
+        struct TypeValSeed(usize);
+
+        impl<'d> DeserializeSeed<'d> for TypeValSeed {
+            type Value = TypeVal<'d>;
+
+            #[inline]
+            fn deserialize<D: serde::Deserializer<'d>>(
+                self,
+                deserializer: D,
+            ) -> Result<TypeVal<'d>, D::Error> {
+                deserializer.deserialize_any(self)
+            }
+        }
+
+        impl<'d> Visitor<'d> for TypeValSeed {
+            type Value = TypeVal<'d>;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a $type value")
+            }
+
+            #[inline]
+            fn visit_borrowed_str<E: de::Error>(self, v: &'d str) -> Result<TypeVal<'d>, E> {
+                Ok(TypeVal::Borrowed(v))
+            }
+
+            #[inline]
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<TypeVal<'d>, E> {
+                Ok(TypeVal::Owned(v.to_owned()))
+            }
+
+            #[inline]
+            fn visit_string<E: de::Error>(self, v: String) -> Result<TypeVal<'d>, E> {
+                Ok(TypeVal::Owned(v))
+            }
+
+            fn visit_unit<E: de::Error>(self) -> Result<TypeVal<'d>, E> {
+                Ok(TypeVal::Other(Value::Null))
+            }
+
+            fn visit_none<E: de::Error>(self) -> Result<TypeVal<'d>, E> {
+                Ok(TypeVal::Other(Value::Null))
+            }
+
+            fn visit_bool<E: de::Error>(self, v: bool) -> Result<TypeVal<'d>, E> {
+                Ok(TypeVal::Other(Value::Bool(v)))
+            }
+
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<TypeVal<'d>, E> {
+                Ok(TypeVal::Other(Value::Integer(v)))
+            }
+
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<TypeVal<'d>, E> {
+                ValueVisitor::lenient_at_depth(self.0)
+                    .visit_u64(v)
+                    .map(TypeVal::Other)
+            }
+
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<TypeVal<'d>, E> {
+                ValueVisitor::lenient_at_depth(self.0)
+                    .visit_f64(v)
+                    .map(TypeVal::Other)
+            }
+
+            fn visit_bytes<E: de::Error>(self, v: &[u8]) -> Result<TypeVal<'d>, E> {
+                Ok(TypeVal::Other(Value::Bytes(v.to_vec())))
+            }
+
+            fn visit_byte_buf<E: de::Error>(self, v: Vec<u8>) -> Result<TypeVal<'d>, E> {
+                Ok(TypeVal::Other(Value::Bytes(v)))
+            }
+
+            fn visit_seq<S: SeqAccess<'d>>(self, seq: S) -> Result<TypeVal<'d>, S::Error> {
+                ValueVisitor::lenient_at_depth(self.0)
+                    .visit_seq(seq)
+                    .map(TypeVal::Other)
+            }
+
+            fn visit_map<M: MapAccess<'d>>(self, map: M) -> Result<TypeVal<'d>, M::Error> {
+                ValueVisitor::lenient_at_depth(self.0)
+                    .visit_map(map)
+                    .map(TypeVal::Other)
+            }
+        }
+
+        if (self.flags & FLAG_SEEN_TYPE) != 0 {
+            return Err(de::Error::custom("duplicate JSON object key"));
+        }
+        self.flags |= FLAG_SEEN_TYPE;
+        let tv = access.next_value_seed(TypeValSeed(current_stream_depth()))?;
+        let keep_extra = (self.flags & FLAG_KEEP_EXTRA) != 0;
+        let recover = (self.flags & FLAG_RECOVER) != 0;
+        match tv {
+            TypeVal::Borrowed(s) => {
+                if keep_extra && preserve_matching == Some(s) {
+                    self.cold_mut()
+                        .extra
+                        .get_or_insert_with(BTreeMap::new)
+                        .insert("$type".to_owned(), Value::String(s.to_owned()));
+                } else if recover {
+                    self.cold_mut().raw_type = Some(Value::String(s.to_owned()));
+                }
+            }
+            TypeVal::Owned(s) => {
+                if keep_extra && preserve_matching == Some(s.as_str()) {
+                    self.cold_mut()
+                        .extra
+                        .get_or_insert_with(BTreeMap::new)
+                        .insert("$type".to_owned(), Value::String(s));
+                } else if recover {
+                    self.cold_mut().raw_type = Some(Value::String(s));
+                }
+            }
+            TypeVal::Other(val) => {
+                if recover {
+                    self.cold_mut().raw_type = Some(val);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[cold]
+    pub fn read_unknown<'de, A: MapAccess<'de>>(
+        &mut self,
+        access: &mut A,
+        key: Cow<'de, str>,
+    ) -> Result<(), A::Error> {
+        let val = access.next_value_seed(ValueVisitor::lenient_at_depth(current_stream_depth()))?;
+        let keep_or_recover = (self.flags & (FLAG_KEEP_EXTRA | FLAG_RECOVER)) != 0;
+        let is_first_key = self.total_keys == 1;
+        let cold = self.cold_mut();
+        if is_first_key {
+            if key == "$link" {
+                if let Value::String(ref s) = val
+                    && let Ok(cid) = Cid::parse(s)
+                {
+                    cold.wrapper_lookalike = Some(Value::Link(cid));
+                }
+            } else if key == "$bytes"
+                && let Value::String(ref s) = val
+                && let Ok(bytes) = decode_base64(s)
+            {
+                cold.wrapper_lookalike = Some(Value::Bytes(bytes));
+            }
+        }
+        let owned_key = key.into_owned();
+        if keep_or_recover {
+            let map = cold.extra.get_or_insert_with(BTreeMap::new);
+            let std::collections::btree_map::Entry::Vacant(entry) = map.entry(owned_key) else {
+                return Err(de::Error::custom("duplicate JSON object key"));
+            };
+            entry.insert(val);
+        } else {
+            let set = cold.discarded_unknown.get_or_insert_with(BTreeSet::new);
+            if !set.insert(owned_key) {
+                return Err(de::Error::custom("duplicate JSON object key"));
+            }
+        }
+        Ok(())
+    }
+
+    #[inline]
+    pub fn record_explicit_null(&mut self, idx: u8) {
+        if (self.flags & FLAG_RECOVER) != 0 {
+            self.null_mask |= 1_u64 << idx;
+        }
+    }
+
+    #[cold]
+    pub fn record_degraded(&mut self, name: &str, raw: Value) {
+        if (self.flags & (FLAG_KEEP_EXTRA | FLAG_RECOVER)) != 0 {
+            self.cold_mut()
+                .degraded
+                .get_or_insert_with(BTreeMap::new)
+                .insert(name.to_owned(), raw);
+        }
+    }
+
+    #[cold]
+    pub fn record_failed_required(&mut self, name: &str, raw: Value) {
+        let cold = self.cold_mut();
+        cold.has_failed_required = true;
+        cold.failed_required
+            .get_or_insert_with(BTreeMap::new)
+            .insert(name.to_owned(), raw);
+    }
+
+    #[inline]
+    pub fn take_single_wrapper(&mut self) -> Option<Value> {
+        if self.total_keys == 1 {
+            self.cold.as_mut()?.wrapper_lookalike.take()
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    pub fn finish_extra(self) -> Option<BTreeMap<String, Value>> {
+        if (self.flags & FLAG_KEEP_EXTRA) == 0 {
+            return None;
+        }
+        let cold = self.cold?;
+        match (cold.extra, cold.degraded) {
+            (None, None) => None,
+            (Some(extra), None) => (!extra.is_empty()).then_some(extra),
+            (None, Some(deg)) => (!deg.is_empty()).then_some(deg),
+            (Some(mut extra), Some(mut deg)) => {
+                extra.append(&mut deg);
+                (!extra.is_empty()).then_some(extra)
+            }
+        }
+    }
+
+    #[cold]
+    pub fn into_degraded_map(self, declared_fields: &[&str]) -> BTreeMap<String, Value> {
+        let mut map = BTreeMap::new();
+        if let Some(tag) = self.union_type_tag {
+            map.insert("$type".to_owned(), Value::String(tag.to_owned()));
+        }
+        if let Some(cold) = self.cold {
+            if let Some(raw_type) = cold.raw_type {
+                map.insert("$type".to_owned(), raw_type);
+            }
+            if let Some(mut extra) = cold.extra {
+                map.append(&mut extra);
+            }
+            if let Some(mut deg) = cold.degraded {
+                map.append(&mut deg);
+            }
+            if let Some(mut failed) = cold.failed_required {
+                map.append(&mut failed);
+            }
+        }
+        if self.null_mask != 0 {
+            for (idx, &name) in declared_fields.iter().enumerate() {
+                if (self.null_mask & (1_u64 << idx)) != 0 {
+                    map.insert(name.to_owned(), Value::Null);
+                }
+            }
+        }
+        map
     }
 }
 

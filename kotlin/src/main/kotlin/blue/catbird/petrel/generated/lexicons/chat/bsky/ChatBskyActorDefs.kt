@@ -35,65 +35,33 @@ object ChatBskyActorDefsProfileViewBasicKindUnionSerializer : kotlinx.serializat
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyActorDefsProfileViewBasicKindUnion")
 
-    private val TYPE_DirectConvoMember = kotlinx.serialization.json.JsonPrimitive("chat.bsky.actor.defs#directConvoMember")
-    private val TYPE_GroupConvoMember = kotlinx.serialization.json.JsonPrimitive("chat.bsky.actor.defs#groupConvoMember")
-    private val TYPE_PastGroupConvoMember = kotlinx.serialization.json.JsonPrimitive("chat.bsky.actor.defs#pastGroupConvoMember")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyActorDefsProfileViewBasicKindUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyActorDefsProfileViewBasicKindUnion.DirectConvoMember -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyActorDefsProfileViewBasicKindUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyActorDefsProfileViewBasicKindUnion.DirectConvoMember ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.actor.defs#directConvoMember",
                     blue.catbird.petrel.generated.ChatBskyActorDefsDirectConvoMember.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_DirectConvoMember
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_DirectConvoMember)
-                }
-                obj
-            }
-            is ChatBskyActorDefsProfileViewBasicKindUnion.GroupConvoMember -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyActorDefsProfileViewBasicKindUnion.GroupConvoMember ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.actor.defs#groupConvoMember",
                     blue.catbird.petrel.generated.ChatBskyActorDefsGroupConvoMember.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_GroupConvoMember
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_GroupConvoMember)
-                }
-                obj
-            }
-            is ChatBskyActorDefsProfileViewBasicKindUnion.PastGroupConvoMember -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyActorDefsProfileViewBasicKindUnion.PastGroupConvoMember ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.actor.defs#pastGroupConvoMember",
                     blue.catbird.petrel.generated.ChatBskyActorDefsPastGroupConvoMember.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_PastGroupConvoMember
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_PastGroupConvoMember)
-                }
-                obj
-            }
-            is ChatBskyActorDefsProfileViewBasicKindUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyActorDefsProfileViewBasicKindUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyActorDefsProfileViewBasicKindUnion {
@@ -106,15 +74,17 @@ object ChatBskyActorDefsProfileViewBasicKindUnionSerializer : kotlinx.serializat
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyActorDefsProfileViewBasicKindUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.actor.defs#directConvoMember" -> ChatBskyActorDefsProfileViewBasicKindUnion.DirectConvoMember(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyActorDefsDirectConvoMember.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyActorDefsDirectConvoMember.serializer(), payload)
             )
             "chat.bsky.actor.defs#groupConvoMember" -> ChatBskyActorDefsProfileViewBasicKindUnion.GroupConvoMember(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyActorDefsGroupConvoMember.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyActorDefsGroupConvoMember.serializer(), payload)
             )
             "chat.bsky.actor.defs#pastGroupConvoMember" -> ChatBskyActorDefsProfileViewBasicKindUnion.PastGroupConvoMember(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyActorDefsPastGroupConvoMember.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyActorDefsPastGroupConvoMember.serializer(), payload)
             )
             else -> ChatBskyActorDefsProfileViewBasicKindUnion.Unexpected(element)
         }
@@ -182,14 +152,14 @@ object ChatBskyActorDefsMemberRoleSerializer : kotlinx.serialization.KSerializer
         val verification: AppBskyActorDefsVerificationState? = null,/** Union field that has data specific to different kinds of convos. */        @SerialName("kind")
         val kind: ChatBskyActorDefsProfileViewBasicKindUnion? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyActorDefsProfileViewBasic"
+            const val TYPE_IDENTIFIER = "chat.bsky.actor.defs#profileViewBasic"
         }
     }
 
     @Serializable
     class ChatBskyActorDefsDirectConvoMember {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyActorDefsDirectConvoMember"
+            const val TYPE_IDENTIFIER = "chat.bsky.actor.defs#directConvoMember"
         }
     }
 
@@ -202,7 +172,7 @@ object ChatBskyActorDefsMemberRoleSerializer : kotlinx.serialization.KSerializer
         val addedBy: ChatBskyActorDefsProfileViewBasic? = null,/** The member's role within this conversation. Only present in group conversation member lists. */        @SerialName("role")
         val role: ChatBskyActorDefsMemberRole    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyActorDefsGroupConvoMember"
+            const val TYPE_IDENTIFIER = "chat.bsky.actor.defs#groupConvoMember"
         }
     }
 
@@ -212,6 +182,6 @@ object ChatBskyActorDefsMemberRoleSerializer : kotlinx.serialization.KSerializer
     @Serializable
     class ChatBskyActorDefsPastGroupConvoMember {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyActorDefsPastGroupConvoMember"
+            const val TYPE_IDENTIFIER = "chat.bsky.actor.defs#pastGroupConvoMember"
         }
     }

@@ -8,7 +8,7 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
     public static let typeIdentifier = "com.atproto.space.notifySpaceUpdate"
 
     /// The space has been deleted. Confirm with authorizeSpaceSync before dropping its data.
-    public struct SpaceDeleted: ATProtocolCodable, ATProtocolValue {
+    public struct SpaceDeleted: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.space.notifySpaceUpdate#spaceDeleted"
 
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
@@ -24,14 +24,43 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
         }
 
         public init(from decoder: Decoder) throws {
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
-            _ = encoder.container(keyedBy: CodingKeys.self)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -40,25 +69,30 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
             let map = OrderedCBORMap()
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type"]
 
-        private enum CodingKeys: CodingKey {}
+        private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
+        }
     }
 
     /// The endpoint's registration has expired. Sent in place of the first update after expiry. Call authorizeSpaceSync to keep receiving notifications.
-    public struct RegistrationExpired: ATProtocolCodable, ATProtocolValue {
+    public struct RegistrationExpired: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.space.notifySpaceUpdate#registrationExpired"
 
         public let spaceRev: TID
@@ -77,17 +111,45 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            spaceRev = try container.decode(TID.self, forKey: .spaceRev)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            spaceRev = try container.decode(TID.self, forKey: "spaceRev")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(spaceRev, forKey: .spaceRev)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -97,31 +159,35 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if spaceRev != other.spaceRev {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.spaceRev != rhs.spaceRev {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let spaceRevValue = try spaceRev.toCBORValue()
-            map = map.adding(key: "spaceRev", value: spaceRevValue)
+            map.append(key: "spaceRev", value: spaceRevValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "spaceRev"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case spaceRev
         }
     }
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef
         /// The token the endpoint was registered with.
         public let token: String
@@ -138,13 +204,37 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            space = try container.decode(SpaceRef.self, forKey: .space)
-            token = try container.decode(String.self, forKey: .token)
-            update = try container.decode(InputUpdateUnion.self, forKey: .update)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            space = try container.decode(SpaceRef.self, forKey: "space")
+            token = try container.decode(String.self, forKey: "token")
+            update = try container.decode(InputUpdateUnion.self, forKey: "update")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(space, forKey: .space)
             try container.encode(token, forKey: .token)
@@ -152,13 +242,13 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             let spaceValue = try space.toCBORValue()
-            map = map.adding(key: "space", value: spaceValue)
+            map.append(key: "space", value: spaceValue)
             let tokenValue = try token.toCBORValue()
-            map = map.adding(key: "token", value: tokenValue)
+            map.append(key: "token", value: tokenValue)
             let updateValue = try update.toCBORValue()
-            map = map.adding(key: "update", value: updateValue)
+            map.append(key: "update", value: updateValue)
             return map
         }
 
@@ -215,21 +305,21 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "com.atproto.space.defs#repoWrite":
-                let value = try ComAtprotoSpaceDefs.RepoWrite(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoSpaceDefs.RepoWrite.self, from: container, decoder: decoder)
                 self = .comAtprotoSpaceDefsRepoWrite(value)
             case "com.atproto.space.defs#repoRemoved":
-                let value = try ComAtprotoSpaceDefs.RepoRemoved(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoSpaceDefs.RepoRemoved.self, from: container, decoder: decoder)
                 self = .comAtprotoSpaceDefsRepoRemoved(value)
             case "com.atproto.space.notifySpaceUpdate#spaceDeleted":
-                let value = try ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.self, from: container, decoder: decoder)
                 self = .comAtprotoSpaceNotifySpaceUpdateSpaceDeleted(value)
             case "com.atproto.space.notifySpaceUpdate#registrationExpired":
-                let value = try ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self, from: container, decoder: decoder)
                 self = .comAtprotoSpaceNotifySpaceUpdateRegistrationExpired(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -238,21 +328,15 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .comAtprotoSpaceDefsRepoWrite(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.space.defs#repoWrite", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.space.defs#repoWrite", to: encoder)
             case let .comAtprotoSpaceDefsRepoRemoved(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.space.defs#repoRemoved", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.space.defs#repoRemoved", to: encoder)
             case let .comAtprotoSpaceNotifySpaceUpdateSpaceDeleted(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.space.notifySpaceUpdate#spaceDeleted", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.space.notifySpaceUpdate#spaceDeleted", to: encoder)
             case let .comAtprotoSpaceNotifySpaceUpdateRegistrationExpired(value):
-                try value.encode(to: encoder)
-                try container.encode("com.atproto.space.notifySpaceUpdate#registrationExpired", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.space.notifySpaceUpdate#registrationExpired", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -278,10 +362,6 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
             }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
-        }
-
         public static func == (lhs: InputUpdateUnion, rhs: InputUpdateUnion) -> Bool {
             switch (lhs, rhs) {
             case let (
@@ -305,7 +385,7 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -316,80 +396,30 @@ public enum ComAtprotoSpaceNotifySpaceUpdate {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .comAtprotoSpaceDefsRepoWrite(value):
-                map = map.adding(key: "$type", value: "com.atproto.space.defs#repoWrite")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.space.defs#repoWrite",
+                    payload: value.toCBORValue()
+                )
             case let .comAtprotoSpaceDefsRepoRemoved(value):
-                map = map.adding(key: "$type", value: "com.atproto.space.defs#repoRemoved")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.space.defs#repoRemoved",
+                    payload: value.toCBORValue()
+                )
             case let .comAtprotoSpaceNotifySpaceUpdateSpaceDeleted(value):
-                map = map.adding(key: "$type", value: "com.atproto.space.notifySpaceUpdate#spaceDeleted")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.space.notifySpaceUpdate#spaceDeleted",
+                    payload: value.toCBORValue()
+                )
             case let .comAtprotoSpaceNotifySpaceUpdateRegistrationExpired(value):
-                map = map.adding(key: "$type", value: "com.atproto.space.notifySpaceUpdate#registrationExpired")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.space.notifySpaceUpdate#registrationExpired",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

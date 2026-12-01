@@ -17,7 +17,7 @@ public enum ComAtprotoSyncGetHostStatus {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let hostname: String
         /// Recent repo stream event sequence number. May be delayed from actual stream processing (eg, persisted cursor not in-memory cursor).
         public let seq: Int?
@@ -38,64 +38,84 @@ public enum ComAtprotoSyncGetHostStatus {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            hostname = try container.decode(String.self, forKey: .hostname)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            hostname = try container.decode(String.self, forKey: "hostname")
             do {
-                seq = try container.decodeIfPresent(Int.self, forKey: .seq, rejectingNull: strict)
+                seq = try container.decodeIfPresent(Int.self, forKey: "seq", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'seq' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("seq", error)
                 seq = nil
             }
             do {
-                accountCount = try container.decodeIfPresent(Int.self, forKey: .accountCount, rejectingNull: strict)
+                accountCount = try container.decodeIfPresent(Int.self, forKey: "accountCount", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'accountCount' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("accountCount", error)
                 accountCount = nil
             }
             do {
-                status = try container.decodeIfPresent(ComAtprotoSyncDefs.HostStatus.self, forKey: .status, rejectingNull: strict)
+                status = try container.decodeIfPresent(ComAtprotoSyncDefs.HostStatus.self, forKey: "status", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'status' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("status", error)
                 status = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(hostname, forKey: .hostname)
-            try container.encodeIfPresent(seq, forKey: .seq)
-            try container.encodeIfPresent(accountCount, forKey: .accountCount)
-            try container.encodeIfPresent(status, forKey: .status)
+            if let value = seq {
+                try container.encode(value, forKey: .seq)
+            }
+            if let value = accountCount {
+                try container.encode(value, forKey: .accountCount)
+            }
+            if let value = status {
+                try container.encode(value, forKey: .status)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let hostnameValue = try hostname.toCBORValue()
-            map = map.adding(key: "hostname", value: hostnameValue)
+            map.append(key: "hostname", value: hostnameValue)
             if let value = seq {
                 let seqValue = try value.toCBORValue()
-                map = map.adding(key: "seq", value: seqValue)
+                map.append(key: "seq", value: seqValue)
             }
             if let value = accountCount {
                 let accountCountValue = try value.toCBORValue()
-                map = map.adding(key: "accountCount", value: accountCountValue)
+                map.append(key: "accountCount", value: accountCountValue)
             }
             if let value = status {
                 let statusValue = try value.toCBORValue()
-                map = map.adding(key: "status", value: statusValue)
+                map.append(key: "status", value: statusValue)
             }
             return map
         }

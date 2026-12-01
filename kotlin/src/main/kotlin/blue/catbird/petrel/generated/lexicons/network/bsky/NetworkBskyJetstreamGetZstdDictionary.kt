@@ -19,7 +19,7 @@ object NetworkBskyJetstreamGetZstdDictionaryDefs {
 @Serializable
     data class NetworkBskyJetstreamGetZstdDictionaryParameters(
 // The zstd dictionary ID to fetch. Omitted: the server's current dictionary.        @SerialName("id")
-        val id: Int? = null    )
+        val id: Long? = null    )
 
     @Serializable
     data class NetworkBskyJetstreamGetZstdDictionaryOutput(

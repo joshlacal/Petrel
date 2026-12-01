@@ -32,50 +32,26 @@ object ChatBskyConvoListConvoRequestsOutputRequestsUnionSerializer : kotlinx.ser
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("ChatBskyConvoListConvoRequestsOutputRequestsUnion")
 
-    private val TYPE_ConvoView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.convo.defs#convoView")
-    private val TYPE_JoinRequestConvoView = kotlinx.serialization.json.JsonPrimitive("chat.bsky.group.defs#joinRequestConvoView")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ChatBskyConvoListConvoRequestsOutputRequestsUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is ChatBskyConvoListConvoRequestsOutputRequestsUnion.ConvoView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("ChatBskyConvoListConvoRequestsOutputRequestsUnion can only be serialized to JSON")
+        when (value) {
+            is ChatBskyConvoListConvoRequestsOutputRequestsUnion.ConvoView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.convo.defs#convoView",
                     blue.catbird.petrel.generated.ChatBskyConvoDefsConvoView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ConvoView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ConvoView)
-                }
-                obj
-            }
-            is ChatBskyConvoListConvoRequestsOutputRequestsUnion.JoinRequestConvoView -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is ChatBskyConvoListConvoRequestsOutputRequestsUnion.JoinRequestConvoView ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "chat.bsky.group.defs#joinRequestConvoView",
                     blue.catbird.petrel.generated.ChatBskyGroupDefsJoinRequestConvoView.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_JoinRequestConvoView
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_JoinRequestConvoView)
-                }
-                obj
-            }
-            is ChatBskyConvoListConvoRequestsOutputRequestsUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is ChatBskyConvoListConvoRequestsOutputRequestsUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ChatBskyConvoListConvoRequestsOutputRequestsUnion {
@@ -88,12 +64,14 @@ object ChatBskyConvoListConvoRequestsOutputRequestsUnionSerializer : kotlinx.ser
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return ChatBskyConvoListConvoRequestsOutputRequestsUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "chat.bsky.convo.defs#convoView" -> ChatBskyConvoListConvoRequestsOutputRequestsUnion.ConvoView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsConvoView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyConvoDefsConvoView.serializer(), payload)
             )
             "chat.bsky.group.defs#joinRequestConvoView" -> ChatBskyConvoListConvoRequestsOutputRequestsUnion.JoinRequestConvoView(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyGroupDefsJoinRequestConvoView.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.ChatBskyGroupDefsJoinRequestConvoView.serializer(), payload)
             )
             else -> ChatBskyConvoListConvoRequestsOutputRequestsUnion.Unexpected(element)
         }

@@ -27,7 +27,11 @@ package enum DAGCBORJSONBridge {
         case let cid as CID:
             return ["$link": cid.string]
         case let data as Data:
-            return ["$bytes": data.base64EncodedString()]
+            var encoded = data.base64EncodedString()
+            while encoded.utf8.last == 0x3D {
+                encoded.removeLast()
+            }
+            return ["$bytes": encoded]
         case let dictionary as [String: Any]:
             var result: [String: Any] = [:]
             result.reserveCapacity(dictionary.count)

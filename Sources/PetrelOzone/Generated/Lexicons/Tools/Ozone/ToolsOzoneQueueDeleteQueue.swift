@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneQueueDeleteQueue {
     public static let typeIdentifier = "tools.ozone.queue.deleteQueue"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the queue to delete
         public let queueId: Int
         /// Optional: migrate all reports to this queue. If not specified, reports will be set to unassigned (-1).
@@ -23,25 +23,50 @@ public enum ToolsOzoneQueueDeleteQueue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            queueId = try container.decode(Int.self, forKey: .queueId)
-            migrateToQueueId = try container.decodeIfPresent(Int.self, forKey: .migrateToQueueId, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            queueId = try container.decode(Int.self, forKey: "queueId")
+            migrateToQueueId = try container.decodeIfPresent(Int.self, forKey: "migrateToQueueId", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(queueId, forKey: .queueId)
-            try container.encodeIfPresent(migrateToQueueId, forKey: .migrateToQueueId)
+            if let value = migrateToQueueId {
+                try container.encode(value, forKey: .migrateToQueueId)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let queueIdValue = try queueId.toCBORValue()
-            map = map.adding(key: "queueId", value: queueIdValue)
+            map.append(key: "queueId", value: queueIdValue)
             if let value = migrateToQueueId {
                 let migrateToQueueIdValue = try value.toCBORValue()
-                map = map.adding(key: "migrateToQueueId", value: migrateToQueueIdValue)
+                map.append(key: "migrateToQueueId", value: migrateToQueueIdValue)
             }
             return map
         }
@@ -52,7 +77,7 @@ public enum ToolsOzoneQueueDeleteQueue {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let deleted: Bool
         /// Number of reports that were migrated (if migration occurred)
         public let reportsMigrated: Int?
@@ -66,34 +91,56 @@ public enum ToolsOzoneQueueDeleteQueue {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            deleted = try container.decode(Bool.self, forKey: .deleted)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            deleted = try container.decode(Bool.self, forKey: "deleted")
             do {
-                reportsMigrated = try container.decodeIfPresent(Int.self, forKey: .reportsMigrated, rejectingNull: strict)
+                reportsMigrated = try container.decodeIfPresent(Int.self, forKey: "reportsMigrated", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'reportsMigrated' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reportsMigrated", error)
                 reportsMigrated = nil
             }
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(deleted, forKey: .deleted)
-            try container.encodeIfPresent(reportsMigrated, forKey: .reportsMigrated)
+            if let value = reportsMigrated {
+                try container.encode(value, forKey: .reportsMigrated)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let deletedValue = try deleted.toCBORValue()
-            map = map.adding(key: "deleted", value: deletedValue)
+            map.append(key: "deleted", value: deletedValue)
             if let value = reportsMigrated {
                 let reportsMigratedValue = try value.toCBORValue()
-                map = map.adding(key: "reportsMigrated", value: reportsMigratedValue)
+                map.append(key: "reportsMigrated", value: reportsMigratedValue)
             }
             return map
         }

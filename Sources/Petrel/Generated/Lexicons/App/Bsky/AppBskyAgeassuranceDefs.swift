@@ -7,7 +7,7 @@ public enum AppBskyAgeassuranceDefs {
     public static let typeIdentifier = "app.bsky.ageassurance.defs"
 
     /// The user's computed Age Assurance state.
-    public struct State: ATProtocolCodable, ATProtocolValue {
+    public struct State: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#state"
 
         /// The timestamp when this state was last updated.
@@ -33,34 +33,59 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                lastInitiatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .lastInitiatedAt, rejectingNull: strict)
+                lastInitiatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "lastInitiatedAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'lastInitiatedAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("lastInitiatedAt", error)
                 lastInitiatedAt = nil
                 malformedFields.insert("lastInitiatedAt")
             }
-            status = try container.decode(AppBskyAgeassuranceDefs.Status.self, forKey: .status)
-            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: .access)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            status = try container.decode(AppBskyAgeassuranceDefs.Status.self, forKey: "status")
+            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: "access")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(lastInitiatedAt, forKey: .lastInitiatedAt)
+            if let value = lastInitiatedAt {
+                try container.encode(value, forKey: .lastInitiatedAt)
+            }
             try container.encode(status, forKey: .status)
             try container.encode(access, forKey: .access)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -76,32 +101,35 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if lastInitiatedAt != other.lastInitiatedAt {
-                return false
-            }
-            if status != other.status {
-                return false
-            }
-            if access != other.access {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.lastInitiatedAt != rhs.lastInitiatedAt {
+                return false
+            }
+            if lhs.status != rhs.status {
+                return false
+            }
+            if lhs.access != rhs.access {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 3)
             if let value = lastInitiatedAt {
                 let lastInitiatedAtValue = try value.toCBORValue()
-                map = map.adding(key: "lastInitiatedAt", value: lastInitiatedAtValue)
+                map.append(key: "lastInitiatedAt", value: lastInitiatedAtValue)
             }
             let statusValue = try status.toCBORValue()
-            map = map.adding(key: "status", value: statusValue)
+            map.append(key: "status", value: statusValue)
             let accessValue = try access.toCBORValue()
-            map = map.adding(key: "access", value: accessValue)
+            map.append(key: "access", value: accessValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
@@ -119,6 +147,7 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case lastInitiatedAt
             case status
             case access
@@ -126,7 +155,7 @@ public enum AppBskyAgeassuranceDefs {
     }
 
     /// Additional metadata needed to compute Age Assurance state client-side.
-    public struct StateMetadata: ATProtocolCodable, ATProtocolValue {
+    public struct StateMetadata: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#stateMetadata"
 
         /// The account creation timestamp.
@@ -146,30 +175,55 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                accountCreatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .accountCreatedAt, rejectingNull: strict)
+                accountCreatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "accountCreatedAt", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'accountCreatedAt' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("accountCreatedAt", error)
                 accountCreatedAt = nil
                 malformedFields.insert("accountCreatedAt")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(accountCreatedAt, forKey: .accountCreatedAt)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = accountCreatedAt {
+                try container.encode(value, forKey: .accountCreatedAt)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -183,21 +237,24 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if accountCreatedAt != other.accountCreatedAt {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.accountCreatedAt != rhs.accountCreatedAt {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             if let value = accountCreatedAt {
                 let accountCreatedAtValue = try value.toCBORValue()
-                map = map.adding(key: "accountCreatedAt", value: accountCreatedAtValue)
+                map.append(key: "accountCreatedAt", value: accountCreatedAtValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -214,11 +271,12 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case accountCreatedAt
         }
     }
 
-    public struct Config: ATProtocolCodable, ATProtocolValue {
+    public struct Config: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#config"
 
         /// The per-region Age Assurance configuration.
@@ -238,17 +296,45 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            regions = try container.decode([AppBskyAgeassuranceDefs.ConfigRegion].self, forKey: .regions)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            regions = try container.decode([AppBskyAgeassuranceDefs.ConfigRegion].self, forKey: "regions")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(regions, forKey: .regions)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -258,32 +344,36 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if regions != other.regions {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.regions != rhs.regions {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let regionsValue = try regions.toCBORValue()
-            map = map.adding(key: "regions", value: regionsValue)
+            map.append(key: "regions", value: regionsValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "regions"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case regions
         }
     }
 
     /// The Age Assurance configuration for a specific region.
-    public struct ConfigRegion: ATProtocolCodable, ATProtocolValue {
+    public struct ConfigRegion: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#configRegion"
 
         /// The platforms this configuration applies to. If omitted, the configuration applies to all platforms.
@@ -323,62 +413,83 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                platforms = try container.decodeIfPresent([String].self, forKey: .platforms, rejectingNull: strict)
+                platforms = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "platforms", rejectingNull: strict)?.values
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'platforms' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("platforms", error)
                 platforms = nil
                 malformedFields.insert("platforms")
             }
-            countryCode = try container.decode(String.self, forKey: .countryCode)
+            countryCode = try container.decode(String.self, forKey: "countryCode")
             do {
-                regionCode = try container.decodeIfPresent(String.self, forKey: .regionCode, rejectingNull: strict)
+                regionCode = try container.decodeIfPresent(String.self, forKey: "regionCode", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'regionCode' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("regionCode", error)
                 regionCode = nil
                 malformedFields.insert("regionCode")
             }
-            minAccessAge = try container.decode(Int.self, forKey: .minAccessAge)
+            minAccessAge = try container.decode(Int.self, forKey: "minAccessAge")
             do {
-                additionalVerificationMethods = try container.decodeIfPresent([String].self, forKey: .additionalVerificationMethods, rejectingNull: strict)
+                additionalVerificationMethods = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "additionalVerificationMethods", rejectingNull: strict)?.values
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'additionalVerificationMethods' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("additionalVerificationMethods", error)
                 additionalVerificationMethods = nil
                 malformedFields.insert("additionalVerificationMethods")
             }
-            rules = try container.decode([ConfigRegionRulesUnion].self, forKey: .rules)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            rules = try container.decode([ConfigRegionRulesUnion].self, forKey: "rules")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(platforms, forKey: .platforms)
+            if let value = platforms {
+                try container.encode(value, forKey: .platforms)
+            }
             try container.encode(countryCode, forKey: .countryCode)
-            try container.encodeIfPresent(regionCode, forKey: .regionCode)
+            if let value = regionCode {
+                try container.encode(value, forKey: .regionCode)
+            }
             try container.encode(minAccessAge, forKey: .minAccessAge)
-            try container.encodeIfPresent(additionalVerificationMethods, forKey: .additionalVerificationMethods)
+            if let value = additionalVerificationMethods {
+                try container.encode(value, forKey: .additionalVerificationMethods)
+            }
             try container.encode(rules, forKey: .rules)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -405,51 +516,54 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if platforms != other.platforms {
-                return false
-            }
-            if countryCode != other.countryCode {
-                return false
-            }
-            if regionCode != other.regionCode {
-                return false
-            }
-            if minAccessAge != other.minAccessAge {
-                return false
-            }
-            if additionalVerificationMethods != other.additionalVerificationMethods {
-                return false
-            }
-            if rules != other.rules {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.platforms != rhs.platforms {
+                return false
+            }
+            if lhs.countryCode != rhs.countryCode {
+                return false
+            }
+            if lhs.regionCode != rhs.regionCode {
+                return false
+            }
+            if lhs.minAccessAge != rhs.minAccessAge {
+                return false
+            }
+            if lhs.additionalVerificationMethods != rhs.additionalVerificationMethods {
+                return false
+            }
+            if lhs.rules != rhs.rules {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 6)
             if let value = platforms {
                 let platformsValue = try value.toCBORValue()
-                map = map.adding(key: "platforms", value: platformsValue)
+                map.append(key: "platforms", value: platformsValue)
             }
             let countryCodeValue = try countryCode.toCBORValue()
-            map = map.adding(key: "countryCode", value: countryCodeValue)
+            map.append(key: "countryCode", value: countryCodeValue)
             if let value = regionCode {
                 let regionCodeValue = try value.toCBORValue()
-                map = map.adding(key: "regionCode", value: regionCodeValue)
+                map.append(key: "regionCode", value: regionCodeValue)
             }
             let minAccessAgeValue = try minAccessAge.toCBORValue()
-            map = map.adding(key: "minAccessAge", value: minAccessAgeValue)
+            map.append(key: "minAccessAge", value: minAccessAgeValue)
             if let value = additionalVerificationMethods {
                 let additionalVerificationMethodsValue = try value.toCBORValue()
-                map = map.adding(key: "additionalVerificationMethods", value: additionalVerificationMethodsValue)
+                map.append(key: "additionalVerificationMethods", value: additionalVerificationMethodsValue)
             }
             let rulesValue = try rules.toCBORValue()
-            map = map.adding(key: "rules", value: rulesValue)
+            map.append(key: "rules", value: rulesValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
@@ -470,6 +584,7 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case platforms
             case countryCode
             case regionCode
@@ -480,7 +595,7 @@ public enum AppBskyAgeassuranceDefs {
     }
 
     /// Age Assurance rule that applies by default.
-    public struct ConfigRegionRuleDefault: ATProtocolCodable, ATProtocolValue {
+    public struct ConfigRegionRuleDefault: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#configRegionRuleDefault"
 
         public let access: AppBskyAgeassuranceDefs.Access
@@ -499,17 +614,45 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: .access)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: "access")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(access, forKey: .access)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -519,32 +662,36 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if access != other.access {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.access != rhs.access {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 1)
             let accessValue = try access.toCBORValue()
-            map = map.adding(key: "access", value: accessValue)
+            map.append(key: "access", value: accessValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "access"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case access
         }
     }
 
     /// Age Assurance rule that applies if the user has declared themselves equal-to or over a certain age.
-    public struct ConfigRegionRuleIfDeclaredOverAge: ATProtocolCodable, ATProtocolValue {
+    public struct ConfigRegionRuleIfDeclaredOverAge: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge"
 
         /// The age threshold as a whole integer.
@@ -567,19 +714,47 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            age = try container.decode(Int.self, forKey: .age)
-            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: .access)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            age = try container.decode(Int.self, forKey: "age")
+            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: "access")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(age, forKey: .age)
             try container.encode(access, forKey: .access)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -590,38 +765,42 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if age != other.age {
-                return false
-            }
-            if access != other.access {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.age != rhs.age {
+                return false
+            }
+            if lhs.access != rhs.access {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let ageValue = try age.toCBORValue()
-            map = map.adding(key: "age", value: ageValue)
+            map.append(key: "age", value: ageValue)
             let accessValue = try access.toCBORValue()
-            map = map.adding(key: "access", value: accessValue)
+            map.append(key: "access", value: accessValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "age", "access"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case age
             case access
         }
     }
 
     /// Age Assurance rule that applies if the user has declared themselves under a certain age.
-    public struct ConfigRegionRuleIfDeclaredUnderAge: ATProtocolCodable, ATProtocolValue {
+    public struct ConfigRegionRuleIfDeclaredUnderAge: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge"
 
         /// The age threshold as a whole integer.
@@ -644,19 +823,47 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            age = try container.decode(Int.self, forKey: .age)
-            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: .access)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            age = try container.decode(Int.self, forKey: "age")
+            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: "access")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(age, forKey: .age)
             try container.encode(access, forKey: .access)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -667,38 +874,42 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if age != other.age {
-                return false
-            }
-            if access != other.access {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.age != rhs.age {
+                return false
+            }
+            if lhs.access != rhs.access {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let ageValue = try age.toCBORValue()
-            map = map.adding(key: "age", value: ageValue)
+            map.append(key: "age", value: ageValue)
             let accessValue = try access.toCBORValue()
-            map = map.adding(key: "access", value: accessValue)
+            map.append(key: "access", value: accessValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "age", "access"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case age
             case access
         }
     }
 
     /// Age Assurance rule that applies if the user has been assured to be equal-to or over a certain age.
-    public struct ConfigRegionRuleIfAssuredOverAge: ATProtocolCodable, ATProtocolValue {
+    public struct ConfigRegionRuleIfAssuredOverAge: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge"
 
         /// The age threshold as a whole integer.
@@ -721,19 +932,47 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            age = try container.decode(Int.self, forKey: .age)
-            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: .access)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            age = try container.decode(Int.self, forKey: "age")
+            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: "access")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(age, forKey: .age)
             try container.encode(access, forKey: .access)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -744,38 +983,42 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if age != other.age {
-                return false
-            }
-            if access != other.access {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.age != rhs.age {
+                return false
+            }
+            if lhs.access != rhs.access {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let ageValue = try age.toCBORValue()
-            map = map.adding(key: "age", value: ageValue)
+            map.append(key: "age", value: ageValue)
             let accessValue = try access.toCBORValue()
-            map = map.adding(key: "access", value: accessValue)
+            map.append(key: "access", value: accessValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "age", "access"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case age
             case access
         }
     }
 
     /// Age Assurance rule that applies if the user has been assured to be under a certain age.
-    public struct ConfigRegionRuleIfAssuredUnderAge: ATProtocolCodable, ATProtocolValue {
+    public struct ConfigRegionRuleIfAssuredUnderAge: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge"
 
         /// The age threshold as a whole integer.
@@ -798,19 +1041,47 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            age = try container.decode(Int.self, forKey: .age)
-            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: .access)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            age = try container.decode(Int.self, forKey: "age")
+            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: "access")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(age, forKey: .age)
             try container.encode(access, forKey: .access)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -821,38 +1092,42 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if age != other.age {
-                return false
-            }
-            if access != other.access {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.age != rhs.age {
+                return false
+            }
+            if lhs.access != rhs.access {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let ageValue = try age.toCBORValue()
-            map = map.adding(key: "age", value: ageValue)
+            map.append(key: "age", value: ageValue)
             let accessValue = try access.toCBORValue()
-            map = map.adding(key: "access", value: accessValue)
+            map.append(key: "access", value: accessValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "age", "access"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case age
             case access
         }
     }
 
     /// Age Assurance rule that applies if the account is equal-to or newer than a certain date.
-    public struct ConfigRegionRuleIfAccountNewerThan: ATProtocolCodable, ATProtocolValue {
+    public struct ConfigRegionRuleIfAccountNewerThan: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan"
 
         /// The date threshold as a datetime string.
@@ -875,19 +1150,47 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            date = try container.decode(ATProtocolDate.self, forKey: .date)
-            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: .access)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            date = try container.decode(ATProtocolDate.self, forKey: "date")
+            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: "access")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(date, forKey: .date)
             try container.encode(access, forKey: .access)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -898,38 +1201,42 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if date != other.date {
-                return false
-            }
-            if access != other.access {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.date != rhs.date {
+                return false
+            }
+            if lhs.access != rhs.access {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let dateValue = try date.toCBORValue()
-            map = map.adding(key: "date", value: dateValue)
+            map.append(key: "date", value: dateValue)
             let accessValue = try access.toCBORValue()
-            map = map.adding(key: "access", value: accessValue)
+            map.append(key: "access", value: accessValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "date", "access"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case date
             case access
         }
     }
 
     /// Age Assurance rule that applies if the account is older than a certain date.
-    public struct ConfigRegionRuleIfAccountOlderThan: ATProtocolCodable, ATProtocolValue {
+    public struct ConfigRegionRuleIfAccountOlderThan: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan"
 
         /// The date threshold as a datetime string.
@@ -952,19 +1259,47 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            date = try container.decode(ATProtocolDate.self, forKey: .date)
-            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: .access)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            date = try container.decode(ATProtocolDate.self, forKey: "date")
+            access = try container.decode(AppBskyAgeassuranceDefs.Access.self, forKey: "access")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(date, forKey: .date)
             try container.encode(access, forKey: .access)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -975,38 +1310,42 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if date != other.date {
-                return false
-            }
-            if access != other.access {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.date != rhs.date {
+                return false
+            }
+            if lhs.access != rhs.access {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let dateValue = try date.toCBORValue()
-            map = map.adding(key: "date", value: dateValue)
+            map.append(key: "date", value: dateValue)
             let accessValue = try access.toCBORValue()
-            map = map.adding(key: "access", value: accessValue)
+            map.append(key: "access", value: accessValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "date", "access"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case date
             case access
         }
     }
 
     /// Object used to store Age Assurance data in stash.
-    public struct Event: ATProtocolCodable, ATProtocolValue {
+    public struct Event: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.ageassurance.defs#event"
 
         /// The date and time of this write operation.
@@ -1066,105 +1405,120 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-            attemptId = try container.decode(String.self, forKey: .attemptId)
-            status = try container.decode(String.self, forKey: .status)
-            access = try container.decode(String.self, forKey: .access)
-            countryCode = try container.decode(String.self, forKey: .countryCode)
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            attemptId = try container.decode(String.self, forKey: "attemptId")
+            status = try container.decode(String.self, forKey: "status")
+            access = try container.decode(String.self, forKey: "access")
+            countryCode = try container.decode(String.self, forKey: "countryCode")
             do {
-                regionCode = try container.decodeIfPresent(String.self, forKey: .regionCode, rejectingNull: strict)
+                regionCode = try container.decodeIfPresent(String.self, forKey: "regionCode", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'regionCode' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("regionCode", error)
                 regionCode = nil
                 malformedFields.insert("regionCode")
             }
             do {
-                email = try container.decodeIfPresent(String.self, forKey: .email, rejectingNull: strict)
+                email = try container.decodeIfPresent(String.self, forKey: "email", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'email' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("email", error)
                 email = nil
                 malformedFields.insert("email")
             }
             do {
-                initIp = try container.decodeIfPresent(String.self, forKey: .initIp, rejectingNull: strict)
+                initIp = try container.decodeIfPresent(String.self, forKey: "initIp", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'initIp' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("initIp", error)
                 initIp = nil
                 malformedFields.insert("initIp")
             }
             do {
-                initUa = try container.decodeIfPresent(String.self, forKey: .initUa, rejectingNull: strict)
+                initUa = try container.decodeIfPresent(String.self, forKey: "initUa", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'initUa' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("initUa", error)
                 initUa = nil
                 malformedFields.insert("initUa")
             }
             do {
-                completeIp = try container.decodeIfPresent(String.self, forKey: .completeIp, rejectingNull: strict)
+                completeIp = try container.decodeIfPresent(String.self, forKey: "completeIp", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'completeIp' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("completeIp", error)
                 completeIp = nil
                 malformedFields.insert("completeIp")
             }
             do {
-                completeUa = try container.decodeIfPresent(String.self, forKey: .completeUa, rejectingNull: strict)
+                completeUa = try container.decodeIfPresent(String.self, forKey: "completeUa", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'completeUa' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("completeUa", error)
                 completeUa = nil
                 malformedFields.insert("completeUa")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(createdAt, forKey: .createdAt)
             try container.encode(attemptId, forKey: .attemptId)
             try container.encode(status, forKey: .status)
             try container.encode(access, forKey: .access)
             try container.encode(countryCode, forKey: .countryCode)
-            try container.encodeIfPresent(regionCode, forKey: .regionCode)
-            try container.encodeIfPresent(email, forKey: .email)
-            try container.encodeIfPresent(initIp, forKey: .initIp)
-            try container.encodeIfPresent(initUa, forKey: .initUa)
-            try container.encodeIfPresent(completeIp, forKey: .completeIp)
-            try container.encodeIfPresent(completeUa, forKey: .completeUa)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = regionCode {
+                try container.encode(value, forKey: .regionCode)
+            }
+            if let value = email {
+                try container.encode(value, forKey: .email)
+            }
+            if let value = initIp {
+                try container.encode(value, forKey: .initIp)
+            }
+            if let value = initUa {
+                try container.encode(value, forKey: .initUa)
+            }
+            if let value = completeIp {
+                try container.encode(value, forKey: .completeIp)
+            }
+            if let value = completeUa {
+                try container.encode(value, forKey: .completeUa)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -1208,81 +1562,84 @@ public enum AppBskyAgeassuranceDefs {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if createdAt != other.createdAt {
-                return false
-            }
-            if attemptId != other.attemptId {
-                return false
-            }
-            if status != other.status {
-                return false
-            }
-            if access != other.access {
-                return false
-            }
-            if countryCode != other.countryCode {
-                return false
-            }
-            if regionCode != other.regionCode {
-                return false
-            }
-            if email != other.email {
-                return false
-            }
-            if initIp != other.initIp {
-                return false
-            }
-            if initUa != other.initUa {
-                return false
-            }
-            if completeIp != other.completeIp {
-                return false
-            }
-            if completeUa != other.completeUa {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.createdAt != rhs.createdAt {
+                return false
+            }
+            if lhs.attemptId != rhs.attemptId {
+                return false
+            }
+            if lhs.status != rhs.status {
+                return false
+            }
+            if lhs.access != rhs.access {
+                return false
+            }
+            if lhs.countryCode != rhs.countryCode {
+                return false
+            }
+            if lhs.regionCode != rhs.regionCode {
+                return false
+            }
+            if lhs.email != rhs.email {
+                return false
+            }
+            if lhs.initIp != rhs.initIp {
+                return false
+            }
+            if lhs.initUa != rhs.initUa {
+                return false
+            }
+            if lhs.completeIp != rhs.completeIp {
+                return false
+            }
+            if lhs.completeUa != rhs.completeUa {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 11)
             let createdAtValue = try createdAt.toCBORValue()
-            map = map.adding(key: "createdAt", value: createdAtValue)
+            map.append(key: "createdAt", value: createdAtValue)
             let attemptIdValue = try attemptId.toCBORValue()
-            map = map.adding(key: "attemptId", value: attemptIdValue)
+            map.append(key: "attemptId", value: attemptIdValue)
             let statusValue = try status.toCBORValue()
-            map = map.adding(key: "status", value: statusValue)
+            map.append(key: "status", value: statusValue)
             let accessValue = try access.toCBORValue()
-            map = map.adding(key: "access", value: accessValue)
+            map.append(key: "access", value: accessValue)
             let countryCodeValue = try countryCode.toCBORValue()
-            map = map.adding(key: "countryCode", value: countryCodeValue)
+            map.append(key: "countryCode", value: countryCodeValue)
             if let value = regionCode {
                 let regionCodeValue = try value.toCBORValue()
-                map = map.adding(key: "regionCode", value: regionCodeValue)
+                map.append(key: "regionCode", value: regionCodeValue)
             }
             if let value = email {
                 let emailValue = try value.toCBORValue()
-                map = map.adding(key: "email", value: emailValue)
+                map.append(key: "email", value: emailValue)
             }
             if let value = initIp {
                 let initIpValue = try value.toCBORValue()
-                map = map.adding(key: "initIp", value: initIpValue)
+                map.append(key: "initIp", value: initIpValue)
             }
             if let value = initUa {
                 let initUaValue = try value.toCBORValue()
-                map = map.adding(key: "initUa", value: initUaValue)
+                map.append(key: "initUa", value: initUaValue)
             }
             if let value = completeIp {
                 let completeIpValue = try value.toCBORValue()
-                map = map.adding(key: "completeIp", value: completeIpValue)
+                map.append(key: "completeIp", value: completeIpValue)
             }
             if let value = completeUa {
                 let completeUaValue = try value.toCBORValue()
-                map = map.adding(key: "completeUa", value: completeUaValue)
+                map.append(key: "completeUa", value: completeUaValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -1309,6 +1666,7 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case createdAt
             case attemptId
             case status
@@ -1461,30 +1819,30 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let typeValue = try container.decode(String.self, forKey: .type)
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
             switch typeValue {
             case "app.bsky.ageassurance.defs#configRegionRuleDefault":
-                let value = try AppBskyAgeassuranceDefs.ConfigRegionRuleDefault(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyAgeassuranceDefs.ConfigRegionRuleDefault.self, from: container, decoder: decoder)
                 self = .appBskyAgeassuranceDefsConfigRegionRuleDefault(value)
             case "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge":
-                let value = try AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge.self, from: container, decoder: decoder)
                 self = .appBskyAgeassuranceDefsConfigRegionRuleIfDeclaredOverAge(value)
             case "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge":
-                let value = try AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge.self, from: container, decoder: decoder)
                 self = .appBskyAgeassuranceDefsConfigRegionRuleIfDeclaredUnderAge(value)
             case "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge":
-                let value = try AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge.self, from: container, decoder: decoder)
                 self = .appBskyAgeassuranceDefsConfigRegionRuleIfAssuredOverAge(value)
             case "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge":
-                let value = try AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge.self, from: container, decoder: decoder)
                 self = .appBskyAgeassuranceDefsConfigRegionRuleIfAssuredUnderAge(value)
             case "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan":
-                let value = try AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan.self, from: container, decoder: decoder)
                 self = .appBskyAgeassuranceDefsConfigRegionRuleIfAccountNewerThan(value)
             case "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan":
-                let value = try AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan(from: ATProtoUnionMemberDecoder(decoder))
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan.self, from: container, decoder: decoder)
                 self = .appBskyAgeassuranceDefsConfigRegionRuleIfAccountOlderThan(value)
             default:
                 let unknownValue = try ATProtocolValueContainer(from: decoder)
@@ -1493,30 +1851,21 @@ public enum AppBskyAgeassuranceDefs {
         }
 
         public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-
             switch self {
             case let .appBskyAgeassuranceDefsConfigRegionRuleDefault(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.ageassurance.defs#configRegionRuleDefault", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.ageassurance.defs#configRegionRuleDefault", to: encoder)
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfDeclaredOverAge(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge", to: encoder)
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfDeclaredUnderAge(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge", to: encoder)
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfAssuredOverAge(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge", to: encoder)
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfAssuredUnderAge(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge", to: encoder)
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfAccountNewerThan(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan", to: encoder)
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfAccountOlderThan(value):
-                try value.encode(to: encoder)
-                try container.encode("app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan", forKey: .type)
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan", to: encoder)
             case let .unexpected(container):
                 try container.encode(to: encoder)
             }
@@ -1549,10 +1898,6 @@ public enum AppBskyAgeassuranceDefs {
                 hasher.combine("unexpected")
                 hasher.combine(container)
             }
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case type = "$type"
         }
 
         public static func == (lhs: ConfigRegionRulesUnion, rhs: ConfigRegionRulesUnion) -> Bool {
@@ -1593,7 +1938,7 @@ public enum AppBskyAgeassuranceDefs {
             ):
                 return lhsValue == rhsValue
             case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue.isEqual(to: rhsValue)
+                return lhsValue == rhsValue
             default:
                 return false
             }
@@ -1604,131 +1949,45 @@ public enum AppBskyAgeassuranceDefs {
             return self == other
         }
 
-        /// DAGCBOR encoding with field ordering
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
         public func toCBORValue() throws -> Any {
-            // Create an ordered map to maintain field order
-            var map = OrderedCBORMap()
-
             switch self {
             case let .appBskyAgeassuranceDefsConfigRegionRuleDefault(value):
-                map = map.adding(key: "$type", value: "app.bsky.ageassurance.defs#configRegionRuleDefault")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.ageassurance.defs#configRegionRuleDefault",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfDeclaredOverAge(value):
-                map = map.adding(key: "$type", value: "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfDeclaredUnderAge(value):
-                map = map.adding(key: "$type", value: "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfAssuredOverAge(value):
-                map = map.adding(key: "$type", value: "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfAssuredUnderAge(value):
-                map = map.adding(key: "$type", value: "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfAccountNewerThan(value):
-                map = map.adding(key: "$type", value: "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan",
+                    payload: value.toCBORValue()
+                )
             case let .appBskyAgeassuranceDefsConfigRegionRuleIfAccountOlderThan(value):
-                map = map.adding(key: "$type", value: "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan")
-
-                let valueDict = try value.toCBORValue()
-
-                // If the value is already an OrderedCBORMap, merge its entries
-                if let orderedMap = valueDict as? OrderedCBORMap {
-                    for (key, value) in orderedMap.entries where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                } else if let dict = valueDict as? [String: Any] {
-                    // Otherwise add each key-value pair from the dictionary
-                    for (key, value) in dict where key != "$type" {
-                        map = map.adding(key: key, value: value)
-                    }
-                }
-                return map
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan",
+                    payload: value.toCBORValue()
+                )
             case let .unexpected(container):
                 return try container.toCBORValue()
             }

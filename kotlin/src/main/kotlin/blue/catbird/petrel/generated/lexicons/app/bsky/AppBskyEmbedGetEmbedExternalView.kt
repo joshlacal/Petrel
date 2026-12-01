@@ -38,80 +38,40 @@ object AppBskyEmbedGetEmbedExternalViewOutputDataUnionSerializer : kotlinx.seria
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
         kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyEmbedGetEmbedExternalViewOutputDataUnion")
 
-    private val TYPE_ViewArticle = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.external#viewArticle")
-    private val TYPE_ViewArticlePublication = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.external#viewArticlePublication")
-    private val TYPE_ViewGallery = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.external#viewGallery")
-    private val TYPE_ViewLivestream = kotlinx.serialization.json.JsonPrimitive("app.bsky.embed.external#viewLivestream")
-
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyEmbedGetEmbedExternalViewOutputDataUnion) {
-        val jsonEncoder = encoder as kotlinx.serialization.json.JsonEncoder
-        val element = when (value) {
-            is AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewArticle -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyEmbedGetEmbedExternalViewOutputDataUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewArticle ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#viewArticle",
                     blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticle.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ViewArticle
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ViewArticle)
-                }
-                obj
-            }
-            is AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewArticlePublication -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewArticlePublication ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#viewArticlePublication",
                     blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticlePublication.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ViewArticlePublication
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ViewArticlePublication)
-                }
-                obj
-            }
-            is AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewGallery -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewGallery ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#viewGallery",
                     blue.catbird.petrel.generated.AppBskyEmbedExternalViewGallery.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ViewGallery
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ViewGallery)
-                }
-                obj
-            }
-            is AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewLivestream -> {
-                val obj = (jsonEncoder.json.encodeToJsonElement(
+                )
+            is AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewLivestream ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#viewLivestream",
                     blue.catbird.petrel.generated.AppBskyEmbedExternalViewLivestream.serializer(),
                     value.value
-                ) as? kotlinx.serialization.json.JsonObject)?.let { original ->
-                    val map = java.util.LinkedHashMap<String, kotlinx.serialization.json.JsonElement>(original.size + 1)
-                    map["\$type"] = TYPE_ViewLivestream
-                    map.putAll(original)
-                    kotlinx.serialization.json.JsonObject(map)
-                } ?: kotlinx.serialization.json.buildJsonObject {
-                    put("\$type", TYPE_ViewLivestream)
-                }
-                obj
-            }
-            is AppBskyEmbedGetEmbedExternalViewOutputDataUnion.Unexpected -> value.value
-            // Synthetic variants (e.g. <Union>Error / <Union>Unexpected added by
-            // subscription codegen) are runtime-only sentinels; JSON round-trip
-            // serialises them as an empty object tagged with the variant class
-            // name. Consumers should filter these before JSON serialisation.
-            else -> kotlinx.serialization.json.buildJsonObject {
-                put("\$type", kotlinx.serialization.json.JsonPrimitive(value::class.simpleName ?: "Unknown"))
-            }
+                )
+            is AppBskyEmbedGetEmbedExternalViewOutputDataUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
         }
-        jsonEncoder.encodeJsonElement(element)
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyEmbedGetEmbedExternalViewOutputDataUnion {
@@ -124,18 +84,20 @@ object AppBskyEmbedGetEmbedExternalViewOutputDataUnionSerializer : kotlinx.seria
         val type = if (primitive != null && primitive.isString) primitive.content else null
             ?: return AppBskyEmbedGetEmbedExternalViewOutputDataUnion.Unexpected(element)
 
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
         return when (type) {
             "app.bsky.embed.external#viewArticle" -> AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewArticle(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticle.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticle.serializer(), payload)
             )
             "app.bsky.embed.external#viewArticlePublication" -> AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewArticlePublication(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticlePublication.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticlePublication.serializer(), payload)
             )
             "app.bsky.embed.external#viewGallery" -> AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewGallery(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewGallery.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewGallery.serializer(), payload)
             )
             "app.bsky.embed.external#viewLivestream" -> AppBskyEmbedGetEmbedExternalViewOutputDataUnion.ViewLivestream(
-                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewLivestream.serializer(), element)
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewLivestream.serializer(), payload)
             )
             else -> AppBskyEmbedGetEmbedExternalViewOutputDataUnion.Unexpected(element)
         }

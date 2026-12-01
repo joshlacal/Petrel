@@ -25,7 +25,7 @@ object AppBskyNotificationGetUnreadCountDefs {
     @Serializable
     data class AppBskyNotificationGetUnreadCountOutput(
         @SerialName("count")
-        val count: Int    )
+        val count: Long    )
 
 /**
  * Count the number of unread notifications for the requesting account. Requires auth.

@@ -4,6 +4,7 @@ import HummingbirdTesting
 import NIOCore
 import PetrelOAuthServer
 import PetrelOAuthServerHummingbird
+import ServiceLifecycle
 import Testing
 
 @testable import petrel_oauth_server_example
@@ -408,14 +409,14 @@ struct ExampleServerEndToEndTests {
       router: example.router(),
       configuration: .init(address: .hostname("127.0.0.1", port: port))
     )
-    try await withThrowingTaskGroup(of: Void.self) { group in
-      group.addTask { try await app.runService() }
-      let status = try await Self.run("node", [
-        script, "--origin", origin, "--client-dir", work, "--discovery", "--commit", commit, "--log", transcript,
-      ])
-      #expect(status == 0, "see \(transcript)")
-      group.cancelAll()
-    }
+    let services = ServiceGroup(services: [app], logger: app.logger)
+    async let serving: Void = services.run()
+    let status = try await Self.run("node", [
+      script, "--origin", origin, "--client-dir", work, "--discovery", "--commit", commit, "--log", transcript,
+    ])
+    await services.triggerGracefulShutdown()
+    try await serving
+    #expect(status == 0, "see \(transcript)")
     // Every https document came through the pinned transport.
     #expect(Set(host.requestedPaths) == Set(documents.keys), "\(host.requestedPaths)")
   }

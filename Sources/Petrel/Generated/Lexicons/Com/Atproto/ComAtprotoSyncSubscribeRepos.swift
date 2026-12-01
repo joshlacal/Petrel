@@ -8,7 +8,7 @@ public enum ComAtprotoSyncSubscribeRepos {
     public static let typeIdentifier = "com.atproto.sync.subscribeRepos"
 
     /// Represents an update of repository state. Note that empty commits are allowed, which include no repo data changes, but an update to rev and signature.
-    public struct Commit: ATProtocolCodable, ATProtocolValue {
+    public struct Commit: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.sync.subscribeRepos#commit"
 
         /// The stream sequence number of this message.
@@ -70,46 +70,65 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            seq = try container.decode(Int.self, forKey: .seq)
-            rebase = try container.decode(Bool.self, forKey: .rebase)
-            tooBig = try container.decode(Bool.self, forKey: .tooBig)
-            repo = try container.decode(DID.self, forKey: .repo)
-            commit = try container.decode(ATProtoLink.self, forKey: .commit)
-            rev = try container.decode(TID.self, forKey: .rev)
-            guard container.contains(.since) else {
+            seq = try container.decode(Int.self, forKey: "seq")
+            rebase = try container.decode(Bool.self, forKey: "rebase")
+            tooBig = try container.decode(Bool.self, forKey: "tooBig")
+            repo = try container.decode(DID.self, forKey: "repo")
+            commit = try container.decode(ATProtoLink.self, forKey: "commit")
+            rev = try container.decode(TID.self, forKey: "rev")
+            guard container.contains("since") else {
                 throw DecodingError.keyNotFound(
-                    CodingKeys.since,
+                    LexiconCodingKey("since"),
                     DecodingError.Context(
                         codingPath: container.codingPath,
                         debugDescription: "Missing required property 'since'"
                     )
                 )
             }
-            since = try container.decodeIfPresent(TID.self, forKey: .since)
-            blocks = try container.decode(Bytes.self, forKey: .blocks)
-            ops = try container.decode([RepoOp].self, forKey: .ops)
-            blobs = try container.decode([ATProtoLink].self, forKey: .blobs)
+            since = try container.decodeIfPresent(TID.self, forKey: "since")
+            blocks = try container.decode(Bytes.self, forKey: "blocks")
+            ops = try container.decode([RepoOp].self, forKey: "ops")
+            blobs = try container.decode([ATProtoLink].self, forKey: "blobs")
             do {
-                prevData = try container.decodeIfPresent(ATProtoLink.self, forKey: .prevData, rejectingNull: strict)
+                prevData = try container.decodeIfPresent(ATProtoLink.self, forKey: "prevData", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'prevData' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("prevData", error)
                 prevData = nil
                 malformedFields.insert("prevData")
             }
-            time = try container.decode(ATProtocolDate.self, forKey: .time)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            time = try container.decode(ATProtocolDate.self, forKey: "time")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(seq, forKey: .seq)
             try container.encode(rebase, forKey: .rebase)
@@ -121,10 +140,16 @@ public enum ComAtprotoSyncSubscribeRepos {
             try container.encode(blocks, forKey: .blocks)
             try container.encode(ops, forKey: .ops)
             try container.encode(blobs, forKey: .blobs)
-            try container.encodeIfPresent(prevData, forKey: .prevData)
+            if let value = prevData {
+                try container.encode(value, forKey: .prevData)
+            }
             try container.encode(time, forKey: .time)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -153,81 +178,84 @@ public enum ComAtprotoSyncSubscribeRepos {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if seq != other.seq {
-                return false
-            }
-            if rebase != other.rebase {
-                return false
-            }
-            if tooBig != other.tooBig {
-                return false
-            }
-            if repo != other.repo {
-                return false
-            }
-            if commit != other.commit {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if since != other.since {
-                return false
-            }
-            if blocks != other.blocks {
-                return false
-            }
-            if ops != other.ops {
-                return false
-            }
-            if blobs != other.blobs {
-                return false
-            }
-            if prevData != other.prevData {
-                return false
-            }
-            if time != other.time {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.seq != rhs.seq {
+                return false
+            }
+            if lhs.rebase != rhs.rebase {
+                return false
+            }
+            if lhs.tooBig != rhs.tooBig {
+                return false
+            }
+            if lhs.repo != rhs.repo {
+                return false
+            }
+            if lhs.commit != rhs.commit {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.since != rhs.since {
+                return false
+            }
+            if lhs.blocks != rhs.blocks {
+                return false
+            }
+            if lhs.ops != rhs.ops {
+                return false
+            }
+            if lhs.blobs != rhs.blobs {
+                return false
+            }
+            if lhs.prevData != rhs.prevData {
+                return false
+            }
+            if lhs.time != rhs.time {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 12)
             let seqValue = try seq.toCBORValue()
-            map = map.adding(key: "seq", value: seqValue)
+            map.append(key: "seq", value: seqValue)
             let rebaseValue = try rebase.toCBORValue()
-            map = map.adding(key: "rebase", value: rebaseValue)
+            map.append(key: "rebase", value: rebaseValue)
             let tooBigValue = try tooBig.toCBORValue()
-            map = map.adding(key: "tooBig", value: tooBigValue)
+            map.append(key: "tooBig", value: tooBigValue)
             let repoValue = try repo.toCBORValue()
-            map = map.adding(key: "repo", value: repoValue)
+            map.append(key: "repo", value: repoValue)
             let commitValue = try commit.toCBORValue()
-            map = map.adding(key: "commit", value: commitValue)
+            map.append(key: "commit", value: commitValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             if let value = since {
                 let sinceValue = try value.toCBORValue()
-                map = map.adding(key: "since", value: sinceValue)
+                map.append(key: "since", value: sinceValue)
             } else {
-                map = map.adding(key: "since", value: NSNull())
+                map.append(key: "since", value: NSNull())
             }
             let blocksValue = try blocks.toCBORValue()
-            map = map.adding(key: "blocks", value: blocksValue)
+            map.append(key: "blocks", value: blocksValue)
             let opsValue = try ops.toCBORValue()
-            map = map.adding(key: "ops", value: opsValue)
+            map.append(key: "ops", value: opsValue)
             let blobsValue = try blobs.toCBORValue()
-            map = map.adding(key: "blobs", value: blobsValue)
+            map.append(key: "blobs", value: blobsValue)
             if let value = prevData {
                 let prevDataValue = try value.toCBORValue()
-                map = map.adding(key: "prevData", value: prevDataValue)
+                map.append(key: "prevData", value: prevDataValue)
             }
             let timeValue = try time.toCBORValue()
-            map = map.adding(key: "time", value: timeValue)
+            map.append(key: "time", value: timeValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
@@ -254,6 +282,7 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case seq
             case rebase
             case tooBig
@@ -270,7 +299,7 @@ public enum ComAtprotoSyncSubscribeRepos {
     }
 
     /// Updates the repo to a new state, without necessarily including that state on the firehose. Used to recover from broken commit streams, data loss incidents, or in situations where upstream host does not know recent state of the repository.
-    public struct Sync: ATProtocolCodable, ATProtocolValue {
+    public struct Sync: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.sync.subscribeRepos#sync"
 
         /// The stream sequence number of this message.
@@ -306,25 +335,53 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            seq = try container.decode(Int.self, forKey: .seq)
-            did = try container.decode(DID.self, forKey: .did)
-            blocks = try container.decode(Bytes.self, forKey: .blocks)
-            rev = try container.decode(String.self, forKey: .rev)
-            time = try container.decode(ATProtocolDate.self, forKey: .time)
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict _: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            seq = try container.decode(Int.self, forKey: "seq")
+            did = try container.decode(DID.self, forKey: "did")
+            blocks = try container.decode(Bytes.self, forKey: "blocks")
+            rev = try container.decode(String.self, forKey: "rev")
+            time = try container.decode(ATProtocolDate.self, forKey: "time")
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(seq, forKey: .seq)
             try container.encode(did, forKey: .did)
             try container.encode(blocks, forKey: .blocks)
             try container.encode(rev, forKey: .rev)
             try container.encode(time, forKey: .time)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -338,46 +395,50 @@ public enum ComAtprotoSyncSubscribeRepos {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if seq != other.seq {
-                return false
-            }
-            if did != other.did {
-                return false
-            }
-            if blocks != other.blocks {
-                return false
-            }
-            if rev != other.rev {
-                return false
-            }
-            if time != other.time {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.seq != rhs.seq {
+                return false
+            }
+            if lhs.did != rhs.did {
+                return false
+            }
+            if lhs.blocks != rhs.blocks {
+                return false
+            }
+            if lhs.rev != rhs.rev {
+                return false
+            }
+            if lhs.time != rhs.time {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let seqValue = try seq.toCBORValue()
-            map = map.adding(key: "seq", value: seqValue)
+            map.append(key: "seq", value: seqValue)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             let blocksValue = try blocks.toCBORValue()
-            map = map.adding(key: "blocks", value: blocksValue)
+            map.append(key: "blocks", value: blocksValue)
             let revValue = try rev.toCBORValue()
-            map = map.adding(key: "rev", value: revValue)
+            map.append(key: "rev", value: revValue)
             let timeValue = try time.toCBORValue()
-            map = map.adding(key: "time", value: timeValue)
+            map.append(key: "time", value: timeValue)
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "seq", "did", "blocks", "rev", "time"]
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case seq
             case did
             case blocks
@@ -387,7 +448,7 @@ public enum ComAtprotoSyncSubscribeRepos {
     }
 
     /// Represents a change to an account's identity. Could be an updated handle, signing key, or pds hosting endpoint. Serves as a prod to all downstream services to refresh their identity cache.
-    public struct Identity: ATProtocolCodable, ATProtocolValue {
+    public struct Identity: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.sync.subscribeRepos#identity"
 
         public let seq: Int
@@ -416,36 +477,61 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            seq = try container.decode(Int.self, forKey: .seq)
-            did = try container.decode(DID.self, forKey: .did)
-            time = try container.decode(ATProtocolDate.self, forKey: .time)
+            seq = try container.decode(Int.self, forKey: "seq")
+            did = try container.decode(DID.self, forKey: "did")
+            time = try container.decode(ATProtocolDate.self, forKey: "time")
             do {
-                handle = try container.decodeIfPresent(Handle.self, forKey: .handle, rejectingNull: strict)
+                handle = try container.decodeIfPresent(Handle.self, forKey: "handle", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'handle' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("handle", error)
                 handle = nil
                 malformedFields.insert("handle")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(seq, forKey: .seq)
             try container.encode(did, forKey: .did)
             try container.encode(time, forKey: .time)
-            try container.encodeIfPresent(handle, forKey: .handle)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = handle {
+                try container.encode(value, forKey: .handle)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -462,36 +548,39 @@ public enum ComAtprotoSyncSubscribeRepos {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if seq != other.seq {
-                return false
-            }
-            if did != other.did {
-                return false
-            }
-            if time != other.time {
-                return false
-            }
-            if handle != other.handle {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.seq != rhs.seq {
+                return false
+            }
+            if lhs.did != rhs.did {
+                return false
+            }
+            if lhs.time != rhs.time {
+                return false
+            }
+            if lhs.handle != rhs.handle {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let seqValue = try seq.toCBORValue()
-            map = map.adding(key: "seq", value: seqValue)
+            map.append(key: "seq", value: seqValue)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             let timeValue = try time.toCBORValue()
-            map = map.adding(key: "time", value: timeValue)
+            map.append(key: "time", value: timeValue)
             if let value = handle {
                 let handleValue = try value.toCBORValue()
-                map = map.adding(key: "handle", value: handleValue)
+                map.append(key: "handle", value: handleValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -511,6 +600,7 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case seq
             case did
             case time
@@ -519,7 +609,7 @@ public enum ComAtprotoSyncSubscribeRepos {
     }
 
     /// Represents a change to an account's status on a host (eg, PDS or Relay). The semantics of this event are that the status is at the host which emitted the event, not necessarily that at the currently active PDS. Eg, a Relay takedown would emit a takedown with active=false, even if the PDS is still active.
-    public struct Account: ATProtocolCodable, ATProtocolValue {
+    public struct Account: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.sync.subscribeRepos#account"
 
         public let seq: Int
@@ -552,38 +642,63 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            seq = try container.decode(Int.self, forKey: .seq)
-            did = try container.decode(DID.self, forKey: .did)
-            time = try container.decode(ATProtocolDate.self, forKey: .time)
-            active = try container.decode(Bool.self, forKey: .active)
+            seq = try container.decode(Int.self, forKey: "seq")
+            did = try container.decode(DID.self, forKey: "did")
+            time = try container.decode(ATProtocolDate.self, forKey: "time")
+            active = try container.decode(Bool.self, forKey: "active")
             do {
-                status = try container.decodeIfPresent(String.self, forKey: .status, rejectingNull: strict)
+                status = try container.decodeIfPresent(String.self, forKey: "status", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'status' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("status", error)
                 status = nil
                 malformedFields.insert("status")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(seq, forKey: .seq)
             try container.encode(did, forKey: .did)
             try container.encode(time, forKey: .time)
             try container.encode(active, forKey: .active)
-            try container.encodeIfPresent(status, forKey: .status)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = status {
+                try container.encode(value, forKey: .status)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -601,41 +716,44 @@ public enum ComAtprotoSyncSubscribeRepos {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if seq != other.seq {
-                return false
-            }
-            if did != other.did {
-                return false
-            }
-            if time != other.time {
-                return false
-            }
-            if active != other.active {
-                return false
-            }
-            if status != other.status {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.seq != rhs.seq {
+                return false
+            }
+            if lhs.did != rhs.did {
+                return false
+            }
+            if lhs.time != rhs.time {
+                return false
+            }
+            if lhs.active != rhs.active {
+                return false
+            }
+            if lhs.status != rhs.status {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 5)
             let seqValue = try seq.toCBORValue()
-            map = map.adding(key: "seq", value: seqValue)
+            map.append(key: "seq", value: seqValue)
             let didValue = try did.toCBORValue()
-            map = map.adding(key: "did", value: didValue)
+            map.append(key: "did", value: didValue)
             let timeValue = try time.toCBORValue()
-            map = map.adding(key: "time", value: timeValue)
+            map.append(key: "time", value: timeValue)
             let activeValue = try active.toCBORValue()
-            map = map.adding(key: "active", value: activeValue)
+            map.append(key: "active", value: activeValue)
             if let value = status {
                 let statusValue = try value.toCBORValue()
-                map = map.adding(key: "status", value: statusValue)
+                map.append(key: "status", value: statusValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -656,6 +774,7 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case seq
             case did
             case time
@@ -664,7 +783,7 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
     }
 
-    public struct Info: ATProtocolCodable, ATProtocolValue {
+    public struct Info: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.sync.subscribeRepos#info"
 
         public let name: String
@@ -686,32 +805,57 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            name = try container.decode(String.self, forKey: .name)
+            name = try container.decode(String.self, forKey: "name")
             do {
-                message = try container.decodeIfPresent(String.self, forKey: .message, rejectingNull: strict)
+                message = try container.decodeIfPresent(String.self, forKey: "message", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'message' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("message", error)
                 message = nil
                 malformedFields.insert("message")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(name, forKey: .name)
-            try container.encodeIfPresent(message, forKey: .message)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = message {
+                try container.encode(value, forKey: .message)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -726,26 +870,29 @@ public enum ComAtprotoSyncSubscribeRepos {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if name != other.name {
-                return false
-            }
-            if message != other.message {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.name != rhs.name {
+                return false
+            }
+            if lhs.message != rhs.message {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let nameValue = try name.toCBORValue()
-            map = map.adding(key: "name", value: nameValue)
+            map.append(key: "name", value: nameValue)
             if let value = message {
                 let messageValue = try value.toCBORValue()
-                map = map.adding(key: "message", value: messageValue)
+                map.append(key: "message", value: messageValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -763,13 +910,14 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case name
             case message
         }
     }
 
     /// A repo operation, ie a mutation of a single record.
-    public struct RepoOp: ATProtocolCodable, ATProtocolValue {
+    public struct RepoOp: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.sync.subscribeRepos#repoOp"
 
         public let action: String
@@ -799,45 +947,70 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
             var malformedFields: Swift.Set<String> = []
-            action = try container.decode(String.self, forKey: .action)
-            path = try container.decode(String.self, forKey: .path)
-            guard container.contains(.cid) else {
+            action = try container.decode(String.self, forKey: "action")
+            path = try container.decode(String.self, forKey: "path")
+            guard container.contains("cid") else {
                 throw DecodingError.keyNotFound(
-                    CodingKeys.cid,
+                    LexiconCodingKey("cid"),
                     DecodingError.Context(
                         codingPath: container.codingPath,
                         debugDescription: "Missing required property 'cid'"
                     )
                 )
             }
-            cid = try container.decodeIfPresent(ATProtoLink.self, forKey: .cid)
+            cid = try container.decodeIfPresent(ATProtoLink.self, forKey: "cid")
             do {
-                prev = try container.decodeIfPresent(ATProtoLink.self, forKey: .prev, rejectingNull: strict)
+                prev = try container.decodeIfPresent(ATProtoLink.self, forKey: "prev", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // reads only the malformed optional field as nil. Its raw value is kept in
-                // the extra fields, so writing this value back does not lose it.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'prev' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("prev", error)
                 prev = nil
                 malformedFields.insert("prev")
             }
-            extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = try ATProtocolValueContainer.decodeTypeTag(from: decoder)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(action, forKey: .action)
             try container.encode(path, forKey: .path)
             try container.encode(cid, forKey: .cid)
-            try container.encodeIfPresent(prev, forKey: .prev)
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
-            try ATProtocolValueContainer.encodeTypeTag(wireTypeTag, to: encoder)
+            if let value = prev {
+                try container.encode(value, forKey: .prev)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -858,40 +1031,43 @@ public enum ComAtprotoSyncSubscribeRepos {
 
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? Self else { return false }
-            if action != other.action {
-                return false
-            }
-            if path != other.path {
-                return false
-            }
-            if cid != other.cid {
-                return false
-            }
-            if prev != other.prev {
-                return false
-            }
-            return extraFields == other.extraFields
+            return self == other
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            return lhs.isEqual(to: rhs)
+            if lhs.action != rhs.action {
+                return false
+            }
+            if lhs.path != rhs.path {
+                return false
+            }
+            if lhs.cid != rhs.cid {
+                return false
+            }
+            if lhs.prev != rhs.prev {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let actionValue = try action.toCBORValue()
-            map = map.adding(key: "action", value: actionValue)
+            map.append(key: "action", value: actionValue)
             let pathValue = try path.toCBORValue()
-            map = map.adding(key: "path", value: pathValue)
+            map.append(key: "path", value: pathValue)
             if let value = cid {
                 let cidValue = try value.toCBORValue()
-                map = map.adding(key: "cid", value: cidValue)
+                map.append(key: "cid", value: cidValue)
             } else {
-                map = map.adding(key: "cid", value: NSNull())
+                map.append(key: "cid", value: NSNull())
             }
             if let value = prev {
                 let prevValue = try value.toCBORValue()
-                map = map.adding(key: "prev", value: prevValue)
+                map.append(key: "prev", value: prevValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
@@ -911,6 +1087,7 @@ public enum ComAtprotoSyncSubscribeRepos {
         }
 
         private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
             case action
             case path
             case cid

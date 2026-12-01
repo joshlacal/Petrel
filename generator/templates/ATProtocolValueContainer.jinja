@@ -1,8 +1,14 @@
 import Foundation
+import PetrelCore
 import SwiftCBOR
+import Synchronization
 
-public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
-    case knownType(any ATProtocolValue)
+// Only cases whose payload exceeds 16 bytes (`any ATProtocolValue` is 40 bytes,
+// `ATProtoLink` is 32 bytes) or directly recurses are boxed. Scalar, string, bytes,
+// and collection payloads are stored inline, keeping the enum at 17 bytes (stride 24)
+// so it fits inline inside `any CodingKey` / existential buffers without heap boxing.
+public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
+    indirect case knownType(any ATProtocolValue)
     case string(String)
     case number(Int)
     case bigNumber(String)
@@ -16,117 +22,517 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
     case array([ATProtocolValueContainer])
     case bool(Bool)
     case null
-    case link(ATProtoLink)
+    indirect case link(ATProtoLink)
     case bytes(Bytes)
-    case unknownType(String, ATProtocolValueContainer)
+    indirect case unknownType(String, ATProtocolValueContainer)
     case decodeError(String)
-    
+
     public typealias DecoderFunction = @Sendable (Decoder) throws -> ATProtocolValueContainer
+
+    /// The registered Swift type's own throwing decode (see `TypeDecoderFactory.Entry.decodeTyped`).
+    typealias TypedDecoderFunction = @Sendable (Decoder) throws -> any ATProtocolValue
 
     // A factory for resolving decoders based on type string. Extensible so
     // overlay packages (extra lexicon namespaces generated against this core)
     // can register their own typed decoders at startup; unregistered types
-    // decode as .unknownType.
-    final class TypeDecoderFactory: @unchecked Sendable {
-        private var decoders: [String: DecoderFunction]
-        private let lock = NSLock()
+    // decode as .unknownType. A later registration replaces an earlier one for
+    // the same id, including a generated core id, so overlays always win.
+    final class TypeDecoderFactory: Sendable {
+        struct Entry: Sendable {
+            let decode: DecoderFunction
+            /// For a typed registration, the Swift type's own initializer with the error rethrown
+            /// after the debug log line. `decode` wraps the same initializer and renders the error
+            /// into a `.decodeError` string, which the JSON object paths never read: they only ask
+            /// whether the typed decode produced a value, so they call this and skip error formatting.
+            let decodeTyped: TypedDecoderFunction?
+            /// True only while exactly one Swift type is known to claim this id: the
+            /// registered type, whose `typeIdentifier` equals the id. Typed-first fidelity
+            /// relies on it to compare a nested `$type` object's typed re-encoding with the
+            /// JSON directly instead of decoding that object through the registry again.
+            let typeIdentifierVerified: Bool
+            /// True for generated core ids, also after an overlay replaced the core decoder.
+            let isCoreID: Bool
+            /// True only for unoverridden generated core `_LexiconObjectCodable` types whose
+            /// `typeIdentifier` equals the registered key.
+            let isPureEligibleCoreType: Bool
+            /// The Swift type registered through a typed overload; nil for closure registrations.
+            let registeredType: ObjectIdentifier?
+
+            init(
+                decode: @escaping DecoderFunction,
+                decodeTyped: TypedDecoderFunction?,
+                typeIdentifierVerified: Bool,
+                isCoreID: Bool,
+                isPureEligibleCoreType: Bool = false,
+                registeredType: ObjectIdentifier?
+            ) {
+                self.decode = decode
+                self.decodeTyped = decodeTyped
+                self.typeIdentifierVerified = typeIdentifierVerified
+                self.isCoreID = isCoreID
+                self.isPureEligibleCoreType = isPureEligibleCoreType
+                self.registeredType = registeredType
+            }
+
+            init(
+                decoders: (decode: DecoderFunction, decodeTyped: TypedDecoderFunction),
+                typeIdentifierVerified: Bool,
+                isCoreID: Bool,
+                isPureEligibleCoreType: Bool = false,
+                registeredType: ObjectIdentifier?
+            ) {
+                self.init(
+                    decode: decoders.decode,
+                    decodeTyped: decoders.decodeTyped,
+                    typeIdentifierVerified: typeIdentifierVerified,
+                    isCoreID: isCoreID,
+                    isPureEligibleCoreType: isPureEligibleCoreType,
+                    registeredType: registeredType
+                )
+            }
+
+            func knownTypeValue(from decoder: Decoder) -> ATProtocolValueContainer? {
+                if let decodeTyped {
+                    return (try? decodeTyped(decoder)).map { .knownType($0) }
+                }
+                guard let typedValue = try? decode(decoder), case .knownType = typedValue else {
+                    return nil
+                }
+                return typedValue
+            }
+        }
+
+        private let entries: Mutex<[String: Entry]>
 
         init() {
-            var decoders: [String: DecoderFunction] = [:]
-            decoders.reserveCapacity({{ type_cases | length }})
+            var entries: [String: Entry] = [:]
+            entries.reserveCapacity({{ type_cases | length }})
             {% for chunk in type_cases | batch(25) %}
-            Self.registerChunk{{ loop.index0 }}(into: &decoders)
+            Self.registerChunk{{ loop.index0 }}(into: &entries)
             {% endfor %}
-            self.decoders = decoders
+            self.entries = Mutex(entries)
+        }
+
+        private static func isGeneratedObject<T>(_ type: T.Type) -> Bool {
+            type is any _LexiconObjectCodable.Type
+        }
+
+        static func typedDecoders<T: ATProtocolValue & Decodable>(
+            _: T.Type,
+            label: String
+        ) -> (decode: DecoderFunction, decodeTyped: TypedDecoderFunction) {
+            let decode: DecoderFunction = { decoder in
+                do {
+                    let decodedObject = try T(from: decoder)
+                    return .knownType(decodedObject)
+                } catch {
+                    LogManager.logDebug("Error decoding \(label): \(error)")
+                    return .decodeError("Error decoding \(label): \(error)")
+                }
+            }
+            let decodeTyped: TypedDecoderFunction = { decoder in
+                do {
+                    return try T(from: decoder)
+                } catch {
+                    LogManager.logDebug("Error decoding \(label): \(error)")
+                    throw error
+                }
+            }
+            return (decode, decodeTyped)
         }
 
         {% for chunk in type_cases | batch(25) %}
-        private static func registerChunk{{ loop.index0 }}(into decoders: inout [String: DecoderFunction]) {
+        private static func registerChunk{{ loop.index0 }}(into entries: inout [String: Entry]) {
             {% for type_key, swift_type in chunk %}
-            decoders["{{ type_key | escapeStringLiteral }}"] = { decoder in
-                do {
-                    let decodedObject = try {{ swift_type }}(from: decoder)
-                    return .knownType(decodedObject)
-                } catch {
-                    LogManager.logDebug("Error decoding {{ swift_type }}: \(error)")
-                    return .decodeError("Error decoding {{ swift_type }}: \(error)")
-                }
-            }
+            entries["{{ type_key | escapeStringLiteral }}"] = Entry(
+                decoders: typedDecoders({{ swift_type }}.self, label: "{{ swift_type }}"),
+                typeIdentifierVerified: {{ swift_type }}.typeIdentifier == "{{ type_key | escapeStringLiteral }}",
+                isCoreID: true,
+                isPureEligibleCoreType: ({{ swift_type }}.typeIdentifier == "{{ type_key | escapeStringLiteral }}") && isGeneratedObject({{ swift_type }}.self),
+                registeredType: ObjectIdentifier({{ swift_type }}.self)
+            )
             {% endfor %}
         }
         {% endfor %}
 
-        func decoder(for type: String) -> DecoderFunction? {
-            lock.lock()
-            defer { lock.unlock() }
-            return decoders[type]
+        func entry(for type: String) -> Entry? {
+            entries.withLock { $0[type] }
         }
 
-        func register(_ type: String, _ decoderFunction: @escaping DecoderFunction) {
-            lock.lock()
-            defer { lock.unlock() }
-            decoders[type] = decoderFunction
+        func decoder(for type: String) -> DecoderFunction? {
+            entry(for: type)?.decode
+        }
+
+        func register(
+            _ type: String,
+            registeredType: ObjectIdentifier?,
+            typeIdentifierMatches: Bool,
+            decodeTyped: TypedDecoderFunction?,
+            _ decoderFunction: @escaping DecoderFunction
+        ) {
+            entries.withLock { entries in
+                let previous = entries[type]
+                let isCoreID = previous?.isCoreID ?? false
+                var verified = registeredType != nil && typeIdentifierMatches && !isCoreID
+                if verified, let previous {
+                    verified = previous.typeIdentifierVerified && previous.registeredType == registeredType
+                }
+                entries[type] = Entry(
+                    decode: decoderFunction,
+                    decodeTyped: decodeTyped,
+                    typeIdentifierVerified: verified,
+                    isCoreID: isCoreID,
+                    registeredType: registeredType
+                )
+            }
         }
     }
 
-    private static let decoderFactory = TypeDecoderFactory()
+    static let decoderFactory = TypeDecoderFactory()
 
     /// Registers a decoder for a lexicon type id (e.g. "com.example.chat.defs#convoView").
     /// Overlay packages call this once at startup for each of their generated types so
     /// values embedded in core responses decode as .knownType instead of .unknownType.
     public static func registerDecoder(forType type: String, _ decoderFunction: @escaping DecoderFunction) {
-        decoderFactory.register(type, decoderFunction)
+        decoderFactory.register(type, registeredType: nil, typeIdentifierMatches: false, decodeTyped: nil, decoderFunction)
     }
 
     /// Convenience registration: decodes `type` as the given ATProtocolValue conformer.
     public static func registerDecoder<T: ATProtocolValue & Decodable>(forType type: String, as valueType: T.Type) {
-        decoderFactory.register(type) { decoder in
-            do {
-                return .knownType(try T(from: decoder))
-            } catch {
-                LogManager.logDebug("Error decoding \(type): \(error)")
-                return .decodeError("Error decoding \(type): \(error)")
-            }
-        }
+        let decoders = TypeDecoderFactory.typedDecoders(valueType, label: type)
+        decoderFactory.register(
+            type,
+            registeredType: ObjectIdentifier(valueType),
+            typeIdentifierMatches: T.typeIdentifier == type,
+            decodeTyped: decoders.decodeTyped,
+            decoders.decode
+        )
     }
 
     public init(from decoder: Decoder) throws {
-        self = try ATProtocolValueContainer.decodeValue(from: decoder)
+        _PetrelPureDecodeScope.markImpure()
+        if Self.isFoundationJSONDecoder(decoder) {
+            // Dynamic values reached through typed fields are almost always records/objects. Inside a
+            // typed-first record the caller is that record's typed decode, whose fields its legacy
+            // fallback may decode again, so they take the legacy (single-pass) object path.
+            self = try Self.decodeValue(
+                from: decoder,
+                foundationJSON: true,
+                hint: .object,
+                typedFirst: !TypedFirstScope.insideRecord
+            )
+        } else {
+            self = try Self.decodeValue(from: decoder, foundationJSON: false, hint: nil, typedFirst: false)
+        }
     }
 
-    private static func decodeValue(from decoder: Decoder) throws -> ATProtocolValueContainer {
+    // MARK: Foundation JSONDecoder detection & task-scoped guards
+
+    /// Identity of Foundation's JSON decoder implementation (`JSONDecoderImpl` on Apple platforms
+    /// and Linux), captured once by decoding a minimal sentinel.
+    ///
+    /// Its value kinds are mutually exclusive: `decode(Bool)` requires a JSON bool, `decode(Int)`
+    /// a number, `decode(String)` a string, `unkeyedContainer()` an array, `container(keyedBy:)`
+    /// an object, and `decodeNil()` a null; every kind mismatch throws `DecodingError.typeMismatch`.
+    /// Every other decoder (`ATProtocolValueContainerDecoder`, property lists, custom decoders)
+    /// runs the unchanged legacy path.
+    private static let foundationJSONDecoderTypeID: ObjectIdentifier? = {
+        struct Sentinel: Decodable {
+            let id: ObjectIdentifier
+            init(from decoder: Decoder) throws {
+                id = ObjectIdentifier(type(of: decoder))
+            }
+        }
+        return try? JSONDecoder().decode(Sentinel.self, from: Data("0".utf8)).id
+    }()
+
+    private enum LegacyDecodingOverride {
+        static let armed = Atomic<Bool>(false)
+        @TaskLocal static var active = false
+    }
+
+    /// Marks the extent of a typed-first record decode (typed decode, guided walk, and legacy
+    /// fallback) for the current task. Nothing inside that extent starts a nested typed-first
+    /// record: dynamic values reached by the typed decode take the legacy single-pass object path,
+    /// and the walk's own raw decodes run in legacy mode. Typed-first descents therefore never
+    /// nest, guaranteeing linear O(depth) bounded work on adversarial deep chains.
+    private enum TypedFirstScope {
+        @TaskLocal static var insideRecord = false
+    }
+
+    // Legacy fidelity checks decode the raw fields and then ask the registered type
+    // to decode the same object. Open unions may request the very same child from both
+    // passes. Share only completed dynamic records within this Foundation decoder.
+    // A nested JSONDecoder started by an overlay has its own identity and scope.
+    private final class RecordMemo: Sendable {
+        @TaskLocal static var current: RecordMemo?
+        let owner: ObjectIdentifier
+        let values = Mutex<[[String]: ATProtocolValueContainer]>([:])
+
+        init(owner: ObjectIdentifier) {
+            self.owner = owner
+        }
+
+        static func decode(
+            from decoder: Decoder,
+            _ body: () throws -> ATProtocolValueContainer
+        ) rethrows -> ATProtocolValueContainer {
+            let owner = ObjectIdentifier(decoder as AnyObject)
+            guard let memo = current, memo.owner == owner else {
+                return try $current.withValue(RecordMemo(owner: owner), operation: body)
+            }
+
+            let path = decoder.codingPath.map(\.stringValue)
+            if let value = memo.values.withLock({ $0[path] }) {
+                return value
+            }
+            let value = try body()
+            memo.values.withLock { $0[path] = value }
+            return value
+        }
+    }
+
+    @inline(__always)
+    static func isFoundationJSONDecoder(_ decoder: Decoder) -> Bool {
+        guard let id = foundationJSONDecoderTypeID, ObjectIdentifier(type(of: decoder)) == id else {
+            return false
+        }
+        return !(LegacyDecodingOverride.armed.load(ordering: .relaxed) && LegacyDecodingOverride.active)
+    }
+
+    /// Runs `body` with typed-first fidelity and probe-order hints disabled for the current task,
+    /// allowing differential tests to compare against the legacy raw-first path in-process.
+    @_spi(Testing)
+    public static func withLegacyDynamicDecoding<R>(_ body: () throws -> R) rethrows -> R {
+        LegacyDecodingOverride.armed.store(true, ordering: .relaxed)
+        return try LegacyDecodingOverride.$active.withValue(true, operation: body)
+    }
+
+    // MARK: Probe-order hints (Foundation JSONDecoder only)
+
+    enum RawKind: UInt8, Sendable {
+        case bool, number, string, array, object
+    }
+
+    private protocol RawKindHint {
+        static var kind: RawKind? { get }
+    }
+
+    private enum NoHint: RawKindHint {
+        static var kind: RawKind? { nil }
+    }
+
+    private enum BoolHint: RawKindHint {
+        static var kind: RawKind? { .bool }
+    }
+
+    private enum NumberHint: RawKindHint {
+        static var kind: RawKind? { .number }
+    }
+
+    private enum StringHint: RawKindHint {
+        static var kind: RawKind? { .string }
+    }
+
+    private enum ArrayHint: RawKindHint {
+        static var kind: RawKind? { .array }
+    }
+
+    private enum ObjectHint: RawKindHint {
+        static var kind: RawKind? { .object }
+    }
+
+    private protocol RawDecodeMode {
+        static var typedFirst: Bool { get }
+    }
+
+    private enum TypedFirstMode: RawDecodeMode {
+        static var typedFirst: Bool { true }
+    }
+
+    private enum LegacyMode: RawDecodeMode {
+        static var typedFirst: Bool { false }
+    }
+
+    private struct StrictRawValue<Hint: RawKindHint, Mode: RawDecodeMode>: Decodable {
+        let value: ATProtocolValueContainer
+
+        init(from decoder: Decoder) throws {
+            value = try ATProtocolValueContainer.decodeValue(
+                from: decoder,
+                foundationJSON: true,
+                hint: Hint.kind,
+                typedFirst: Mode.typedFirst
+            )
+        }
+    }
+
+    private static func decodeStrictRaw(
+        _ container: KeyedDecodingContainer<DynamicCodingKeys>,
+        forKey key: DynamicCodingKeys,
+        hint: RawKind?,
+        typedFirst: Bool
+    ) throws -> ATProtocolValueContainer {
+        if typedFirst {
+            return try decodeStrictRaw(container, forKey: key, hint: hint, mode: TypedFirstMode.self)
+        }
+        return try decodeStrictRaw(container, forKey: key, hint: hint, mode: LegacyMode.self)
+    }
+
+    private static func decodeStrictRaw<Mode: RawDecodeMode>(
+        _ container: KeyedDecodingContainer<DynamicCodingKeys>,
+        forKey key: DynamicCodingKeys,
+        hint: RawKind?,
+        mode _: Mode.Type
+    ) throws -> ATProtocolValueContainer {
+        switch hint {
+        case nil: return try container.decode(StrictRawValue<NoHint, Mode>.self, forKey: key).value
+        case .bool?: return try container.decode(StrictRawValue<BoolHint, Mode>.self, forKey: key).value
+        case .number?: return try container.decode(StrictRawValue<NumberHint, Mode>.self, forKey: key).value
+        case .string?: return try container.decode(StrictRawValue<StringHint, Mode>.self, forKey: key).value
+        case .array?: return try container.decode(StrictRawValue<ArrayHint, Mode>.self, forKey: key).value
+        case .object?: return try container.decode(StrictRawValue<ObjectHint, Mode>.self, forKey: key).value
+        }
+    }
+
+    private static func decodeStrictRaw(
+        _ container: inout UnkeyedDecodingContainer,
+        hint: RawKind?,
+        typedFirst: Bool
+    ) throws -> ATProtocolValueContainer {
+        if typedFirst {
+            return try decodeStrictRaw(&container, hint: hint, mode: TypedFirstMode.self)
+        }
+        return try decodeStrictRaw(&container, hint: hint, mode: LegacyMode.self)
+    }
+
+    private static func decodeStrictRaw<Mode: RawDecodeMode>(
+        _ container: inout UnkeyedDecodingContainer,
+        hint: RawKind?,
+        mode _: Mode.Type
+    ) throws -> ATProtocolValueContainer {
+        switch hint {
+        case nil: return try container.decode(StrictRawValue<NoHint, Mode>.self).value
+        case .bool?: return try container.decode(StrictRawValue<BoolHint, Mode>.self).value
+        case .number?: return try container.decode(StrictRawValue<NumberHint, Mode>.self).value
+        case .string?: return try container.decode(StrictRawValue<StringHint, Mode>.self).value
+        case .array?: return try container.decode(StrictRawValue<ArrayHint, Mode>.self).value
+        case .object?: return try container.decode(StrictRawValue<ObjectHint, Mode>.self).value
+        }
+    }
+
+    @inline(__always)
+    private static func rawKind(of value: ATProtocolValueContainer) -> RawKind? {
+        switch value {
+        case .bool: return .bool
+        case .number, .float: return .number
+        case .string: return .string
+        case .array: return .array
+        case .object, .link, .bytes, .knownType, .unknownType: return .object
+        case .null, .bigNumber, .decodeError: return nil
+        }
+    }
+
+    private static func decodeValue(
+        from decoder: Decoder,
+        foundationJSON: Bool,
+        hint: RawKind?,
+        typedFirst: Bool
+    ) throws -> ATProtocolValueContainer {
         let container = try decoder.singleValueContainer()
 
         if container.decodeNil() {
             return .null
         }
-        if let boolValue = try decodeIfTypeMatches(Bool.self, from: container) {
+        if let hint,
+           let hintedValue = try decodeHintedValue(hint, from: decoder, container: container, typedFirst: typedFirst)
+        {
+            return hintedValue
+        }
+        if hint != .bool, let boolValue = try decodeIfBool(from: container) {
             return .bool(boolValue)
         }
-        if let number = try decodeNumber(from: container, decoder: decoder) {
+        if hint != .number, let number = try decodeNumber(from: container, decoder: decoder) {
             return number
         }
-        if let stringValue = try decodeIfTypeMatches(String.self, from: container) {
+        if hint != .string, let stringValue = try decodeIfString(from: container) {
             return .string(stringValue)
         }
 
-        do {
-            var arrayContainer = try decoder.unkeyedContainer()
-            return .array(try decodeAny(from: &arrayContainer))
-        } catch DecodingError.typeMismatch(_, _) {
-            // Continue to the keyed-object shape below.
+        if hint != .array {
+            do {
+                var arrayContainer = try decoder.unkeyedContainer()
+                return .array(try decodeAny(from: &arrayContainer, foundationJSON: foundationJSON, typedFirst: typedFirst))
+            } catch DecodingError.typeMismatch(_, _) {
+                // Continue to the keyed-object shape below.
+            }
         }
 
         let keyedContainer = try decoder.container(keyedBy: DynamicCodingKeys.self)
-        return try decodeObjectValue(from: keyedContainer, decoder: decoder)
+        return try decodeObjectValue(
+            from: keyedContainer,
+            decoder: decoder,
+            foundationJSON: foundationJSON,
+            typedFirst: typedFirst
+        )
     }
 
-    private static func decodeIfTypeMatches<T: Decodable>(
-        _ type: T.Type,
-        from container: SingleValueDecodingContainer
-    ) throws -> T? {
+    private static func decodeHintedValue(
+        _ hint: RawKind,
+        from decoder: Decoder,
+        container: SingleValueDecodingContainer,
+        typedFirst: Bool
+    ) throws -> ATProtocolValueContainer? {
+        switch hint {
+        case .bool:
+            if let boolValue = try decodeIfBool(from: container) {
+                return .bool(boolValue)
+            }
+        case .number:
+            if let number = try decodeNumber(from: container, decoder: decoder) {
+                return number
+            }
+        case .string:
+            if let stringValue = try decodeIfString(from: container) {
+                return .string(stringValue)
+            }
+        case .array:
+            do {
+                var arrayContainer = try decoder.unkeyedContainer()
+                return .array(try decodeAny(from: &arrayContainer, foundationJSON: true, typedFirst: typedFirst))
+            } catch DecodingError.typeMismatch(_, _) {
+                return nil
+            }
+        case .object:
+            let keyedContainer: KeyedDecodingContainer<DynamicCodingKeys>
+            do {
+                keyedContainer = try decoder.container(keyedBy: DynamicCodingKeys.self)
+            } catch DecodingError.typeMismatch(_, _) {
+                return nil
+            }
+            return try decodeObjectValue(
+                from: keyedContainer,
+                decoder: decoder,
+                foundationJSON: true,
+                typedFirst: typedFirst
+            )
+        }
+        return nil
+    }
+
+    @inline(__always)
+    private static func decodeIfBool(from container: SingleValueDecodingContainer) throws -> Bool? {
         do {
-            return try container.decode(type)
+            return try container.decode(Bool.self)
+        } catch DecodingError.typeMismatch(_, _) {
+            return nil
+        }
+    }
+
+    @inline(__always)
+    private static func decodeIfString(from container: SingleValueDecodingContainer) throws -> String? {
+        do {
+            return try container.decode(String.self)
         } catch DecodingError.typeMismatch(_, _) {
             return nil
         }
@@ -200,14 +606,102 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
 
     private static func decodeObjectValue(
         from container: KeyedDecodingContainer<DynamicCodingKeys>,
-        decoder: Decoder
+        decoder: Decoder,
+        foundationJSON: Bool,
+        typedFirst: Bool
     ) throws -> ATProtocolValueContainer {
         let keys = container.allKeys
         if let specialObject = try decodeSpecialObject(from: container, keys: keys, decoder: decoder) {
             return specialObject
         }
 
-        let rawObject = try decodeAny(from: container, keys: keys)
+        if foundationJSON, typedFirst, !TypedFirstScope.insideRecord,
+           let typeKey = keys.first(where: { $0.stringValue == "$type" }),
+           let typeValue = try? container.decode(String.self, forKey: typeKey),
+           let entry = decoderFactory.entry(for: typeValue)
+        {
+            return try TypedFirstScope.$insideRecord.withValue(true) {
+                try decodeTypedFirstRecord(
+                    container: container,
+                    keys: keys,
+                    typeValue: typeValue,
+                    entry: entry,
+                    decoder: decoder
+                )
+            }
+        }
+
+        func decodeRawFirst() throws -> ATProtocolValueContainer {
+            try decodeLegacyObject(
+                from: container,
+                keys: keys,
+                decoder: decoder,
+                foundationJSON: foundationJSON,
+                fieldsTypedFirst: foundationJSON && typedFirst,
+                attempt: nil,
+                reuse: [:]
+            )
+        }
+
+        guard ObjectIdentifier(type(of: decoder)) == foundationJSONDecoderTypeID,
+              keys.contains(where: { $0.stringValue == "$type" })
+        else {
+            return try decodeRawFirst()
+        }
+        return try RecordMemo.decode(from: decoder, decodeRawFirst)
+    }
+
+    private static func decodeTypedFirstRecord(
+        container: KeyedDecodingContainer<DynamicCodingKeys>,
+        keys: [DynamicCodingKeys],
+        typeValue: String,
+        entry: TypeDecoderFactory.Entry,
+        decoder: Decoder
+    ) throws -> ATProtocolValueContainer {
+        var rawValues: [String: ATProtocolValueContainer] = [:]
+        let attempt: TypedFirstAttempt
+        switch typedFirst(
+            container: container,
+            keys: keys,
+            typeValue: typeValue,
+            entry: entry,
+            decoder: decoder,
+            rawValues: &rawValues
+        ) {
+        case let .accepted(typedValue):
+            return typedValue
+        case let .rawError(error):
+            throw error
+        case let .fallback(previous):
+            attempt = previous
+        }
+        return try decodeLegacyObject(
+            from: container,
+            keys: keys,
+            decoder: decoder,
+            foundationJSON: true,
+            fieldsTypedFirst: false,
+            attempt: attempt,
+            reuse: rawValues
+        )
+    }
+
+    private static func decodeLegacyObject(
+        from container: KeyedDecodingContainer<DynamicCodingKeys>,
+        keys: [DynamicCodingKeys],
+        decoder: Decoder,
+        foundationJSON: Bool,
+        fieldsTypedFirst: Bool,
+        attempt: TypedFirstAttempt?,
+        reuse: [String: ATProtocolValueContainer]
+    ) throws -> ATProtocolValueContainer {
+        let rawObject = try decodeAny(
+            from: container,
+            keys: keys,
+            foundationJSON: foundationJSON,
+            typedFirst: fieldsTypedFirst,
+            reuse: reuse
+        )
         guard let typeKey = keys.first(where: { $0.stringValue == "$type" }) else {
             return rawObject
         }
@@ -220,23 +714,333 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
         }
 
         let rawFallback = ATProtocolValueContainer.unknownType(typeValue, rawObject)
-        guard let decoderFunction = decoderFactory.decoder(for: typeValue) else {
-            return rawFallback
+        if let attempt, attempt.typeValue == typeValue {
+            switch attempt.result {
+            case .unusable:
+                return rawFallback
+            case let .unproven(typedValue, typedContainer):
+                return isSpecTolerantMatch(typed: typedContainer, raw: rawObject) ? typedValue : rawFallback
+            }
         }
-
-        let typedValue: ATProtocolValueContainer
-        do {
-            typedValue = try decoderFunction(decoder)
-        } catch {
-            return rawFallback
-        }
-        guard case .knownType = typedValue else {
+        guard let entry = decoderFactory.entry(for: typeValue),
+              let typedValue = entry.knownTypeValue(from: decoder)
+        else {
             return rawFallback
         }
         if !isSpecTolerantMatch(typed: typedValue, raw: rawObject) {
             return rawFallback
         }
         return typedValue
+    }
+
+    // MARK: Typed-first fidelity (Foundation JSONDecoder only)
+
+    private struct TypedFirstAttempt {
+        enum Result {
+            case unusable
+            case unproven(ATProtocolValueContainer, ATProtocolValueContainer)
+        }
+
+        let typeValue: String
+        let result: Result
+    }
+
+    private enum TypedFirstOutcome {
+        case accepted(ATProtocolValueContainer)
+        case rawError(any Error)
+        case fallback(TypedFirstAttempt)
+    }
+
+    private static func typedFirst(
+        container: KeyedDecodingContainer<DynamicCodingKeys>,
+        keys: [DynamicCodingKeys],
+        typeValue: String,
+        entry: TypeDecoderFactory.Entry,
+        decoder: Decoder,
+        rawValues: inout [String: ATProtocolValueContainer]
+    ) -> TypedFirstOutcome {
+        let typedValueOpt: ATProtocolValueContainer?
+        if entry.isPureEligibleCoreType {
+            let pureBox = _PetrelPureDecodeScope.Box()
+            typedValueOpt = _PetrelPureDecodeScope.$current.withValue(pureBox) {
+                entry.knownTypeValue(from: decoder)
+            }
+            if let typedValue = typedValueOpt, pureBox.isPure {
+                return .accepted(typedValue)
+            }
+        } else {
+            typedValueOpt = entry.knownTypeValue(from: decoder)
+        }
+
+        guard let typedValue = typedValueOpt,
+              case let .knownType(value) = typedValue,
+              let cborValue = try? value.toCBORValue()
+        else {
+            return .fallback(TypedFirstAttempt(typeValue: typeValue, result: .unusable))
+        }
+        let typedContainer = containerFromCBORValue(cborValue)
+        let unproven = TypedFirstOutcome.fallback(
+            TypedFirstAttempt(typeValue: typeValue, result: .unproven(typedValue, typedContainer))
+        )
+        guard case let .object(typedObject) = typedContainer else {
+            return unproven
+        }
+        switch walkRecord(typedObject, container: container, keys: keys, rawValues: &rawValues) {
+        case .matched:
+            return .accepted(typedValue)
+        case .unproven:
+            return unproven
+        case let .rawError(error):
+            return .rawError(error)
+        }
+    }
+
+    private enum RecordWalk {
+        case matched
+        case unproven
+        case rawError(any Error)
+    }
+
+    private static func walkRecord(
+        _ typedObject: [String: ATProtocolValueContainer],
+        container: KeyedDecodingContainer<DynamicCodingKeys>,
+        keys: [DynamicCodingKeys],
+        rawValues: inout [String: ATProtocolValueContainer]
+    ) -> RecordWalk {
+        var matchedTypedKeys = 0
+        for key in keys {
+            let name = key.stringValue
+            guard let typedValue = typedObject[name] else {
+                // Wire key absent from `typedObject`: evaluate its raw decode in legacy mode so
+                // any throwing subtree surfaces the exact legacy error without compounding work.
+                // `isSpecTolerantContainerMatch` tolerates only `$type` or `null` when absent
+                // from `typedObject`; any other non-null dropped field returns `.unproven` and
+                // hands `rawValues` to `decodeLegacyObject` so the decoded subtree is reused.
+                do {
+                    if try container.decodeNil(forKey: key) {
+                        rawValues[name] = .null
+                        continue
+                    }
+                    let raw = try decodeStrictRaw(container, forKey: key, hint: nil, typedFirst: false)
+                    rawValues[name] = raw
+                    if name == "$type" {
+                        continue
+                    }
+                    return .unproven
+                } catch {
+                    return .rawError(error)
+                }
+            }
+            matchedTypedKeys += 1
+            guard case let .object(expected) = typedValue else {
+                do {
+                    guard try guidedValueMatches(typedValue, container: container, key: key) else {
+                        return .unproven
+                    }
+                } catch {
+                    return .unproven
+                }
+                continue
+            }
+            let plan: NestedObjectPlan
+            do {
+                let nested = try container.nestedContainer(keyedBy: DynamicCodingKeys.self, forKey: key)
+                plan = try nestedObjectPlan(expected, container: nested)
+                if case let .guided(nestedKeys) = plan {
+                    guard try guidedObjectMatches(expected, container: nested, keys: nestedKeys) else {
+                        return .unproven
+                    }
+                    continue
+                }
+            } catch {
+                return .unproven
+            }
+            guard case .legacySubtree = plan else {
+                return .unproven
+            }
+            let raw: ATProtocolValueContainer
+            do {
+                raw = try decodeStrictRaw(container, forKey: key, hint: .object, typedFirst: false)
+            } catch {
+                return .rawError(error)
+            }
+            rawValues[name] = raw
+            guard isSpecTolerantContainerMatch(typed: typedValue, raw: raw) else {
+                return .unproven
+            }
+        }
+        return typedOnlyKeysTolerated(typedObject, container: container, matchedTypedKeys: matchedTypedKeys)
+            ? .matched
+            : .unproven
+    }
+
+    private static func guidedObjectMatches(
+        _ typedObject: [String: ATProtocolValueContainer],
+        container: KeyedDecodingContainer<DynamicCodingKeys>,
+        keys: [DynamicCodingKeys]
+    ) throws -> Bool {
+        var matchedTypedKeys = 0
+        for key in keys {
+            let name = key.stringValue
+            if let typedValue = typedObject[name] {
+                matchedTypedKeys += 1
+                guard try guidedValueMatches(typedValue, container: container, key: key) else {
+                    return false
+                }
+            } else {
+                if try container.decodeNil(forKey: key) {
+                    continue
+                }
+                _ = try decodeStrictRaw(container, forKey: key, hint: nil, typedFirst: false)
+                if name == "$type" {
+                    continue
+                }
+                return false
+            }
+        }
+        return typedOnlyKeysTolerated(typedObject, container: container, matchedTypedKeys: matchedTypedKeys)
+    }
+
+    private static func typedOnlyKeysTolerated(
+        _ typedObject: [String: ATProtocolValueContainer],
+        container: KeyedDecodingContainer<DynamicCodingKeys>,
+        matchedTypedKeys: Int
+    ) -> Bool {
+        if matchedTypedKeys == typedObject.count {
+            return true
+        }
+        for (name, typedValue) in typedObject {
+            let key = DynamicCodingKeys(knownString: name)
+            if container.contains(key) {
+                continue
+            }
+            if name == "$type" {
+                continue
+            }
+            if case .null = typedValue {
+                continue
+            }
+            return false
+        }
+        return true
+    }
+
+    private static func guidedValueMatches(
+        _ typedValue: ATProtocolValueContainer,
+        container: KeyedDecodingContainer<DynamicCodingKeys>,
+        key: DynamicCodingKeys
+    ) throws -> Bool {
+        switch typedValue {
+        case .null:
+            return try container.decodeNil(forKey: key)
+        case let .string(expected):
+            return try container.decode(String.self, forKey: key) == expected
+        case let .number(expected):
+            return try container.decode(Int.self, forKey: key) == expected
+        case let .bool(expected):
+            return try container.decode(Bool.self, forKey: key) == expected
+        case let .array(expected):
+            var nested = try container.nestedUnkeyedContainer(forKey: key)
+            return try guidedArrayMatches(expected, container: &nested)
+        case let .object(expected):
+            let nested = try container.nestedContainer(keyedBy: DynamicCodingKeys.self, forKey: key)
+            switch try nestedObjectPlan(expected, container: nested) {
+            case .reject:
+                return false
+            case let .guided(nestedKeys):
+                return try guidedObjectMatches(expected, container: nested, keys: nestedKeys)
+            case .legacySubtree:
+                let raw = try decodeStrictRaw(container, forKey: key, hint: .object, typedFirst: false)
+                return isSpecTolerantContainerMatch(typed: typedValue, raw: raw)
+            }
+        case let .link(expected):
+            let nested = try container.nestedContainer(keyedBy: DynamicCodingKeys.self, forKey: key)
+            let nestedKeys = nested.allKeys
+            guard nestedKeys.count == 1, nestedKeys[0].stringValue == "$link" else {
+                return false
+            }
+            return try container.decode(ATProtoLink.self, forKey: key).cid == expected.cid
+        case let .bytes(expected):
+            let nested = try container.nestedContainer(keyedBy: DynamicCodingKeys.self, forKey: key)
+            let nestedKeys = nested.allKeys
+            guard nestedKeys.count == 1, nestedKeys[0].stringValue == "$bytes" else {
+                return false
+            }
+            return try container.decode(Bytes.self, forKey: key).data == expected.data
+        case .bigNumber, .float, .knownType, .unknownType, .decodeError:
+            return false
+        }
+    }
+
+    private static func guidedArrayMatches(
+        _ expected: [ATProtocolValueContainer],
+        container: inout UnkeyedDecodingContainer
+    ) throws -> Bool {
+        guard container.count == expected.count else {
+            return false
+        }
+        for typedValue in expected {
+            switch typedValue {
+            case .null:
+                guard try container.decodeNil() else { return false }
+            case let .string(value):
+                guard try container.decode(String.self) == value else { return false }
+            case let .number(value):
+                guard try container.decode(Int.self) == value else { return false }
+            case let .bool(value):
+                guard try container.decode(Bool.self) == value else { return false }
+            case let .array(value):
+                var nested = try container.nestedUnkeyedContainer()
+                guard try guidedArrayMatches(value, container: &nested) else { return false }
+            case let .object(value):
+                let nested = try container.nestedContainer(keyedBy: DynamicCodingKeys.self)
+                guard case let .guided(nestedKeys) = try nestedObjectPlan(value, container: nested),
+                      try guidedObjectMatches(value, container: nested, keys: nestedKeys)
+                else { return false }
+            case let .link(value):
+                let elementDecoder = try container.superDecoder()
+                let nestedKeys = try elementDecoder.container(keyedBy: DynamicCodingKeys.self).allKeys
+                guard nestedKeys.count == 1, nestedKeys[0].stringValue == "$link",
+                      try ATProtoLink(from: elementDecoder).cid == value.cid
+                else { return false }
+            case let .bytes(value):
+                let elementDecoder = try container.superDecoder()
+                let nestedKeys = try elementDecoder.container(keyedBy: DynamicCodingKeys.self).allKeys
+                guard nestedKeys.count == 1, nestedKeys[0].stringValue == "$bytes",
+                      try Bytes(from: elementDecoder).data == value.data
+                else { return false }
+            case .bigNumber, .float, .knownType, .unknownType, .decodeError:
+                return false
+            }
+        }
+        return container.isAtEnd
+    }
+
+    private enum NestedObjectPlan {
+        case reject
+        case guided([DynamicCodingKeys])
+        case legacySubtree
+    }
+
+    private static func nestedObjectPlan(
+        _ expected: [String: ATProtocolValueContainer],
+        container: KeyedDecodingContainer<DynamicCodingKeys>
+    ) throws -> NestedObjectPlan {
+        let keys = container.allKeys
+        if keys.count == 1, keys[0].stringValue == "$link" || keys[0].stringValue == "$bytes" {
+            return .reject
+        }
+        if let typeKey = keys.first(where: { $0.stringValue == "$type" }) {
+            guard let nestedType = try? container.decode(String.self, forKey: typeKey) else {
+                return .legacySubtree
+            }
+            if let entry = decoderFactory.entry(for: nestedType) {
+                guard entry.typeIdentifierVerified, case .string(nestedType)? = expected["$type"] else {
+                    return .legacySubtree
+                }
+            }
+        }
+        return .guided(keys)
     }
 
     private var containsKnownType: Bool {
@@ -363,7 +1167,6 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
         case let (.bytes(a), .bytes(b)):
             return a.data == b.data
 
-
         case let (.knownType(a), _):
             guard let cbor = try? a.toCBORValue() else { return false }
             return isSpecTolerantContainerMatch(typed: containerFromCBORValue(cbor), raw: raw)
@@ -379,21 +1182,38 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
             return isSpecTolerantContainerMatch(typed: typed, raw: inner)
 
         default:
-            return typed == raw
+            return false
         }
     }
 
     public static func containerFromCBORValue(_ value: Any) -> ATProtocolValueContainer {
+        // Exact-metatype fast paths for the native types generated and core `toCBORValue()`
+        // implementations return, skipping failed existential and bridged-collection casts.
+        let valueType = type(of: value)
+        if valueType == String.self {
+            return .string(value as! String)
+        }
+        if valueType == OrderedCBORMap.self {
+            return containerFromOrderedCBORMap(value as! OrderedCBORMap)
+        }
+        if valueType == [Any].self {
+            return .array((value as! [Any]).map(containerFromCBORValue))
+        }
+        if valueType == Int.self {
+            return .number(value as! Int)
+        }
+        if valueType == CIDAsLink.self {
+            return containerFromCIDAsLink(value as! CIDAsLink)
+        }
+        if valueType == Bool.self {
+            return .bool(value as! Bool)
+        }
+
         switch value {
         case let container as ATProtocolValueContainer:
             return container
         case let map as OrderedCBORMap:
-            var dict = [String: ATProtocolValueContainer]()
-            dict.reserveCapacity(map.entries.count)
-            for entry in map.entries {
-                dict[entry.key] = containerFromCBORValue(entry.value)
-            }
-            return .object(dict)
+            return containerFromOrderedCBORMap(map)
         case let dictionary as [String: Any]:
             var dict = [String: ATProtocolValueContainer]()
             dict.reserveCapacity(dictionary.count)
@@ -440,12 +1260,7 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
         case let data as Data:
             return .bytes(Bytes(data: data))
         case let cidValue as CIDAsLink:
-            switch cidValue.representation {
-            case .link:
-                return .link(ATProtoLink(cid: cidValue.cid))
-            case .string:
-                return .string(cidValue.cid.string)
-            }
+            return containerFromCIDAsLink(cidValue)
         case let uri as ATProtocolURI:
             return .string(uri.uriString())
         case let val as any DAGCBOREncodable:
@@ -455,6 +1270,24 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
             return .null
         default:
             return .null
+        }
+    }
+
+    private static func containerFromOrderedCBORMap(_ map: OrderedCBORMap) -> ATProtocolValueContainer {
+        var dict = [String: ATProtocolValueContainer]()
+        dict.reserveCapacity(map.entries.count)
+        for entry in map.entries {
+            dict[entry.key] = containerFromCBORValue(entry.value)
+        }
+        return .object(dict)
+    }
+
+    private static func containerFromCIDAsLink(_ cidValue: CIDAsLink) -> ATProtocolValueContainer {
+        switch cidValue.representation {
+        case .link:
+            return .link(ATProtoLink(cid: cidValue.cid))
+        case .string:
+            return .string(cidValue.cid.string)
         }
     }
 
@@ -592,7 +1425,7 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
     }
 
     private static func decodeSpecialObject(
-        from container: KeyedDecodingContainer<DynamicCodingKeys>,
+        from _: KeyedDecodingContainer<DynamicCodingKeys>,
         keys: [DynamicCodingKeys],
         decoder: Decoder
     ) throws -> ATProtocolValueContainer? {
@@ -611,24 +1444,30 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
     }
 
     public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-
         switch self {
         case .string(let stringValue):
+            var container = encoder.singleValueContainer()
             try container.encode(stringValue)
         case .number(let intValue):
+            var container = encoder.singleValueContainer()
             try container.encode(intValue)
         case .bigNumber(let bigNumberString):
+            var container = encoder.singleValueContainer()
             try container.encode(bigNumberString)
         case .float(let floatValue):
+            var container = encoder.singleValueContainer()
             try container.encode(floatValue)
         case .bool(let boolValue):
+            var container = encoder.singleValueContainer()
             try container.encode(boolValue)
         case .null:
+            var container = encoder.singleValueContainer()
             try container.encodeNil()
         case .link(let linkValue):
+            var container = encoder.singleValueContainer()
             try container.encode(linkValue)
         case .bytes(let bytesValue):
+            var container = encoder.singleValueContainer()
             try container.encode(bytesValue)
         case .array(let arrayValue):
             var arrayContainer = encoder.unkeyedContainer()
@@ -638,24 +1477,34 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
         case .object(let objectValue):
             var objectContainer = encoder.container(keyedBy: DynamicCodingKeys.self)
             for (key, value) in objectValue {
-                let key = DynamicCodingKeys(stringValue: key)!
-                try objectContainer.encode(value, forKey: key)
+                let codingKey = DynamicCodingKeys(knownString: key)
+                try objectContainer.encode(value, forKey: codingKey)
             }
         case .knownType(let customValue):
-            try customValue.encode(to: encoder)
             let typeIdentifier = type(of: customValue).typeIdentifier
-            if !typeIdentifier.isEmpty {
-                var objectContainer = encoder.container(keyedBy: DynamicCodingKeys.self)
-                let typeKey = DynamicCodingKeys(stringValue: "$type")!
-                try objectContainer.encode(typeIdentifier, forKey: typeKey)
+            if let lexiconObj = customValue as? any _LexiconObjectCodable {
+                try lexiconObj._encode(
+                    to: encoder,
+                    withTypeTag: typeIdentifier.isEmpty ? nil : typeIdentifier
+                )
+            } else {
+                try customValue.encode(to: encoder)
+                if !typeIdentifier.isEmpty {
+                    var objectContainer = encoder.container(keyedBy: DynamicCodingKeys.self)
+                    let typeKey = DynamicCodingKeys(knownString: "$type")
+                    try objectContainer.encode(typeIdentifier, forKey: typeKey)
+                }
             }
         case .unknownType(_, let unknownValue):
             try unknownValue.encode(to: encoder)
         case .decodeError(let errorMessage):
-            throw EncodingError.invalidValue(errorMessage, EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "Cannot encode a decoding error."))
+            throw EncodingError.invalidValue(
+                errorMessage,
+                EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "Cannot encode a decoding error.")
+            )
         }
     }
-    
+
     // DAG-CBOR encoding with field ordering
     public func toCBORValue() throws -> Any {
         switch self {
@@ -666,14 +1515,23 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
                 return cborValue
             }
             if let map = cborValue as? OrderedCBORMap {
-                let typeEntries = map.entries.filter { $0.key == "$type" }
-                guard typeEntries.count <= 1 else {
+                var existingTypeIndex: Int?
+                var hasDuplicateTypeEntries = false
+                for index in map.entries.indices where map.entries[index].key == "$type" {
+                    if existingTypeIndex == nil {
+                        existingTypeIndex = index
+                    } else {
+                        hasDuplicateTypeEntries = true
+                        break
+                    }
+                }
+                guard !hasDuplicateTypeEntries else {
                     throw DAGCBORError.encodingFailed(
                         "Typed value \(typeIdentifier) contains duplicate discriminators"
                     )
                 }
-                if let existingType = typeEntries.first {
-                    guard existingType.value as? String == typeIdentifier else {
+                if let existingTypeIndex {
+                    guard map.entries[existingTypeIndex].value as? String == typeIdentifier else {
                         throw DAGCBORError.encodingFailed(
                             "Typed value discriminator does not match \(typeIdentifier)"
                         )
@@ -707,19 +1565,18 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
             // DAGCBOR refuses a Double, so a float cannot reach a DAG-CBOR block or CID.
             return value
         case .object(let dict):
-            var map = OrderedCBORMap()
-            // Sort keys to maintain consistent ordering
+            var map = OrderedCBORMap(minimumCapacity: dict.count)
             let sortedKeys = dict.keys.sorted { a, b in
                 if a.utf8.count != b.utf8.count {
                     return a.utf8.count < b.utf8.count
                 }
                 return a < b
             }
-            
+
             for key in sortedKeys {
                 if let value = dict[key] {
                     let cborValue = try value.toCBORValue()
-                    map = map.adding(key: key, value: cborValue)
+                    map.append(key: key, value: cborValue)
                 }
             }
             return map
@@ -740,26 +1597,56 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
         }
     }
 
+    // 24-byte coding key (`String` + `Int.min` sentinel) so Foundation coding-path nodes
+    // store it inline in the 3-word existential buffer instead of heap-allocating a box.
     struct DynamicCodingKeys: CodingKey {
         var stringValue: String
-        var intValue: Int?
+        private var rawIntValue: Int
 
+        var intValue: Int? {
+            rawIntValue == .min ? nil : rawIntValue
+        }
+
+        @inline(__always)
         init?(stringValue: String) {
             self.stringValue = stringValue
+            self.rawIntValue = .min
+        }
+
+        @inline(__always)
+        init(knownString stringValue: String) {
+            self.stringValue = stringValue
+            self.rawIntValue = .min
         }
 
         init?(intValue: Int) {
-            self.intValue = intValue
+            guard intValue != .min else { return nil }
+            self.rawIntValue = intValue
             self.stringValue = String(intValue)
         }
     }
 
-    private static func decodeAny(from container: KeyedDecodingContainer<DynamicCodingKeys>, keys: [DynamicCodingKeys]) throws -> ATProtocolValueContainer {
+    private static func decodeAny(
+        from container: KeyedDecodingContainer<DynamicCodingKeys>,
+        keys: [DynamicCodingKeys],
+        foundationJSON: Bool,
+        typedFirst: Bool,
+        reuse: [String: ATProtocolValueContainer]
+    ) throws -> ATProtocolValueContainer {
         var dictionary = [String: ATProtocolValueContainer]()
         dictionary.reserveCapacity(keys.count)
         for key in keys {
-            if try container.decodeNil(forKey: key) {
+            if !reuse.isEmpty, let value = reuse[key.stringValue] {
+                dictionary[key.stringValue] = value
+            } else if try container.decodeNil(forKey: key) {
                 dictionary[key.stringValue] = .null
+            } else if foundationJSON {
+                dictionary[key.stringValue] = try decodeStrictRaw(
+                    container,
+                    forKey: key,
+                    hint: nil,
+                    typedFirst: typedFirst
+                )
             } else {
                 dictionary[key.stringValue] = try container.decode(
                     ATProtocolValueContainer.self,
@@ -770,7 +1657,11 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
         return .object(dictionary)
     }
 
-    private static func decodeAny(from unkeyedContainer: inout UnkeyedDecodingContainer) throws -> [ATProtocolValueContainer] {
+    private static func decodeAny(
+        from unkeyedContainer: inout UnkeyedDecodingContainer,
+        foundationJSON: Bool,
+        typedFirst: Bool
+    ) throws -> [ATProtocolValueContainer] {
         var array = [ATProtocolValueContainer]()
         if let count = unkeyedContainer.count {
             array.reserveCapacity(count)
@@ -778,6 +1669,14 @@ public indirect enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValu
         while !unkeyedContainer.isAtEnd {
             if try unkeyedContainer.decodeNil() {
                 array.append(.null)
+            } else if foundationJSON {
+                var hint: RawKind?
+                if array.count >= 2, let previous = rawKind(of: array[array.count - 1]),
+                   previous == rawKind(of: array[array.count - 2])
+                {
+                    hint = previous
+                }
+                array.append(try decodeStrictRaw(&unkeyedContainer, hint: hint, typedFirst: typedFirst))
             } else {
                 array.append(try unkeyedContainer.decode(ATProtocolValueContainer.self))
             }

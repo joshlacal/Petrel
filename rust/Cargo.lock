@@ -575,7 +575,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c54e03a951783e8b327515db3f2a2fd0e3bed362a96b066f341ce66ed49b4ead"
 dependencies = [
  "data-encoding",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -1424,7 +1424,7 @@ dependencies = [
  "ecdsa",
  "elliptic-curve",
  "primeorder",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "wnaf",
 ]
 
@@ -1641,7 +1641,7 @@ dependencies = [
  "elliptic-curve",
  "primefield",
  "primeorder",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -1690,7 +1690,35 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "petrel"
-version = "0.0.0"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bs58",
+ "bytes",
+ "futures-util",
+ "http",
+ "k256",
+ "p256",
+ "petrel-atproto",
+ "petrel-core",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+ "wasm-bindgen-test",
+]
+
+[[package]]
+name = "petrel-api"
+version = "0.1.0"
+dependencies = [
+ "petrel-core",
+ "serde",
+]
+
+[[package]]
+name = "petrel-atproto"
+version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "async-lock",
@@ -1732,23 +1760,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "petrel-api"
-version = "0.0.0"
-dependencies = [
- "petrel-core",
- "serde",
-]
-
-[[package]]
 name = "petrel-bsky"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-lock",
  "bytes",
  "futures-util",
  "http",
- "petrel",
  "petrel-api",
+ "petrel-atproto",
  "petrel-core",
  "serde",
  "serde_json",
@@ -1761,7 +1781,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1779,7 +1799,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-crypto"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-lock",
  "base64 0.22.1",
@@ -1790,6 +1810,7 @@ dependencies = [
  "k256",
  "p256",
  "petrel-core",
+ "primeorder",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -1803,15 +1824,15 @@ dependencies = [
 
 [[package]]
 name = "petrel-e2e"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
  "bytes",
  "http",
  "p256",
- "petrel",
  "petrel-api",
+ "petrel-atproto",
  "petrel-core",
  "petrel-server",
  "reqwest",
@@ -1824,7 +1845,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-firehose"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-lock",
  "bytes",
@@ -1836,8 +1857,8 @@ dependencies = [
  "js-sys",
  "k256",
  "p256",
- "petrel",
  "petrel-api",
+ "petrel-atproto",
  "petrel-core",
  "petrel-crypto",
  "petrel-repo",
@@ -1859,7 +1880,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-jetstream"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-lock",
  "base64 0.22.1",
@@ -1867,8 +1888,8 @@ dependencies = [
  "futures-util",
  "getrandom 0.2.17",
  "http",
- "petrel",
  "petrel-api",
+ "petrel-atproto",
  "petrel-core",
  "petrel-firehose",
  "ruzstd",
@@ -1888,7 +1909,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-lexicon"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-lock",
  "base64 0.22.1",
@@ -1897,8 +1918,8 @@ dependencies = [
  "http",
  "k256",
  "p256",
- "petrel",
  "petrel-api",
+ "petrel-atproto",
  "petrel-core",
  "petrel-crypto",
  "petrel-repo",
@@ -1915,7 +1936,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-lexicon-fixture"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "petrel-api",
  "petrel-core",
@@ -1925,14 +1946,14 @@ dependencies = [
 
 [[package]]
 name = "petrel-load"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-lock",
  "bytes",
  "futures-util",
  "http",
- "petrel",
  "petrel-api",
+ "petrel-atproto",
  "petrel-core",
  "reqwest",
  "serde",
@@ -1947,7 +1968,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-oauth-scopes"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1957,7 +1978,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-ozone"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "petrel-api",
  "petrel-core",
@@ -1967,12 +1988,12 @@ dependencies = [
 
 [[package]]
 name = "petrel-plc"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "bytes",
  "http",
- "petrel",
  "petrel-api",
+ "petrel-atproto",
  "petrel-core",
  "petrel-crypto",
  "serde",
@@ -1987,7 +2008,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-repo"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-lock",
  "base64 0.22.1",
@@ -1997,7 +2018,7 @@ dependencies = [
  "getrandom 0.2.17",
  "k256",
  "p256",
- "petrel",
+ "petrel-atproto",
  "petrel-core",
  "petrel-crypto",
  "serde",
@@ -2012,7 +2033,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-server"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-lock",
  "axum",
@@ -2026,8 +2047,8 @@ dependencies = [
  "http",
  "k256",
  "p256",
- "petrel",
  "petrel-api",
+ "petrel-atproto",
  "petrel-core",
  "petrel-crypto",
  "petrel-firehose",
@@ -2054,15 +2075,15 @@ dependencies = [
 
 [[package]]
 name = "petrel-spaces"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-lock",
  "base64 0.22.1",
  "bytes",
  "getrandom 0.2.17",
  "http",
- "petrel",
  "petrel-api",
+ "petrel-atproto",
  "petrel-core",
  "petrel-crypto",
  "serde",
@@ -2080,7 +2101,7 @@ dependencies = [
 
 [[package]]
 name = "petrel-win-acl"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "tempfile",
  "windows-sys 0.61.2",
@@ -2193,6 +2214,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06"
 dependencies = [
  "elliptic-curve",
+ "once_cell",
  "primefield",
  "serdect",
  "wnaf",
@@ -2717,9 +2739,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.2"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -2894,7 +2916,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

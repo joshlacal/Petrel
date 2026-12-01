@@ -13,13 +13,13 @@ use crate::xrpc::QueryValue;
 
 // The string conversions for identifiers all use the same checked parse path.
 macro_rules! wire_string {
-    ($name:ident, $query:ident, decode = $decode:ident) => {
-        wire_string!(@impl $name, $query, $decode);
+    ($name:ident, $query:ident, decode = $decode:ident, decode_str = $decode_str:ident, try_decode = $try_decode:ident) => {
+        wire_string!(@impl $name, $query, $decode, $decode_str, $try_decode);
     };
     ($name:ident, $query:ident $(, $check:ident)?) => {
-        wire_string!(@impl $name, $query, parse_owned $(, $check)?);
+        wire_string!(@impl $name, $query, parse_owned, parse_str, try_parse_owned $(, $check)?);
     };
-    (@impl $name:ident, $query:ident, $decode:ident $(, $check:ident)?) => {
+    (@impl $name:ident, $query:ident, $decode:ident, $decode_str:ident, $try_decode:ident $(, $check:ident)?) => {
         impl $name {
             /// Validates and wraps a string.
             pub fn parse(value: impl Into<String>) -> Result<Self, SyntaxError> {
@@ -51,7 +51,7 @@ macro_rules! wire_string {
             type Err = SyntaxError;
 
             fn from_str(value: &str) -> Result<Self, Self::Err> {
-                Self::parse_owned(value.to_owned())
+                Self::parse_str(value)
             }
         }
 
@@ -60,11 +60,58 @@ macro_rules! wire_string {
                 $(self.$check().map_err(|error| EncodeError::Custom(error.to_string()))?;)?
                 Ok(Value::String(self.wire_value().to_owned()))
             }
+
+            fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                $(self.$check().map_err(|error| serde::ser::Error::custom(EncodeError::Custom(error.to_string())))?;)?
+                serializer.serialize_str(self.wire_value())
+            }
         }
 
         impl FromValue for $name {
+            const IS_LOSSLESS_FROM_VALUE: bool = true;
+
             fn from_value(value: Value) -> Result<Self, DecodeError> {
                 Ok(Self::$decode(String::from_value(value)?)?)
+            }
+
+            fn try_from_value(value: Value) -> Result<Self, (DecodeError, Value)> {
+                match value {
+                    Value::String(text) => match Self::$try_decode(text) {
+                        Ok(parsed) => Ok(parsed),
+                        Err((err, raw)) => Err((err.into(), Value::String(raw))),
+                    },
+                    other => Err((
+                        DecodeError::TypeMismatch {
+                            expected: "string",
+                            found: other.kind(),
+                        },
+                        other,
+                    )),
+                }
+            }
+
+            fn into_lossless_value(self) -> Option<Value> {
+                Some(Value::String(self.into_wire_string()))
+            }
+
+            fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+                deserializer: D,
+            ) -> Result<Self, D::Error> {
+                $crate::serde_bridge::deserialize_str_parsed(
+                    deserializer,
+                    Self::$decode_str,
+                    Self::$decode,
+                )
+            }
+
+            fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+                deserializer: D,
+            ) -> Result<$crate::serde_bridge::LenientOpt<Self>, D::Error> {
+                $crate::serde_bridge::deserialize_str_parsed_opt(
+                    deserializer,
+                    Self::$decode_str,
+                    Self::$try_decode,
+                )
             }
         }
 
@@ -76,7 +123,7 @@ macro_rules! wire_string {
 
         impl $crate::xrpc::FromQueryValue for $name {
             fn from_query_value(value: &str) -> Result<Self, DecodeError> {
-                Ok(Self::parse_owned(value.to_owned())?)
+                Ok(Self::parse_str(value)?)
             }
         }
 
@@ -144,6 +191,21 @@ macro_rules! string_newtype {
             pub fn into_string(self) -> String {
                 self.0
             }
+
+            fn parse_str_ref(value: &str) -> Result<Self, $crate::error::SyntaxError> {
+                $validate(value)
+                    .map_err(|reason| $crate::error::SyntaxError::new($kind, reason))?;
+                Ok(Self(value.to_owned()))
+            }
+
+            fn try_parse_owned(
+                value: String,
+            ) -> Result<Self, ($crate::error::SyntaxError, String)> {
+                match $validate(&value) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(reason) => Err(($crate::error::SyntaxError::new($kind, reason), value)),
+                }
+            }
         }
 
         impl std::fmt::Display for $name {
@@ -156,7 +218,8 @@ macro_rules! string_newtype {
             type Err = $crate::error::SyntaxError;
 
             fn from_str(s: &str) -> Result<Self, Self::Err> {
-                Self::parse(s)
+                $validate(s).map_err(|reason| $crate::error::SyntaxError::new($kind, reason))?;
+                Ok(Self(s.to_owned()))
             }
         }
 
@@ -178,9 +241,18 @@ macro_rules! string_newtype {
             fn to_value(&self) -> Result<$crate::value::Value, $crate::error::EncodeError> {
                 Ok($crate::value::Value::String(self.0.clone()))
             }
+
+            fn serialize_value<S: serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> Result<S::Ok, S::Error> {
+                serializer.serialize_str(&self.0)
+            }
         }
 
         impl $crate::serde_bridge::FromValue for $name {
+            const IS_LOSSLESS_FROM_VALUE: bool = true;
+
             fn from_value(
                 value: $crate::value::Value,
             ) -> Result<Self, $crate::error::DecodeError> {
@@ -192,6 +264,51 @@ macro_rules! string_newtype {
                     }),
                 }
             }
+
+            fn try_from_value(
+                value: $crate::value::Value,
+            ) -> Result<Self, ($crate::error::DecodeError, $crate::value::Value)> {
+                match value {
+                    $crate::value::Value::String(text) => match $validate(&text) {
+                        Ok(()) => Ok(Self(text)),
+                        Err(reason) => Err((
+                            $crate::error::SyntaxError::new($kind, reason).into(),
+                            $crate::value::Value::String(text),
+                        )),
+                    },
+                    other => Err((
+                        $crate::error::DecodeError::TypeMismatch {
+                            expected: "string",
+                            found: other.kind(),
+                        },
+                        other,
+                    )),
+                }
+            }
+
+            fn into_lossless_value(self) -> Option<$crate::value::Value> {
+                Some($crate::value::Value::String(self.0))
+            }
+
+            fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+                deserializer: D,
+            ) -> Result<Self, D::Error> {
+                $crate::serde_bridge::deserialize_str_parsed(
+                    deserializer,
+                    Self::parse_str_ref,
+                    Self::parse,
+                )
+            }
+
+            fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+                deserializer: D,
+            ) -> Result<$crate::serde_bridge::LenientOpt<Self>, D::Error> {
+                $crate::serde_bridge::deserialize_str_parsed_opt(
+                    deserializer,
+                    Self::parse_str_ref,
+                    Self::try_parse_owned,
+                )
+            }
         }
 
         impl $crate::xrpc::QueryValue for $name {
@@ -202,7 +319,7 @@ macro_rules! string_newtype {
 
         impl $crate::xrpc::FromQueryValue for $name {
             fn from_query_value(value: &str) -> Result<Self, $crate::error::DecodeError> {
-                Ok(Self::parse(value)?)
+                Ok(value.parse()?)
             }
         }
 
@@ -235,10 +352,28 @@ impl Did {
         self.wire
     }
 
-    fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
+    fn into_wire_string(self) -> String {
+        self.wire
+    }
+
+    fn parse_str(wire: &str) -> Result<Self, SyntaxError> {
         let method_end =
-            validate::did(&wire).map_err(|reason| SyntaxError::new(SyntaxKind::Did, reason))?;
-        Ok(Self { wire, method_end })
+            validate::did(wire).map_err(|reason| SyntaxError::new(SyntaxKind::Did, reason))?;
+        Ok(Self {
+            wire: wire.to_owned(),
+            method_end,
+        })
+    }
+
+    fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
+        Self::try_parse_owned(wire).map_err(|(err, _)| err)
+    }
+
+    fn try_parse_owned(wire: String) -> Result<Self, (SyntaxError, String)> {
+        match validate::did(&wire) {
+            Ok(method_end) => Ok(Self { wire, method_end }),
+            Err(reason) => Err((SyntaxError::new(SyntaxKind::Did, reason), wire)),
+        }
     }
 
     /// Constructs a DID from its method and method-specific identifier.
@@ -348,7 +483,7 @@ fn allowed_handle_tld(handle: &str) -> bool {
 #[derive(Clone, Debug)]
 pub struct Handle {
     wire: String,
-    normalized: String,
+    normalized: Option<String>,
 }
 
 impl Handle {
@@ -357,9 +492,34 @@ impl Handle {
         self.wire
     }
 
+    fn into_wire_string(self) -> String {
+        self.wire
+    }
+
+    fn build_normalized(wire: &str) -> Option<String> {
+        wire.bytes()
+            .any(|b| b.is_ascii_uppercase())
+            .then(|| wire.to_ascii_lowercase())
+    }
+
+    fn parse_str(wire: &str) -> Result<Self, SyntaxError> {
+        validate::handle(wire).map_err(|reason| SyntaxError::new(SyntaxKind::Handle, reason))?;
+        let normalized = Self::build_normalized(wire);
+        Ok(Self {
+            wire: wire.to_owned(),
+            normalized,
+        })
+    }
+
     fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
-        validate::handle(&wire).map_err(|reason| SyntaxError::new(SyntaxKind::Handle, reason))?;
-        let normalized = wire.to_ascii_lowercase();
+        Self::try_parse_owned(wire).map_err(|(err, _)| err)
+    }
+
+    fn try_parse_owned(wire: String) -> Result<Self, (SyntaxError, String)> {
+        if let Err(reason) = validate::handle(&wire) {
+            return Err((SyntaxError::new(SyntaxKind::Handle, reason), wire));
+        }
+        let normalized = Self::build_normalized(&wire);
         Ok(Self { wire, normalized })
     }
 
@@ -370,7 +530,7 @@ impl Handle {
 
     /// The lowercase handle used for comparisons and lookups.
     pub fn normalized(&self) -> &str {
-        &self.normalized
+        self.normalized.as_deref().unwrap_or(&self.wire)
     }
 
     /// The original spelling used in JSON and DAG-CBOR.
@@ -402,13 +562,51 @@ pub enum AtIdentifier {
 }
 
 impl AtIdentifier {
-    fn parse_owned(value: String) -> Result<Self, SyntaxError> {
+    /// Unwraps the original wire spelling.
+    pub fn into_string(self) -> String {
+        match self {
+            Self::Did(did) => did.into_string(),
+            Self::Handle(handle) => handle.into_string(),
+        }
+    }
+
+    fn into_wire_string(self) -> String {
+        self.into_string()
+    }
+
+    fn parse_str(value: &str) -> Result<Self, SyntaxError> {
         let parsed = if value.starts_with("did:") {
-            Did::parse_owned(value).map(Self::Did)
+            Did::parse_str(value).map(Self::Did)
         } else {
-            Handle::parse_owned(value).map(Self::Handle)
+            Handle::parse_str(value).map(Self::Handle)
         };
         parsed.map_err(|error| SyntaxError::new(SyntaxKind::AtIdentifier, error.reason))
+    }
+
+    fn parse_owned(value: String) -> Result<Self, SyntaxError> {
+        Self::try_parse_owned(value).map_err(|(err, _)| err)
+    }
+
+    fn try_parse_owned(value: String) -> Result<Self, (SyntaxError, String)> {
+        if value.starts_with("did:") {
+            Did::try_parse_owned(value)
+                .map(Self::Did)
+                .map_err(|(error, raw)| {
+                    (
+                        SyntaxError::new(SyntaxKind::AtIdentifier, error.reason),
+                        raw,
+                    )
+                })
+        } else {
+            Handle::try_parse_owned(value)
+                .map(Self::Handle)
+                .map_err(|(error, raw)| {
+                    (
+                        SyntaxError::new(SyntaxKind::AtIdentifier, error.reason),
+                        raw,
+                    )
+                })
+        }
     }
 
     /// The original wire spelling.
@@ -451,7 +649,7 @@ wire_string!(AtIdentifier, normalized);
 #[derive(Clone, Debug)]
 pub struct Nsid {
     wire: String,
-    normalized: String,
+    normalized: Option<String>,
     name_start: usize,
 }
 
@@ -461,11 +659,42 @@ impl Nsid {
         self.wire
     }
 
-    fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
+    fn into_wire_string(self) -> String {
+        self.wire
+    }
+
+    fn build_normalized(wire: &str, name_start: usize) -> Option<String> {
+        wire[..name_start]
+            .bytes()
+            .any(|b| b.is_ascii_uppercase())
+            .then(|| {
+                let mut s = wire.to_owned();
+                s[..name_start].make_ascii_lowercase();
+                s
+            })
+    }
+
+    fn parse_str(wire: &str) -> Result<Self, SyntaxError> {
         let name_start =
-            validate::nsid(&wire).map_err(|reason| SyntaxError::new(SyntaxKind::Nsid, reason))?;
-        let mut normalized = wire.clone();
-        normalized[..name_start].make_ascii_lowercase();
+            validate::nsid(wire).map_err(|reason| SyntaxError::new(SyntaxKind::Nsid, reason))?;
+        let normalized = Self::build_normalized(wire, name_start);
+        Ok(Self {
+            wire: wire.to_owned(),
+            normalized,
+            name_start,
+        })
+    }
+
+    fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
+        Self::try_parse_owned(wire).map_err(|(err, _)| err)
+    }
+
+    fn try_parse_owned(wire: String) -> Result<Self, (SyntaxError, String)> {
+        let name_start = match validate::nsid(&wire) {
+            Ok(pos) => pos,
+            Err(reason) => return Err((SyntaxError::new(SyntaxKind::Nsid, reason), wire)),
+        };
+        let normalized = Self::build_normalized(&wire, name_start);
         Ok(Self {
             wire,
             normalized,
@@ -485,7 +714,7 @@ impl Nsid {
 
     /// The spelling with the authority lowercased and the name preserved.
     pub fn normalized(&self) -> &str {
-        &self.normalized
+        self.normalized.as_deref().unwrap_or(&self.wire)
     }
 
     /// The original namespace authority, excluding the final name.
@@ -536,13 +765,31 @@ impl Tid {
         self.wire
     }
 
+    fn into_wire_string(self) -> String {
+        self.wire
+    }
+
     /// The maximum timestamp accepted when constructing a TID from its parts.
     pub const MAX_TIMESTAMP_MICROS: u64 = (1 << 53) - 1;
 
-    fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
+    fn parse_str(wire: &str) -> Result<Self, SyntaxError> {
         let value =
-            validate::tid(&wire).map_err(|reason| SyntaxError::new(SyntaxKind::Tid, reason))?;
-        Ok(Self { wire, value })
+            validate::tid(wire).map_err(|reason| SyntaxError::new(SyntaxKind::Tid, reason))?;
+        Ok(Self {
+            wire: wire.to_owned(),
+            value,
+        })
+    }
+
+    fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
+        Self::try_parse_owned(wire).map_err(|(err, _)| err)
+    }
+
+    fn try_parse_owned(wire: String) -> Result<Self, (SyntaxError, String)> {
+        match validate::tid(&wire) {
+            Ok(value) => Ok(Self { wire, value }),
+            Err(reason) => Err((SyntaxError::new(SyntaxKind::Tid, reason), wire)),
+        }
     }
 
     /// Constructs a TID from its 53-bit timestamp and 10-bit clock ID.
@@ -625,16 +872,37 @@ pub const SPACE_URI_PREFIX: &str = "at:space/";
 /// the alpha may embed it and their CIDs cover those bytes: the decoded value
 /// keeps the string as written, while [`AtUri::normalized`] and query values
 /// use the `at:space/` form. See [`AtUri::from_legacy_space_uri`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct AtUri {
     wire: String,
+    legacy_space: bool,
+    parts: std::sync::OnceLock<Box<AtUriParts>>,
+}
+
+#[derive(Clone, Debug)]
+struct AtUriParts {
     /// The `at:space/` spelling of a URI decoded from the spaces alpha form.
     // TODO: remove before beta, with `from_legacy_space_uri`.
     current: Option<String>,
     authority: AtIdentifier,
     collection: Option<Nsid>,
     key: Option<RecordKey>,
-    space: Option<SpacePath>,
+    space: Option<Box<SpacePath>>,
+}
+
+#[allow(clippy::missing_fields_in_debug)]
+impl fmt::Debug for AtUri {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let parts = self.parts();
+        f.debug_struct("AtUri")
+            .field("wire", &self.wire)
+            .field("current", &parts.current)
+            .field("authority", &parts.authority)
+            .field("collection", &parts.collection)
+            .field("key", &parts.key)
+            .field("space", &parts.space)
+            .finish()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -650,25 +918,120 @@ impl AtUri {
         self.wire
     }
 
+    fn into_wire_string(self) -> String {
+        self.wire
+    }
+
+    #[inline]
+    fn from_validated_wire(wire: String) -> Self {
+        Self {
+            wire,
+            legacy_space: false,
+            parts: std::sync::OnceLock::new(),
+        }
+    }
+
+    fn parts(&self) -> &AtUriParts {
+        self.parts.get_or_init(|| {
+            Box::new(
+                Self::materialize_parts(&self.wire, Grammar::RestrictedOrSpace)
+                    .expect("AtUri wire string was validated at construction"),
+            )
+        })
+    }
+
+    #[inline]
+    fn parse_str(wire: &str) -> Result<Self, SyntaxError> {
+        Self::parse_with_grammar(wire, Grammar::default())
+    }
+
+    #[inline]
     fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
         Self::parse_owned_with_grammar(wire, Grammar::default())
+    }
+
+    #[inline]
+    fn try_parse_owned(wire: String) -> Result<Self, (SyntaxError, String)> {
+        match Self::validate_str(wire.as_str(), Grammar::default()) {
+            Ok(()) => Ok(Self::from_validated_wire(wire)),
+            Err(err) => Err((err, wire)),
+        }
     }
 
     /// Decodes a wire value. Unlike parsing, this also accepts the spaces
     /// alpha form `at://SPACE-DID/space/…`, keeping the string as written.
     // TODO: remove the legacy branch before beta, with `from_legacy_space_uri`.
-    fn decode_owned(wire: String) -> Result<Self, SyntaxError> {
+    #[inline]
+    fn decode_str(wire: &str) -> Result<Self, SyntaxError> {
         if wire.len() <= 8192
-            && let Some(current) = Self::from_legacy_space_uri(&wire)
+            && let Some((authority, tail)) = Self::split_legacy_space_uri(wire)
         {
-            let parsed = Self::parse_space(&current[SPACE_URI_PREFIX.len()..])?;
-            return Ok(Self {
-                wire,
-                current: Some(current),
-                ..parsed
-            });
+            return Self::decode_legacy_space(wire.to_owned(), authority, tail)
+                .map_err(|(err, _)| err);
         }
-        Self::parse_owned(wire)
+        Self::parse_str(wire)
+    }
+
+    fn decode_owned(wire: String) -> Result<Self, SyntaxError> {
+        Self::try_decode_owned(wire).map_err(|(err, _)| err)
+    }
+
+    fn try_decode_owned(wire: String) -> Result<Self, (SyntaxError, String)> {
+        if wire.len() <= 8192
+            && let Some((authority, tail)) = Self::split_legacy_space_uri(&wire)
+        {
+            let current = format!("{SPACE_URI_PREFIX}{authority}/{tail}");
+            return match Self::parse_space(&current[SPACE_URI_PREFIX.len()..]) {
+                Ok(mut parsed) => {
+                    parsed.current = Some(current);
+                    let lock = std::sync::OnceLock::new();
+                    let _ = lock.set(Box::new(parsed));
+                    Ok(Self {
+                        wire,
+                        legacy_space: true,
+                        parts: lock,
+                    })
+                }
+                Err(err) => Err((err, wire)),
+            };
+        }
+        Self::try_parse_owned(wire)
+    }
+
+    #[cold]
+    fn decode_legacy_space(
+        wire: String,
+        authority: &str,
+        tail: &str,
+    ) -> Result<Self, (SyntaxError, String)> {
+        let current = format!("{SPACE_URI_PREFIX}{authority}/{tail}");
+        match Self::parse_space(&current[SPACE_URI_PREFIX.len()..]) {
+            Ok(mut parsed) => {
+                parsed.current = Some(current);
+                let lock = std::sync::OnceLock::new();
+                let _ = lock.set(Box::new(parsed));
+                Ok(Self {
+                    wire,
+                    legacy_space: true,
+                    parts: lock,
+                })
+            }
+            Err(err) => Err((err, wire)),
+        }
+    }
+
+    #[inline]
+    fn split_legacy_space_uri(wire: &str) -> Option<(&str, &str)> {
+        // Mirrors `^at:\/\/([^/?#\s]+)\/space\/` upstream without allocating.
+        let rest = wire.strip_prefix("at://")?;
+        let (authority, after) = rest.split_once('/')?;
+        let tail = after.strip_prefix("space/")?;
+        let excluded =
+            |c: char| matches!(c, '?' | '#' | ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r');
+        if authority.is_empty() || authority.contains(excluded) {
+            return None;
+        }
+        Some((authority, tail))
     }
 
     /// Rewrites a space URI in its spaces alpha form,
@@ -680,35 +1043,141 @@ impl AtUri {
     /// take the current form only.
     // TODO: remove before beta, along with support for the old form.
     pub fn from_legacy_space_uri(wire: &str) -> Option<String> {
-        // Mirrors `^at:\/\/([^/?#\s]+)\/space\/` upstream.
-        let rest = wire.strip_prefix("at://")?;
-        let (authority, after) = rest.split_once('/')?;
-        let excluded =
-            |c: char| matches!(c, '?' | '#' | ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r');
-        if authority.is_empty() || authority.contains(excluded) {
-            return None;
-        }
-        let tail = after.strip_prefix("space/")?;
+        let (authority, tail) = Self::split_legacy_space_uri(wire)?;
         Some(format!("{SPACE_URI_PREFIX}{authority}/{tail}"))
     }
 
     /// Parses with an explicit choice of AT URI grammar.
+    #[inline]
     pub fn parse_with_grammar(wire: &str, grammar: Grammar) -> Result<Self, SyntaxError> {
-        Self::parse_owned_with_grammar(wire.to_owned(), grammar)
+        Self::validate_str(wire, grammar)?;
+        Ok(Self::from_validated_wire(wire.to_owned()))
     }
 
+    #[inline]
     fn parse_owned_with_grammar(wire: String, grammar: Grammar) -> Result<Self, SyntaxError> {
+        Self::validate_str(&wire, grammar)?;
+        Ok(Self::from_validated_wire(wire))
+    }
+
+    #[inline]
+    fn validate_str(wire: &str, grammar: Grammar) -> Result<(), SyntaxError> {
+        let failure = |reason| SyntaxError::new(SyntaxKind::AtUri, reason);
+        if wire.len() > 8192 {
+            return Err(failure("longer than 8192 bytes"));
+        }
+        if let Some(rest) = wire.strip_prefix("at://") {
+            let (authority_str, path) = rest
+                .split_once('/')
+                .map_or((rest, None), |(a, p)| (a, Some(p)));
+            if grammar == Grammar::RestrictedOrSpace
+                && path.is_some_and(|p| p.starts_with("space/"))
+                && !authority_str.is_empty()
+                && !authority_str.contains(|c: char| {
+                    matches!(c, '?' | '#' | ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r')
+                })
+            {
+                return Err(failure("a space URI must start with at:space/"));
+            }
+            if authority_str.starts_with("did:") {
+                validate::did(authority_str)
+                    .map_err(|_| failure("authority is neither a DID nor a handle"))?;
+            } else {
+                validate::handle(authority_str)
+                    .map_err(|_| failure("authority is neither a DID nor a handle"))?;
+            }
+            if let Some(path) = path {
+                let mut parts = path.split('/');
+                let first = parts.next();
+                let second = parts.next();
+                if parts.next().is_some() {
+                    return Err(failure("invalid path for the selected grammar"));
+                }
+                match (first, second) {
+                    (None, _) => {}
+                    (Some(col), None) => {
+                        validate::nsid(col).map_err(|_| failure("collection is not an NSID"))?;
+                    }
+                    (Some(col), Some(rk)) => {
+                        validate::nsid(col).map_err(|_| failure("collection is not an NSID"))?;
+                        validate::record_key(rk).map_err(|_| failure("invalid record key"))?;
+                    }
+                }
+            }
+            return Ok(());
+        }
+        if grammar == Grammar::RestrictedOrSpace
+            && let Some(body) = wire.strip_prefix(SPACE_URI_PREFIX)
+        {
+            return Self::validate_space(body);
+        }
+        Err(failure(match grammar {
+            Grammar::Restricted => "must start with at://",
+            Grammar::RestrictedOrSpace => "must start with at:// or at:space/",
+        }))
+    }
+
+    #[cold]
+    fn validate_space(body: &str) -> Result<(), SyntaxError> {
+        let failure = |reason| SyntaxError::new(SyntaxKind::AtUri, reason);
+        let mut parts = body.split('/');
+        let s0 = parts.next();
+        let s1 = parts.next();
+        let s2 = parts.next();
+        let s3 = parts.next();
+        let s4 = parts.next();
+        let s5 = parts.next();
+        let extra = parts.next();
+        let check_did = |text: &str, msg: &'static str| {
+            validate::did(text).map(|_| ()).map_err(|_| failure(msg))
+        };
+        let check_nsid = |text: &str| {
+            validate::nsid(text)
+                .map(|_| ())
+                .map_err(|_| failure("collection or space type is not an NSID"))
+        };
+        let check_key = |text: &str| {
+            validate::record_key(text).map_err(|_| failure("invalid record or space key"))
+        };
+        match (s0, s1, s2, s3, s4, s5, extra) {
+            (Some(owner), Some(space_type), Some(skey), None, None, None, None) => {
+                check_did(owner, "the authority of a space URI must be a DID")?;
+                check_nsid(space_type)?;
+                check_key(skey)
+            }
+            (
+                Some(owner),
+                Some(space_type),
+                Some(skey),
+                Some(author),
+                Some(collection),
+                Some(record_key),
+                None,
+            ) => {
+                check_did(owner, "the authority of a space URI must be a DID")?;
+                check_nsid(space_type)?;
+                check_key(skey)?;
+                check_did(author, "space record author is not a DID")?;
+                check_nsid(collection)?;
+                check_key(record_key)
+            }
+            _ => Err(failure(
+                "a space URI is at:space/{spaceDid}/{type}/{skey}, optionally followed by /{authorDid}/{collection}/{rkey}",
+            )),
+        }
+    }
+
+    fn materialize_parts(wire: &str, grammar: Grammar) -> Result<AtUriParts, SyntaxError> {
         let failure = |reason| SyntaxError::new(SyntaxKind::AtUri, reason);
         if wire.len() > 8192 {
             return Err(failure("longer than 8192 bytes"));
         }
         if grammar == Grammar::RestrictedOrSpace {
             if let Some(body) = wire.strip_prefix(SPACE_URI_PREFIX) {
-                let parsed = Self::parse_space(body)?;
-                return Ok(Self { wire, ..parsed });
+                return Self::parse_space(body);
             }
             // TODO: remove before beta, with `from_legacy_space_uri`.
-            if Self::from_legacy_space_uri(&wire).is_some() {
+            if Self::split_legacy_space_uri(wire).is_some() {
                 return Err(failure("a space URI must start with at:space/"));
             }
         }
@@ -718,34 +1187,65 @@ impl AtUri {
                 Grammar::RestrictedOrSpace => "must start with at:// or at:space/",
             })
         })?;
-        let (authority, path) = rest
+        let (authority_str, path) = rest
             .split_once('/')
             .map_or((rest, None), |(a, p)| (a, Some(p)));
-        let authority = authority
-            .parse()
-            .map_err(|_| failure("authority is neither a DID nor a handle"))?;
-        // A third segment always makes the path invalid.
-        let segments: Vec<_> = path
-            .into_iter()
-            .flat_map(|path| path.split('/'))
-            .take(3)
-            .collect();
-        let nsid = |text: &str| {
-            text.parse::<Nsid>()
-                .map_err(|_| failure("collection is not an NSID"))
+
+        let did_method_end = if authority_str.starts_with("did:") {
+            Some(
+                validate::did(authority_str)
+                    .map_err(|_| failure("authority is neither a DID nor a handle"))?,
+            )
+        } else {
+            validate::handle(authority_str)
+                .map_err(|_| failure("authority is neither a DID nor a handle"))?;
+            None
         };
-        let key = |text: &str| {
-            text.parse::<RecordKey>()
-                .map_err(|_| failure("invalid record key"))
+
+        let (collection, key) = if let Some(path) = path {
+            let mut parts = path.split('/');
+            let first = parts.next();
+            let second = parts.next();
+            if parts.next().is_some() {
+                return Err(failure("invalid path for the selected grammar"));
+            }
+            match (first, second) {
+                (None, _) => (None, None),
+                (Some(col), None) => {
+                    let c =
+                        Nsid::parse_str(col).map_err(|_| failure("collection is not an NSID"))?;
+                    (Some(c), None)
+                }
+                (Some(col), Some(rk)) => {
+                    let name_start =
+                        validate::nsid(col).map_err(|_| failure("collection is not an NSID"))?;
+                    validate::record_key(rk).map_err(|_| failure("invalid record key"))?;
+                    let c = Nsid {
+                        wire: col.to_owned(),
+                        normalized: Nsid::build_normalized(col, name_start),
+                        name_start,
+                    };
+                    let k = RecordKey(rk.to_owned());
+                    (Some(c), Some(k))
+                }
+            }
+        } else {
+            (None, None)
         };
-        let (collection, key) = match segments.as_slice() {
-            [] => (None, None),
-            [collection] => (Some(nsid(collection)?), None),
-            [collection, record_key] => (Some(nsid(collection)?), Some(key(record_key)?)),
-            _ => return Err(failure("invalid path for the selected grammar")),
+
+        let authority = if let Some(method_end) = did_method_end {
+            AtIdentifier::Did(Did {
+                wire: authority_str.to_owned(),
+                method_end,
+            })
+        } else {
+            AtIdentifier::Handle(Handle {
+                wire: authority_str.to_owned(),
+                normalized: Handle::build_normalized(authority_str),
+            })
         };
-        Ok(Self {
-            wire,
+
+        Ok(AtUriParts {
             current: None,
             authority,
             collection,
@@ -756,24 +1256,28 @@ impl AtUri {
 
     /// Validates the part of a space URI after `at:space/`:
     /// `{spaceDid}/{spaceType}/{skey}[/{authorDid}/{collection}/{rkey}]`.
-    /// The returned value's wire string is empty; the caller sets it.
-    fn parse_space(body: &str) -> Result<Self, SyntaxError> {
+    fn parse_space(body: &str) -> Result<AtUriParts, SyntaxError> {
         let failure = |reason| SyntaxError::new(SyntaxKind::AtUri, reason);
-        let segments: Vec<_> = body.split('/').take(7).collect();
+        let mut parts = body.split('/');
+        let s0 = parts.next();
+        let s1 = parts.next();
+        let s2 = parts.next();
+        let s3 = parts.next();
+        let s4 = parts.next();
+        let s5 = parts.next();
+        let extra = parts.next();
         let did = |text: &str| {
-            text.parse::<Did>()
-                .map_err(|_| failure("the authority of a space URI must be a DID"))
+            Did::parse_str(text).map_err(|_| failure("the authority of a space URI must be a DID"))
         };
         let nsid = |text: &str| {
-            text.parse::<Nsid>()
-                .map_err(|_| failure("collection or space type is not an NSID"))
+            Nsid::parse_str(text).map_err(|_| failure("collection or space type is not an NSID"))
         };
         let key = |text: &str| {
             text.parse::<RecordKey>()
                 .map_err(|_| failure("invalid record or space key"))
         };
-        let (owner, collection, record_key, space) = match segments.as_slice() {
-            [owner, space_type, skey] => (
+        let (owner, collection, record_key, space) = match (s0, s1, s2, s3, s4, s5, extra) {
+            (Some(owner), Some(space_type), Some(skey), None, None, None, None) => (
                 did(owner)?,
                 None,
                 None,
@@ -783,14 +1287,21 @@ impl AtUri {
                     author: None,
                 },
             ),
-            [owner, space_type, skey, author, collection, record_key] => {
+            (
+                Some(owner),
+                Some(space_type),
+                Some(skey),
+                Some(author),
+                Some(collection),
+                Some(record_key),
+                None,
+            ) => {
                 let owner = did(owner)?;
                 let space = SpacePath {
                     space_type: nsid(space_type)?,
                     key: key(skey)?,
                     author: Some(
-                        author
-                            .parse()
+                        Did::parse_str(author)
                             .map_err(|_| failure("space record author is not a DID"))?,
                     ),
                 };
@@ -807,13 +1318,12 @@ impl AtUri {
                 ));
             }
         };
-        Ok(Self {
-            wire: String::new(),
+        Ok(AtUriParts {
             current: None,
             authority: AtIdentifier::Did(owner),
             collection,
             key: record_key,
-            space: Some(space),
+            space: Some(Box::new(space)),
         })
     }
 
@@ -856,38 +1366,43 @@ impl AtUri {
     /// value decoded from the spaces alpha form is sent as `at:space/…`.
     // TODO: return `as_str` before beta, with `from_legacy_space_uri`.
     pub fn request_value(&self) -> &str {
-        self.current.as_deref().unwrap_or(&self.wire)
+        if self.legacy_space {
+            self.parts().current.as_deref().unwrap_or(&self.wire)
+        } else {
+            &self.wire
+        }
     }
 
     /// Whether the value was decoded from the spaces alpha form
     /// `at://SPACE-DID/space/…`.
     pub fn is_legacy_space_form(&self) -> bool {
-        self.current.is_some()
+        self.legacy_space
     }
 
     /// The URI authority. On a space URI this is the DID that owns the space.
     pub fn authority(&self) -> &AtIdentifier {
-        &self.authority
+        &self.parts().authority
     }
 
     /// The collection, if the URI names one.
     pub fn collection(&self) -> Option<&Nsid> {
-        self.collection.as_ref()
+        self.parts().collection.as_ref()
     }
 
     /// The record key, if the URI names a record.
     pub fn rkey(&self) -> Option<&RecordKey> {
-        self.key.as_ref()
+        self.parts().key.as_ref()
     }
 
     /// Whether the URI identifies a space or a record inside a space.
     pub fn is_space(&self) -> bool {
-        self.space.is_some()
+        self.parts().space.is_some()
     }
 
     /// The DID that owns the space.
     pub fn space_did(&self) -> Option<&Did> {
-        match (&self.space, &self.authority) {
+        let parts = self.parts();
+        match (&parts.space, &parts.authority) {
             (Some(_), AtIdentifier::Did(did)) => Some(did),
             _ => None,
         }
@@ -895,19 +1410,20 @@ impl AtUri {
 
     /// The NSID defining the space's type.
     pub fn space_type(&self) -> Option<&Nsid> {
-        self.space.as_ref().map(|space| &space.space_type)
+        self.parts().space.as_ref().map(|space| &space.space_type)
     }
 
     /// The key of the space.
     pub fn skey(&self) -> Option<&RecordKey> {
-        self.space.as_ref().map(|space| &space.key)
+        self.parts().space.as_ref().map(|space| &space.key)
     }
 
     /// The author DID, when the URI encodes it.
     pub fn author_did(&self) -> Option<&Did> {
-        if let Some(space) = &self.space {
+        let parts = self.parts();
+        if let Some(space) = &parts.space {
             space.author.as_ref()
-        } else if let AtIdentifier::Did(did) = &self.authority {
+        } else if let AtIdentifier::Did(did) = &parts.authority {
             Some(did)
         } else {
             None
@@ -926,10 +1442,11 @@ impl AtUri {
     pub fn normalized(&self) -> Self {
         use std::fmt::Write as _;
 
-        let mut wire = if let Some(space) = &self.space {
+        let parts = self.parts();
+        let mut wire = if let Some(space) = &parts.space {
             let mut wire = format!(
                 "{SPACE_URI_PREFIX}{}/{}/{}",
-                self.authority.normalized(),
+                parts.authority.normalized(),
                 space.space_type.normalized(),
                 space.key
             );
@@ -938,12 +1455,12 @@ impl AtUri {
             }
             wire
         } else {
-            format!("at://{}", self.authority.normalized())
+            format!("at://{}", parts.authority.normalized())
         };
-        if let Some(collection) = &self.collection {
+        if let Some(collection) = &parts.collection {
             let _ = write!(wire, "/{}", collection.normalized());
         }
-        if let Some(key) = &self.key {
+        if let Some(key) = &parts.key {
             let _ = write!(wire, "/{key}");
         }
         // The normalized components were already validated and ASCII case changes preserve syntax.
@@ -951,7 +1468,13 @@ impl AtUri {
     }
 }
 
-wire_string!(AtUri, request_value, decode = decode_owned);
+wire_string!(
+    AtUri,
+    request_value,
+    decode = decode_owned,
+    decode_str = decode_str,
+    try_decode = try_decode_owned
+);
 comparable_by!(AtUri, as_str);
 
 /// A reference to a permissioned-data space itself, as distinct from a record
@@ -969,7 +1492,11 @@ pub struct SpaceRef {
 }
 
 impl SpaceRef {
-    fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
+    fn into_wire_string(self) -> String {
+        self.wire
+    }
+
+    fn parse_parts(wire: &str) -> Result<(Did, Nsid, RecordKey), SyntaxError> {
         let failure = || SyntaxError::new(SyntaxKind::SpaceRef, "requires at:space/DID/NSID/key");
         if wire.len() > 8192 {
             return Err(failure());
@@ -983,18 +1510,40 @@ impl SpaceRef {
         else {
             return Err(failure());
         };
-        let did = Did::parse(did)
+        let did = Did::parse_str(did)
             .map_err(|error| SyntaxError::new(SyntaxKind::SpaceRef, error.reason))?;
-        let space_type = Nsid::parse(space_type)
+        let space_type = Nsid::parse_str(space_type)
             .map_err(|error| SyntaxError::new(SyntaxKind::SpaceRef, error.reason))?;
-        let key = RecordKey::parse(key)
+        let key = key
+            .parse::<RecordKey>()
             .map_err(|error| SyntaxError::new(SyntaxKind::SpaceRef, error.reason))?;
+        Ok((did, space_type, key))
+    }
+
+    fn parse_str(wire: &str) -> Result<Self, SyntaxError> {
+        let (did, space_type, key) = Self::parse_parts(wire)?;
         Ok(Self {
-            wire,
+            wire: wire.to_owned(),
             did,
             space_type,
             key,
         })
+    }
+
+    fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
+        Self::try_parse_owned(wire).map_err(|(err, _)| err)
+    }
+
+    fn try_parse_owned(wire: String) -> Result<Self, (SyntaxError, String)> {
+        match Self::parse_parts(&wire) {
+            Ok((did, space_type, key)) => Ok(Self {
+                wire,
+                did,
+                space_type,
+                key,
+            }),
+            Err(err) => Err((err, wire)),
+        }
     }
 
     /// Constructs a space reference from its owner DID, type and key.
@@ -1056,10 +1605,24 @@ impl Uri {
         self.0
     }
 
+    fn into_wire_string(self) -> String {
+        self.0
+    }
+
+    fn parse_str(wire: &str) -> Result<Self, SyntaxError> {
+        validate::uri(wire).map_err(|reason| SyntaxError::new(SyntaxKind::Uri, reason))?;
+        Ok(Self(wire.to_owned()))
+    }
+
     fn parse_owned(wire: String) -> Result<Self, SyntaxError> {
-        let result = Self(wire);
-        result.validate()?;
-        Ok(result)
+        Self::try_parse_owned(wire).map_err(|(err, _)| err)
+    }
+
+    fn try_parse_owned(wire: String) -> Result<Self, (SyntaxError, String)> {
+        if let Err(reason) = validate::uri(&wire) {
+            return Err((SyntaxError::new(SyntaxKind::Uri, reason), wire));
+        }
+        Ok(Self(wire))
     }
 
     fn validate(&self) -> Result<(), SyntaxError> {

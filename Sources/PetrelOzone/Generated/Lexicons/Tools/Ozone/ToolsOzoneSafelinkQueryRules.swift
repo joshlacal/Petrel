@@ -8,7 +8,7 @@ import Petrel
 public enum ToolsOzoneSafelinkQueryRules {
     public static let typeIdentifier = "tools.ozone.safelink.queryRules"
 
-    public struct Input: ATProtocolCodable {
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Cursor for pagination
         public let cursor: String?
         /// Maximum number of results to return
@@ -51,69 +51,110 @@ public enum ToolsOzoneSafelinkQueryRules {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
-            cursor = try container.decodeIfPresent(String.self, forKey: .cursor, rejectingNull: strict)
-            limit = try container.decodeIfPresent(Int.self, forKey: .limit, rejectingNull: strict)
-            urls = try container.decodeIfPresent([String].self, forKey: .urls, rejectingNull: strict)
-            patternType = try container.decodeIfPresent(String.self, forKey: .patternType, rejectingNull: strict)
-            actions = try container.decodeIfPresent([String].self, forKey: .actions, rejectingNull: strict)
-            reason = try container.decodeIfPresent(String.self, forKey: .reason, rejectingNull: strict)
-            source = try container.decodeIfPresent(String.self, forKey: .source, rejectingNull: strict)
-            createdBy = try container.decodeIfPresent(DID.self, forKey: .createdBy, rejectingNull: strict)
-            sortDirection = try container.decodeIfPresent(String.self, forKey: .sortDirection, rejectingNull: strict)
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
+            cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+            limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
+            urls = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "urls", rejectingNull: strict)?.values
+            patternType = try container.decodeIfPresent(String.self, forKey: "patternType", rejectingNull: strict)
+            actions = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "actions", rejectingNull: strict)?.values
+            reason = try container.decodeIfPresent(String.self, forKey: "reason", rejectingNull: strict)
+            source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
+            createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
+            sortDirection = try container.decodeIfPresent(String.self, forKey: "sortDirection", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(cursor, forKey: .cursor)
-            try container.encodeIfPresent(limit, forKey: .limit)
-            try container.encodeIfPresent(urls, forKey: .urls)
-            try container.encodeIfPresent(patternType, forKey: .patternType)
-            try container.encodeIfPresent(actions, forKey: .actions)
-            try container.encodeIfPresent(reason, forKey: .reason)
-            try container.encodeIfPresent(source, forKey: .source)
-            try container.encodeIfPresent(createdBy, forKey: .createdBy)
-            try container.encodeIfPresent(sortDirection, forKey: .sortDirection)
+            if let value = cursor {
+                try container.encode(value, forKey: .cursor)
+            }
+            if let value = limit {
+                try container.encode(value, forKey: .limit)
+            }
+            if let value = urls {
+                try container.encode(value, forKey: .urls)
+            }
+            if let value = patternType {
+                try container.encode(value, forKey: .patternType)
+            }
+            if let value = actions {
+                try container.encode(value, forKey: .actions)
+            }
+            if let value = reason {
+                try container.encode(value, forKey: .reason)
+            }
+            if let value = source {
+                try container.encode(value, forKey: .source)
+            }
+            if let value = createdBy {
+                try container.encode(value, forKey: .createdBy)
+            }
+            if let value = sortDirection {
+                try container.encode(value, forKey: .sortDirection)
+            }
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 9)
             if let value = cursor {
                 let cursorValue = try value.toCBORValue()
-                map = map.adding(key: "cursor", value: cursorValue)
+                map.append(key: "cursor", value: cursorValue)
             }
             if let value = limit {
                 let limitValue = try value.toCBORValue()
-                map = map.adding(key: "limit", value: limitValue)
+                map.append(key: "limit", value: limitValue)
             }
             if let value = urls {
                 let urlsValue = try value.toCBORValue()
-                map = map.adding(key: "urls", value: urlsValue)
+                map.append(key: "urls", value: urlsValue)
             }
             if let value = patternType {
                 let patternTypeValue = try value.toCBORValue()
-                map = map.adding(key: "patternType", value: patternTypeValue)
+                map.append(key: "patternType", value: patternTypeValue)
             }
             if let value = actions {
                 let actionsValue = try value.toCBORValue()
-                map = map.adding(key: "actions", value: actionsValue)
+                map.append(key: "actions", value: actionsValue)
             }
             if let value = reason {
                 let reasonValue = try value.toCBORValue()
-                map = map.adding(key: "reason", value: reasonValue)
+                map.append(key: "reason", value: reasonValue)
             }
             if let value = source {
                 let sourceValue = try value.toCBORValue()
-                map = map.adding(key: "source", value: sourceValue)
+                map.append(key: "source", value: sourceValue)
             }
             if let value = createdBy {
                 let createdByValue = try value.toCBORValue()
-                map = map.adding(key: "createdBy", value: createdByValue)
+                map.append(key: "createdBy", value: createdByValue)
             }
             if let value = sortDirection {
                 let sortDirectionValue = try value.toCBORValue()
-                map = map.adding(key: "sortDirection", value: sortDirectionValue)
+                map.append(key: "sortDirection", value: sortDirectionValue)
             }
             return map
         }
@@ -131,7 +172,7 @@ public enum ToolsOzoneSafelinkQueryRules {
         }
     }
 
-    public struct Output: ATProtocolCodable {
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// Next cursor for pagination. Only present if there are more results.
         public let cursor: String?
         public let rules: [ToolsOzoneSafelinkDefs.UrlRule]
@@ -145,35 +186,57 @@ public enum ToolsOzoneSafelinkQueryRules {
         }
 
         public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
             let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag _: Bool
+        ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: .cursor, rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
-                // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-                // fail here. The default keeps reading what the network actually serves and
-                // drops only the malformed optional field.
                 guard !strict else { throw error }
-                LogManager.logWarning("Decoding error for optional property 'cursor' — degrading to nil: \(error)")
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
                 cursor = nil
             }
-            rules = try container.decode([ToolsOzoneSafelinkDefs.UrlRule].self, forKey: .rules)
+            rules = try container.decode([ToolsOzoneSafelinkDefs.UrlRule].self, forKey: "rules")
         }
 
         public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encodeIfPresent(cursor, forKey: .cursor)
+            if let value = cursor {
+                try container.encode(value, forKey: .cursor)
+            }
             try container.encode(rules, forKey: .rules)
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap()
+            var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = cursor {
                 let cursorValue = try value.toCBORValue()
-                map = map.adding(key: "cursor", value: cursorValue)
+                map.append(key: "cursor", value: cursorValue)
             }
             let rulesValue = try rules.toCBORValue()
-            map = map.adding(key: "rules", value: rulesValue)
+            map.append(key: "rules", value: rulesValue)
             return map
         }
 

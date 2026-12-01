@@ -283,16 +283,16 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
         create = generated_struct(generated, "Create", "Delete")
 
-        self.assertIn("if container.contains(.rkey) {", create)
+        self.assertIn('if container.contains("rkey") {', create)
         self.assertIn(
-            "guard try !container.decodeNil(forKey: .rkey) else {",
+            'guard try !container.decodeNil(forKey: "rkey") else {',
             create,
         )
         self.assertIn(
-            "self.rkey = try container.decode(RecordKey.self, forKey: .rkey)",
+            'self.rkey = try container.decode(RecordKey.self, forKey: "rkey")',
             create,
         )
-        self.assertNotIn("decodeIfPresent(RecordKey.self, forKey: .rkey)", create)
+        self.assertNotIn('decodeIfPresent(RecordKey.self, forKey: "rkey")', create)
         self.assertNotIn("LogManager.", create)
         self.assertNotIn(r"\(error)", create)
 
@@ -304,10 +304,10 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         result = generated_struct(generated, "Result")
 
         self.assertIn(
-            "self.cursor = try container.decodeIfPresent(RecordKey.self, forKey: .cursor, rejectingNull: strict)",
+            'self.cursor = try container.decodeIfPresent(RecordKey.self, forKey: "cursor", rejectingNull: strict)',
             result,
         )
-        self.assertIn("degrading to nil", result)
+        self.assertIn('_LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)', result)
 
     def test_server_contract_direct_optional_input_is_presence_aware(self):
         generated = SwiftCodeGenerator(
@@ -316,16 +316,16 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
         input_struct = generated_struct(generated, "Input")
 
-        self.assertIn("if container.contains(.rkey) {", input_struct)
+        self.assertIn('if container.contains("rkey") {', input_struct)
         self.assertIn(
-            "guard try !container.decodeNil(forKey: .rkey) else {",
+            'guard try !container.decodeNil(forKey: "rkey") else {',
             input_struct,
         )
         self.assertIn(
-            "self.rkey = try container.decode(RecordKey.self, forKey: .rkey)",
+            'self.rkey = try container.decode(RecordKey.self, forKey: "rkey")',
             input_struct,
         )
-        self.assertNotIn("decodeIfPresent(RecordKey.self, forKey: .rkey)", input_struct)
+        self.assertNotIn('decodeIfPresent(RecordKey.self, forKey: "rkey")', input_struct)
 
     def test_server_contract_flag_false_preserves_ordinary_generation_bytes(self):
         ordinary = SwiftCodeGenerator(APPLY_WRITES_LEXICON).convert()
@@ -335,18 +335,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
 
         self.assertEqual(ordinary, explicit_false)
-        # Re-pinned by the sdk-green generator pass (typed XRPC errors on every endpoint,
-        # extraFields, shared object template), and again when the output Content-Type
-        # check moved to value(forHTTPHeaderField:); that line is the only change.
-        # Re-pinned for re-audit r-5: lenient objects keep a malformed optional value in
-        # extraFields (malformedFields, keepingMalformed:, unlessSet:, hasValue(forField:)).
-        # Re-pinned for Swift/Kotlin wire parity with Rust (Petrel#108): non-record
-        # objects keep a decoded nested `$type` in the private wireTypeTag, and the
-        # union decodes its member through ATProtoUnionMemberDecoder and writes its own
-        # tag after the member's; those lines are the only change.
+        # Re-pinned for single-container `_LexiconObjectCodable` / `LexiconCodingKey`
+        # decode & encode, nil-guarded optional encoding, and pre-sized `OrderedCBORMap`.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "2dc7c7baf3a08eb6ccd59ede30eda4adb66979d5ae1eefffc108508f33f0a051",
+            "628a1d5126a9a548a2906ecb9859aea9b0debddb95c6f7d8acb2f02591f6c82e",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -357,11 +350,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
 
         self.assertEqual(ordinary, explicit_false)
-        # Re-pinned by the sdk-green generator pass (typed XRPC errors on every endpoint,
-        # extraFields, shared object template).
+        # Re-pinned for single-container `_LexiconObjectCodable` / `LexiconCodingKey`
+        # decode & encode, nil-guarded optional encoding, and pre-sized `OrderedCBORMap`.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "41c1edea70f66b15227d2f90100081a8908ab507778cdf7fee1348361ed1ace0",
+            "bdb0939cb3f1c7b37cb98a50f2c516d33b17a8b93efc19e724ccaf830f5dc95e",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):

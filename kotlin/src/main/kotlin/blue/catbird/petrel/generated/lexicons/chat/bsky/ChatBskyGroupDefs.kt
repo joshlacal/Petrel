@@ -120,7 +120,7 @@ object ChatBskyGroupDefsJoinRuleSerializer : kotlinx.serialization.KSerializer<C
         val joinRule: ChatBskyGroupDefsJoinRule,        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyGroupDefsJoinLinkView"
+            const val TYPE_IDENTIFIER = "chat.bsky.group.defs#joinLinkView"
         }
     }
 
@@ -134,14 +134,14 @@ object ChatBskyGroupDefsJoinRuleSerializer : kotlinx.serialization.KSerializer<C
         val code: String,        @SerialName("name")
         val name: String,        @SerialName("owner")
         val owner: ChatBskyActorDefsProfileViewBasic,        @SerialName("memberCount")
-        val memberCount: Int,        @SerialName("memberLimit")
-        val memberLimit: Int,        @SerialName("requireApproval")
+        val memberCount: Long,        @SerialName("memberLimit")
+        val memberLimit: Long,        @SerialName("requireApproval")
         val requireApproval: Boolean,        @SerialName("joinRule")
         val joinRule: ChatBskyGroupDefsJoinRule,/** Present only if the request is authenticated and the user is a member of the group. */        @SerialName("convo")
         val convo: ChatBskyConvoDefsConvoView? = null,        @SerialName("viewer")
         val viewer: ChatBskyGroupDefsJoinLinkViewerState? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyGroupDefsJoinLinkPreviewView"
+            const val TYPE_IDENTIFIER = "chat.bsky.group.defs#joinLinkPreviewView"
         }
     }
 
@@ -153,7 +153,7 @@ object ChatBskyGroupDefsJoinRuleSerializer : kotlinx.serialization.KSerializer<C
         @SerialName("code")
         val code: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyGroupDefsDisabledJoinLinkPreviewView"
+            const val TYPE_IDENTIFIER = "chat.bsky.group.defs#disabledJoinLinkPreviewView"
         }
     }
 
@@ -165,7 +165,7 @@ object ChatBskyGroupDefsJoinRuleSerializer : kotlinx.serialization.KSerializer<C
         @SerialName("code")
         val code: String    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyGroupDefsInvalidJoinLinkPreviewView"
+            const val TYPE_IDENTIFIER = "chat.bsky.group.defs#invalidJoinLinkPreviewView"
         }
     }
 
@@ -174,7 +174,7 @@ object ChatBskyGroupDefsJoinRuleSerializer : kotlinx.serialization.KSerializer<C
         @SerialName("requestedAt")
         val requestedAt: ATProtocolDate? = null    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyGroupDefsJoinLinkViewerState"
+            const val TYPE_IDENTIFIER = "chat.bsky.group.defs#joinLinkViewerState"
         }
     }
 
@@ -188,7 +188,7 @@ object ChatBskyGroupDefsJoinRuleSerializer : kotlinx.serialization.KSerializer<C
         val requestedBy: ChatBskyActorDefsProfileViewBasic,        @SerialName("requestedAt")
         val requestedAt: ATProtocolDate    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyGroupDefsJoinRequestView"
+            const val TYPE_IDENTIFIER = "chat.bsky.group.defs#joinRequestView"
         }
     }
 
@@ -201,10 +201,10 @@ object ChatBskyGroupDefsJoinRuleSerializer : kotlinx.serialization.KSerializer<C
         val convoId: String,        @SerialName("name")
         val name: String,        @SerialName("owner")
         val owner: ChatBskyActorDefsProfileViewBasic,        @SerialName("memberCount")
-        val memberCount: Int,        @SerialName("memberLimit")
-        val memberLimit: Int,        @SerialName("viewer")
+        val memberCount: Long,        @SerialName("memberLimit")
+        val memberLimit: Long,        @SerialName("viewer")
         val viewer: ChatBskyGroupDefsJoinLinkViewerState    ) {
         companion object {
-            const val TYPE_IDENTIFIER = "#chatBskyGroupDefsJoinRequestConvoView"
+            const val TYPE_IDENTIFIER = "chat.bsky.group.defs#joinRequestConvoView"
         }
     }
