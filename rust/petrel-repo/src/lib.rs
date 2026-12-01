@@ -33,8 +33,8 @@ pub mod types;
 pub use block_store::FileBlockStore;
 pub use block_store::{BlockMap, BlockSource, BlockStore, InMemoryBlockStore, RepositoryBlock};
 pub use car::{
-    CARArchive, CARByteSink, CARByteSource, CARHeader, CARReader, CARRepository, DataCARByteSink,
-    DataCARByteSource, ParsedCAR, PublicRepositoryCAR,
+    CARArchive, CARBlockIter, CARByteSink, CARByteSource, CARHeader, CARReader, CARRepository,
+    DataCARByteSink, DataCARByteSource, ParsedCAR, PublicRepositoryCAR,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use car::{FileCARByteSink, FileCARByteSource};

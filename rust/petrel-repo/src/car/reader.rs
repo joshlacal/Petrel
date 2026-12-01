@@ -178,8 +178,51 @@ impl PublicRepositoryCAR {
         Ok((parsed, store))
     }
 
-    #[allow(clippy::too_many_lines, clippy::type_complexity)]
+    #[allow(clippy::type_complexity)]
     pub(crate) fn import_bytes_raw(
+        bytes: &[u8],
+        limits: &RepositoryLimits,
+        policy: RepositoryReadPolicy,
+    ) -> Result<(ParsedCAR, HashMap<Cid, Vec<u8>>, usize), CARError> {
+        let mut frames = SliceCarFrames::new(bytes, limits, policy)?;
+        let est_blocks = (bytes.len() / 512).clamp(16, 8192);
+        let mut blocks_map: HashMap<Cid, Vec<u8>> =
+            HashMap::with_capacity(est_blocks.min(limits.max_block_count));
+        while let Some((cid, payload)) = frames.next_new_block(&blocks_map)? {
+            blocks_map.insert(cid, payload.to_vec());
+        }
+        let parsed = frames.into_parsed();
+        let total_block_bytes = parsed.total_block_bytes;
+        Ok((parsed, blocks_map, total_block_bytes))
+    }
+
+    /// Iterates the unique blessed DAG-CBOR blocks of a CAR byte buffer
+    /// without copying them.
+    ///
+    /// Validation is the same code path as [`Self::import_bytes`]: header
+    /// rules, `limits`, `policy`, canonical varints, CID hash verification,
+    /// foreign-block handling and duplicate checks. Each distinct block is
+    /// yielded once, in archive order; an identical duplicate frame is
+    /// skipped and a conflicting one is an error. Header errors are returned
+    /// here; a frame error is yielded once, after which the iterator ends.
+    pub fn blocks<'a>(
+        bytes: &'a [u8],
+        limits: &RepositoryLimits,
+        policy: &RepositoryReadPolicy,
+    ) -> Result<CARBlockIter<'a>, CARError> {
+        let frames = SliceCarFrames::new(bytes, limits, *policy)?;
+        let est_blocks = (bytes.len() / 512).clamp(16, 8192);
+        Ok(CARBlockIter {
+            seen: HashMap::with_capacity(est_blocks.min(limits.max_block_count)),
+            frames,
+            done: false,
+        })
+    }
+
+    /// Pre-iterator eager reader, kept for differential testing.
+    #[cfg(test)]
+    #[allow(clippy::too_many_lines, clippy::type_complexity)]
+    pub(crate) fn import_bytes_raw_reference(
         bytes: &[u8],
         limits: &RepositoryLimits,
         policy: RepositoryReadPolicy,
@@ -859,6 +902,291 @@ fn record_foreign_block(
     Ok(())
 }
 
+/// Already-accepted blessed blocks, consulted by [`SliceCarFrames`] for the
+/// block-count limit and duplicate-consistency checks.
+trait SeenBlocks {
+    fn seen_count(&self) -> usize;
+    fn seen_payload(&self, cid: &Cid) -> Option<&[u8]>;
+}
+
+impl SeenBlocks for HashMap<Cid, Vec<u8>> {
+    #[inline]
+    fn seen_count(&self) -> usize {
+        self.len()
+    }
+
+    #[inline]
+    fn seen_payload(&self, cid: &Cid) -> Option<&[u8]> {
+        self.get(cid).map(Vec::as_slice)
+    }
+}
+
+impl SeenBlocks for HashMap<Cid, &[u8]> {
+    #[inline]
+    fn seen_count(&self) -> usize {
+        self.len()
+    }
+
+    #[inline]
+    fn seen_payload(&self, cid: &Cid) -> Option<&[u8]> {
+        self.get(cid).copied()
+    }
+}
+
+/// Strict CAR v1 frame reader over a byte slice: the single validation path
+/// behind [`PublicRepositoryCAR::import_bytes`] and
+/// [`PublicRepositoryCAR::blocks`].
+struct SliceCarFrames<'a> {
+    bytes: &'a [u8],
+    cursor: usize,
+    limits: RepositoryLimits,
+    policy: RepositoryReadPolicy,
+    header: CARHeader,
+    root_cid: Cid,
+    seen_foreign: HashMap<Vec<u8>, [u8; 32]>,
+    total_block_bytes: usize,
+    block_count: usize,
+}
+
+impl<'a> SliceCarFrames<'a> {
+    fn new(
+        bytes: &'a [u8],
+        limits: &RepositoryLimits,
+        policy: RepositoryReadPolicy,
+    ) -> Result<Self, CARError> {
+        limits.validate()?;
+        let mut cursor = 0_usize;
+        let header = read_header_from_slice(bytes, &mut cursor, limits, policy)?;
+        let root_cid = header
+            .roots
+            .first()
+            .cloned()
+            .ok_or(CARError::MissingRoots)?;
+        Ok(Self {
+            bytes,
+            cursor,
+            limits: *limits,
+            policy,
+            header,
+            root_cid,
+            seen_foreign: HashMap::new(),
+            total_block_bytes: 0,
+            block_count: 0,
+        })
+    }
+
+    /// Reads frames until the next blessed block not yet in `seen`.
+    ///
+    /// Foreign blocks and identical duplicates are validated and consumed.
+    /// The caller must record every returned block in `seen` before the next
+    /// call, so duplicate detection and the block-count limit stay exact.
+    #[allow(clippy::too_many_lines)]
+    fn next_new_block<M: SeenBlocks>(
+        &mut self,
+        seen: &M,
+    ) -> Result<Option<(Cid, &'a [u8])>, CARError> {
+        let bytes = self.bytes;
+        let limits = &self.limits;
+        let policy = self.policy;
+        while let Some(frame_len_u64) =
+            try_read_slice_varint(bytes, &mut self.cursor, limits.max_import_car_bytes)?
+        {
+            let frame_len = usize::try_from(frame_len_u64).map_err(|_| CARError::VarintOverflow)?;
+            if frame_len == 0 {
+                return Err(CARError::ZeroLengthBlock);
+            }
+            if frame_len > limits.max_single_block_bytes.saturating_add(1024) {
+                return Err(CARError::BlockTooLarge {
+                    len: frame_len,
+                    limit: limits.max_single_block_bytes,
+                });
+            }
+            let frame = read_slice_exact(
+                bytes,
+                &mut self.cursor,
+                frame_len,
+                limits.max_import_car_bytes,
+            )?;
+            match parse_frame_cid(frame)? {
+                FrameCid::V1 { cid, cid_len } => {
+                    let payload = &frame[cid_len..];
+                    if payload.len() > limits.max_single_block_bytes {
+                        return Err(CARError::BlockTooLarge {
+                            len: payload.len(),
+                            limit: limits.max_single_block_bytes,
+                        });
+                    }
+                    let is_blessed_dag_cbor = cid.blessed_kind() == Some(BlessedKind::DagCbor);
+                    if !is_blessed_dag_cbor {
+                        if policy.rejects_foreign_car_blocks {
+                            return Err(CARError::ForeignBlockRejected(cid.to_string()));
+                        }
+                        if cid.hash_code() == 0x12 {
+                            verify_v1_cid_hash(&cid, payload)?;
+                        }
+                        record_foreign_block(
+                            &mut self.seen_foreign,
+                            &frame[..cid_len],
+                            payload,
+                            seen.seen_count(),
+                            limits.max_block_count,
+                            &cid.to_string(),
+                        )?;
+                        continue;
+                    }
+                    verify_v1_cid_hash(&cid, payload)?;
+                    if let Some(existing) = seen.seen_payload(&cid) {
+                        if existing != payload {
+                            return Err(CARError::ConflictingDuplicateBlock(cid.to_string()));
+                        }
+                        continue;
+                    }
+                    let total_seen = seen.seen_count().saturating_add(self.seen_foreign.len());
+                    if total_seen >= limits.max_block_count {
+                        return Err(CARError::Limit(LimitError::Exceeded {
+                            kind: LimitKind::BlockCount,
+                            observed: total_seen + 1,
+                            limit: limits.max_block_count,
+                        }));
+                    }
+                    self.total_block_bytes = self.total_block_bytes.saturating_add(payload.len());
+                    self.block_count += 1;
+                    return Ok(Some((cid, payload)));
+                }
+                FrameCid::V0 { raw_cid, cid_len } => {
+                    let payload = &frame[cid_len..];
+                    if payload.len() > limits.max_single_block_bytes {
+                        return Err(CARError::BlockTooLarge {
+                            len: payload.len(),
+                            limit: limits.max_single_block_bytes,
+                        });
+                    }
+                    if policy.rejects_foreign_car_blocks {
+                        return Err(CARError::ForeignBlockRejected("CIDv0 dag-pb block".into()));
+                    }
+                    let digest: [u8; 32] = Sha256::digest(payload).into();
+                    if digest.as_slice() != &raw_cid[2..34] {
+                        return Err(CARError::HashMismatch("CIDv0".into()));
+                    }
+                    record_foreign_block(
+                        &mut self.seen_foreign,
+                        &raw_cid,
+                        payload,
+                        seen.seen_count(),
+                        limits.max_block_count,
+                        "CIDv0",
+                    )?;
+                }
+                FrameCid::ForeignNonBlessed { cid_len } => {
+                    let payload = &frame[cid_len..];
+                    if payload.len() > limits.max_single_block_bytes {
+                        return Err(CARError::BlockTooLarge {
+                            len: payload.len(),
+                            limit: limits.max_single_block_bytes,
+                        });
+                    }
+                    if policy.rejects_foreign_car_blocks {
+                        return Err(CARError::ForeignBlockRejected("foreign CIDv1 block".into()));
+                    }
+                    record_foreign_block(
+                        &mut self.seen_foreign,
+                        &frame[..cid_len],
+                        payload,
+                        seen.seen_count(),
+                        limits.max_block_count,
+                        "foreign CIDv1",
+                    )?;
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// Summary of the archive once every frame has been read.
+    fn into_parsed(self) -> ParsedCAR {
+        ParsedCAR {
+            root_cid: self.root_cid,
+            roots: self.header.roots,
+            block_count: self.block_count,
+            total_block_bytes: self.total_block_bytes,
+            archive_bytes: self.cursor,
+        }
+    }
+}
+
+/// Zero-copy iterator over the unique blessed DAG-CBOR blocks of a CAR byte
+/// buffer, created by [`PublicRepositoryCAR::blocks`].
+///
+/// Yields `(cid, payload)` with `payload` borrowed from the input buffer.
+pub struct CARBlockIter<'a> {
+    frames: SliceCarFrames<'a>,
+    seen: HashMap<Cid, &'a [u8]>,
+    done: bool,
+}
+
+impl fmt::Debug for CARBlockIter<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CARBlockIter")
+            .field("root_cid", &self.frames.root_cid)
+            .field("cursor", &self.frames.cursor)
+            .field("block_count", &self.frames.block_count)
+            .field("done", &self.done)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a> CARBlockIter<'a> {
+    /// The validated CAR header.
+    pub fn header(&self) -> &CARHeader {
+        &self.frames.header
+    }
+
+    /// The first header root.
+    pub fn root_cid(&self) -> &Cid {
+        &self.frames.root_cid
+    }
+
+    /// Payload of an already-yielded block, borrowed from the input buffer.
+    pub fn get(&self, cid: &Cid) -> Option<&'a [u8]> {
+        self.seen.get(cid).copied()
+    }
+
+    /// Reads any remaining frames and returns the same [`ParsedCAR`] summary
+    /// [`PublicRepositoryCAR::import_bytes`] reports, or the first error.
+    pub fn finish(mut self) -> Result<ParsedCAR, CARError> {
+        for block in self.by_ref() {
+            block?;
+        }
+        Ok(self.frames.into_parsed())
+    }
+}
+
+impl<'a> Iterator for CARBlockIter<'a> {
+    type Item = Result<(Cid, &'a [u8]), CARError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.done {
+            return None;
+        }
+        match self.frames.next_new_block(&self.seen) {
+            Ok(Some((cid, payload))) => {
+                self.seen.insert(cid.clone(), payload);
+                Some(Ok((cid, payload)))
+            }
+            Ok(None) => {
+                self.done = true;
+                None
+            }
+            Err(err) => {
+                self.done = true;
+                Some(Err(err))
+            }
+        }
+    }
+}
+
+impl std::iter::FusedIterator for CARBlockIter<'_> {}
+
 struct StreamingReader<'a, S: CARByteSource + ?Sized> {
     source: &'a mut S,
     buf: Vec<u8>,
@@ -1267,7 +1595,17 @@ impl CARRepository {
         data: &[u8],
         limits: &RepositoryLimits,
     ) -> Result<Self, CARReaderError> {
-        let (roots, blocks) = parse_car_blocks_arc(data, limits)?;
+        // Blocks are borrowed from `data`; only reachable records are copied out.
+        Self::parse_with_block_storage::<&[u8]>(data, limits)
+    }
+
+    /// [`Self::parse_with_limits`] over a block map whose values are `B`.
+    #[allow(clippy::too_many_lines)]
+    fn parse_with_block_storage<'a, B: From<&'a [u8]> + AsRef<[u8]>>(
+        data: &'a [u8],
+        limits: &RepositoryLimits,
+    ) -> Result<Self, CARReaderError> {
+        let (roots, blocks) = parse_car_blocks::<B>(data, limits)?;
         if roots.len() > limits.max_car_roots {
             return Err(CARReaderError::InvalidHeader(format!(
                 "CAR root count {} exceeds limit {}",
@@ -1284,8 +1622,9 @@ impl CARRepository {
         let commit_bytes = blocks
             .get(&root)
             .ok_or_else(|| CARReaderError::MissingBlock(root.to_string()))?;
-        let commit_val = dagcbor::decode_with(commit_bytes, dagcbor::Limits::REPOSITORY_BLOCK)
-            .map_err(|err| CARReaderError::InvalidHeader(err.to_string()))?;
+        let commit_val =
+            dagcbor::decode_with(commit_bytes.as_ref(), dagcbor::Limits::REPOSITORY_BLOCK)
+                .map_err(|err| CARReaderError::InvalidHeader(err.to_string()))?;
         let Value::Object(commit_map) = commit_val else {
             return Err(CARReaderError::InvalidHeader(
                 "commit must be a CBOR map".into(),
@@ -1363,6 +1702,7 @@ impl CARRepository {
             last_key: None,
             collections: BTreeMap::new(),
             records: BTreeMap::new(),
+            record_arcs: HashMap::new(),
         };
 
         traverse_mst_node(&data_cid, &blocks, 0, &mut state)?;
@@ -1380,13 +1720,15 @@ impl CARRepository {
     }
 }
 
-type ParsedCarBlocks = (Vec<Cid>, HashMap<Cid, Arc<[u8]>>);
+type ParsedCarBlocks<B> = (Vec<Cid>, HashMap<Cid, B>);
 
+/// Reads and verifies every block of `data`, storing payloads as `B`
+/// (`&[u8]` borrows from `data`; `Arc<[u8]>` copies).
 #[allow(clippy::too_many_lines)]
-fn parse_car_blocks_arc(
-    data: &[u8],
+fn parse_car_blocks<'a, B: From<&'a [u8]> + AsRef<[u8]>>(
+    data: &'a [u8],
     limits: &RepositoryLimits,
-) -> Result<ParsedCarBlocks, CARReaderError> {
+) -> Result<ParsedCarBlocks<B>, CARReaderError> {
     limits
         .validate()
         .map_err(|err| CARReaderError::InvalidHeader(err.to_string()))?;
@@ -1453,7 +1795,7 @@ fn parse_car_blocks_arc(
     }
 
     let est_blocks = (data.len() / 512).clamp(16, 8192);
-    let mut blocks: HashMap<Cid, Arc<[u8]>> =
+    let mut blocks: HashMap<Cid, B> =
         HashMap::with_capacity(est_blocks.min(limits.max_block_count));
     let mut seen_v0_digests: HashMap<[u8; 34], [u8; 32]> = HashMap::new();
 
@@ -1533,7 +1875,7 @@ fn parse_car_blocks_arc(
                     limit: limits.max_block_count,
                 }));
             }
-            blocks.insert(cid, Arc::from(payload));
+            blocks.insert(cid, B::from(payload));
         }
     }
 
@@ -1552,12 +1894,14 @@ struct MstTraverseState {
     last_key: Option<String>,
     collections: BTreeMap<String, BTreeMap<String, Cid>>,
     records: BTreeMap<String, Arc<[u8]>>,
+    /// One shared copy per record CID, so keys pointing at the same block share it.
+    record_arcs: HashMap<Cid, Arc<[u8]>>,
 }
 
 #[allow(clippy::too_many_lines)]
-fn traverse_mst_node(
+fn traverse_mst_node<B: AsRef<[u8]>>(
     node_cid: &Cid,
-    blocks: &HashMap<Cid, Arc<[u8]>>,
+    blocks: &HashMap<Cid, B>,
     depth: usize,
     state: &mut MstTraverseState,
 ) -> Result<(), CARReaderError> {
@@ -1584,7 +1928,7 @@ fn traverse_mst_node(
         .get(node_cid)
         .ok_or_else(|| CARReaderError::MissingBlock(node_cid.to_string()))?;
     let view = decode_mst_node(
-        node_bytes,
+        node_bytes.as_ref(),
         MstKeySyntax::TwoSegment,
         &RepositoryReadPolicy::strict(),
         true,
@@ -1639,7 +1983,7 @@ fn traverse_mst_node(
         }
         let rkey_owned = rkey.to_owned();
         let collection_owned = collection.to_owned();
-        if let Some(record_bytes) = blocks.get(&entry.value) {
+        if let Some(record_bytes) = blocks.get(&entry.value).map(AsRef::as_ref) {
             state.materialized_record_bytes = state
                 .materialized_record_bytes
                 .saturating_add(record_bytes.len());
@@ -1651,7 +1995,13 @@ fn traverse_mst_node(
                 }));
             }
             state.last_key = Some(entry.key.clone());
-            state.records.insert(entry.key, Arc::clone(record_bytes));
+            let shared = Arc::clone(
+                state
+                    .record_arcs
+                    .entry(entry.value.clone())
+                    .or_insert_with(|| Arc::from(record_bytes)),
+            );
+            state.records.insert(entry.key, shared);
         } else {
             state.last_key = Some(entry.key);
         }
@@ -1667,4 +2017,302 @@ fn traverse_mst_node(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Deterministic xorshift64* generator.
+    struct Rng(u64);
+
+    impl Rng {
+        fn next_u64(&mut self) -> u64 {
+            let mut x = self.0;
+            x ^= x >> 12;
+            x ^= x << 25;
+            x ^= x >> 27;
+            self.0 = x;
+            x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+
+        fn below(&mut self, n: usize) -> usize {
+            usize::try_from(self.next_u64() % n as u64).unwrap()
+        }
+
+        fn byte(&mut self) -> u8 {
+            self.next_u64().to_le_bytes()[0]
+        }
+    }
+
+    fn frame(cid_bytes: &[u8], payload: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        varint::push_varint((cid_bytes.len() + payload.len()) as u64, &mut out).unwrap();
+        out.extend_from_slice(cid_bytes);
+        out.extend_from_slice(payload);
+        out
+    }
+
+    fn header(roots: &[Cid]) -> Vec<u8> {
+        let mut map = BTreeMap::new();
+        map.insert("version".to_owned(), Value::Integer(1));
+        map.insert(
+            "roots".to_owned(),
+            Value::Array(roots.iter().cloned().map(Value::Link).collect()),
+        );
+        let bytes = dagcbor::encode(&Value::Object(map));
+        let mut out = Vec::new();
+        varint::push_varint(bytes.len() as u64, &mut out).unwrap();
+        out.extend_from_slice(&bytes);
+        out
+    }
+
+    fn dag_cbor_payload(rng: &mut Rng) -> Vec<u8> {
+        let len = rng.below(260);
+        let text: String = (0..len)
+            .map(|_| char::from(b'a' + u8::try_from(rng.below(26)).unwrap()))
+            .collect();
+        dagcbor::encode(&Value::String(text))
+    }
+
+    /// A random CAR mixing blessed blocks, identical/conflicting duplicates,
+    /// raw (foreign CIDv1) blocks, CIDv0 blocks and an unparseable CIDv1.
+    fn random_car(rng: &mut Rng) -> Vec<u8> {
+        let mut blocks: Vec<Vec<u8>> = Vec::new();
+        let mut cids: Vec<Cid> = Vec::new();
+        let count = rng.below(12);
+        for _ in 0..count {
+            match rng.below(12) {
+                0 if !blocks.is_empty() => {
+                    // Identical duplicate of an earlier frame.
+                    let i = rng.below(blocks.len());
+                    blocks.push(blocks[i].clone());
+                }
+                1 if !cids.is_empty() => {
+                    // Conflicting duplicate: reuse a CID with other bytes.
+                    let cid = cids[rng.below(cids.len())].clone();
+                    blocks.push(frame(cid.as_bytes(), &dag_cbor_payload(rng)));
+                }
+                2 => {
+                    let payload: Vec<u8> = (0..rng.below(80)).map(|_| rng.byte()).collect();
+                    blocks.push(frame(Cid::for_raw(&payload).as_bytes(), &payload));
+                }
+                3 => {
+                    let payload: Vec<u8> = (0..=rng.below(80)).map(|_| rng.byte()).collect();
+                    let mut raw = vec![0x12, 0x20];
+                    raw.extend_from_slice(&Sha256::digest(&payload));
+                    blocks.push(frame(&raw, &payload));
+                }
+                4 => {
+                    // CIDv1 with an identity multihash: not parseable as a petrel Cid.
+                    let payload = dag_cbor_payload(rng);
+                    blocks.push(frame(&[0x01, 0x71, 0x00, 0x03, 1, 2, 3], &payload));
+                }
+                _ => {
+                    let payload = dag_cbor_payload(rng);
+                    let cid = Cid::for_dag_cbor(&payload);
+                    blocks.push(frame(cid.as_bytes(), &payload));
+                    cids.push(cid);
+                }
+            }
+        }
+        let root = cids
+            .first()
+            .cloned()
+            .unwrap_or_else(|| Cid::for_dag_cbor(b"\xa0"));
+        let mut roots = vec![root];
+        if rng.below(10) == 0 {
+            roots.push(Cid::for_dag_cbor(b"\xf6"));
+        }
+        let mut out = header(&roots);
+        for block in blocks {
+            out.extend_from_slice(&block);
+        }
+        out
+    }
+
+    fn mutate(rng: &mut Rng, car: &mut Vec<u8>) {
+        for _ in 0..=rng.below(3) {
+            if car.is_empty() {
+                car.push(rng.byte());
+                continue;
+            }
+            match rng.below(6) {
+                0 => {
+                    let i = rng.below(car.len());
+                    car[i] ^= 1 << rng.below(8);
+                }
+                1 => {
+                    let i = rng.below(car.len());
+                    car[i] = rng.byte();
+                }
+                2 => car.truncate(rng.below(car.len())),
+                3 => {
+                    let i = rng.below(car.len() + 1);
+                    car.insert(i, rng.byte());
+                }
+                4 => {
+                    let i = rng.below(car.len());
+                    car.remove(i);
+                }
+                _ => {
+                    // Append a copy of a tail slice (often a duplicate frame).
+                    let i = rng.below(car.len());
+                    let tail = car[i..].to_vec();
+                    car.extend_from_slice(&tail);
+                }
+            }
+        }
+    }
+
+    type Outcome = Result<(ParsedCAR, Vec<(Cid, Vec<u8>)>), CARError>;
+
+    fn sorted(map: HashMap<Cid, Vec<u8>>) -> Vec<(Cid, Vec<u8>)> {
+        let mut out: Vec<_> = map.into_iter().collect();
+        out.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
+        out
+    }
+
+    fn via_reference(
+        car: &[u8],
+        limits: &RepositoryLimits,
+        policy: RepositoryReadPolicy,
+    ) -> Outcome {
+        let (parsed, map, total) =
+            PublicRepositoryCAR::import_bytes_raw_reference(car, limits, policy)?;
+        assert_eq!(total, parsed.total_block_bytes);
+        Ok((parsed, sorted(map)))
+    }
+
+    fn via_eager(car: &[u8], limits: &RepositoryLimits, policy: RepositoryReadPolicy) -> Outcome {
+        let (parsed, map, total) = PublicRepositoryCAR::import_bytes_raw(car, limits, policy)?;
+        assert_eq!(total, parsed.total_block_bytes);
+        Ok((parsed, sorted(map)))
+    }
+
+    fn via_iter(car: &[u8], limits: &RepositoryLimits, policy: RepositoryReadPolicy) -> Outcome {
+        let mut iter = PublicRepositoryCAR::blocks(car, limits, &policy)?;
+        let mut yielded: Vec<(Cid, Vec<u8>)> = Vec::new();
+        let mut first_error = None;
+        while let Some(item) = iter.next() {
+            match item {
+                Ok((cid, bytes)) => {
+                    assert!(
+                        !yielded.iter().any(|(c, _)| *c == cid),
+                        "iterator yielded {cid} twice"
+                    );
+                    assert_eq!(iter.get(&cid), Some(bytes));
+                    yielded.push((cid, bytes.to_vec()));
+                }
+                Err(err) => {
+                    first_error = Some(err);
+                    break;
+                }
+            }
+        }
+        // Fused after an error or the end.
+        assert!(iter.next().is_none());
+        if let Some(err) = first_error {
+            return Err(err);
+        }
+        let parsed = iter.finish()?;
+        assert_eq!(parsed.block_count, yielded.len());
+        Ok((parsed, sorted(yielded.into_iter().collect())))
+    }
+
+    fn tight_limits() -> RepositoryLimits {
+        RepositoryLimits {
+            max_block_count: 6,
+            max_record_count: 6,
+            max_mst_node_count: 6,
+            max_single_block_bytes: 200,
+            max_import_car_bytes: 2_000,
+            ..RepositoryLimits::standard()
+        }
+    }
+
+    /// Returns (ok, err) counts.
+    fn check_all_configs(car: &[u8]) -> (usize, usize) {
+        let configs = [
+            (RepositoryLimits::standard(), RepositoryReadPolicy::strict()),
+            (
+                RepositoryLimits::standard(),
+                RepositoryReadPolicy::data_model(),
+            ),
+            (tight_limits(), RepositoryReadPolicy::data_model()),
+        ];
+        let (mut ok, mut err) = (0, 0);
+        for (limits, policy) in &configs {
+            let reference = via_reference(car, limits, *policy);
+            assert_eq!(via_eager(car, limits, *policy), reference);
+            assert_eq!(via_iter(car, limits, *policy), reference);
+            if reference.is_ok() {
+                ok += 1;
+            } else {
+                err += 1;
+            }
+        }
+        (ok, err)
+    }
+
+    #[test]
+    fn block_iterator_and_eager_reader_match_reference_on_mutated_cars() {
+        let mut rng = Rng(0x00ca_4b10_c4e5_0002);
+        let (mut ok, mut err) = (0, 0);
+        let cases = 24_000;
+        for case in 0..cases {
+            let mut car = random_car(&mut rng);
+            if case % 4 != 0 {
+                mutate(&mut rng, &mut car);
+            }
+            let (o, e) = check_all_configs(&car);
+            ok += o;
+            err += e;
+        }
+        // Both accepting and rejecting paths must be well covered.
+        assert!(ok > cases / 4 && err > cases / 4, "ok={ok} err={err}");
+    }
+
+    #[test]
+    fn car_repository_borrowed_blocks_match_owned_blocks() {
+        let base: &[u8] =
+            include_bytes!("../../../../Tests/PetrelRepoTests/Vectors/real-repo/repo.car");
+        let limits = RepositoryLimits::network_scale();
+        let parse_both = |car: &[u8]| {
+            let borrowed = CARRepository::parse_with_limits(car, &limits);
+            let owned = CARRepository::parse_with_block_storage::<Arc<[u8]>>(car, &limits);
+            assert_eq!(borrowed, owned);
+            borrowed.is_ok()
+        };
+        assert!(parse_both(base));
+        let mut rng = Rng(0x00ca_4e90_0000_0003);
+        let mut ok = 0;
+        for _ in 0..120 {
+            let mut car = base.to_vec();
+            mutate(&mut rng, &mut car);
+            ok += usize::from(parse_both(&car));
+        }
+        assert!(ok < 120, "mutations must reach the error paths");
+    }
+
+    #[test]
+    fn block_iterator_matches_reference_on_fixture_cars() {
+        let fixtures: [&[u8]; 3] = [
+            include_bytes!("../../../../Tests/PetrelRepoTests/Vectors/real-repo/repo.car"),
+            include_bytes!(
+                "../../../../Tests/PetrelRepoTests/Vectors/real-repo/record-proof-present.car"
+            ),
+            include_bytes!(
+                "../../../../Tests/PetrelRepoTests/Vectors/real-repo/record-proof-absent.car"
+            ),
+        ];
+        for car in fixtures {
+            let (ok, _) = check_all_configs(car);
+            assert!(ok >= 2);
+            // Truncation at ~48 offsets of each fixture (plus the header region).
+            for cut in (0..64).chain((0..car.len()).step_by(car.len() / 48 + 1)) {
+                check_all_configs(&car[..cut]);
+            }
+        }
+    }
 }

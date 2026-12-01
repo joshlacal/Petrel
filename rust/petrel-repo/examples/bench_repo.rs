@@ -234,6 +234,19 @@ fn bench_car(rt: &tokio::runtime::Runtime, label: &str, car: &[u8], iters: u32) 
     });
     report(&format!("{label} import_bytes"), t, Some(car.len()));
     let t = bench(iters, || {
+        let mut iter = PublicRepositoryCAR::blocks(black_box(car), &limits, &policy).unwrap();
+        let mut sum = 0_usize;
+        for block in iter.by_ref() {
+            sum += block.unwrap().1.len();
+        }
+        black_box((sum, iter.finish().unwrap()));
+    });
+    report(
+        &format!("{label} blocks() zero-copy walk"),
+        t,
+        Some(car.len()),
+    );
+    let t = bench(iters, || {
         black_box(CARReader::parse(black_box(car)).unwrap());
     });
     report(&format!("{label} CARReader::parse"), t, Some(car.len()));
