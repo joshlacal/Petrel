@@ -360,8 +360,15 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
             try await gatewayStrategy.logout(did: did)
             return
         }
-        if await accountManager.getCurrentAccount()?.did == did {
-            try await activeStrategy.logout()
+        guard await accountManager.getCurrentAccount()?.did == did else {
+            throw OAuthConfigurationError.unsupportedByAuthMode
+        }
+        if let oauthStrategy = activeStrategy as? any OAuthCoreBackedStrategy {
+            try await oauthStrategy.logout(did: did)
+            return
+        }
+        if let legacyStrategy = activeStrategy as? LegacyPasswordStrategy {
+            try await legacyStrategy.logout(did: did)
             return
         }
         throw OAuthConfigurationError.unsupportedByAuthMode

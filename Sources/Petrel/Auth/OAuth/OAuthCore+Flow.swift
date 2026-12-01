@@ -619,7 +619,13 @@ extension OAuthCore {
     /// is removed even when revocation fails, so logout works offline.
     func logoutCurrentAccount() async throws {
         guard let did = await accountManager.getCurrentAccount()?.did else { return }
+        try await logout(did: did)
+    }
 
+    /// Logs a specific account out by DID: revokes its session at the authorization
+    /// server, deletes its local tokens/DPoP key/nonces, and atomically clears the
+    /// current-account selector only if it still points to `did`.
+    func logout(did: String) async throws {
         await revokeSession(for: did)
 
         try await storage.deleteSession(for: did)
@@ -632,7 +638,7 @@ extension OAuthCore {
         try await storage.saveDPoPNoncesByJKT([:], for: did)
         clearNonceCache(for: did)
 
-        await accountManager.clearCurrentAccount()
+        await accountManager.clearCurrentAccount(ifMatches: did)
     }
 
     // MARK: - Unauthorized Responses

@@ -42,6 +42,9 @@ protocol AccountManaging: Actor {
     /// Clears the current active account without removing any stored accounts.
     func clearCurrentAccount() async
 
+    /// Atomically clears the current active account only if it still matches `did`.
+    func clearCurrentAccount(ifMatches did: String) async
+
     /// Updates the service DIDs for the current account.
     /// - Parameters:
     ///   - bskyAppViewDID: The new AppView DID
@@ -56,6 +59,12 @@ protocol AccountManaging: Actor {
 
 extension AccountManaging {
     nonisolated func setAccountRemovalHandler(_: (@Sendable (String) async -> Void)?) {}
+
+    func clearCurrentAccount(ifMatches did: String) async {
+        if await getCurrentAccount()?.did == did {
+            await clearCurrentAccount()
+        }
+    }
 }
 
 /// Lock-protected slot for the account-removal handler, so it can be installed
@@ -654,6 +663,28 @@ actor AccountManager: AccountManaging {
                     "previousDid": previous ?? "",
                 ]
             )
+        } catch {
+            LogManager.logError("AccountManager - Failed to clear current DID: \(error)")
+        }
+    }
+
+    func clearCurrentAccount(ifMatches did: String) async {
+        guard currentDID == did else { return }
+        currentDID = nil
+        do {
+            let cleared = try await storage.clearCurrentDID(ifMatches: did)
+            if cleared {
+                LogManager.logWarning(
+                    "🚪 CAT_AUTH_LOGOUT: Cleared current active account (was=\(LogManager.logDID(did))) without switching",
+                    category: .authentication
+                )
+                LogManager.logAuthIncident(
+                    "LogoutClearedCurrentAccount",
+                    details: [
+                        "previousDid": did,
+                    ]
+                )
+            }
         } catch {
             LogManager.logError("AccountManager - Failed to clear current DID: \(error)")
         }

@@ -104,6 +104,10 @@ extension OAuthCoreBackedStrategy {
         try await core.logoutCurrentAccount()
     }
 
+    func logout(did: String) async throws {
+        try await core.logout(did: did)
+    }
+
     /// Revokes `did`'s session at its authorization server without touching local state.
     @discardableResult
     func revokeSession(for did: String) async -> Bool {

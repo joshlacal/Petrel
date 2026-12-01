@@ -1,3 +1,6 @@
+#if canImport(Dispatch)
+    import Dispatch
+#endif
 import Foundation
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -359,6 +362,178 @@ struct ConfidentialGatewayNamedLogoutTests {
 
             let missing = await manager.revokeSession(for: "did:plc:ghost000000000000000000")
             #expect(!missing)
+        }
+    }
+
+    @Test func namedLogoutOverlappingAccountSwitchDoesNotClearNewlySelectedAccount() async throws {
+        try await withHarness { client, storage, aliceSession, bobSession in
+            let requestEntered = DispatchSemaphore(value: 0)
+            let releaseRequest = DispatchSemaphore(value: 0)
+            defer { releaseRequest.signal() }
+
+            NamedLogoutTestURLProtocol.setHandler { request in
+                if request.url?.path.hasSuffix("/auth/logout") == true {
+                    requestEntered.signal()
+                    _ = releaseRequest.wait(timeout: .now() + 5)
+                }
+                let response = HTTPURLResponse(
+                    url: request.url ?? Self.gatewayURL,
+                    statusCode: 200,
+                    httpVersion: nil,
+                    headerFields: ["Content-Type": "application/json"]
+                )!
+                return (response, Data(#"{"ok":true}"#.utf8))
+            }
+
+            let logoutTask = Task {
+                try await client.logout(did: Self.aliceDID)
+            }
+
+            let entered = await withCheckedContinuation { continuation in
+                DispatchQueue.global().async {
+                    continuation.resume(returning: requestEntered.wait(timeout: .now() + 5) == .success)
+                }
+            }
+            #expect(entered)
+
+            try await client.switchToAccount(did: Self.bobDID)
+            releaseRequest.signal()
+            try await logoutTask.value
+
+            let logoutRequests = NamedLogoutTestURLProtocol.recordedRequests().filter {
+                $0.url?.path.hasSuffix("/auth/logout") == true
+            }
+            #expect(logoutRequests.count == 1)
+            #expect(logoutRequests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer \(aliceSession)")
+            #expect(try await storage.getGatewaySession(for: Self.aliceDID) == nil)
+            #expect(try await storage.getGatewaySession(for: Self.bobDID) == bobSession)
+            #expect(await client.getCurrentAccount()?.did == Self.bobDID)
+            #expect(try await storage.getCurrentDID() == Self.bobDID)
+        }
+    }
+
+    @Test func keychainStorageClearCurrentDIDIfMatchesIsAtomic() async throws {
+        try await withSerializedStorageOverrideTest {
+            let backend = InMemorySecureStorage()
+            KeychainManager._setStorageOverride(backend)
+            defer { KeychainManager._setStorageOverride(nil) }
+
+            let storage = KeychainStorage(namespace: "test.clearcurrentdid.\(UUID().uuidString)")
+            try await storage.saveCurrentDID(Self.aliceDID)
+
+            let wrongCleared = try await storage.clearCurrentDID(ifMatches: Self.bobDID)
+            #expect(!wrongCleared)
+            #expect(try await storage.getCurrentDID() == Self.aliceDID)
+
+            let rightCleared = try await storage.clearCurrentDID(ifMatches: Self.aliceDID)
+            #expect(rightCleared)
+            #expect(try await storage.getCurrentDID() == "")
+        }
+    }
+
+    @Test func legacyNamedLogoutPreservesTargetDIDAcrossConcurrentSwitch() async throws {
+        try await withSerializedStorageOverrideTest {
+            let backend = InMemorySecureStorage()
+            KeychainManager._setStorageOverride(backend)
+            NamedLogoutTestURLProtocol.reset()
+            _ = URLProtocol.registerClass(NamedLogoutTestURLProtocol.self)
+            NetworkService.setNetworkTestProtocolClasses([NamedLogoutTestURLProtocol.self])
+            NetworkService.dnsResolverOverride = { _ in ["93.184.216.34"] }
+            defer {
+                NetworkService.dnsResolverOverride = nil
+                URLProtocol.unregisterClass(NamedLogoutTestURLProtocol.self)
+                NetworkService.setNetworkTestProtocolClasses(nil)
+                NamedLogoutTestURLProtocol.reset()
+                KeychainManager._setStorageOverride(nil)
+            }
+
+            let requestEntered = DispatchSemaphore(value: 0)
+            let releaseRequest = DispatchSemaphore(value: 0)
+            defer { releaseRequest.signal() }
+            let pdsURL = URL(string: "https://pds.example.test")!
+
+            NamedLogoutTestURLProtocol.setHandler { request in
+                if request.url?.path.hasSuffix("/xrpc/com.atproto.server.deleteSession") == true {
+                    requestEntered.signal()
+                    _ = releaseRequest.wait(timeout: .now() + 5)
+                }
+                let response = HTTPURLResponse(
+                    url: request.url ?? pdsURL,
+                    statusCode: 200,
+                    httpVersion: nil,
+                    headerFields: ["Content-Type": "application/json"]
+                )!
+                return (response, Data(#"{}"#.utf8))
+            }
+
+            let namespace = "test.legacy.namedlogout.race.\(UUID().uuidString)"
+            let storage = KeychainStorage(namespace: namespace)
+            let client = try await ATProtoClient(
+                oauthConfig: OAuthConfig(
+                    clientId: "https://catbird.blue/oauth/client-metadata.json",
+                    redirectUri: "https://catbird.blue/oauth/callback",
+                    scope: "atproto transition:generic"
+                ),
+                namespace: namespace,
+                authMode: .legacy
+            )
+
+            try await storage.saveAccount(
+                Account(did: Self.aliceDID, handle: "alice.test", pdsURL: pdsURL),
+                for: Self.aliceDID
+            )
+            try await storage.saveAccount(
+                Account(did: Self.bobDID, handle: "bob.test", pdsURL: pdsURL),
+                for: Self.bobDID
+            )
+            try await storage.saveSession(
+                Session(
+                    accessToken: "alice-access",
+                    refreshToken: "alice-refresh",
+                    createdAt: Date(),
+                    expiresIn: 3600,
+                    tokenType: .bearer,
+                    did: Self.aliceDID
+                ),
+                for: Self.aliceDID
+            )
+            try await storage.saveSession(
+                Session(
+                    accessToken: "bob-access",
+                    refreshToken: "bob-refresh",
+                    createdAt: Date(),
+                    expiresIn: 3600,
+                    tokenType: .bearer,
+                    did: Self.bobDID
+                ),
+                for: Self.bobDID
+            )
+            try await client.switchToAccount(did: Self.aliceDID)
+
+            let logoutTask = Task {
+                try await client.logout(did: Self.aliceDID)
+            }
+
+            let entered = await withCheckedContinuation { continuation in
+                DispatchQueue.global().async {
+                    continuation.resume(returning: requestEntered.wait(timeout: .now() + 5) == .success)
+                }
+            }
+            #expect(entered)
+
+            try await client.switchToAccount(did: Self.bobDID)
+            releaseRequest.signal()
+            try await logoutTask.value
+
+            let deleteRequests = NamedLogoutTestURLProtocol.recordedRequests().filter {
+                $0.url?.path.hasSuffix("/xrpc/com.atproto.server.deleteSession") == true
+            }
+            #expect(deleteRequests.count == 1)
+            #expect(deleteRequests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer alice-refresh")
+            #expect(try await storage.getSession(for: Self.aliceDID) == nil)
+            #expect(try await storage.getSession(for: Self.bobDID)?.refreshToken == "bob-refresh")
+            #expect(await client.getCurrentAccount()?.did == Self.bobDID)
+            #expect(try await storage.getCurrentDID() == Self.bobDID)
         }
     }
 }

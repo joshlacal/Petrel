@@ -245,12 +245,15 @@ actor LegacyPasswordStrategy: AuthStrategy {
 
     func logout() async throws {
         guard let did = await accountManager.getCurrentAccount()?.did else { return }
+        try await logout(did: did)
+    }
 
+    func logout(did: String) async throws {
         await revokeSession(for: did)
 
         try await storage.deleteSession(for: did)
         accountStatuses.removeValue(forKey: did)
-        await accountManager.clearCurrentAccount()
+        await accountManager.clearCurrentAccount(ifMatches: did)
     }
 
     /// Ends `did`'s session at its PDS (`com.atproto.server.deleteSession`),

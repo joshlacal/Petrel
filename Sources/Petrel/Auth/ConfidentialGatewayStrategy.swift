@@ -1139,9 +1139,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         // Always clear local session for this account
         logger.info("🚪 Clearing local gateway session for DID \(did.prefix(20))...")
         try await storage.deleteGatewaySession(for: did)
-        if await accountManager.getCurrentAccount()?.did == did {
-            await accountManager.clearCurrentAccount()
-        }
+        await accountManager.clearCurrentAccount(ifMatches: did)
         logger.info("🚪 Gateway logout complete")
     }
 

@@ -807,6 +807,31 @@ public actor KeychainStorage {
         }
     }
 
+    /// Clears the stored current DID only if the exact persisted selector still matches `expectedDID`.
+    /// Serialized under `gatewayMutationCoordinator` alongside `saveCurrentDID`.
+    @discardableResult
+    func clearCurrentDID(ifMatches expectedDID: String) async throws -> Bool {
+        let gate = Self.gatewayMutationCoordinator.gate(for: gatewayMutationScopeKey)
+        await gate.acquire()
+        defer { gate.release() }
+
+        guard try await readExactCurrentDID() == expectedDID else {
+            return false
+        }
+
+        let key = makeKey("currentDID")
+        let data = Data()
+        let continuityTicket = await beginAuthContinuityMutation()
+        do {
+            try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
+            await endAuthContinuityMutation(continuityTicket)
+            return true
+        } catch {
+            await endAuthContinuityMutation(continuityTicket)
+            throw error
+        }
+    }
+
     // MARK: - Gateway Session
 
     /// Saves the gateway session for a specific account (per-DID storage for multi-account support)
