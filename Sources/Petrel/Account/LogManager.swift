@@ -43,13 +43,26 @@ public class LogManager {
         "x-api-key", "x-auth-token", "bearer",
     ]
 
-    private static let tokenEndpointPaths = [
+    static let tokenEndpointPaths = [
         "/xrpc/com.atproto.server.createSession",
         "/xrpc/com.atproto.server.refreshSession",
+        "/xrpc/com.atproto.server.getServiceAuth",
+        "/xrpc/com.atproto.space.getDelegationToken",
         "/oauth/token", "/token",
         "/auth/exchange", "/auth/session",
         "/auth/upgrade/exchange", "/auth/upgrade/commit",
     ]
+
+    static func isTokenEndpoint(_ url: URL) -> Bool {
+        var normalizedPath = url.path.lowercased()
+        while normalizedPath.count > 1, normalizedPath.hasSuffix("/") {
+            normalizedPath.removeLast()
+        }
+        return tokenEndpointPaths.contains { endpoint in
+            let normalizedEndpoint = endpoint.lowercased()
+            return normalizedPath == normalizedEndpoint || normalizedPath.hasSuffix(normalizedEndpoint)
+        }
+    }
 
     // MARK: - Observer support (Swift Concurrency safe)
 
@@ -163,10 +176,7 @@ public class LogManager {
 
             // Don't log body for token endpoints or if it contains sensitive data
             if let url = request.url {
-                let normalizedPath = url.path.lowercased()
-                let isTokenEndpoint = tokenEndpointPaths.contains { endpoint in
-                    normalizedPath == endpoint || normalizedPath.hasSuffix(endpoint)
-                }
+                let isTokenEndpoint = isTokenEndpoint(url)
                 if !isTokenEndpoint,
                    let bodyData = request.httpBody,
                    let bodyString = String(data: bodyData, encoding: .utf8)
@@ -209,10 +219,7 @@ public class LogManager {
 
             // Don't log response body for token endpoints
             if let url = response.url {
-                let normalizedPath = url.path.lowercased()
-                let isTokenEndpoint = tokenEndpointPaths.contains { endpoint in
-                    normalizedPath == endpoint || normalizedPath.hasSuffix(endpoint)
-                }
+                let isTokenEndpoint = isTokenEndpoint(url)
                 if !isTokenEndpoint {
                     if let responseString = String(data: data, encoding: .utf8) {
                         let maxLen = 1000

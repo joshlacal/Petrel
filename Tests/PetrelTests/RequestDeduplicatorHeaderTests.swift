@@ -158,4 +158,159 @@ struct RequestDeduplicatorHeaderTests {
         #expect(b.0 == Data("other".utf8))
         #expect(await executed.get() == 2)
     }
+
+    private func getRequest(_ url: URL) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        return request
+    }
+
+    @Test("Single-use token endpoints never form a deduplication key or coalesce")
+    func singleUseTokenEndpointsNeverDeduplicate() async throws {
+        let urls = [
+            "https://pds.example.com/xrpc/com.atproto.server.getServiceAuth?aud=did:web:chat.catbird.blue&lxm=blue.catbird.chat.getOwnDevices",
+            "https://api.catbird.blue/pds/xrpc/com.atproto.server.getServiceAuth?aud=did:web:chat.catbird.blue",
+            "https://pds.example.com/xrpc/com.atproto.space.getDelegationToken?space=at:space/abc",
+            "https://api.catbird.blue/pds/xrpc/com.atproto.space.getDelegationToken?space=at:space/abc",
+        ]
+        let deduplicator = RequestDeduplicator()
+        for urlString in urls {
+            let url = try #require(URL(string: urlString))
+            #expect(RequestDeduplicator.RequestKey(from: getRequest(url), authIdentity: "did:plc:user") == nil)
+
+            let executed = ExecutionCount()
+            let joined = ExecutionCount()
+            let gate = AsyncGate()
+            let work: @Sendable () async throws -> (Data, URLResponse) = {
+                await executed.increment()
+                await gate.wait()
+                let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                return (Data("{\"token\":\"unique\"}".utf8), resp)
+            }
+            async let first = deduplicator.deduplicate(
+                request: getRequest(url),
+                authIdentity: "did:plc:user",
+                onJoinExisting: { Task { await joined.increment() } },
+                work: work
+            )
+            async let second = deduplicator.deduplicate(
+                request: getRequest(url),
+                authIdentity: "did:plc:user",
+                onJoinExisting: { Task { await joined.increment() } },
+                work: work
+            )
+            var spins = 0
+            while await executed.get() < 2, spins < 100_000 {
+                spins += 1
+                await Task.yield()
+            }
+            #expect(await !deduplicator.isRequestInFlight(getRequest(url), authIdentity: "did:plc:user"))
+            await gate.open()
+            _ = try await (first, second)
+            #expect(await executed.get() == 2)
+            #expect(await joined.get() == 0)
+        }
+    }
+
+    @Test("Review Focus #2: URL/HEAD edge cases exempt token endpoints without breaking query-param endpoints")
+    func tokenEndpointEdgeCasesAndQueryParamIsolation() async throws {
+        #expect(
+            RequestDeduplicator.RequestKey.extractXrpcMethod(
+                from: "https://PDS.EXAMPLE.COM/xrpc/com.atproto.server.getServiceAuth/?aud=did:web:chat.catbird.blue"
+            ) == "com.atproto.server.getServiceAuth"
+        )
+        #expect(
+            RequestDeduplicator.RequestKey.extractXrpcMethod(
+                from: "https://api.catbird.blue/v1/pds/xrpc/com.atproto.space.getDelegationToken?space=at%3Aspace%2F1"
+            ) == "com.atproto.space.getDelegationToken"
+        )
+        #expect(
+            RequestDeduplicator.RequestKey.extractXrpcMethod(
+                from: "https://pds.example.com/xrpc/"
+            ) == nil
+        )
+        #expect(
+            RequestDeduplicator.RequestKey.extractXrpcMethod(
+                from: "https://pds.example.com/oauth/token"
+            ) == nil
+        )
+
+        for raw in [
+            "https://PDS.EXAMPLE.COM/xrpc/com.atproto.server.getServiceAuth/?aud=did:web:chat.catbird.blue",
+            "https://api.catbird.blue/v1/pds/xrpc/com.atproto.space.getDelegationToken?space=at%3Aspace%2F1",
+            "https://API.CATBIRD.BLUE/pds/xrpc/com.atproto.space.getDelegationToken/?space=at%3Aspace%2F1",
+        ] {
+            #expect(RequestDeduplicator.RequestKey(method: "GET", url: raw, authIdentity: "did:plc:u") == nil)
+            #expect(RequestDeduplicator.RequestKey(method: "HEAD", url: raw, authIdentity: "did:plc:u") == nil)
+        }
+
+        let nonTokenServiceAuthParam = "https://pds.example.com/xrpc/app.bsky.feed.getTimeline?ref=com.atproto.server.getServiceAuth"
+        let nonTokenDelegationParam = "https://pds.example.com/xrpc/app.bsky.feed.getTimeline?ref=com.atproto.space.getDelegationToken"
+        #expect(RequestDeduplicator.RequestKey(method: "GET", url: nonTokenServiceAuthParam, authIdentity: "did:plc:u") != nil)
+        #expect(RequestDeduplicator.RequestKey(method: "HEAD", url: nonTokenServiceAuthParam, authIdentity: "did:plc:u") != nil)
+        #expect(RequestDeduplicator.RequestKey(method: "GET", url: nonTokenDelegationParam, authIdentity: "did:plc:u") != nil)
+
+        // Verify query-param NSIDs still coalesce concurrently.
+        let nonTokenURL = try #require(URL(string: nonTokenServiceAuthParam))
+
+        let deduplicator = RequestDeduplicator()
+        let executed = ExecutionCount()
+        let joined = ExecutionCount()
+        let gate = AsyncGate()
+        let work: @Sendable () async throws -> (Data, URLResponse) = {
+            await executed.increment()
+            await gate.wait()
+            let resp = HTTPURLResponse(url: nonTokenURL, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data("timeline".utf8), resp)
+        }
+        async let first = deduplicator.deduplicate(
+            request: getRequest(nonTokenURL),
+            authIdentity: "did:plc:u",
+            work: work
+        )
+        var spins = 0
+        while await executed.get() == 0, spins < 100_000 {
+            spins += 1
+            await Task.yield()
+        }
+        async let second = deduplicator.deduplicate(
+            request: getRequest(nonTokenURL),
+            authIdentity: "did:plc:u",
+            onJoinExisting: { Task { await joined.increment() } },
+            work: work
+        )
+        spins = 0
+        while await joined.get() == 0, spins < 100_000 {
+            spins += 1
+            await Task.yield()
+        }
+        await gate.open()
+        let (ra, rb) = try await (first, second)
+        #expect(ra.0 == Data("timeline".utf8))
+        #expect(rb.0 == Data("timeline".utf8))
+        #expect(await executed.get() == 1)
+        #expect(await joined.get() == 1)
+    }
+
+    @Test("LogManager redacts single-use token XRPC endpoints")
+    func logManagerCoversSingleUseTokenEndpoints() throws {
+        #expect(LogManager.tokenEndpointPaths.contains("/xrpc/com.atproto.server.getServiceAuth"))
+        #expect(LogManager.tokenEndpointPaths.contains("/xrpc/com.atproto.space.getDelegationToken"))
+        let directServiceAuth = try #require(
+            URL(string: "https://pds.example.com/xrpc/com.atproto.server.getServiceAuth?aud=did:web:chat.catbird.blue")
+        )
+        let gatewayServiceAuth = try #require(
+            URL(string: "https://API.CATBIRD.BLUE/pds/xrpc/com.atproto.server.getServiceAuth/")
+        )
+        let delegationToken = try #require(
+            URL(string: "https://pds.example.com/xrpc/com.atproto.space.getDelegationToken?space=at:space/abc")
+        )
+        let nonTokenTimeline = try #require(
+            URL(string: "https://pds.example.com/xrpc/app.bsky.feed.getTimeline?ref=com.atproto.server.getServiceAuth")
+        )
+        #expect(LogManager.isTokenEndpoint(directServiceAuth))
+        #expect(LogManager.isTokenEndpoint(gatewayServiceAuth))
+        #expect(LogManager.isTokenEndpoint(delegationToken))
+        #expect(!LogManager.isTokenEndpoint(nonTokenTimeline))
+    }
 }

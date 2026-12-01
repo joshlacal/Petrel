@@ -33,6 +33,31 @@ actor RequestDeduplicator {
             "authorization", "dpop",
         ]
 
+        /// XRPC GET/HEAD methods that mint single-use bearer/delegation tokens (`jti`) and must
+        /// never be coalesced across concurrent callers.
+        static let nonDeduplicatableXrpcMethods: Set<String> = [
+            "com.atproto.server.getServiceAuth",
+            "com.atproto.space.getDelegationToken",
+        ]
+
+        /// Extracts the XRPC method NSID (the path segment immediately following `"xrpc"`),
+        /// handling direct PDS paths (`/xrpc/<nsid>`), gateway prefixes (`/pds/xrpc/<nsid>`),
+        /// and trailing slashes while ignoring query parameters.
+        static func extractXrpcMethod(from url: String) -> String? {
+            guard let path = URLComponents(string: url)?.path else {
+                return nil
+            }
+            let segments = path.split(separator: "/", omittingEmptySubsequences: true)
+            guard let xrpcIndex = segments.firstIndex(of: "xrpc") else {
+                return nil
+            }
+            let methodIndex = segments.index(after: xrpcIndex)
+            guard methodIndex < segments.endIndex else {
+                return nil
+            }
+            return String(segments[methodIndex])
+        }
+
         init?(from request: URLRequest, authIdentity: String? = nil, ignoringHeaders: Set<String> = []) {
             guard let httpMethod = request.httpMethod else { return nil }
             self.init(
@@ -55,6 +80,11 @@ actor RequestDeduplicator {
                 return nil
             }
             guard !url.isEmpty else {
+                return nil
+            }
+            if let xrpcMethod = Self.extractXrpcMethod(from: url),
+               Self.nonDeduplicatableXrpcMethods.contains(xrpcMethod)
+            {
                 return nil
             }
             self.authIdentity = authIdentity
