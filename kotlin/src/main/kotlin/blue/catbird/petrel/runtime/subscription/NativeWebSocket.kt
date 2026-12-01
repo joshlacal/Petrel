@@ -1,11 +1,14 @@
 package blue.catbird.petrel.runtime.subscription
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -31,6 +34,20 @@ import java.security.SecureRandom
  *   [NativeSocketConfig.pingIntervalMillis].
  * - Blocking I/O runs on [Dispatchers.IO]; cancelling the caller closes the socket at once.
  */
+/**
+ * Runs blocking socket I/O off the caller's thread. Cancellation works by closing the socket, which
+ * makes the blocked call fail with an I/O error. That error is the cancellation, so it is reported
+ * as one: a caller must be able to tell "I was stopped" from "the connection broke".
+ */
+private suspend fun <T> blockingIo(block: () -> T): T = try {
+    withContext(Dispatchers.IO) { block() }
+} catch (error: CancellationException) {
+    throw error
+} catch (error: Throwable) {
+    currentCoroutineContext().ensureActive()
+    throw error
+}
+
 internal class NativeWebSocket private constructor(
     private val maxMessageBytes: Int,
     private val tooBig: (Long) -> Throwable,
@@ -64,12 +81,12 @@ internal class NativeWebSocket private constructor(
 
     override suspend fun receive(): SocketMessage? {
         if (peerClosed) return null
-        return withContext(Dispatchers.IO) { readMessage() }
+        return blockingIo { readMessage() }
     }
 
     override suspend fun sendText(text: String) {
         val bytes = text.toByteArray(Charsets.UTF_8)
-        withContext(Dispatchers.IO) { writeFrame(OP_TEXT, bytes) }
+        blockingIo { writeFrame(OP_TEXT, bytes) }
     }
 
     private fun readMessage(): SocketMessage? {
@@ -172,7 +189,7 @@ internal class NativeWebSocket private constructor(
         while (true) {
             delay(intervalMillis)
             try {
-                withContext(Dispatchers.IO) { writeFrame(OP_PING, ByteArray(0)) }
+                blockingIo { writeFrame(OP_PING, ByteArray(0)) }
             } catch (_: IOException) {
                 return // The reader sees the broken connection.
             }
@@ -205,7 +222,7 @@ internal class NativeWebSocket private constructor(
                 }
             }
             try {
-                val connection = withContext(Dispatchers.IO) { connectNativeWebSocket(url, config, ws::track) }
+                val connection = blockingIo { connectNativeWebSocket(url, config, ws::track) }
                 ws.input = connection.input
                 ws.output = connection.socket.getOutputStream()
                 launch { ws.pingLoop(config.pingIntervalMillis) }

@@ -133,7 +133,6 @@ internal class DeliveredAtCursor {
 }
 
 private class ReconnectSignal(override val cause: Throwable) : Exception(cause)
-private class DownstreamFailure(override val cause: Throwable) : Exception(cause)
 
 /**
  * Cold flow of events that reconnects with backoff, resumes from the last delivered sequence
@@ -159,6 +158,9 @@ internal fun <R, E> resilientFlow(
             state.value = StreamConnectionState.Connecting(cursor.value)
             var upstream = connect(cursor.value)
             options.idleTimeout?.let { upstream = upstream.timeout(it) }
+            // What the collector threw from `emit`, if anything: its own failure, or the signal
+            // that it needs no more events (`first`, `take`, cancellation).
+            var collectorExit: Throwable? = null
             val failure: Throwable = try {
                 upstream.collect { raw ->
                     if (state.value !is StreamConnectionState.Connected) state.value = StreamConnectionState.Connected
@@ -179,10 +181,12 @@ internal fun <R, E> resilientFlow(
                             try {
                                 emit(step.event)
                             } catch (e: Throwable) {
-                                if (e is CancellationException) throw e
-                                cursor.value = last
-                                undo?.invoke()
-                                throw DownstreamFailure(e)
+                                if (e !is CancellationException) {
+                                    cursor.value = last
+                                    undo?.invoke()
+                                }
+                                collectorExit = e
+                                throw e
                             }
                             failures = 0
                         }
@@ -191,17 +195,17 @@ internal fun <R, E> resilientFlow(
                     }
                 }
                 StreamClosedException()
-            } catch (e: DownstreamFailure) {
-                throw e.cause
-            } catch (e: ReconnectSignal) {
-                e.cause
-            } catch (e: TimeoutCancellationException) {
-                StreamIdleTimeoutException(options.idleTimeout ?: Duration.ZERO)
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Throwable) {
-                if (e is StreamTerminalException || isTerminal(e)) throw e
-                e
+                // Once the collector has stopped or failed, the stream ends with what it threw.
+                // Tearing the connection down can fail a read that was still in flight, and that
+                // error can arrive here in place of the collector's; it is not a lost connection.
+                collectorExit?.let { throw it }
+                when {
+                    e is ReconnectSignal -> e.cause
+                    e is TimeoutCancellationException -> StreamIdleTimeoutException(options.idleTimeout ?: Duration.ZERO)
+                    e is CancellationException || e is StreamTerminalException || isTerminal(e) -> throw e
+                    else -> e
+                }
             }
             failures += 1
             val max = options.reconnect.maxConsecutiveFailures
