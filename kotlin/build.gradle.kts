@@ -119,6 +119,13 @@ tasks.register<JavaExec>("runOAuthLoopbackServer") {
 }
 
 publishing {
+    // Local staging area for the Maven Central bundle (scripts/central-bundle.py).
+    repositories {
+        maven {
+            name = "centralStaging"
+            url = uri(layout.buildDirectory.dir("central-staging"))
+        }
+    }
     publications {
         create<MavenPublication>("maven") {
             from(components["java"])
