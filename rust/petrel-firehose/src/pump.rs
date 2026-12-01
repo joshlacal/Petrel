@@ -1,6 +1,8 @@
 //! Pull-based event-stream pump, cursor coordinator, backoff schedule, and bounded channel.
 
 use std::collections::VecDeque;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -335,6 +337,12 @@ pub type BoxedEventStream<T> = Pin<Box<dyn Stream<Item = T> + Send>>;
 #[cfg(target_arch = "wasm32")]
 pub type BoxedEventStream<T> = Pin<Box<dyn Stream<Item = T>>>;
 
+fn frame_digest(data: &[u8]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    data.hash(&mut hasher);
+    hasher.finish()
+}
+
 struct PumpInner<Output> {
     configuration: EventStreamPumpConfiguration,
     coordinator: Arc<EventStreamCursorCoordinator>,
@@ -346,6 +354,9 @@ struct PumpInner<Output> {
     watermark: Option<i64>,
     unacknowledged: Option<i64>,
     awaiting_first_sequence: bool,
+    /// Digest of the raw frame that last set `watermark` on this connection, so a repeat of the
+    /// same sequence can be dropped only when it is the same frame byte for byte.
+    watermark_frame_digest: Option<u64>,
     current_delay: Option<Duration>,
     pending_delay: Option<Duration>,
     finished: bool,
@@ -376,6 +387,7 @@ impl<Output> PumpInner<Output> {
             watermark: None,
             unacknowledged: None,
             awaiting_first_sequence: true,
+            watermark_frame_digest: None,
             current_delay: None,
             pending_delay: None,
             finished: false,
@@ -430,6 +442,7 @@ impl<Output> PumpInner<Output> {
         let resume = persisted.or(self.watermark);
         self.watermark = resume;
         self.awaiting_first_sequence = true;
+        self.watermark_frame_digest = None;
 
         let url = url_with_cursor(&self.configuration.url, resume);
         let opened: Arc<dyn FirehoseWebSocketSession> =
@@ -471,16 +484,23 @@ impl<Output> PumpInner<Output> {
                     if let Some(last) = self.watermark {
                         if seq == last && self.awaiting_first_sequence {
                             self.awaiting_first_sequence = false;
+                            self.watermark_frame_digest = Some(frame_digest(data));
                             return Ok(());
                         }
                         if seq == last {
-                            // A repeat of the frame just delivered. Relays do this once when
-                            // a resumed connection hands over from backlog replay to the live
-                            // stream (seen on bsky.network, 2026-12-01). The sequence names the
-                            // event, so the copy is dropped: ending the stream here made every
-                            // resume reconnect, replay, hit the seam and reconnect again.
-                            tracing::debug!(seq, "skipping repeated firehose sequence");
-                            return Ok(());
+                            // Relays repeat one frame, byte for byte, when a resumed connection
+                            // hands over from backlog replay to the live stream (seen on
+                            // bsky.network, 2026-12-01). Ending the stream on it made every
+                            // resume reconnect, replay, hit the seam and fail again, so an exact
+                            // copy is dropped. A different frame reusing the sequence is still
+                            // an error: dropping it could lose an event.
+                            if self.watermark_frame_digest == Some(frame_digest(data)) {
+                                tracing::debug!(seq, "dropping repeated firehose frame");
+                                return Ok(());
+                            }
+                            return Err(FirehoseStreamError::Subscription(
+                                FirehoseSubscriptionError::DuplicateSequence(seq),
+                            ));
                         }
                         if seq < last {
                             return Err(FirehoseStreamError::Subscription(
@@ -497,6 +517,7 @@ impl<Output> PumpInner<Output> {
                     }
                     self.awaiting_first_sequence = false;
                     self.watermark = Some(seq);
+                    self.watermark_frame_digest = Some(frame_digest(data));
                 }
                 if output.is_some() || sequence.is_some() {
                     self.pending.push_back((output, sequence));

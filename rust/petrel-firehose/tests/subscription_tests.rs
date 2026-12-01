@@ -138,39 +138,48 @@ async fn subscription_resumes_dedups_inclusive_cursor_and_reports_gaps() {
     assert_eq!(urls[1].query(), Some("cursor=11"));
 }
 
-#[async_test]
-async fn subscription_handles_cursor_zero_skips_duplicate_and_rejects_regression() {
-    // Cursor 0 suppresses gap notice on first event > 1.
-    let s0 = Arc::new(common::ScriptedSession::from_actions(vec![
-        Ok(encode_identity(100, "did:plc:u2")),
-        // Relays repeat one frame when a resumed connection reaches the live stream: skipped.
-        Ok(encode_identity(100, "did:plc:u2")),
-        Ok(encode_identity(101, "did:plc:u3")),
-        Ok(encode_identity(99, "did:plc:u4")), // regression within the stream -> error
-    ]));
+fn scripted_subscription(
+    initial_cursor: Option<i64>,
+    frames: Vec<Vec<u8>>,
+) -> (FirehoseSubscription, Arc<common::ScriptedWebSocketFactory>) {
+    let s0 = Arc::new(common::ScriptedSession::from_actions(
+        frames.into_iter().map(Ok).collect(),
+    ));
     let factory = Arc::new(common::ScriptedWebSocketFactory::new(vec![Ok(s0)]));
     let mut config = FirehoseSubscriptionConfiguration::new(
         Url::parse("wss://bsky.network/xrpc/com.atproto.sync.subscribeRepos").unwrap(),
     );
-    config.cursor_storage = Arc::new(InMemoryFirehoseCursorStorage::with_initial_cursor(Some(0)));
-    config.session_factory = factory;
+    config.cursor_storage = Arc::new(InMemoryFirehoseCursorStorage::with_initial_cursor(
+        initial_cursor,
+    ));
+    config.session_factory = factory.clone();
+    (FirehoseSubscription::new(config), factory)
+}
 
-    let sub = FirehoseSubscription::new(config);
+fn is_identity(event: &FirehoseSubscriptionEvent, seq: i64) -> bool {
+    matches!(event, FirehoseSubscriptionEvent::Event(RelayEvent::Identity(i)) if i.seq == seq)
+}
+
+#[async_test]
+async fn subscription_handles_cursor_zero_drops_exact_repeat_and_rejects_regression() {
+    // Cursor 0 suppresses gap notice on first event > 1.
+    let (sub, _) = scripted_subscription(
+        Some(0),
+        vec![
+            encode_identity(100, "did:plc:u2"),
+            // Relays repeat one frame, byte for byte, when a resumed connection reaches the
+            // live stream: dropped.
+            encode_identity(100, "did:plc:u2"),
+            encode_identity(101, "did:plc:u3"),
+            encode_identity(99, "did:plc:u4"), // regression within the stream -> error
+        ],
+    );
     let mut stream = sub.events();
-    let first = stream.next().await.unwrap().unwrap();
-    assert!(matches!(
-        first,
-        FirehoseSubscriptionEvent::Event(RelayEvent::Identity(ref i)) if i.seq == 100
-    ));
+    assert!(is_identity(&stream.next().await.unwrap().unwrap(), 100));
     // The repeated 100 is never delivered; the next event is 101.
-    let second = stream.next().await.unwrap().unwrap();
-    assert!(matches!(
-        second,
-        FirehoseSubscriptionEvent::Event(RelayEvent::Identity(ref i)) if i.seq == 101
-    ));
-    let third = stream.next().await.unwrap();
+    assert!(is_identity(&stream.next().await.unwrap().unwrap(), 101));
     assert_eq!(
-        third,
+        stream.next().await.unwrap(),
         Err(FirehoseStreamError::Subscription(
             FirehoseSubscriptionError::CursorRegression {
                 expected: 102,
@@ -188,6 +197,67 @@ async fn subscription_handles_cursor_zero_skips_duplicate_and_rejects_regression
             received: 109
         })
     );
+}
+
+#[async_test]
+async fn a_different_frame_reusing_the_sequence_is_still_an_error() {
+    let (sub, _) = scripted_subscription(
+        Some(0),
+        vec![
+            encode_identity(100, "did:plc:u2"),
+            encode_identity(100, "did:plc:someone-else"),
+        ],
+    );
+    let mut stream = sub.events();
+    assert!(is_identity(&stream.next().await.unwrap().unwrap(), 100));
+    assert_eq!(
+        stream.next().await.unwrap(),
+        Err(FirehoseStreamError::Subscription(
+            FirehoseSubscriptionError::DuplicateSequence(100)
+        ))
+    );
+}
+
+#[async_test]
+async fn resume_drops_the_inclusive_cursor_frame_and_an_exact_repeat_of_it() {
+    // Resuming at 10: the relay sends 10 (the inclusive cursor frame), then 10 again at the
+    // replay-to-live seam, then 11. Only 11 is delivered, with no gap notice.
+    let (sub, factory) = scripted_subscription(
+        Some(10),
+        vec![
+            encode_identity(10, "did:plc:c"),
+            encode_identity(10, "did:plc:c"),
+            encode_identity(11, "did:plc:d"),
+        ],
+    );
+    let mut stream = sub.events();
+    assert!(is_identity(&stream.next().await.unwrap().unwrap(), 11));
+    let urls = factory.requested_urls.lock().await;
+    assert_eq!(urls[0].query(), Some("cursor=10"));
+}
+
+#[async_test]
+async fn exact_repeat_after_a_gap_adds_no_second_gap_or_event() {
+    let (sub, _) = scripted_subscription(
+        Some(10),
+        vec![
+            encode_identity(11, "did:plc:a"),
+            encode_identity(15, "did:plc:b"),
+            encode_identity(15, "did:plc:b"),
+            encode_identity(16, "did:plc:c"),
+        ],
+    );
+    let mut stream = sub.events();
+    assert!(is_identity(&stream.next().await.unwrap().unwrap(), 11));
+    assert_eq!(
+        stream.next().await.unwrap().unwrap(),
+        FirehoseSubscriptionEvent::SequenceGap {
+            expected: 12,
+            received: 15
+        }
+    );
+    assert!(is_identity(&stream.next().await.unwrap().unwrap(), 15));
+    assert!(is_identity(&stream.next().await.unwrap().unwrap(), 16));
 }
 
 #[async_test]
