@@ -99,6 +99,63 @@ Create a `RepositoryWriter(did)` for a new account snapshot, or open a signed CA
 
 Applications with hardware or provider-managed signing keys can supply `commit(revision, publicKey, sign)`. The callback receives the unsigned commit bytes. Petrel verifies the returned signature before advancing the revision. The bundled software secp256k1 signing and imported private-key derivation use variable-time integer arithmetic. The OAuth and service authentication APIs also accept application-managed signers. [Cryptographic implementation](src/main/kotlin/blue/catbird/petrel/core/crypto/ATProtoCrypto.kt)
 
+### Commit diffs
+
+`commitWithDiff(revision, signingKey)` (or the `publicKey, sign` overload) returns a `RepositoryCommit` holding everything `commit` returns plus the change since the writer's previous revision:
+
+- `car`: the complete snapshot, byte-identical to `commit`.
+- `ops`: one `RepoOp(action, path, cid, prev)` per changed path, in path order. `action` is `CREATE`, `UPDATE` or `DELETE`.
+- `diffCar`: only the blocks that are new since the previous revision: the commit, the new tree nodes and the new record blocks. Applied on top of the previous snapshot, it yields the new one.
+- `prevData`: the tree root of the previous revision. It is null on the first commit of a new repository.
+- `proofBlocks`: the tree nodes a consumer needs to undo each operation. These are the reference implementation's covering proofs.
+- `firehoseCar`: `diffCar` plus `proofBlocks`. This is the `blocks` field of a sync 1.1 `#commit` event.
+
+The writer has no "previous revision" until its first commit or `open`. [Diff types](src/main/kotlin/blue/catbird/petrel/core/repo/RepositoryDiff.kt)
+
+### Verify a commit diff
+
+`CommitDiffVerifier.verifyCar(blocksCar, ops, prevData, expectedDid, signingKey)` checks a commit in the shape of a sync 1.1 `#commit` event. `verify(blocks, commitCid, …)` does the same from a block map. Both take plain values, so a firehose consumer passes in the event's fields. The verifier checks:
+
+1. The block hashes.
+2. The v3 commit, its DID and its signature (`did:key` or multikey).
+3. That every create or update holds its CID in the new tree, with the record block present.
+4. That every delete is proven absent.
+5. That undoing all the operations on the partial new tree gives exactly `prevData`.
+
+Step 5 can only succeed when the blocks cover every touched path. It can only reach `prevData` when the operations describe the whole change. Failures throw `CommitVerificationException` with a `reason`: `INVALID_CAR`, `INVALID_COMMIT`, `DID_MISMATCH`, `BAD_SIGNATURE`, `INVALID_OPS`, `OP_MISMATCH`, `MISSING_BLOCK`, `INVALID_MST` or `PREV_DATA_MISMATCH`.
+
+A null `prevData` means the previous tree was empty. A sync 1.0 event without `prevData` therefore fails unless it starts a new repository. The verifier does not check `rev` ordering, `since`, the event sequence, or whether the key is the account's current key. The caller resolves the key and keeps that state. [Verifier](src/main/kotlin/blue/catbird/petrel/core/repo/CommitDiffVerifier.kt) · [Diff and tamper tests](src/test/kotlin/blue/catbird/petrel/core/repo/CommitDiffTest.kt)
+
+### Record proofs and partial trees
+
+`RecordProofs.build(loadedRepository, path)` writes a proof CAR in the `com.atproto.sync.getRecord` shape. The CAR holds the signed commit, the tree nodes on the path (the reference `cidsForPath`) and the record block when the record exists. `RecordProofs.verify(car, expectedDid, path, signingKey)` returns `Present(cid, record)` or `Absent`. `verifyInclusion(…, expectedCid)` and `verifyExclusion` check one expected outcome. Before trusting a result, verification checks block hashes, the commit DID, the signature, each node on the path, and that the record block matches the tree's CID. Any failure throws `RecordProofs.ProofException`. [Proofs](src/main/kotlin/blue/catbird/petrel/core/repo/RecordProofs.kt) · [Tests on the real repository and server proofs](src/test/kotlin/blue/catbird/petrel/core/repo/RecordProofsTest.kt)
+
+`Mst.load(root, blocks)` reads a tree from any block set, complete or not. It loads nodes on demand, and supports `lookup`, `get`, `add`, `update`, `delete`, `entries`, `pathProof`, `coveringProof`, `nodeBlocks` and `newNodeBlocks`. `lookup` returns `Absent` only when the blocks prove that the key is absent. A needed node that is missing throws `MstBlockMissingException`.
+
+Every node is checked as it loads, both by `Mst` and by `CarRepo.walkMst`/`loadRepository`:
+
+- the hash;
+- the exact fields `l`/`e` and `p`/`k`/`v`/`t`;
+- minimal prefix compression;
+- strictly ascending keys, including within the parent's key range;
+- every key on the node's layer;
+- no subtree under layer 0;
+- no empty node below the root, and no root whose only content is one subtree;
+- key syntax (`collection/rkey`, at most 1,024 bytes);
+- at most 128 layers.
+
+Malformed structure throws `MstStructureException`. [Tree](src/main/kotlin/blue/catbird/petrel/core/repo/Mst.kt) · [Vector, randomized and malformed-tree tests](src/test/kotlin/blue/catbird/petrel/core/repo/MstVectorsTest.kt)
+
+Not included:
+
+- a persistent block store: the writer and `Mst` work in memory;
+- incremental CAR streaming for archives larger than memory;
+- the `#sync` event, account-status events and `rev`/`since` chain tracking;
+- blob handling;
+- resolving the signing key from a DID document.
+
+`RepositoryTsInteropExportTest` writes `kotlin/build/repo-ts-interop/kotlin-repos.json`, the input for the TypeScript reference check in `Tests/PetrelRepoTests/Vectors/repo-ts-interop`. Run it from a directory where `@atproto/repo`, `@atproto/crypto` and `@atproto/lex-data` are installed: `node <path>/verify-petrel-repos.mjs kotlin/build/repo-ts-interop/kotlin-repos.json out.json`. CI does not run this check.
+
 ## Embedding the OAuth server
 
 Mount `OAuthAuthorizationServer.handle` on the application's HTTPS server. Supply an `OAuthAccountAuthenticator` backed by the application's accounts and apply rate limits to sign-in attempts per account and source address. Persist the keyed digest secret across restarts. Multiple server instances must share an `OAuthServerStore` with atomic consumption of one-time codes, nonces and refresh tokens. Register trusted permission-set definitions in the server’s `permissionSets` map, keyed by the permission-set NSID. The server rejects unknown and out-of-authority inclusions before consent. Changing a granted definition requires a fresh consent flow on refresh. Use stateful access-token verification when revocation must take effect immediately. A resource server that verifies only a JWT signature and expiry accepts the token until it expires.
