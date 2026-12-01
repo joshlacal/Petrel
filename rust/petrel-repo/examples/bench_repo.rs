@@ -12,8 +12,7 @@ use petrel_repo::car::{CARReader, CARRepository, PublicRepositoryCAR};
 use petrel_repo::crypto::K256Keypair;
 use petrel_repo::limits::RepositoryLimits;
 use petrel_repo::mst::{
-    MstKeySyntax, MstNodeView, MstOptions, build_mst_from_entries, decode_mst_node,
-    encode_mst_node,
+    MstKeySyntax, MstNodeView, MstOptions, build_mst_from_entries, decode_mst_node, encode_mst_node,
 };
 use petrel_repo::repository::{OpenVerification, Repository, create_op};
 use petrel_repo::types::{RepositoryReadPolicy, WriteBatch};
@@ -90,7 +89,10 @@ fn report(case: &str, per_op: Duration, bytes: Option<usize>) {
         Some(b) => {
             #[allow(clippy::cast_precision_loss)]
             let mbps = b as f64 / per_op.as_secs_f64() / 1_000_000.0;
-            println!("{case:<48} {:>12.3} ms/op {mbps:>9.1} MB/s", per_op.as_secs_f64() * 1e3);
+            println!(
+                "{case:<48} {:>12.3} ms/op {mbps:>9.1} MB/s",
+                per_op.as_secs_f64() * 1e3
+            );
         }
         None => println!("{case:<48} {:>12.3} ms/op", per_op.as_secs_f64() * 1e3),
     }
@@ -148,7 +150,11 @@ fn bench_mst(n: usize) {
             );
         }
     });
-    report(&format!("mst decode all nodes ({n} keys)"), t, Some(node_bytes));
+    report(
+        &format!("mst decode all nodes ({n} keys)"),
+        t,
+        Some(node_bytes),
+    );
 }
 
 fn record_value(rng: &mut Rng) -> Value {
@@ -261,7 +267,11 @@ fn main() {
             .unwrap(),
         );
     });
-    report("synth10MB Repository::open_car (verify tree)", t, Some(synth.car.len()));
+    report(
+        "synth10MB Repository::open_car (verify tree)",
+        t,
+        Some(synth.car.len()),
+    );
     let t = bench(2_000, || {
         black_box(
             rt.block_on(Repository::verify_record_proof(
