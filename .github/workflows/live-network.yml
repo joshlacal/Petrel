@@ -1,7 +1,8 @@
 name: Live network smoke
 
 # Runs the env-gated tests that talk to real atproto services: the relay firehose, the
-# Bluesky labeler stream, Jetstream (legacy and v2 APIs, with and without compression) and
+# Bluesky labeler stream, Jetstream (legacy and v2 APIs, with and without compression; the Kotlin job
+# covers the firehose and uncompressed legacy Jetstream) and
 # identity resolution (system DNS, well-known, PLC directory). They depend on third-party
 # uptime, so they run on a schedule and on demand, never as a pull-request gate.
 'on':
@@ -38,6 +39,26 @@ jobs:
           set -euo pipefail
           swift --version
           swift test --filter 'FirehoseLiveSmokeTests|JetstreamLiveSmokeTests|DIDResolutionLiveTests'
+
+  kotlin:
+    name: Kotlin live streams (firehose, Jetstream)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      FIREHOSE_SMOKE_URL: wss://bsky.network/xrpc/com.atproto.sync.subscribeRepos
+      JETSTREAM_SMOKE_URL: https://jetstream2.us-east.bsky.network/subscribe
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: Run live stream smoke tests
+        working-directory: kotlin
+        run: ./gradlew test --tests 'blue.catbird.petrel.jetstream.StreamingLiveSmokeTest' --console=plain
 
   linux:
     name: Linux live identity (Swift 6.1.2)
