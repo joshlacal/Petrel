@@ -1,5 +1,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+
+use petrel_core::Map;
 use std::fmt;
 
 use base64::Engine as _;
@@ -33,22 +35,24 @@ pub struct TypedBlobReference {
 /// Canonical validated AT Protocol record (`PublicRecord`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
-    fields: BTreeMap<String, Value>,
+    fields: Map,
 }
 
 impl Record {
     /// Wraps an already-constructed field map after validating AT Protocol
     /// data-model rules (strict policy by default).
-    pub fn new(fields: BTreeMap<String, Value>) -> Result<Self, RecordCodecError> {
+    pub fn new(fields: impl Into<Map>) -> Result<Self, RecordCodecError> {
+        let fields = fields.into();
         RecordCodec::validate_record_map(&fields, &RepositoryReadPolicy::strict())?;
         Ok(Self { fields })
     }
 
     /// Wraps a field map under a custom [`RepositoryReadPolicy`].
     pub fn with_policy(
-        fields: BTreeMap<String, Value>,
+        fields: impl Into<Map>,
         policy: &RepositoryReadPolicy,
     ) -> Result<Self, RecordCodecError> {
+        let fields = fields.into();
         RecordCodec::validate_record_map(&fields, policy)?;
         Ok(Self { fields })
     }
@@ -91,11 +95,11 @@ impl Record {
         Ok(Self { fields })
     }
 
-    pub fn fields(&self) -> &BTreeMap<String, Value> {
+    pub fn fields(&self) -> &Map {
         &self.fields
     }
 
-    pub fn into_fields(self) -> BTreeMap<String, Value> {
+    pub fn into_fields(self) -> Map {
         self.fields
     }
 
@@ -241,7 +245,7 @@ impl RecordCodec {
     }
 
     pub fn validate_record_map(
-        fields: &BTreeMap<String, Value>,
+        fields: &Map,
         policy: &RepositoryReadPolicy,
     ) -> Result<(), RecordCodecError> {
         if fields.contains_key("$link") || fields.contains_key("$bytes") {
@@ -331,7 +335,7 @@ fn validate_value(
 }
 
 fn validate_typed_blob(
-    map: &BTreeMap<String, Value>,
+    map: &Map,
     policy: RepositoryReadPolicy,
 ) -> Result<TypedBlobReference, RecordCodecError> {
     let Some(Value::Link(cid)) = map.get("ref") else {
@@ -953,7 +957,7 @@ impl<'de> Visitor<'de> for StrictJsonSeed<'_> {
             return Ok(Value::Bytes(decoded));
         }
 
-        Ok(Value::Object(map))
+        Ok(Value::Object(map.into()))
     }
 }
 

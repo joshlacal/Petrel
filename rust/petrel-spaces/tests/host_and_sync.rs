@@ -544,7 +544,7 @@ fn end_to_end_space_host_and_sync_engine_full_lifecycle() {
         Value::String("blue.catbird.mlsChat.message".to_owned()),
     );
     rec_map.insert("text".to_owned(), Value::String("hi from rust".to_owned()));
-    let rec_val = Value::Object(rec_map);
+    let rec_val = Value::Object(rec_map.into());
     let rec_cbor = encode(&rec_val);
     let rec_cid = Cid::for_dag_cbor(&rec_cbor);
     let rec_path = format!("{col}/{rkey}");
@@ -1066,17 +1066,17 @@ fn sync_writer_ops_verified_rolls_back_on_later_page_failure() {
 
     let mut seed_map = BTreeMap::new();
     seed_map.insert("text".to_owned(), Value::String("seed".to_owned()));
-    let seed_cid = Cid::for_dag_cbor(&encode(&Value::Object(seed_map)));
+    let seed_cid = Cid::for_dag_cbor(&encode(&Value::Object(seed_map.into())));
     let seed_path = format!("{col}/{seed_rkey}");
 
     let mut page1_map = BTreeMap::new();
     page1_map.insert("text".to_owned(), Value::String("page1".to_owned()));
-    let page1_val = Value::Object(page1_map);
+    let page1_val = Value::Object(page1_map.into());
     let page1_cid = Cid::for_dag_cbor(&encode(&page1_val));
 
     let mut page2_map = BTreeMap::new();
     page2_map.insert("text".to_owned(), Value::String("page2".to_owned()));
-    let page2_val = Value::Object(page2_map);
+    let page2_val = Value::Object(page2_map.into());
     let page2_cid = Cid::for_dag_cbor(&encode(&page2_val));
 
     let mut initial_records = BTreeMap::new();
@@ -1572,7 +1572,7 @@ fn recover_writer_repo_via_star_propagates_max_archive_bytes_above_10mib() {
             Value::String("blue.catbird.mlsChat.message".to_owned()),
         );
         map.insert("body".to_owned(), Value::String(payload.clone()));
-        let val = Value::Object(map);
+        let val = Value::Object(map.into());
         let cid = Cid::for_dag_cbor(&encode(&val));
         let path = format!("{col}/{rkey}");
         set_hash.add(&path, &cid.to_string());
@@ -4625,7 +4625,7 @@ mod p1_remediation_tests {
         let mk_val = |txt: &str| {
             let mut m = BTreeMap::new();
             m.insert("text".to_owned(), Value::String(txt.to_owned()));
-            Value::Object(m)
+            Value::Object(m.into())
         };
         let real_v1 = mk_val("real-v1");
         let real_v2 = mk_val("real-v2");
@@ -4908,7 +4908,7 @@ mod p1_remediation_tests {
                 "big".to_owned(),
                 Value::Integer(petrel_spaces::SAFE_INT_MAX + 1),
             );
-            let unsafe_val = Value::Object(unsafe_map);
+            let unsafe_val = Value::Object(unsafe_map.into());
             let unsafe_cid = Cid::for_dag_cbor(&encode(&unsafe_val));
             let mut op = OpEntry::new(
                 rev_1.clone(),
@@ -4954,7 +4954,7 @@ mod p1_remediation_tests {
                 Some(CidString::parse(real_cid_1.to_string()).unwrap()),
                 None,
             );
-            fop.value = Some(Value::Object(float_map));
+            fop.value = Some(Value::Object(float_map.into()));
             let commit2 = Commit::new(
                 1,
                 writer_did.clone(),

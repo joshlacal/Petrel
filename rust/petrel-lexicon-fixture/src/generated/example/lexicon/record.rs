@@ -30,7 +30,7 @@ pub struct Record {
     /// field of type ref
     pub r#ref: Option<DemoObject>,
     pub union: Option<RecordUnion>,
-    pub formats: Option<StringFormats>,
+    pub formats: Option<Box<StringFormats>>,
     pub const_integer: Option<i64>,
     pub default_integer: Option<i64>,
     pub enum_integer: Option<i64>,

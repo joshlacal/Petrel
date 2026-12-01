@@ -9,7 +9,8 @@ fn object(fields: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
         fields
             .into_iter()
             .map(|(key, value)| (key.to_owned(), value))
-            .collect::<BTreeMap<_, _>>(),
+            .collect::<BTreeMap<_, _>>()
+            .into(),
     )
 }
 

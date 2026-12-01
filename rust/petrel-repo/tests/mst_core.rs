@@ -20,7 +20,7 @@ fn synthetic_val(tag: usize) -> Cid {
         "tag".to_owned(),
         Value::Integer(i64::try_from(tag).unwrap()),
     );
-    Cid::for_dag_cbor(&dagcbor::encode(&Value::Object(map)))
+    Cid::for_dag_cbor(&dagcbor::encode(&Value::Object(map.into())))
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
@@ -214,10 +214,10 @@ async fn mst_validation_and_walker_reject_corrupt_structures() {
         let mut node = BTreeMap::new();
         node.insert(
             "e".to_owned(),
-            Value::Array(vec![Value::Object(e1), Value::Object(e2)]),
+            Value::Array(vec![Value::Object(e1.into()), Value::Object(e2.into())]),
         );
         node.insert("l".to_owned(), Value::Null);
-        dagcbor::encode(&Value::Object(node))
+        dagcbor::encode(&Value::Object(node.into()))
     };
     assert!(matches!(
         decode_mst_node(

@@ -5639,7 +5639,7 @@ impl<'de> serde::Deserialize<'de> for ReactionViewSender {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MessageAndReactionView {
-    pub message: MessageView,
+    pub message: Box<MessageView>,
     pub reaction: ReactionView,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
@@ -5648,7 +5648,7 @@ impl MessageAndReactionView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.convo.defs#messageAndReactionView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["message", "reaction"];
 
-    pub fn new(message: MessageView, reaction: ReactionView) -> Self {
+    pub fn new(message: Box<MessageView>, reaction: ReactionView) -> Self {
         Self {
             message,
             reaction,
@@ -6446,7 +6446,7 @@ impl<'de> serde::Deserialize<'de> for DirectConvo {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GroupConvo {
     pub created_at: petrel_core::Datetime,
-    pub join_link: Option<crate::generated::chat::bsky::group::defs::JoinLinkView>,
+    pub join_link: Option<Box<crate::generated::chat::bsky::group::defs::JoinLinkView>>,
     /// The total number of pending join requests for the group conversation. Only present for the owner. Capped at 21.
     pub join_request_count: Option<i64>,
     /// The lock status of the conversation.
@@ -12655,7 +12655,7 @@ pub struct LogIncomingJoinRequest {
     pub rev: String,
     pub convo_id: String,
     /// Prospective member who requested to join.
-    pub member: crate::generated::chat::bsky::actor::defs::ProfileViewBasic,
+    pub member: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -12663,7 +12663,7 @@ impl LogIncomingJoinRequest {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.convo.defs#logIncomingJoinRequest";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["rev", "convoId", "member"];
 
-    pub fn new(rev: String, convo_id: String, member: crate::generated::chat::bsky::actor::defs::ProfileViewBasic) -> Self {
+    pub fn new(rev: String, convo_id: String, member: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>) -> Self {
         Self {
             rev,
             convo_id,
@@ -12903,7 +12903,7 @@ pub struct LogApproveJoinRequest {
     pub rev: String,
     pub convo_id: String,
     /// Prospective member who requested to join.
-    pub member: crate::generated::chat::bsky::actor::defs::ProfileViewBasic,
+    pub member: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -12911,7 +12911,7 @@ impl LogApproveJoinRequest {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.convo.defs#logApproveJoinRequest";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["rev", "convoId", "member"];
 
-    pub fn new(rev: String, convo_id: String, member: crate::generated::chat::bsky::actor::defs::ProfileViewBasic) -> Self {
+    pub fn new(rev: String, convo_id: String, member: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>) -> Self {
         Self {
             rev,
             convo_id,
@@ -13151,7 +13151,7 @@ pub struct LogRejectJoinRequest {
     pub rev: String,
     pub convo_id: String,
     /// Prospective member who requested to join.
-    pub member: crate::generated::chat::bsky::actor::defs::ProfileViewBasic,
+    pub member: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -13159,7 +13159,7 @@ impl LogRejectJoinRequest {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.convo.defs#logRejectJoinRequest";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["rev", "convoId", "member"];
 
-    pub fn new(rev: String, convo_id: String, member: crate::generated::chat::bsky::actor::defs::ProfileViewBasic) -> Self {
+    pub fn new(rev: String, convo_id: String, member: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>) -> Self {
         Self {
             rev,
             convo_id,
@@ -13630,7 +13630,7 @@ pub struct LogWithdrawIncomingJoinRequest {
     pub rev: String,
     pub convo_id: String,
     /// Prospective member who withdrew their join request.
-    pub member: crate::generated::chat::bsky::actor::defs::ProfileViewBasic,
+    pub member: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -13638,7 +13638,7 @@ impl LogWithdrawIncomingJoinRequest {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["rev", "convoId", "member"];
 
-    pub fn new(rev: String, convo_id: String, member: crate::generated::chat::bsky::actor::defs::ProfileViewBasic) -> Self {
+    pub fn new(rev: String, convo_id: String, member: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>) -> Self {
         Self {
             rev,
             convo_id,

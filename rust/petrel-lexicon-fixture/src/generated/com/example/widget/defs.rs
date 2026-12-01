@@ -20,7 +20,7 @@ pub struct Gadget {
     pub kind: Option<crate::generated::com::example::widget::kind::Kind>,
     /// Optional and nullable: absent, null and a value are distinct.
     pub retired_at: Option<petrel_core::Nullable<petrel_core::Datetime>>,
-    pub replaced_by: Option<petrel_core::Nullable<GadgetRef>>,
+    pub replaced_by: Option<petrel_core::Nullable<Box<GadgetRef>>>,
     /// The same record referenced with and without #main.
     pub attachment: Option<GadgetAttachment>,
     pub decision: Option<GadgetDecision>,

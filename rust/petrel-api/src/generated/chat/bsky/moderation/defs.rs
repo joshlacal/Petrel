@@ -466,7 +466,7 @@ impl<'de> serde::Deserialize<'de> for DirectConvo {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GroupConvo {
     pub created_at: petrel_core::Datetime,
-    pub join_link: Option<crate::generated::chat::bsky::group::defs::JoinLinkView>,
+    pub join_link: Option<Box<crate::generated::chat::bsky::group::defs::JoinLinkView>>,
     /// The total number of pending join requests for the group conversation. This information is only visible to the owner and to moderators. Capped at 21.
     pub join_request_count: i64,
     /// The lock status of the conversation.

@@ -514,7 +514,7 @@ impl<'de> serde::Deserialize<'de> for ExternalDef {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct View {
-    pub external: ViewExternal,
+    pub external: Box<ViewExternal>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -522,7 +522,7 @@ impl View {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#view";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["external"];
 
-    pub fn new(external: ViewExternal) -> Self {
+    pub fn new(external: Box<ViewExternal>) -> Self {
         Self {
             external,
             extra_data: None,
@@ -739,7 +739,7 @@ pub struct ViewExternal {
     /// Estimated reading time in minutes, if applicable and available.
     pub reading_time: Option<i64>,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
-    pub source: Option<ViewExternalSource>,
+    pub source: Option<Box<ViewExternalSource>>,
     /// StrongRefs (uri+cid) of the Atmosphere records that backed this view.
     pub associated_refs: Option<Vec<crate::generated::com::atproto::repo::strong_ref::StrongRef>>,
     /// Profiles of the owners of the Atmosphere records that backed this view.
@@ -1170,7 +1170,7 @@ pub struct ViewExternalSource {
     pub icon: Option<petrel_core::Uri>,
     pub title: String,
     pub description: Option<String>,
-    pub theme: Option<ViewExternalSourceTheme>,
+    pub theme: Option<Box<ViewExternalSourceTheme>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -2014,7 +2014,7 @@ pub struct ViewArticle {
     pub associated_refs: Option<Vec<crate::generated::com::atproto::repo::strong_ref::StrongRef>>,
     pub associated_profiles: Option<Vec<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,
     pub image: Option<petrel_core::Uri>,
-    pub publisher: Option<ViewArticlePublication>,
+    pub publisher: Option<Box<ViewArticlePublication>>,
     pub reading_time: Option<i64>,
     pub like_count: Option<i64>,
     /// Available profile previews. Selected deterministically by DID; not a ranking.
@@ -2492,7 +2492,7 @@ pub struct ViewArticlePublication {
     pub associated_profiles: Option<Vec<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,
     pub logo: Option<petrel_core::Uri>,
     pub image: Option<petrel_core::Uri>,
-    pub theme: Option<ViewArticlePublicationTheme>,
+    pub theme: Option<Box<ViewArticlePublicationTheme>>,
     pub subscription_count: Option<i64>,
     /// Available profile previews. Selected deterministically by DID; not a ranking.
     pub subscribers: Option<Vec<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,

@@ -16,7 +16,8 @@ fn obj(pairs: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
         pairs
             .into_iter()
             .map(|(k, v)| (k.to_owned(), v))
-            .collect::<BTreeMap<_, _>>(),
+            .collect::<BTreeMap<_, _>>()
+            .into(),
     )
 }
 
@@ -256,7 +257,7 @@ impl ToValue for FakeJsonMessage {
         if let Some(seq) = self.seq {
             map.insert("seq".to_owned(), Value::Integer(seq));
         }
-        Ok(Value::Object(map))
+        Ok(Value::Object(map.into()))
     }
 }
 

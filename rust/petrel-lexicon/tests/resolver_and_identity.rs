@@ -486,7 +486,7 @@ fn encode_car_v1(roots: &[Cid], blocks: &[(Cid, Vec<u8>)]) -> Vec<u8> {
                 .collect(),
         ),
     );
-    let header_bytes = petrel_core::dagcbor::encode(&petrel_core::Value::Object(header_map));
+    let header_bytes = petrel_core::dagcbor::encode(&petrel_core::Value::Object(header_map.into()));
 
     let mut out = Vec::new();
     write_varint(u64::try_from(header_bytes.len()).unwrap(), &mut out);

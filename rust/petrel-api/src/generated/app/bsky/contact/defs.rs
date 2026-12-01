@@ -7,7 +7,7 @@ pub const NSID: &str = "app.bsky.contact.defs";
 #[derive(Debug, Clone, PartialEq)]
 pub struct MatchAndContactIndex {
     /// Profile of the matched user.
-    pub r#match: crate::generated::app::bsky::actor::defs::ProfileView,
+    pub r#match: Box<crate::generated::app::bsky::actor::defs::ProfileView>,
     /// The index of this match in the import contact input.
     pub contact_index: i64,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -17,7 +17,7 @@ impl MatchAndContactIndex {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.contact.defs#matchAndContactIndex";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["match", "contactIndex"];
 
-    pub fn new(r#match: crate::generated::app::bsky::actor::defs::ProfileView, contact_index: i64) -> Self {
+    pub fn new(r#match: Box<crate::generated::app::bsky::actor::defs::ProfileView>, contact_index: i64) -> Self {
         Self {
             r#match,
             contact_index,

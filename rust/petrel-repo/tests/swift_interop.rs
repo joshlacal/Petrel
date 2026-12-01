@@ -176,7 +176,7 @@ mod live_swift_interop {
             "createdAt".to_owned(),
             Value::String("2026-11-25T10:00:00.000Z".into()),
         );
-        Value::Object(map)
+        Value::Object(map.into())
     }
 
     fn encode_ops(ops: &[CommitOperation]) -> Vec<OpJson> {

@@ -13,7 +13,7 @@ pub struct ModEventView {
     pub created_at: petrel_core::Datetime,
     pub creator_handle: Option<String>,
     pub subject_handle: Option<String>,
-    pub mod_tool: Option<ModTool>,
+    pub mod_tool: Option<Box<ModTool>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -374,7 +374,7 @@ pub struct ModEventViewDetail {
     pub subject_blobs: Vec<BlobView>,
     pub created_by: petrel_core::Did,
     pub created_at: petrel_core::Datetime,
-    pub mod_tool: Option<ModTool>,
+    pub mod_tool: Option<Box<ModTool>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -712,7 +712,7 @@ pub struct SubjectStatusView {
     pub suspend_until: Option<petrel_core::Datetime>,
     pub tags: Option<Vec<String>>,
     /// Strike information for the account (account-level only)
-    pub account_strike: Option<AccountStrike>,
+    pub account_strike: Option<Box<AccountStrike>>,
     /// Current age assurance state of the subject.
     pub age_assurance_state: Option<String>,
     /// Whether or not the last successful update to age assurance was made by the user or admin.
@@ -1389,10 +1389,10 @@ impl<'de> serde::Deserialize<'de> for SubjectStatusView {
 pub struct SubjectView {
     pub r#type: petrel_api::generated::com::atproto::moderation::defs::SubjectType,
     pub subject: String,
-    pub status: Option<SubjectStatusView>,
-    pub repo: Option<RepoViewDetail>,
+    pub status: Option<Box<SubjectStatusView>>,
+    pub repo: Option<Box<RepoViewDetail>>,
     pub profile: Option<SubjectViewProfile>,
-    pub record: Option<RecordViewDetail>,
+    pub record: Option<Box<RecordViewDetail>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -8881,7 +8881,7 @@ pub struct RepoView {
     pub related_records: Vec<petrel_core::Value>,
     pub indexed_at: petrel_core::Datetime,
     pub moderation: Moderation,
-    pub invited_by: Option<petrel_api::generated::com::atproto::server::defs::InviteCode>,
+    pub invited_by: Option<Box<petrel_api::generated::com::atproto::server::defs::InviteCode>>,
     pub invites_disabled: Option<bool>,
     pub invite_note: Option<String>,
     pub deactivated_at: Option<petrel_core::Datetime>,
@@ -9298,7 +9298,7 @@ pub struct RepoViewDetail {
     pub indexed_at: petrel_core::Datetime,
     pub moderation: ModerationDetail,
     pub labels: Option<Vec<petrel_api::generated::com::atproto::label::defs::Label>>,
-    pub invited_by: Option<petrel_api::generated::com::atproto::server::defs::InviteCode>,
+    pub invited_by: Option<Box<petrel_api::generated::com::atproto::server::defs::InviteCode>>,
     pub invites: Option<Vec<petrel_api::generated::com::atproto::server::defs::InviteCode>>,
     pub invites_disabled: Option<bool>,
     pub invite_note: Option<String>,
@@ -9996,7 +9996,7 @@ pub struct RecordView {
     pub blob_cids: Vec<petrel_core::CidString>,
     pub indexed_at: petrel_core::Datetime,
     pub moderation: Moderation,
-    pub repo: RepoView,
+    pub repo: Box<RepoView>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -10004,7 +10004,7 @@ impl RecordView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#recordView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "value", "blobCids", "indexedAt", "moderation", "repo"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, value: petrel_core::Value, blob_cids: Vec<petrel_core::CidString>, indexed_at: petrel_core::Datetime, moderation: Moderation, repo: RepoView) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, value: petrel_core::Value, blob_cids: Vec<petrel_core::CidString>, indexed_at: petrel_core::Datetime, moderation: Moderation, repo: Box<RepoView>) -> Self {
         Self {
             uri,
             cid,
@@ -10307,7 +10307,7 @@ pub struct RecordViewDetail {
     pub labels: Option<Vec<petrel_api::generated::com::atproto::label::defs::Label>>,
     pub indexed_at: petrel_core::Datetime,
     pub moderation: ModerationDetail,
-    pub repo: RepoView,
+    pub repo: Box<RepoView>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -10315,7 +10315,7 @@ impl RecordViewDetail {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.defs#recordViewDetail";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "value", "blobs", "labels", "indexedAt", "moderation", "repo"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, value: petrel_core::Value, blobs: Vec<BlobView>, indexed_at: petrel_core::Datetime, moderation: ModerationDetail, repo: RepoView) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, value: petrel_core::Value, blobs: Vec<BlobView>, indexed_at: petrel_core::Datetime, moderation: ModerationDetail, repo: Box<RepoView>) -> Self {
         Self {
             uri,
             cid,
@@ -11077,7 +11077,7 @@ impl<'de> serde::Deserialize<'de> for ConvoView {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Moderation {
-    pub subject_status: Option<SubjectStatusView>,
+    pub subject_status: Option<Box<SubjectStatusView>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -11303,7 +11303,7 @@ impl<'de> serde::Deserialize<'de> for Moderation {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModerationDetail {
-    pub subject_status: Option<SubjectStatusView>,
+    pub subject_status: Option<Box<SubjectStatusView>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 

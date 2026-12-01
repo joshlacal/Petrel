@@ -1,5 +1,6 @@
 mod common;
 
+use petrel_core::Map;
 use std::collections::BTreeMap;
 
 use petrel_api::generated::com::atproto::label::subscribe_labels::{
@@ -167,7 +168,7 @@ fn lenient_decoding_ignores_unknown_header_body_fields_and_drisl_float64() {
     body.insert("extra".to_owned(), Value::String("ignored".to_owned()));
 
     // Inject raw CBOR map with float64(1.5) (major 7 addl 27 + 0x3ff8_0000_0000_0000) in "future".
-    let header_bytes = dagcbor::encode(&Value::Object(header));
+    let header_bytes = dagcbor::encode(&Value::Object(header.into()));
     let mut body_raw = vec![0xa5]; // 5-entry map: did, seq, time, extra, future (sorted by len then lex)
     for (k, v) in [
         ("did", Value::String("did:plc:abc123def456".to_owned())),
@@ -200,7 +201,7 @@ fn lenient_decoding_ignores_unknown_ops_and_types_and_open_account_status() {
     header.insert("op".to_owned(), Value::Integer(2));
     let mut body = BTreeMap::new();
     body.insert("seq".to_owned(), Value::Integer(10));
-    let raw = encode_raw_frame(&Value::Object(header), &Value::Object(body));
+    let raw = encode_raw_frame(&Value::Object(header.into()), &Value::Object(body.into()));
     assert_eq!(
         RelayFrameDecoder::decode_frame(&raw, RelayFrameDecodingMode::Lenient).unwrap(),
         RelayFrame::Ignored(EventStreamIgnoredFrame {
@@ -221,7 +222,7 @@ fn lenient_decoding_ignores_unknown_ops_and_types_and_open_account_status() {
     header2.insert("t".to_owned(), Value::String("#handle".to_owned()));
     let mut body2 = BTreeMap::new();
     body2.insert("seq".to_owned(), Value::Integer(11));
-    let raw2 = encode_raw_frame(&Value::Object(header2), &Value::Object(body2));
+    let raw2 = encode_raw_frame(&Value::Object(header2.into()), &Value::Object(body2.into()));
     assert_eq!(
         RelayFrameDecoder::decode_frame(&raw2, RelayFrameDecodingMode::Lenient).unwrap(),
         RelayFrame::Ignored(EventStreamIgnoredFrame {
@@ -245,7 +246,7 @@ fn lenient_decoding_ignores_unknown_ops_and_types_and_open_account_status() {
     );
     b_acct.insert("active".to_owned(), Value::Bool(false));
     b_acct.insert("status".to_owned(), Value::String("frozen".to_owned()));
-    let raw_acct = encode_raw_frame(&Value::Object(h_acct), &Value::Object(b_acct));
+    let raw_acct = encode_raw_frame(&Value::Object(h_acct.into()), &Value::Object(b_acct.into()));
     assert!(matches!(
         RelayFrameDecoder::decode(&raw_acct).unwrap(),
         RelayEvent::Account(a) if a.status.as_deref() == Some("frozen")
@@ -282,7 +283,7 @@ fn decoder_rejects_non_canonical_cbor_and_unicode_key_collisions() {
     body.insert("name".to_owned(), Value::String("ok".to_owned()));
     body.insert("\u{00e9}".to_owned(), Value::Integer(1));
     body.insert("e\u{0301}".to_owned(), Value::Integer(2));
-    let raw = encode_raw_frame(&Value::Object(header), &Value::Object(body));
+    let raw = encode_raw_frame(&Value::Object(header.into()), &Value::Object(body.into()));
     assert_eq!(
         RelayFrameDecoder::parse(&raw).unwrap_err(),
         RelayVerifierError::InvalidCbor
@@ -346,7 +347,7 @@ async fn event_stream_subscription_decodes_labels_info_unknown_and_errors() {
     // Unknown op frame -> IgnoredFrame
     let mut h_unk = BTreeMap::new();
     h_unk.insert("op".to_owned(), Value::Integer(9));
-    let f3 = encode_raw_frame(&Value::Object(h_unk), &Value::Object(BTreeMap::new()));
+    let f3 = encode_raw_frame(&Value::Object(h_unk.into()), &Value::Object(Map::new()));
 
     // Error frame -> terminal Stream error
     let f4 = encode_frame(&SubscriptionFrame::Error {
@@ -433,7 +434,7 @@ fn drisl_float64_fails_on_known_optional_fields_while_allowed_in_unknown_fields(
     let mut header = BTreeMap::new();
     header.insert("op".to_owned(), Value::Integer(1));
     header.insert("t".to_owned(), Value::String("#identity".to_owned()));
-    let header_bytes = dagcbor::encode(&Value::Object(header));
+    let header_bytes = dagcbor::encode(&Value::Object(header.into()));
 
     // Known optional `handle` holding float64(1.5) (0xfb + IEEE754 bits) must fail!
     // Canonical map keys (len, lex): "did" (3), "seq" (3), "time" (4), "handle" (6)
@@ -460,7 +461,7 @@ fn drisl_float64_fails_on_known_optional_fields_while_allowed_in_unknown_fields(
 
 #[test]
 fn drisl_float64_fallback_rejects_out_of_range_negative_integer_and_accepts_i64_min() {
-    let header_bytes = dagcbor::encode(&Value::Object(BTreeMap::from([
+    let header_bytes = dagcbor::encode(&Value::Object(Map::from([
         ("op".to_owned(), Value::Integer(1)),
         ("t".to_owned(), Value::String("#info".to_owned())),
     ])));
@@ -496,7 +497,7 @@ fn drisl_float64_fallback_rejects_out_of_range_negative_integer_and_accepts_i64_
 
 #[test]
 fn unicode_key_collision_guard_covers_latin_hangul_and_combining_mark_order() {
-    let header = Value::Object(BTreeMap::from([
+    let header = Value::Object(Map::from([
         ("op".to_owned(), Value::Integer(1)),
         ("t".to_owned(), Value::String("#info".to_owned())),
     ]));
@@ -513,7 +514,7 @@ fn unicode_key_collision_guard_covers_latin_hangul_and_combining_mark_order() {
         body.insert("name".to_owned(), Value::String("ok".to_owned()));
         body.insert(k1.to_owned(), Value::Integer(1));
         body.insert(k2.to_owned(), Value::Integer(2));
-        let raw = encode_raw_frame(&header, &Value::Object(body));
+        let raw = encode_raw_frame(&header, &Value::Object(body.into()));
         assert_eq!(
             RelayFrameDecoder::parse(&raw).unwrap_err(),
             RelayVerifierError::InvalidCbor,
@@ -525,11 +526,11 @@ fn unicode_key_collision_guard_covers_latin_hangul_and_combining_mark_order() {
 #[test]
 fn single_pass_decoder_preserves_wire_type_key_and_validates_error_frames() {
     // Wire op:1 body without `$type` must NOT synthesize `$type` into `ParsedRelayFrame.body`.
-    let header = Value::Object(BTreeMap::from([
+    let header = Value::Object(Map::from([
         ("op".to_owned(), Value::Integer(1)),
         ("t".to_owned(), Value::String("#info".to_owned())),
     ]));
-    let body_no_type = Value::Object(BTreeMap::from([(
+    let body_no_type = Value::Object(Map::from([(
         "name".to_owned(),
         Value::String("OutdatedCursor".to_owned()),
     )]));
@@ -538,7 +539,7 @@ fn single_pass_decoder_preserves_wire_type_key_and_validates_error_frames() {
     assert!(!parsed_no_type.body.contains_key("$type"));
 
     // Wire op:1 body WITH `$type` must preserve `$type` (so strict mode can reject extra keys).
-    let body_with_type = Value::Object(BTreeMap::from([
+    let body_with_type = Value::Object(Map::from([
         (
             "$type".to_owned(),
             Value::String("com.atproto.sync.subscribeRepos#info".to_owned()),
@@ -557,8 +558,8 @@ fn single_pass_decoder_preserves_wire_type_key_and_validates_error_frames() {
     );
 
     // op:-1 error frame missing `error` string fails during parse with InvalidEventBody.
-    let err_header = Value::Object(BTreeMap::from([("op".to_owned(), Value::Integer(-1))]));
-    let bad_err_body = Value::Object(BTreeMap::from([(
+    let err_header = Value::Object(Map::from([("op".to_owned(), Value::Integer(-1))]));
+    let bad_err_body = Value::Object(Map::from([(
         "message".to_owned(),
         Value::String("missing error field".to_owned()),
     )]));

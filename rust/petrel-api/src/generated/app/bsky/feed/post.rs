@@ -13,7 +13,7 @@ pub struct Post {
     pub entities: Option<Vec<Entity>>,
     /// Annotations of text (mentions, URLs, hashtags, etc)
     pub facets: Option<Vec<crate::generated::app::bsky::richtext::facet::Facet>>,
-    pub reply: Option<ReplyRef>,
+    pub reply: Option<Box<ReplyRef>>,
     pub embed: Option<PostEmbed>,
     /// Indicates human language of post primary text content.
     pub langs: Option<Vec<petrel_core::Language>>,

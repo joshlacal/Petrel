@@ -247,7 +247,7 @@ pub struct AccountView {
     pub email: Option<String>,
     pub related_records: Option<Vec<petrel_core::Value>>,
     pub indexed_at: petrel_core::Datetime,
-    pub invited_by: Option<crate::generated::com::atproto::server::defs::InviteCode>,
+    pub invited_by: Option<Box<crate::generated::com::atproto::server::defs::InviteCode>>,
     pub invites: Option<Vec<crate::generated::com::atproto::server::defs::InviteCode>>,
     pub invites_disabled: Option<bool>,
     pub email_confirmed_at: Option<petrel_core::Datetime>,

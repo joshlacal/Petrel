@@ -199,7 +199,7 @@ fn encode_ops(ops: &[PublicFirehoseRepoOp]) -> Result<Vec<Value>, FirehoseFrameE
         if let Some(prev) = &op.prev {
             map.insert("prev".to_owned(), Value::Link(parse_cid(prev)?));
         }
-        out.push(Value::Object(map));
+        out.push(Value::Object(map.into()));
     }
     Ok(out)
 }
@@ -215,7 +215,7 @@ fn encode_message(
     let frame = SubscriptionFrame::Message {
         header: FrameHeader::message(wire_type),
         message_type: wire_type.to_owned(),
-        payload: Value::Object(body),
+        payload: Value::Object(body.into()),
         sequence: None,
     };
     encode_frame(&frame).map_err(map_frame_error)

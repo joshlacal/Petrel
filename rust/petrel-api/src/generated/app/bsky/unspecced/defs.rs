@@ -1649,7 +1649,7 @@ impl<'de> serde::Deserialize<'de> for TrendView {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ThreadItemPost {
-    pub post: crate::generated::app::bsky::feed::defs::PostView,
+    pub post: Box<crate::generated::app::bsky::feed::defs::PostView>,
     /// This post has more parents that were not present in the response. This is just a boolean, without the number of parents.
     pub more_parents: bool,
     /// This post has more replies that were not present in the response. This is a numeric value, which is best-effort and might not be accurate.
@@ -1671,7 +1671,7 @@ impl ThreadItemPost {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.unspecced.defs#threadItemPost";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["post", "moreParents", "moreReplies", "opThread", "opThreadPostIndex", "opThreadPostCount", "hiddenByThreadgate", "mutedByViewer"];
 
-    pub fn new(post: crate::generated::app::bsky::feed::defs::PostView, more_parents: bool, more_replies: i64, op_thread: bool, hidden_by_threadgate: bool, muted_by_viewer: bool) -> Self {
+    pub fn new(post: Box<crate::generated::app::bsky::feed::defs::PostView>, more_parents: bool, more_replies: i64, op_thread: bool, hidden_by_threadgate: bool, muted_by_viewer: bool) -> Self {
         Self {
             post,
             more_parents,

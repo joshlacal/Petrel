@@ -29,7 +29,7 @@ pub fn encode_car(roots: &[Cid], blocks: &[(Cid, Vec<u8>)]) -> Vec<u8> {
         "roots".to_owned(),
         Value::Array(roots.iter().cloned().map(Value::Link).collect()),
     );
-    let header_bytes = dagcbor::encode(&Value::Object(header));
+    let header_bytes = dagcbor::encode(&Value::Object(header.into()));
 
     let mut out = Vec::new();
     push_varint(&mut out, header_bytes.len());
@@ -224,13 +224,13 @@ impl TestMstNode {
             emap.insert("k".to_owned(), Value::Bytes(entry.key[shared..].to_vec()));
             emap.insert("v".to_owned(), Value::Link(entry.val.clone()));
             emap.insert("t".to_owned(), t_val);
-            e_vals.push(Value::Object(emap));
+            e_vals.push(Value::Object(emap.into()));
             prev = &entry.key;
         }
         let mut node_map = BTreeMap::new();
         node_map.insert("l".to_owned(), l_val);
         node_map.insert("e".to_owned(), Value::Array(e_vals));
-        let bytes = dagcbor::encode(&Value::Object(node_map));
+        let bytes = dagcbor::encode(&Value::Object(node_map.into()));
         let cid = dag_cbor_cid(&bytes);
         out.insert(cid.clone(), bytes);
         cid
@@ -378,7 +378,7 @@ impl TestRepoState {
             Value::String("app.bsky.feed.post".to_owned()),
         );
         map.insert("text".to_owned(), Value::String(text.to_owned()));
-        let bytes = dagcbor::encode(&Value::Object(map));
+        let bytes = dagcbor::encode(&Value::Object(map.into()));
         let cid = dag_cbor_cid(&bytes);
         (cid, bytes)
     }
@@ -461,10 +461,10 @@ impl TestRepoState {
                 None => Value::Null,
             },
         );
-        let unsigned_bytes = dagcbor::encode(&Value::Object(unsigned_commit.clone()));
+        let unsigned_bytes = dagcbor::encode(&Value::Object(unsigned_commit.clone().into()));
         let sig = self.key.sign(&unsigned_bytes);
         unsigned_commit.insert("sig".to_owned(), Value::Bytes(sig));
-        let commit_bytes = dagcbor::encode(&Value::Object(unsigned_commit));
+        let commit_bytes = dagcbor::encode(&Value::Object(unsigned_commit.into()));
         let commit_cid = dag_cbor_cid(&commit_bytes);
 
         let mut diff_blocks = vec![(commit_cid.clone(), commit_bytes.clone())];

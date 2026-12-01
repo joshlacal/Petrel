@@ -187,7 +187,7 @@ fn record_value(rng: &mut Rng) -> Value {
         Value::String("app.bsky.feed.post".into()),
     );
     map.insert("text".to_owned(), Value::String(text));
-    Value::Object(map)
+    Value::Object(map.into())
 }
 
 struct SynthRepo {

@@ -1065,7 +1065,7 @@ mod file_store {
                     create_op(
                         "app.bsky.feed.post",
                         &format!("big{idx}"),
-                        &Value::Object(map),
+                        &Value::Object(map.into()),
                     )
                     .unwrap()
                 })

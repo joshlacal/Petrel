@@ -7,7 +7,7 @@ pub const NSID: &str = "app.bsky.feed.defs";
 pub struct PostView {
     pub uri: petrel_core::AtUri,
     pub cid: petrel_core::CidString,
-    pub author: crate::generated::app::bsky::actor::defs::ProfileViewBasic,
+    pub author: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>,
     pub record: petrel_core::Value,
     pub embed: Option<PostViewEmbed>,
     pub bookmark_count: Option<i64>,
@@ -16,9 +16,9 @@ pub struct PostView {
     pub like_count: Option<i64>,
     pub quote_count: Option<i64>,
     pub indexed_at: petrel_core::Datetime,
-    pub viewer: Option<ViewerState>,
+    pub viewer: Option<Box<ViewerState>>,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
-    pub threadgate: Option<ThreadgateView>,
+    pub threadgate: Option<Box<ThreadgateView>>,
     /// Debug information for internal development
     pub debug: Option<petrel_core::Value>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -28,7 +28,7 @@ impl PostView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.defs#postView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "author", "record", "embed", "bookmarkCount", "replyCount", "repostCount", "likeCount", "quoteCount", "indexedAt", "viewer", "labels", "threadgate", "debug"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, author: crate::generated::app::bsky::actor::defs::ProfileViewBasic, record: petrel_core::Value, indexed_at: petrel_core::Datetime) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, author: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>, record: petrel_core::Value, indexed_at: petrel_core::Datetime) -> Self {
         Self {
             uri,
             cid,
@@ -1354,8 +1354,8 @@ impl<'de> serde::Deserialize<'de> for ThreadContext {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FeedViewPost {
-    pub post: PostView,
-    pub reply: Option<ReplyRef>,
+    pub post: Box<PostView>,
+    pub reply: Option<Box<ReplyRef>>,
     /// The 1-indexed position of this post within the contiguous OP thread. Only present when this post is part of the OP thread.
     pub op_thread_post_index: Option<i64>,
     /// The total number of posts in the contiguous OP thread that this post belongs to. Only present when this post is part of the OP thread.
@@ -1372,7 +1372,7 @@ impl FeedViewPost {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.defs#feedViewPost";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["post", "reply", "opThreadPostIndex", "opThreadPostCount", "reason", "feedContext", "reqId"];
 
-    pub fn new(post: PostView) -> Self {
+    pub fn new(post: Box<PostView>) -> Self {
         Self {
             post,
             reply: None,
@@ -1713,7 +1713,7 @@ pub struct ReplyRef {
     pub root: ReplyRefRoot,
     pub parent: ReplyRefParent,
     /// When parent is a reply to another post, this is the author of that post.
-    pub grandparent_author: Option<crate::generated::app::bsky::actor::defs::ProfileViewBasic>,
+    pub grandparent_author: Option<Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -1964,7 +1964,7 @@ impl<'de> serde::Deserialize<'de> for ReplyRef {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReasonRepost {
-    pub by: crate::generated::app::bsky::actor::defs::ProfileViewBasic,
+    pub by: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>,
     pub uri: Option<petrel_core::AtUri>,
     pub cid: Option<petrel_core::CidString>,
     pub indexed_at: petrel_core::Datetime,
@@ -1975,7 +1975,7 @@ impl ReasonRepost {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.defs#reasonRepost";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["by", "uri", "cid", "indexedAt"];
 
-    pub fn new(by: crate::generated::app::bsky::actor::defs::ProfileViewBasic, indexed_at: petrel_core::Datetime) -> Self {
+    pub fn new(by: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>, indexed_at: petrel_core::Datetime) -> Self {
         Self {
             by,
             uri: None,
@@ -2443,10 +2443,10 @@ impl<'de> serde::Deserialize<'de> for ReasonPin {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ThreadViewPost {
-    pub post: PostView,
+    pub post: Box<PostView>,
     pub parent: Option<ThreadViewPostParent>,
     pub replies: Option<Vec<ThreadViewPostReplies>>,
-    pub thread_context: Option<ThreadContext>,
+    pub thread_context: Option<Box<ThreadContext>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -2454,7 +2454,7 @@ impl ThreadViewPost {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.defs#threadViewPost";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["post", "parent", "replies", "threadContext"];
 
-    pub fn new(post: PostView) -> Self {
+    pub fn new(post: Box<PostView>) -> Self {
         Self {
             post,
             parent: None,
@@ -3203,7 +3203,7 @@ impl<'de> serde::Deserialize<'de> for BlockedPost {
 #[derive(Debug, Clone, PartialEq)]
 pub struct BlockedAuthor {
     pub did: petrel_core::Did,
-    pub viewer: Option<crate::generated::app::bsky::actor::defs::ViewerState>,
+    pub viewer: Option<Box<crate::generated::app::bsky::actor::defs::ViewerState>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -3442,7 +3442,7 @@ pub struct GeneratorView {
     pub uri: petrel_core::AtUri,
     pub cid: petrel_core::CidString,
     pub did: petrel_core::Did,
-    pub creator: crate::generated::app::bsky::actor::defs::ProfileView,
+    pub creator: Box<crate::generated::app::bsky::actor::defs::ProfileView>,
     pub display_name: String,
     pub description: Option<String>,
     pub description_facets: Option<Vec<crate::generated::app::bsky::richtext::facet::Facet>>,
@@ -3450,7 +3450,7 @@ pub struct GeneratorView {
     pub like_count: Option<i64>,
     pub accepts_interactions: Option<bool>,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
-    pub viewer: Option<GeneratorViewerState>,
+    pub viewer: Option<Box<GeneratorViewerState>>,
     pub content_mode: Option<String>,
     pub indexed_at: petrel_core::Datetime,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -3460,7 +3460,7 @@ impl GeneratorView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.defs#generatorView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "did", "creator", "displayName", "description", "descriptionFacets", "avatar", "likeCount", "acceptsInteractions", "labels", "viewer", "contentMode", "indexedAt"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, did: petrel_core::Did, creator: crate::generated::app::bsky::actor::defs::ProfileView, display_name: String, indexed_at: petrel_core::Datetime) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, did: petrel_core::Did, creator: Box<crate::generated::app::bsky::actor::defs::ProfileView>, display_name: String, indexed_at: petrel_core::Datetime) -> Self {
         Self {
             uri,
             cid,

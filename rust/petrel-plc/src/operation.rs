@@ -1068,7 +1068,7 @@ fn regular_cbor(
         prev,
         signature,
     );
-    dagcbor::encode(&Value::Object(map))
+    dagcbor::encode(&Value::Object(map.into()))
 }
 
 fn tombstone_cbor(prev: &str, signature: Option<&str>) -> Vec<u8> {
@@ -1078,7 +1078,7 @@ fn tombstone_cbor(prev: &str, signature: Option<&str>) -> Vec<u8> {
     if let Some(sig) = signature {
         map.insert("sig".to_owned(), Value::String(sig.to_owned()));
     }
-    dagcbor::encode(&Value::Object(map))
+    dagcbor::encode(&Value::Object(map.into()))
 }
 
 fn legacy_cbor(op: &CreateOp, signature: Option<&str>) -> Vec<u8> {
@@ -1098,7 +1098,7 @@ fn legacy_cbor(op: &CreateOp, signature: Option<&str>) -> Vec<u8> {
     if let Some(sig) = signature {
         map.insert("sig".to_owned(), Value::String(sig.to_owned()));
     }
-    dagcbor::encode(&Value::Object(map))
+    dagcbor::encode(&Value::Object(map.into()))
 }
 
 fn regular_fields_into(
@@ -1137,7 +1137,7 @@ fn regular_fields_into(
                     let mut entry = BTreeMap::new();
                     entry.insert("type".to_owned(), Value::String(svc.kind.clone()));
                     entry.insert("endpoint".to_owned(), Value::String(svc.endpoint.clone()));
-                    (k.clone(), Value::Object(entry))
+                    (k.clone(), Value::Object(entry.into()))
                 })
                 .collect(),
         ),

@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use petrel_core::Map;
+
 use petrel_core::{ToValue, Value};
 use thiserror::Error;
 use unicode_segmentation::UnicodeSegmentation as _;
@@ -481,7 +483,7 @@ impl<'a> LexiconDataValidator<'a> {
         &self,
         nsid: &str,
         schema: &LexXrpcParameters,
-        map: &BTreeMap<String, Value>,
+        map: &Map,
         base_path: &str,
         depth: usize,
     ) -> Result<(), LexiconValidationError> {
@@ -1243,7 +1245,7 @@ enum UnionSelector<'a> {
 fn require_plain_object<'a>(
     value: &'a Value,
     path: &str,
-) -> Result<&'a BTreeMap<String, Value>, LexiconValidationError> {
+) -> Result<&'a Map, LexiconValidationError> {
     let Value::Object(map) = value else {
         return Err(LexiconValidationError::TypeMismatch {
             path: path.to_owned(),
@@ -1261,7 +1263,7 @@ fn require_plain_object<'a>(
     Ok(map)
 }
 
-fn is_blob_ref(map: &BTreeMap<String, Value>) -> bool {
+fn is_blob_ref(map: &Map) -> bool {
     matches!(map.get("$type"), Some(Value::String(s)) if s == "blob")
         && LexBlobRef::from_object(
             map,

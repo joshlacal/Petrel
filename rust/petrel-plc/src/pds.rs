@@ -419,7 +419,7 @@ impl PlcPdsBridge {
                     let mut entry = BTreeMap::new();
                     entry.insert("type".to_owned(), Value::String(svc.kind.clone()));
                     entry.insert("endpoint".to_owned(), Value::String(svc.endpoint.clone()));
-                    (k.clone(), Value::Object(entry))
+                    (k.clone(), Value::Object(entry.into()))
                 })
                 .collect(),
         )

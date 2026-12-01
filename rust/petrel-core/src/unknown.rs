@@ -76,12 +76,12 @@ pub fn tagged(value: Value, type_id: &str) -> Result<Value, EncodeError> {
     }
     match value {
         Value::Object(mut map) => {
-            match map.entry("$type".to_owned()) {
-                std::collections::btree_map::Entry::Vacant(entry) => {
-                    entry.insert(Value::String(type_id.to_owned()));
+            match map.get("$type") {
+                None => {
+                    map.insert("$type".to_owned(), Value::String(type_id.to_owned()));
                 }
-                std::collections::btree_map::Entry::Occupied(entry) => {
-                    if entry.get().as_str() != Some(type_id) {
+                Some(existing) => {
+                    if existing.as_str() != Some(type_id) {
                         return Err(EncodeError::Custom(format!(
                             "union member carries a different $type from `{type_id}`"
                         )));

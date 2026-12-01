@@ -483,7 +483,182 @@ def compute_rust_boxed_fields(
             if prop_name == chosen_prop:
                 removed_edges.add((chosen_src, chosen_prop, target))
 
+    boxed |= compute_rust_size_boxed_fields(schemas_by_ref, boxed)
     return boxed
+
+
+# --- Size-driven boxing -----------------------------------------------------
+#
+# Typed decode builds each struct on the stack and then moves it into its parent
+# (and into `Vec` growth), so a struct that inlines several large sub-structs
+# turns every decoded post into multi-KB memcpy and stack-probe work. A struct
+# field whose target def is large is therefore emitted as `Box<T>` /
+# `Option<Box<T>>` (8 bytes inline).
+#
+# The rule is driven only by the lexicons: estimate the inline size of every
+# object/record def bottom-up over the ref graph (a boxed field counts 8 bytes),
+# then box a ref field when its target's estimate exceeds a threshold. Optional
+# fields use a lower threshold than required ones: an absent optional field costs
+# no allocation once boxed, while a required boxed field always allocates.
+# Thresholds were picked by measuring decode instructions on timeline fixtures
+# (`rust/petrel-bsky/examples/bench_json.rs`).
+
+#: Optional ref fields whose target estimate exceeds this many bytes are boxed.
+RUST_BOX_OPTIONAL_FIELD_ABOVE_BYTES = 64
+#: Required ref fields whose target estimate exceeds this many bytes are boxed.
+RUST_BOX_REQUIRED_FIELD_ABOVE_BYTES = 256
+
+# Estimated inline sizes (64-bit) of the Rust types the generator maps to.
+_RUST_STRING_FORMAT_SIZES: Dict[str, int] = {
+    "did": 32,
+    "handle": 48,
+    "at-identifier": 48,
+    "nsid": 56,
+    "at-uri": 48,
+    "space-ref": 48,
+    "uri": 24,
+    "tid": 32,
+    "record-key": 24,
+    "datetime": 40,
+    "language": 24,
+    "cid": 24,
+}
+_RUST_PRIMITIVE_SIZES: Dict[str, int] = {
+    "integer": 8,
+    "boolean": 1,
+    "bytes": 24,
+    "cid-link": 40,
+    "blob": 96,
+    "unknown": 40,
+    "array": 24,
+}
+_RUST_BOXED_SIZE = 8
+_RUST_STRUCT_EXTRA_SIZE = 32  # `Option<BTreeMap<String, Value>>` unknown-field bag
+_RUST_OPEN_UNION_SIZE = 40  # boxed arms plus an inline `Unknown(Value)` arm
+_RUST_CLOSED_UNION_SIZE = 16  # boxed arms only
+_RUST_DEFAULT_SIZE = 24
+
+
+def _align8(size: int) -> int:
+    return (size + 7) & ~7
+
+
+def compute_rust_size_boxed_fields(
+    schemas_by_ref: Dict[str, Dict[str, Any]],
+    already_boxed: Optional[Set[Tuple[str, str]]] = None,
+    *,
+    optional_above: Optional[int] = None,
+    required_above: Optional[int] = None,
+) -> Set[Tuple[str, str]]:
+    """Return `(ref_key, prop_name)` ref fields to box because their target def is large.
+
+    Inline sizes are estimated bottom-up over the ref graph with already-boxed
+    fields (cycle breakers, and fields boxed by this rule) counting as 8 bytes,
+    so every container is re-estimated after its own large fields are boxed.
+    Only `ref` properties (and inline objects) on object/record defs are
+    candidates: arrays and unions already hold their elements on the heap.
+    """
+    opt_limit = RUST_BOX_OPTIONAL_FIELD_ABOVE_BYTES if optional_above is None else optional_above
+    req_limit = RUST_BOX_REQUIRED_FIELD_ABOVE_BYTES if required_above is None else required_above
+    boxed_in: Set[Tuple[str, str]] = set(already_boxed or ())
+
+    defs_by_nsid: Dict[str, Dict[str, Any]] = {}
+    for ref_key, schema in schemas_by_ref.items():
+        nsid, sep, frag = ref_key.partition("#")
+        defs_by_nsid.setdefault(nsid, {})[frag if sep else "main"] = schema
+
+    result: Set[Tuple[str, str]] = set()
+    memo: Dict[str, int] = {}
+    in_progress: Set[str] = set()
+
+    def object_props(schema: Any) -> Tuple[Dict[str, Any], Set[str]]:
+        if isinstance(schema, dict) and schema.get("type") == "record":
+            schema = schema.get("record")
+        if not isinstance(schema, dict) or schema.get("type") != "object":
+            return {}, set()
+        props = schema.get("properties")
+        if not isinstance(props, dict):
+            return {}, set()
+        return props, set(schema.get("required") or [])
+
+    def def_size(key: str) -> int:
+        if key in memo:
+            return memo[key]
+        if key in in_progress:
+            # Only reachable through a cycle edge that is already boxed.
+            return _RUST_BOXED_SIZE
+        in_progress.add(key)
+        schema = schemas_by_ref.get(key)
+        nsid = key.partition("#")[0]
+        size = schema_size(schema, key, nsid)
+        in_progress.discard(key)
+        memo[key] = size
+        return size
+
+    def struct_size(schema: Any, owner_key: Optional[str], nsid: str) -> int:
+        props, required = object_props(schema)
+        if not props:
+            return _RUST_DEFAULT_SIZE  # schemaless object -> BTreeMap
+        total = _RUST_STRUCT_EXTRA_SIZE
+        for prop_name in sorted(props):
+            total += _align8(
+                field_size(props[prop_name], prop_name, prop_name in required, owner_key, nsid)
+            )
+        return total
+
+    def field_size(
+        prop_schema: Any, prop_name: str, is_required: bool, owner_key: Optional[str], nsid: str
+    ) -> int:
+        """Inline size of one struct field, deciding whether to box it."""
+        if not isinstance(prop_schema, dict):
+            return _RUST_DEFAULT_SIZE
+        if owner_key is not None and (owner_key, prop_name) in boxed_in:
+            return _RUST_BOXED_SIZE
+        ptype = prop_schema.get("type")
+        boxable = owner_key is not None and (
+            ptype == "ref"
+            or (ptype == "object" and isinstance(prop_schema.get("properties"), dict)
+                and bool(prop_schema["properties"]))
+        )
+        size = schema_size(prop_schema, None, nsid)
+        if boxable and size > (req_limit if is_required else opt_limit):
+            result.add((owner_key, prop_name))
+            return _RUST_BOXED_SIZE
+        if ptype == "integer" and not is_required:
+            return size + 8  # Option<i64> has no niche
+        return size
+
+    def schema_size(schema: Any, self_key: Optional[str], nsid: str) -> int:
+        if not isinstance(schema, dict):
+            return _RUST_DEFAULT_SIZE
+        stype = schema.get("type")
+        if stype in ("object", "record"):
+            # A top-level def owns its fields (boxing candidates); an inline
+            # object's own fields are not addressable by `(ref_key, prop)`.
+            return struct_size(schema, self_key, nsid)
+        if stype == "string":
+            return _RUST_STRING_FORMAT_SIZES.get(schema.get("format") or "", _RUST_DEFAULT_SIZE)
+        if stype in _RUST_PRIMITIVE_SIZES:
+            return _RUST_PRIMITIVE_SIZES[stype]
+        if stype == "union":
+            return _RUST_CLOSED_UNION_SIZE if schema.get("closed") else _RUST_OPEN_UNION_SIZE
+        if stype == "ref":
+            t_nsid, t_def, t_schema = _resolve_target_schema(
+                schema.get("ref", ""), nsid, defs_by_nsid.get(nsid, {}), schemas_by_ref
+            )
+            target_key = t_nsid if t_def == "main" else f"{t_nsid}#{t_def}"
+            if t_schema is None:
+                return _RUST_DEFAULT_SIZE
+            if target_key in schemas_by_ref:
+                return def_size(target_key)
+            return schema_size(t_schema, None, t_nsid)
+        return _RUST_DEFAULT_SIZE
+
+    for key in sorted(schemas_by_ref):
+        schema = schemas_by_ref[key]
+        if isinstance(schema, dict) and schema.get("type") in ("object", "record"):
+            def_size(key)
+    return result
 
 
 _RUST_IDENT_SEGMENT_RE = re.compile(r"\A(?:r#)?[A-Za-z_][A-Za-z0-9_]*\Z")

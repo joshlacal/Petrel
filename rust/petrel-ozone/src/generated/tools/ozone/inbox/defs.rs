@@ -10,9 +10,9 @@ pub struct SubjectView {
     pub src: petrel_core::Did,
     pub subject: SubjectViewSubject,
     pub enforcement: EnforcementView,
-    pub appeal: Option<AppealView>,
+    pub appeal: Option<Box<AppealView>>,
     pub available_actions: Option<Vec<String>>,
-    pub latest_action: Option<ActionView>,
+    pub latest_action: Option<Box<ActionView>>,
     pub action_count: Option<i64>,
     pub created_at: petrel_core::Datetime,
     pub updated_at: petrel_core::Datetime,
@@ -1606,16 +1606,16 @@ pub struct SubjectViewDetail {
     /// Raw record JSON for the subject, when the subject is a record and the record is available.
     pub record: Option<petrel_core::Value>,
     /// Best-effort current profile information for an account subject.
-    pub account: Option<AccountPreview>,
+    pub account: Option<Box<AccountPreview>>,
     pub enforcement: EnforcementView,
-    pub appeal: Option<AppealView>,
+    pub appeal: Option<Box<AppealView>>,
     pub available_actions: Option<Vec<String>>,
     /// A page of action history, most recent first. Reversal timestamps include changes outside this page.
     pub actions: Vec<ActionView>,
     /// Cursor for the next page of action history. Omitted when no older actions remain.
     pub cursor: Option<String>,
     /// Omitted when the subject has never been reported, e.g. proactive enforcement.
-    pub reports: Option<ReportsSummary>,
+    pub reports: Option<Box<ReportsSummary>>,
     pub created_at: petrel_core::Datetime,
     pub updated_at: petrel_core::Datetime,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,

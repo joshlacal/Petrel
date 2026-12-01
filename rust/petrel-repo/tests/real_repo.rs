@@ -203,7 +203,7 @@ async fn documentation_make_a_commit_and_verify_diff_flow() {
         "createdAt".to_owned(),
         Value::String("2026-11-11T12:00:00.000Z".into()),
     );
-    let post_val = Value::Object(post_fields);
+    let post_val = Value::Object(post_fields.into());
     let op = create_op("app.bsky.feed.post", "3lon5dzeaihj2", &post_val).unwrap();
     let result = mine
         .commit_writes(WriteBatch::new(vec![op]).unwrap(), &signer)

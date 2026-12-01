@@ -12,7 +12,7 @@
 //!
 //! [`from_slice`] decodes straight into a typed value under the same rules,
 //! without building a [`Value`] tree.
-use std::collections::BTreeMap;
+use crate::map::Map;
 
 use crate::cid::Cid;
 use crate::error::{DagCborError, EncodeError};
@@ -376,7 +376,7 @@ impl<'a> Reader<'a> {
     fn map(&mut self, arg: u64, depth: usize) -> Result<Value, DagCborError> {
         let depth = self.descend(depth)?;
         let len = self.reserve_container(arg, 2, 2)?;
-        let mut map = BTreeMap::new();
+        let mut map = Map::with_capacity(len.min(64));
         let mut previous: Option<&'a str> = None;
         for _ in 0..len {
             self.reserved_bytes -= 1;
@@ -393,7 +393,8 @@ impl<'a> Reader<'a> {
             previous = Some(key);
             self.reserved_bytes -= 1;
             let value = self.item(depth)?;
-            map.insert(key.to_owned(), value);
+            // Strictly increasing key order already rules out a repeat.
+            map.push_unchecked(key.to_owned(), value);
         }
         Ok(Value::Object(map))
     }

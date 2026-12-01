@@ -129,7 +129,7 @@ pub struct ReportAssignment {
     /// DID of the assigned moderator
     pub did: petrel_core::Did,
     /// Full member record of the assigned moderator
-    pub moderator: Option<crate::generated::tools::ozone::team::defs::Member>,
+    pub moderator: Option<Box<crate::generated::tools::ozone::team::defs::Member>>,
     /// When the report was assigned
     pub assigned_at: petrel_core::Datetime,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -421,13 +421,13 @@ pub struct ReportView {
     /// Note sent to reporter when report was actioned
     pub action_note: Option<String>,
     /// Current status of the reported subject
-    pub subject_status: Option<crate::generated::tools::ozone::moderation::defs::SubjectStatusView>,
+    pub subject_status: Option<Box<crate::generated::tools::ozone::moderation::defs::SubjectStatusView>>,
     /// Number of other pending reports on the same subject
     pub related_report_count: Option<i64>,
     /// Information about moderator currently assigned to this report (if any)
-    pub assignment: Option<ReportAssignment>,
+    pub assignment: Option<Box<ReportAssignment>>,
     /// The queue this report is assigned to (if any)
-    pub queue: Option<crate::generated::tools::ozone::queue::defs::QueueView>,
+    pub queue: Option<Box<crate::generated::tools::ozone::queue::defs::QueueView>>,
     /// Whether this report is muted. A report is muted if the reporter was muted or the subject was muted at the time the report was created.
     pub is_muted: Option<bool>,
     /// Whether this report was emitted by automated tooling.
@@ -2737,9 +2737,9 @@ pub struct ReportActivityView {
     /// DID of the actor who created this activity, or the service DID for automated activities.
     pub created_by: petrel_core::Did,
     /// Full member record of the moderator who created this activity
-    pub moderator: Option<crate::generated::tools::ozone::team::defs::Member>,
+    pub moderator: Option<Box<crate::generated::tools::ozone::team::defs::Member>>,
     /// Full view of the report this activity belongs to.
-    pub report: Option<ReportView>,
+    pub report: Option<Box<ReportView>>,
     /// When this activity was created
     pub created_at: petrel_core::Datetime,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -4551,8 +4551,8 @@ pub struct AssignmentView {
     pub id: i64,
     pub did: petrel_core::Did,
     /// The moderator assigned to this report
-    pub moderator: Option<crate::generated::tools::ozone::team::defs::Member>,
-    pub queue: Option<crate::generated::tools::ozone::queue::defs::QueueView>,
+    pub moderator: Option<Box<crate::generated::tools::ozone::team::defs::Member>>,
+    pub queue: Option<Box<crate::generated::tools::ozone::queue::defs::QueueView>>,
     pub report_id: i64,
     pub start_at: petrel_core::Datetime,
     pub end_at: Option<petrel_core::Datetime>,

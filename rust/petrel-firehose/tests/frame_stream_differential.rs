@@ -49,7 +49,8 @@ fn obj(entries: Vec<(&str, Value)>) -> Value {
         entries
             .into_iter()
             .map(|(k, v)| (k.to_owned(), v))
-            .collect::<BTreeMap<_, _>>(),
+            .collect::<BTreeMap<_, _>>()
+            .into(),
     )
 }
 
@@ -134,7 +135,7 @@ fn op(rng: &mut Rng) -> Value {
         }
     }
     extra_keys(rng, &mut map);
-    Value::Object(map)
+    Value::Object(map.into())
 }
 
 fn header(rng: &mut Rng, t: &str) -> Value {
@@ -150,7 +151,7 @@ fn header(rng: &mut Rng, t: &str) -> Value {
         map.insert("t".to_owned(), vary(rng, s(t)));
     }
     extra_keys(rng, &mut map);
-    Value::Object(map)
+    Value::Object(map.into())
 }
 
 fn body(rng: &mut Rng, t: &str) -> Value {
@@ -236,7 +237,7 @@ fn body(rng: &mut Rng, t: &str) -> Value {
         }
     }
     extra_keys(rng, &mut map);
-    Value::Object(map)
+    Value::Object(map.into())
 }
 
 fn frame(rng: &mut Rng) -> Vec<u8> {

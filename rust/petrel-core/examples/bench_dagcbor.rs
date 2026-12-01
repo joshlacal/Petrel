@@ -43,7 +43,8 @@ fn obj(entries: &[(&str, Value)]) -> Value {
         entries
             .iter()
             .map(|(k, v)| ((*k).to_owned(), v.clone()))
-            .collect::<BTreeMap<_, _>>(),
+            .collect::<BTreeMap<_, _>>()
+            .into(),
     )
 }
 

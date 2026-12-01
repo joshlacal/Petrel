@@ -288,14 +288,14 @@ pub struct JoinLinkPreviewView {
     pub convo_id: String,
     pub code: String,
     pub name: String,
-    pub owner: crate::generated::chat::bsky::actor::defs::ProfileViewBasic,
+    pub owner: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>,
     pub member_count: i64,
     pub member_limit: i64,
     pub require_approval: bool,
     pub join_rule: JoinRule,
     /// Present only if the request is authenticated and the user is a member of the group.
-    pub convo: Option<crate::generated::chat::bsky::convo::defs::ConvoView>,
-    pub viewer: Option<JoinLinkViewerState>,
+    pub convo: Option<Box<crate::generated::chat::bsky::convo::defs::ConvoView>>,
+    pub viewer: Option<Box<JoinLinkViewerState>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -303,7 +303,7 @@ impl JoinLinkPreviewView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.group.defs#joinLinkPreviewView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["convoId", "code", "name", "owner", "memberCount", "memberLimit", "requireApproval", "joinRule", "convo", "viewer"];
 
-    pub fn new(convo_id: String, code: String, name: String, owner: crate::generated::chat::bsky::actor::defs::ProfileViewBasic, member_count: i64, member_limit: i64, require_approval: bool, join_rule: JoinRule) -> Self {
+    pub fn new(convo_id: String, code: String, name: String, owner: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>, member_count: i64, member_limit: i64, require_approval: bool, join_rule: JoinRule) -> Self {
         Self {
             convo_id,
             code,
@@ -1316,7 +1316,7 @@ impl<'de> serde::Deserialize<'de> for JoinLinkViewerState {
 #[derive(Debug, Clone, PartialEq)]
 pub struct JoinRequestView {
     pub convo_id: String,
-    pub requested_by: crate::generated::chat::bsky::actor::defs::ProfileViewBasic,
+    pub requested_by: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>,
     pub requested_at: petrel_core::Datetime,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
@@ -1325,7 +1325,7 @@ impl JoinRequestView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.group.defs#joinRequestView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["convoId", "requestedBy", "requestedAt"];
 
-    pub fn new(convo_id: String, requested_by: crate::generated::chat::bsky::actor::defs::ProfileViewBasic, requested_at: petrel_core::Datetime) -> Self {
+    pub fn new(convo_id: String, requested_by: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>, requested_at: petrel_core::Datetime) -> Self {
         Self {
             convo_id,
             requested_by,
@@ -1564,7 +1564,7 @@ impl<'de> serde::Deserialize<'de> for JoinRequestView {
 pub struct JoinRequestConvoView {
     pub convo_id: String,
     pub name: String,
-    pub owner: crate::generated::chat::bsky::actor::defs::ProfileViewBasic,
+    pub owner: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>,
     pub member_count: i64,
     pub member_limit: i64,
     pub viewer: JoinLinkViewerState,
@@ -1575,7 +1575,7 @@ impl JoinRequestConvoView {
     pub const TYPE_IDENTIFIER: &'static str = "chat.bsky.group.defs#joinRequestConvoView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["convoId", "name", "owner", "memberCount", "memberLimit", "viewer"];
 
-    pub fn new(convo_id: String, name: String, owner: crate::generated::chat::bsky::actor::defs::ProfileViewBasic, member_count: i64, member_limit: i64, viewer: JoinLinkViewerState) -> Self {
+    pub fn new(convo_id: String, name: String, owner: Box<crate::generated::chat::bsky::actor::defs::ProfileViewBasic>, member_count: i64, member_limit: i64, viewer: JoinLinkViewerState) -> Self {
         Self {
             convo_id,
             name,

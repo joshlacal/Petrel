@@ -308,7 +308,7 @@ impl petrel_core::XrpcRequest for GetLikes {
 pub struct Like {
     pub indexed_at: petrel_core::Datetime,
     pub created_at: petrel_core::Datetime,
-    pub actor: crate::generated::app::bsky::actor::defs::ProfileView,
+    pub actor: Box<crate::generated::app::bsky::actor::defs::ProfileView>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -316,7 +316,7 @@ impl Like {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.getLikes#like";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["indexedAt", "createdAt", "actor"];
 
-    pub fn new(indexed_at: petrel_core::Datetime, created_at: petrel_core::Datetime, actor: crate::generated::app::bsky::actor::defs::ProfileView) -> Self {
+    pub fn new(indexed_at: petrel_core::Datetime, created_at: petrel_core::Datetime, actor: Box<crate::generated::app::bsky::actor::defs::ProfileView>) -> Self {
         Self {
             indexed_at,
             created_at,

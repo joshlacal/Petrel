@@ -26,6 +26,7 @@ pub mod dagcbor;
 pub mod datetime;
 pub mod error;
 pub mod language;
+pub mod map;
 pub mod serde_bridge;
 pub mod service_ref;
 pub mod subscription;
@@ -39,6 +40,7 @@ pub use cid::Cid;
 pub use datetime::Datetime;
 pub use error::{CidError, DagCborError, DecodeError, EncodeError, SyntaxError, SyntaxKind};
 pub use language::{Language, LanguageTag};
+pub use map::{Map, MapBuilder};
 pub use serde_bridge::{
     FromValue, ObjectReader, ObjectWriter, ToValue, decode_value, from_dag_cbor,
     from_dag_cbor_strict, from_json, from_json_strict, to_dag_cbor, to_json,

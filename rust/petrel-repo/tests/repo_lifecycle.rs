@@ -34,7 +34,7 @@ fn post_record_value(text: &str) -> Value {
         Value::String("app.bsky.feed.post".into()),
     );
     map.insert("text".to_owned(), Value::String(text.into()));
-    Value::Object(map)
+    Value::Object(map.into())
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
@@ -186,10 +186,10 @@ async fn legacy_commit_v2_decode_and_verify() {
     v2_unsigned.insert("did".to_owned(), Value::String(did.as_str().to_owned()));
     v2_unsigned.insert("prev".to_owned(), Value::Null);
     v2_unsigned.insert("version".to_owned(), Value::Integer(2));
-    let unsigned_bytes = dagcbor::encode(&Value::Object(v2_unsigned.clone()));
+    let unsigned_bytes = dagcbor::encode(&Value::Object(v2_unsigned.clone().into()));
     let sig = signer.sign_sync(&unsigned_bytes).unwrap();
     v2_unsigned.insert("sig".to_owned(), Value::Bytes(sig));
-    let v2_bytes = dagcbor::encode(&Value::Object(v2_unsigned));
+    let v2_bytes = dagcbor::encode(&Value::Object(v2_unsigned.into()));
     let v2_cid = Cid::for_dag_cbor(&v2_bytes);
 
     assert_eq!(CommitCodec::commit_version(&v2_bytes).unwrap(), 2);
@@ -543,7 +543,7 @@ async fn scale_synthetic_disk_repository_streams_and_enforces_standard_ceilings(
         let mut rec = BTreeMap::new();
         rec.insert("$type".to_owned(), Value::String(collection.into()));
         rec.insert("n".to_owned(), Value::Integer(i64::try_from(i).unwrap()));
-        let bytes = dagcbor::encode(&Value::Object(rec));
+        let bytes = dagcbor::encode(&Value::Object(rec.into()));
         let cid = Cid::for_dag_cbor(&bytes);
         entries.push((key, cid.clone()));
         record_blocks.push(RepositoryBlock::new(cid, bytes));
@@ -656,7 +656,7 @@ async fn scale_synthetic_disk_repository_streams_and_enforces_standard_ceilings(
     let mut extra_val = BTreeMap::new();
     extra_val.insert("$type".to_owned(), Value::String(collection.into()));
     extra_val.insert("n".to_owned(), Value::Integer(-1));
-    let extra_op = create_op(collection, "r0002000x", &Value::Object(extra_val)).unwrap();
+    let extra_op = create_op(collection, "r0002000x", &Value::Object(extra_val.into())).unwrap();
     let committed = reopened
         .commit_writes(WriteBatch::new(vec![extra_op]).unwrap(), &signer)
         .await
@@ -1104,7 +1104,7 @@ async fn commit_diff_validates_record_blocks_and_rejects_duplicate_paths() {
         Value::String("app.bsky.feed.like".into()),
     );
     wrong_type_map.insert("subject".to_owned(), Value::String("at://example".into()));
-    let wrong_cbor = dagcbor::encode(&Value::Object(wrong_type_map));
+    let wrong_cbor = dagcbor::encode(&Value::Object(wrong_type_map.into()));
     let wrong_cid = Cid::for_dag_cbor(&wrong_cbor);
     let mut mst = petrel_repo::mst::RepositoryMst::empty();
     let wrong_root = mst
@@ -2232,7 +2232,7 @@ async fn commit_diff_verify_rejects_deep_wrapper_merge_trees_without_stack_overf
         Value::String("app.bsky.feed.post".into()),
     );
     rec_map.insert("text".to_owned(), Value::String("deep-merge".into()));
-    let rec_bytes = dagcbor::encode(&Value::Object(rec_map));
+    let rec_bytes = dagcbor::encode(&Value::Object(rec_map.into()));
     let rec_cid = Cid::for_dag_cbor(&rec_bytes);
 
     let key_mid = (0..200_usize)
@@ -2410,7 +2410,7 @@ async fn unverified_streamable_and_bfs_export_dedup_shared_links_and_enforce_lim
         Value::String("app.bsky.feed.post".into()),
     );
     rec_map.insert("text".to_owned(), Value::String("dag".into()));
-    let rec_bytes = dagcbor::encode(&Value::Object(rec_map));
+    let rec_bytes = dagcbor::encode(&Value::Object(rec_map.into()));
     let rec_cid = Cid::for_dag_cbor(&rec_bytes);
 
     // Build a 24-level diamond DAG (2^24 = 16M paths if un-deduplicated!) opened with `verifies_tree = false`.

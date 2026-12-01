@@ -1,3 +1,4 @@
+use petrel_core::Map;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
@@ -115,7 +116,7 @@ fn make_post_cbor(text: &str) -> Vec<u8> {
         Value::String("app.bsky.feed.post".to_owned()),
     );
     map.insert("text".to_owned(), Value::String(text.to_owned()));
-    dagcbor::encode(&Value::Object(map))
+    dagcbor::encode(&Value::Object(map.into()))
 }
 
 #[cfg_attr(target_arch = "wasm32", async_test)]
@@ -908,7 +909,7 @@ async fn petrel_jetstream_http_transport_propagates_archive_limit_for_large_segm
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 fn segment_block_decodes_record_payload_with_over_10000_cbor_values() {
     let items: Vec<Value> = (0..10_500_i64).map(Value::Integer).collect();
-    let payload = dagcbor::encode(&Value::Object(BTreeMap::from([
+    let payload = dagcbor::encode(&Value::Object(Map::from([
         (
             "$type".to_owned(),
             Value::String("app.bsky.feed.post".to_owned()),

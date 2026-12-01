@@ -225,7 +225,7 @@ fn random_value(rng: &mut Rng, depth: usize) -> Value {
                 map.insert("mimeType".into(), Value::String("image/png".into()));
                 map.insert("size".into(), Value::Integer(rng.below(1 << 20) as i64));
             }
-            Value::Object(map)
+            Value::Object(map.into())
         }
     }
 }
@@ -332,7 +332,7 @@ fn structured_cases(rng: &mut Rng) -> Vec<Vec<u8>> {
     ];
     let mut link_map = BTreeMap::new();
     link_map.insert("a".to_owned(), Value::Link(random_cid(rng)));
-    cases.push(dagcbor::encode(&Value::Object(link_map)));
+    cases.push(dagcbor::encode(&Value::Object(link_map.into())));
     // Deep nesting around the depth limit, with and without a link inside.
     for depth in [62, 63, 64, 65, 66] {
         let mut nested = vec![0x81; depth];
@@ -434,7 +434,7 @@ fn stream_matches_reference_on_typed_core_values() {
             if rng.below(2) == 0 {
                 map.insert("extra".to_owned(), random_value(&mut rng, 3));
             }
-            Value::Object(map)
+            Value::Object(map.into())
         };
         for value in [
             blob,

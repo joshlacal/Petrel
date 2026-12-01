@@ -1,6 +1,8 @@
 //! Relay frame decoder built on `petrel_core::dagcbor`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
+
+use petrel_core::Map;
 
 use petrel_core::{Cid, DagCborError, Did, Nsid, RecordKey, Tid, Value};
 
@@ -68,7 +70,7 @@ pub struct ParsedRelayFrame {
     pub operation: i64,
     pub r#type: Option<String>,
     pub header_keys: BTreeSet<String>,
-    pub body: BTreeMap<String, Value>,
+    pub body: Map,
     pub sequence: Option<i64>,
     float64_keys: BTreeSet<String>,
 }
@@ -206,7 +208,7 @@ impl RelayFrameDecoder {
                 check_map_invariants(&map)?;
                 map
             }
-            (_, _) => BTreeMap::new(),
+            (_, _) => Map::new(),
         };
 
         let sequence = if operation == -1 {
@@ -513,7 +515,7 @@ impl LenientCbor<'_> {
     }
 }
 
-fn check_map_invariants(map: &BTreeMap<String, Value>) -> Result<(), RelayVerifierError> {
+fn check_map_invariants(map: &Map) -> Result<(), RelayVerifierError> {
     if map.len() > 128 {
         return Err(RelayVerifierError::InvalidCbor);
     }
@@ -539,7 +541,7 @@ fn check_value_invariants(value: &Value) -> Result<(), RelayVerifierError> {
 
 /// Rejects canonically equivalent UTF-8 spellings (e.g. NFC `\u{E9}` vs NFD `e\u{301}`)
 /// matching Swift's `RelayCBORMap` guard.
-fn check_unicode_key_collisions(map: &BTreeMap<String, Value>) -> Result<(), RelayVerifierError> {
+fn check_unicode_key_collisions(map: &Map) -> Result<(), RelayVerifierError> {
     if map.len() < 2 || map.keys().all(|k| k.is_ascii()) {
         return Ok(());
     }
@@ -932,7 +934,7 @@ impl<'a> DrislReader<'a> {
             return Err(RelayVerifierError::InvalidCbor);
         }
         let count = usize::try_from(argument).map_err(|_| RelayVerifierError::InvalidCbor)?;
-        let mut map = BTreeMap::new();
+        let mut map = Map::with_capacity(count.min(128));
         let mut prev: Option<Vec<u8>> = None;
         for _ in 0..count {
             let Value::String(key) = self.read(depth + 1)? else {
@@ -956,7 +958,8 @@ impl<'a> DrislReader<'a> {
                     self.float64_keys.insert("ops[].cid".to_owned());
                 }
             }
-            map.insert(key, value);
+            // Strictly increasing key order already rules out a repeat.
+            map.push_unchecked(key, value);
         }
         check_unicode_key_collisions(&map)?;
         Ok(Value::Object(map))
@@ -1000,13 +1003,13 @@ fn map_dag_cbor_error(err: &DagCborError) -> RelayVerifierError {
 }
 
 fn require_keys(
-    map: &BTreeMap<String, Value>,
+    map: &Map,
     required: &[&str],
     optional: &[&str],
     exact: bool,
 ) -> Result<(), RelayVerifierError> {
     for key in required {
-        if !map.contains_key(*key) {
+        if !map.contains_key(key) {
             return Err(RelayVerifierError::InvalidEventBody);
         }
     }
@@ -1020,17 +1023,14 @@ fn require_keys(
     Ok(())
 }
 
-fn required_text(map: &BTreeMap<String, Value>, key: &str) -> Result<String, RelayVerifierError> {
+fn required_text(map: &Map, key: &str) -> Result<String, RelayVerifierError> {
     match map.get(key) {
         Some(Value::String(s)) if !s.is_empty() => Ok(s.clone()),
         _ => Err(RelayVerifierError::InvalidEventBody),
     }
 }
 
-fn optional_text(
-    map: &BTreeMap<String, Value>,
-    key: &str,
-) -> Result<Option<String>, RelayVerifierError> {
+fn optional_text(map: &Map, key: &str) -> Result<Option<String>, RelayVerifierError> {
     match map.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) if !s.is_empty() => Ok(Some(s.clone())),
@@ -1038,20 +1038,20 @@ fn optional_text(
     }
 }
 
-fn required_sequence(map: &BTreeMap<String, Value>) -> Result<i64, RelayVerifierError> {
+fn required_sequence(map: &Map) -> Result<i64, RelayVerifierError> {
     let Some(Value::Integer(seq)) = map.get("seq") else {
         return Err(RelayVerifierError::InvalidEventBody);
     };
     validate_relay_sequence(*seq)
 }
 
-fn required_did(map: &BTreeMap<String, Value>, key: &str) -> Result<String, RelayVerifierError> {
+fn required_did(map: &Map, key: &str) -> Result<String, RelayVerifierError> {
     let text = required_text(map, key)?;
     Did::parse(&text).map_err(|_| RelayVerifierError::InvalidEventBody)?;
     Ok(text)
 }
 
-fn required_rev(map: &BTreeMap<String, Value>, key: &str) -> Result<String, RelayVerifierError> {
+fn required_rev(map: &Map, key: &str) -> Result<String, RelayVerifierError> {
     let text = required_text(map, key)?;
     Tid::parse(&text).map_err(|_| RelayVerifierError::InvalidEventBody)?;
     Ok(text)
@@ -1067,10 +1067,7 @@ fn require_repo_cid(value: Option<&Value>) -> Result<Cid, RelayVerifierError> {
     Ok(cid.clone())
 }
 
-fn decode_identity(
-    body: &BTreeMap<String, Value>,
-    strict: bool,
-) -> Result<RelayIdentityEvent, RelayVerifierError> {
+fn decode_identity(body: &Map, strict: bool) -> Result<RelayIdentityEvent, RelayVerifierError> {
     require_keys(body, &["seq", "did", "time"], &["handle"], strict)?;
     Ok(RelayIdentityEvent {
         seq: required_sequence(body)?,
@@ -1080,10 +1077,7 @@ fn decode_identity(
     })
 }
 
-fn decode_account(
-    body: &BTreeMap<String, Value>,
-    strict: bool,
-) -> Result<RelayAccountEvent, RelayVerifierError> {
+fn decode_account(body: &Map, strict: bool) -> Result<RelayAccountEvent, RelayVerifierError> {
     require_keys(body, &["seq", "did", "time", "active"], &["status"], strict)?;
     let Some(&Value::Bool(active)) = body.get("active") else {
         return Err(RelayVerifierError::InvalidEventBody);
@@ -1113,10 +1107,7 @@ fn decode_account(
     })
 }
 
-fn decode_sync(
-    body: &BTreeMap<String, Value>,
-    strict: bool,
-) -> Result<RelaySyncEvent, RelayVerifierError> {
+fn decode_sync(body: &Map, strict: bool) -> Result<RelaySyncEvent, RelayVerifierError> {
     require_keys(body, &["seq", "did", "blocks", "rev", "time"], &[], strict)?;
     let Some(Value::Bytes(blocks)) = body.get("blocks") else {
         return Err(RelayVerifierError::InvalidEventBody);
@@ -1133,10 +1124,7 @@ fn decode_sync(
     })
 }
 
-fn decode_commit(
-    body: &BTreeMap<String, Value>,
-    strict: bool,
-) -> Result<RelayCommitEvent, RelayVerifierError> {
+fn decode_commit(body: &Map, strict: bool) -> Result<RelayCommitEvent, RelayVerifierError> {
     if strict {
         require_keys(
             body,
@@ -1274,10 +1262,7 @@ fn decode_operation(encoded: &Value, strict: bool) -> Result<RelayRepoOp, RelayV
     })
 }
 
-fn decode_info(
-    body: &BTreeMap<String, Value>,
-    strict: bool,
-) -> Result<RelayInfoEvent, RelayVerifierError> {
+fn decode_info(body: &Map, strict: bool) -> Result<RelayInfoEvent, RelayVerifierError> {
     require_keys(body, &["name"], &["message"], strict)?;
     Ok(RelayInfoEvent {
         name: required_text(body, "name")?,
@@ -1285,10 +1270,7 @@ fn decode_info(
     })
 }
 
-fn decode_error(
-    body: &BTreeMap<String, Value>,
-    strict: bool,
-) -> Result<RelayErrorEvent, RelayVerifierError> {
+fn decode_error(body: &Map, strict: bool) -> Result<RelayErrorEvent, RelayVerifierError> {
     require_keys(body, &["error"], &["message"], strict)?;
     Ok(RelayErrorEvent {
         error: required_text(body, "error")?,

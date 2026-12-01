@@ -9,13 +9,13 @@ pub struct ProfileViewBasic {
     pub handle: petrel_core::Handle,
     pub display_name: Option<String>,
     pub avatar: Option<petrel_core::Uri>,
-    pub associated: Option<crate::generated::app::bsky::actor::defs::ProfileAssociated>,
-    pub viewer: Option<crate::generated::app::bsky::actor::defs::ViewerState>,
+    pub associated: Option<Box<crate::generated::app::bsky::actor::defs::ProfileAssociated>>,
+    pub viewer: Option<Box<crate::generated::app::bsky::actor::defs::ViewerState>>,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
     pub created_at: Option<petrel_core::Datetime>,
     /// Set to true when the actor cannot actively participate in conversations
     pub chat_disabled: Option<bool>,
-    pub verification: Option<crate::generated::app::bsky::actor::defs::VerificationState>,
+    pub verification: Option<Box<crate::generated::app::bsky::actor::defs::VerificationState>>,
     /// Union field that has data specific to different kinds of convos.
     pub kind: Option<ProfileViewBasicKind>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -649,7 +649,7 @@ impl<'de> serde::Deserialize<'de> for DirectConvoMember {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GroupConvoMember {
     /// Who added this member. Only present if the member was added (instead of joining via link).
-    pub added_by: Option<ProfileViewBasic>,
+    pub added_by: Option<Box<ProfileViewBasic>>,
     /// The member's role within this conversation. Only present in group conversation member lists.
     pub role: MemberRole,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,

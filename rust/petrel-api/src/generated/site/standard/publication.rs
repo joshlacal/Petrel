@@ -8,7 +8,7 @@ pub const NSID: &str = "site.standard.publication";
 #[derive(Debug, Clone, PartialEq)]
 pub struct Publication {
     /// Simplified publication theme for tools and apps to utilize when displaying content.
-    pub basic_theme: Option<crate::generated::site::standard::theme::basic::Basic>,
+    pub basic_theme: Option<Box<crate::generated::site::standard::theme::basic::Basic>>,
     /// Brief description of the publication.
     pub description: Option<String>,
     /// Square image to identify the publication. Should be at least 256x256.

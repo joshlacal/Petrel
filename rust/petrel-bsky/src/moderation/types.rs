@@ -362,18 +362,35 @@ pub trait ModerationSubjectProfile {
     fn moderation_status(&self) -> Option<&StatusView>;
 }
 
+/// Generated views hold large profile structs as `Box<T>` (see the Rust
+/// generator's size-driven boxing), so a boxed profile moderates like its target.
+impl<T: ModerationSubjectProfile + ?Sized> ModerationSubjectProfile for Box<T> {
+    fn did(&self) -> &Did {
+        (**self).did()
+    }
+    fn viewer(&self) -> Option<&ViewerState> {
+        (**self).viewer()
+    }
+    fn labels(&self) -> Option<&[Label]> {
+        (**self).labels()
+    }
+    fn moderation_status(&self) -> Option<&StatusView> {
+        (**self).moderation_status()
+    }
+}
+
 impl ModerationSubjectProfile for ProfileViewBasic {
     fn did(&self) -> &Did {
         &self.did
     }
     fn viewer(&self) -> Option<&ViewerState> {
-        self.viewer.as_ref()
+        self.viewer.as_deref()
     }
     fn labels(&self) -> Option<&[Label]> {
         self.labels.as_deref()
     }
     fn moderation_status(&self) -> Option<&StatusView> {
-        self.status.as_ref()
+        self.status.as_deref()
     }
 }
 
@@ -382,13 +399,13 @@ impl ModerationSubjectProfile for ProfileView {
         &self.did
     }
     fn viewer(&self) -> Option<&ViewerState> {
-        self.viewer.as_ref()
+        self.viewer.as_deref()
     }
     fn labels(&self) -> Option<&[Label]> {
         self.labels.as_deref()
     }
     fn moderation_status(&self) -> Option<&StatusView> {
-        self.status.as_ref()
+        self.status.as_deref()
     }
 }
 
@@ -397,13 +414,13 @@ impl ModerationSubjectProfile for ProfileViewDetailed {
         &self.did
     }
     fn viewer(&self) -> Option<&ViewerState> {
-        self.viewer.as_ref()
+        self.viewer.as_deref()
     }
     fn labels(&self) -> Option<&[Label]> {
         self.labels.as_deref()
     }
     fn moderation_status(&self) -> Option<&StatusView> {
-        self.status.as_ref()
+        self.status.as_deref()
     }
 }
 
@@ -412,7 +429,7 @@ impl ModerationSubjectProfile for ChatProfileViewBasic {
         &self.did
     }
     fn viewer(&self) -> Option<&ViewerState> {
-        self.viewer.as_ref()
+        self.viewer.as_deref()
     }
     fn labels(&self) -> Option<&[Label]> {
         self.labels.as_deref()

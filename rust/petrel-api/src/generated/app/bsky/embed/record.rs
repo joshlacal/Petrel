@@ -437,7 +437,7 @@ impl<'de> serde::Deserialize<'de> for View {
 pub struct ViewRecord {
     pub uri: petrel_core::AtUri,
     pub cid: petrel_core::CidString,
-    pub author: crate::generated::app::bsky::actor::defs::ProfileViewBasic,
+    pub author: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>,
     /// The record data itself.
     pub value: petrel_core::Value,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
@@ -458,7 +458,7 @@ impl ViewRecord {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.record#viewRecord";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "author", "value", "labels", "replyCount", "repostCount", "likeCount", "quoteCount", "opThreadPostIndex", "opThreadPostCount", "embeds", "indexedAt"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, author: crate::generated::app::bsky::actor::defs::ProfileViewBasic, value: petrel_core::Value, indexed_at: petrel_core::Datetime) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, author: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>, value: petrel_core::Value, indexed_at: petrel_core::Datetime) -> Self {
         Self {
             uri,
             cid,
