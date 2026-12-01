@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use petrel_core::{Cid, DagCborError, Did, Nsid, RecordKey, Tid, Value};
 
 use crate::limits::FirehoseFrameLimits;
+
+mod stream;
 use crate::types::{
     RelayAccountEvent, RelayCommitEvent, RelayErrorEvent, RelayEvent, RelayIdentityEvent,
     RelayInfoEvent, RelayRepoAction, RelayRepoOp, RelaySyncEvent, RelayVerifierError,
@@ -103,6 +105,23 @@ impl RelayFrameDecoder {
     /// Decodes one frame, returning [`RelayFrame::Ignored`] for unknown `op` and `t` values
     /// in lenient mode.
     pub fn decode_frame(
+        frame: &[u8],
+        mode: RelayFrameDecodingMode,
+    ) -> Result<RelayFrame, RelayVerifierError> {
+        // Fast path: a well-formed event of a known type, decoded straight from
+        // the frame bytes. Anything else (every error and ignored frame) takes
+        // the generic path below, which decides it exactly as before.
+        if let Some(decoded) = stream::try_decode(frame, mode) {
+            return Ok(decoded);
+        }
+        Self::decode_frame_generic(frame, mode)
+    }
+
+    /// [`decode_frame`](Self::decode_frame) without the streaming fast path:
+    /// [`parse`](Self::parse) then [`decode_parsed`](Self::decode_parsed). The
+    /// two always return the same result; this is the reference the fast path
+    /// is tested against.
+    pub fn decode_frame_generic(
         frame: &[u8],
         mode: RelayFrameDecodingMode,
     ) -> Result<RelayFrame, RelayVerifierError> {

@@ -71,6 +71,9 @@ web-sys = { workspace = true, optional = true, features = [
     "WebSocket",
 ] }
 
+[dev-dependencies]
+petrel-api = { workspace = true, features = ["com_atproto", "app_bsky"] }
+
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "net", "sync"] }
 tokio-tungstenite = { workspace = true, features = ["handshake"] }

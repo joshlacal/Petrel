@@ -50,6 +50,26 @@ impl JetstreamWire {
     /// Decodes a v2 `xrpc.v1.json` frame:
     /// `{"$type":"message","payload":{...}}` or `{"$type":"error","error":...,"message":...}`.
     pub fn decode_frame(data: &[u8]) -> Result<JetstreamWireFrame, JetstreamWireError> {
+        match crate::wire_fast::decode_frame(data) {
+            Some(frame) => Ok(frame),
+            None => Self::decode_frame_value(data),
+        }
+    }
+
+    /// Decodes a legacy v1 `/subscribe` frame (`{"did":...,"time_us":...,"kind":...}`),
+    /// surfacing `seq == time_us` so cursor tracking works identically across dialects.
+    pub fn decode_legacy_frame(data: &[u8]) -> Result<JetstreamWireFrame, JetstreamWireError> {
+        match crate::wire_fast::decode_legacy_frame(data) {
+            Some(frame) => Ok(frame),
+            None => Self::decode_legacy_frame_value(data),
+        }
+    }
+
+    /// `Value`-tree decoder: the historical implementation, kept as the error-path fallback
+    /// (it owns the exact `MalformedFrame` messages) and as the differential-test oracle.
+    pub(crate) fn decode_frame_value(
+        data: &[u8],
+    ) -> Result<JetstreamWireFrame, JetstreamWireError> {
         let root_val: JsonValue = serde_json::from_slice(data)
             .map_err(|e| JetstreamWireError::MalformedFrame(format!("invalid JSON: {e}")))?;
         let Some(root) = root_val.as_object() else {
@@ -89,9 +109,10 @@ impl JetstreamWire {
         }
     }
 
-    /// Decodes a legacy v1 `/subscribe` frame (`{"did":...,"time_us":...,"kind":...}`),
-    /// surfacing `seq == time_us` so cursor tracking works identically across dialects.
-    pub fn decode_legacy_frame(data: &[u8]) -> Result<JetstreamWireFrame, JetstreamWireError> {
+    /// `Value`-tree legacy decoder (fallback and differential-test oracle).
+    pub(crate) fn decode_legacy_frame_value(
+        data: &[u8],
+    ) -> Result<JetstreamWireFrame, JetstreamWireError> {
         let root_val: JsonValue = serde_json::from_slice(data)
             .map_err(|e| JetstreamWireError::MalformedFrame(format!("invalid JSON: {e}")))?;
         let Some(root) = root_val.as_object() else {
@@ -352,4 +373,200 @@ pub(crate) fn microseconds_from_rfc3339(s: &str) -> Option<i64> {
     dt.unix_seconds()
         .checked_mul(1_000_000)?
         .checked_add(i64::from(dt.subsec_nanos() / 1_000))
+}
+
+#[cfg(test)]
+mod differential_tests {
+    //! The single-pass decoder must agree with the `Value` decoder on every input: when it
+    //! returns a frame the `Value` path returns the same frame, and it only declines inputs
+    //! the `Value` path rejects.
+    use super::*;
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 >> 12;
+            self.0 ^= self.0 << 25;
+            self.0 ^= self.0 >> 27;
+            self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+        fn below(&mut self, n: usize) -> usize {
+            usize::try_from(self.next() % (n.max(1) as u64)).unwrap()
+        }
+    }
+
+    const P: &str = "network.bsky.jetstream.subscribeEvents#";
+
+    fn corpus() -> Vec<String> {
+        let time = "2026-01-01T00:00:00.123456Z";
+        let rec = r#"{"$type":"app.bsky.feed.post","text":"h\u00e9llo \"q\"","createdAt":"2026-01-01T00:00:00Z","n":[1,2.5,-3,1e2],"z":{"b":1,"a":null}}"#;
+        let ident =
+            r#"{"did":"did:plc:a","handle":"a.bsky.social","seq":5,"time":"2026-01-01T00:00:00Z"}"#;
+        let acct = r#"{"active":false,"did":"did:plc:a","seq":5,"status":"takendown","time":"2026-01-01T00:00:00Z"}"#;
+        let sync = r#"{"did":"did:plc:a","blocks":{"$bytes":"AAAA"},"rev":"3k","seq":5,"time":"2026-01-01T00:00:00Z"}"#;
+        let mut v = vec![
+            format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}commit","seq":7,"did":"did:plc:abc","time":"{time}","rev":"3k7","operation":"create","collection":"app.bsky.feed.post","rkey":"3k7","cid":"bafy","record":{rec}}}}}"#
+            ),
+            format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}commit","seq":8,"did":"did:plc:abc","time":"{time}","rev":"3k7","operation":"update","collection":"c","rkey":"self","record":null}}}}"#
+            ),
+            format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}commit","seq":9,"did":"did:plc:abc","time":"{time}","rev":"3k7","operation":"delete","collection":"c","rkey":"k"}}}}"#
+            ),
+            format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}identity","seq":10,"did":"did:plc:a","time":"{time}","identity":{ident}}}}}"#
+            ),
+            format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}account","seq":11,"did":"did:plc:a","time":"{time}","account":{acct}}}}}"#
+            ),
+            format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}sync","seq":12,"did":"did:plc:a","time":"{time}","sync":{sync}}}}}"#
+            ),
+            format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}info","name":"OutdatedCursor","message":"m"}}}}"#
+            ),
+            format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}futureKind","seq":13,"x":[1,{{"y":2}}]}}}}"#
+            ),
+            r#"{"$type":"message","payload":{"$type":"com.example.other#thing","seq":14}}"#
+                .to_owned(),
+            r#"{"$type":"error","error":"FutureCursor","message":"too far"}"#.to_owned(),
+            r#"{"$type":"error","error":"X"}"#.to_owned(),
+            r#"{"$type":"somethingNew","a":1}"#.to_owned(),
+            r#"{"\u0024type":"message","payload":{"$type":"x","seq":9007199254740991}}"#.to_owned(),
+            format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}commit","seq":1,"seq":2,"did":"d","time":"{time}","rev":"r","operation":"create","collection":"c","rkey":"k"}}}}"#
+            ),
+        ];
+        let legacy = [
+            format!(r#"{{"did":"did:plc:a","time_us":1700000000000000,"kind":"commit","commit":{{"rev":"r","operation":"create","collection":"c","rkey":"k","record":{rec},"cid":"bafy"}}}}"#),
+            r#"{"did":"did:plc:a","time_us":1700000000000001,"kind":"commit","commit":{"rev":"r","operation":"delete","collection":"c","rkey":"k"}}"#.to_owned(),
+            format!(r#"{{"did":"did:plc:a","time_us":1700000000000002,"kind":"identity","identity":{ident}}}"#),
+            format!(r#"{{"did":"did:plc:a","time_us":1700000000000003,"kind":"account","account":{acct}}}"#),
+            r#"{"did":"did:plc:a","time_us":1700000000000004,"kind":"mystery","mystery":{}}"#.to_owned(),
+            r#"{"did":"did:plc:a","time_us":1.5,"kind":"commit"}"#.to_owned(),
+            r#"{"did":"did:plc:a","time_us":5,"kind":"commit","commit":[1]}"#.to_owned(),
+        ];
+        v.extend(legacy);
+        v
+    }
+
+    const SNIPPETS: &[&str] = &[
+        "\"",
+        "{",
+        "}",
+        "[",
+        "]",
+        ",",
+        ":",
+        "null",
+        "true",
+        "1",
+        "-1",
+        "0",
+        "1.5",
+        "1e400",
+        "9007199254740992",
+        "18446744073709551616",
+        "\"\\ud800\"",
+        "\"\\u0041\"",
+        " ",
+        "\"$type\":",
+        "\"seq\":3,",
+        "\"did\":7,",
+        "\"record\":1,",
+        "\"payload\":[],",
+        "\"operation\":\"bogus\",",
+        "\"time\":\"2026-13-01T00:00:00Z\",",
+    ];
+
+    fn mutate(rng: &mut Rng, s: &str) -> Vec<u8> {
+        let mut b = s.as_bytes().to_vec();
+        for _ in 0..=rng.below(2) {
+            match rng.below(4) {
+                0 => {
+                    let i = rng.below(b.len());
+                    b.remove(i);
+                }
+                1 => {
+                    let i = rng.below(b.len());
+                    let snip = SNIPPETS[rng.below(SNIPPETS.len())].as_bytes();
+                    b.splice(i..i, snip.iter().copied());
+                }
+                2 => {
+                    // Replace a token-ish span with a snippet.
+                    let i = rng.below(b.len());
+                    let j = (i + 1 + rng.below(12)).min(b.len());
+                    let snip = SNIPPETS[rng.below(SNIPPETS.len())].as_bytes();
+                    b.splice(i..j, snip.iter().copied());
+                }
+                _ => {
+                    let i = rng.below(b.len());
+                    b[i] = u8::try_from(rng.below(128)).unwrap();
+                }
+            }
+            if b.is_empty() {
+                b.push(b'{');
+            }
+        }
+        b
+    }
+
+    fn check(input: &[u8], fast_ok: &mut usize) {
+        for (fast, slow) in [
+            (
+                crate::wire_fast::decode_frame(input),
+                JetstreamWire::decode_frame_value(input),
+            ),
+            (
+                crate::wire_fast::decode_legacy_frame(input),
+                JetstreamWire::decode_legacy_frame_value(input),
+            ),
+        ] {
+            match fast {
+                Some(frame) => {
+                    *fast_ok += 1;
+                    assert_eq!(Ok(frame), slow, "input {}", String::from_utf8_lossy(input));
+                }
+                None => assert!(
+                    slow.is_err(),
+                    "fast path declined {}",
+                    String::from_utf8_lossy(input)
+                ),
+            }
+        }
+        // The public entry points are the composition of both paths.
+        assert_eq!(
+            JetstreamWire::decode_frame(input),
+            JetstreamWire::decode_frame_value(input)
+        );
+        assert_eq!(
+            JetstreamWire::decode_legacy_frame(input),
+            JetstreamWire::decode_legacy_frame_value(input)
+        );
+    }
+
+    #[test]
+    fn single_pass_decoder_matches_value_decoder() {
+        let corpus = corpus();
+        let mut rng = Rng(0x005e_ed0f_3e75_7ea1);
+        let mut fast_ok = 0;
+        let mut cases = 0;
+        for doc in &corpus {
+            check(doc.as_bytes(), &mut fast_ok);
+            cases += 1;
+        }
+        for round in 0..40_000 {
+            let doc = &corpus[round % corpus.len()];
+            check(&mutate(&mut rng, doc), &mut fast_ok);
+            cases += 1;
+        }
+        assert!(cases >= 20_000);
+        // Most mutated documents are still valid JSON objects; the fast path must carry them.
+        assert!(
+            fast_ok > 20_000,
+            "fast path decoded only {fast_ok} of {cases}"
+        );
+    }
 }

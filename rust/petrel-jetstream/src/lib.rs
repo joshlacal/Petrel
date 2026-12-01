@@ -10,6 +10,7 @@ pub mod http;
 pub mod segment_block;
 pub mod subscription;
 pub mod wire;
+mod wire_fast;
 pub mod zstd;
 
 pub use channel::{JetstreamBatch, JetstreamBatchSender, jetstream_batch_channel};

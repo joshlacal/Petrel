@@ -419,7 +419,7 @@ impl ValueVisitor {
         }
     }
 
-    fn descend<E: de::Error>(self) -> Result<Self, E> {
+    pub(crate) fn descend<E: de::Error>(self) -> Result<Self, E> {
         if self.depth < MAX_JSON_DEPTH {
             Ok(Self {
                 depth: self.depth + 1,
@@ -607,7 +607,7 @@ pub(crate) fn finish_remaining_map<'de, A: MapAccess<'de>>(
     Ok(Value::Object(map))
 }
 
-struct CowStrSeed;
+pub(crate) struct CowStrSeed;
 
 impl<'de> DeserializeSeed<'de> for CowStrSeed {
     type Value = std::borrow::Cow<'de, str>;

@@ -73,6 +73,7 @@ use crate::error::{DecodeError, EncodeError};
 use crate::value::{
     Float, MAX_EXACT_F64_INTEGER, MAX_JSON_DEPTH, Nullable, Value, ValueVisitor, decode_base64,
 };
+use union_replay::{BeforeType, ReplayMapAccess};
 
 /// A type that can be written to the data model.
 pub trait ToValue {
@@ -2415,11 +2416,25 @@ where
             };
             if first_key == "$type" {
                 let tag = read_union_type_tag_required(&mut access)?;
-                return T::decode_stream_variant(tag, access);
+                return T::decode_stream_variant(tag, ReplayMapAccess::new(Vec::new(), access));
             }
-            let val = ValueVisitor::lenient_at_depth(current_stream_depth())
-                .visit_map_after_first_key(first_key, access)?;
-            T::from_value(val).map_err(de::Error::custom)
+            let parent = ValueVisitor::lenient_at_depth(current_stream_depth());
+            if first_key == "$link" || first_key == "$bytes" {
+                let val = parent.visit_map_after_first_key(first_key, access)?;
+                return T::from_value(val).map_err(de::Error::custom);
+            }
+            let child = parent.descend()?;
+            let entries = match union_replay::read_until_type(first_key, &mut access, child)? {
+                BeforeType::AtType(entries) => entries,
+                BeforeType::NoType(val) => return T::from_value(val).map_err(de::Error::custom),
+            };
+            match read_union_type_tag_opt(&mut access)? {
+                Ok(tag) => T::decode_stream_variant(tag, ReplayMapAccess::new(entries, access)),
+                Err(bad_type) => {
+                    let val = union_replay::finish_tree(entries, bad_type, &mut access, child)?;
+                    T::from_value(val).map_err(de::Error::custom)
+                }
+            }
         }
     }
 
@@ -2468,7 +2483,9 @@ where
             };
             if first_key == "$type" {
                 return match read_union_type_tag_opt(&mut access)? {
-                    Ok(tag) => T::decode_stream_variant_opt(tag, access),
+                    Ok(tag) => {
+                        T::decode_stream_variant_opt(tag, ReplayMapAccess::new(Vec::new(), access))
+                    }
                     Err(bad_type_val) => {
                         let _depth = enter_stream_depth::<A::Error>()?;
                         let child = ValueVisitor::lenient_at_depth(current_stream_depth());
@@ -2479,12 +2496,28 @@ where
                     }
                 };
             }
-            let val = ValueVisitor::lenient_at_depth(current_stream_depth())
-                .visit_map_after_first_key(first_key, access)?;
-            Ok(match T::try_from_value(val) {
+            let degrade = |val: Value| match T::try_from_value(val) {
                 Ok(typed) => LenientOpt::Some(typed),
                 Err((_, raw)) => LenientOpt::Degraded(raw),
-            })
+            };
+            let parent = ValueVisitor::lenient_at_depth(current_stream_depth());
+            if first_key == "$link" || first_key == "$bytes" {
+                return Ok(degrade(
+                    parent.visit_map_after_first_key(first_key, access)?,
+                ));
+            }
+            let child = parent.descend()?;
+            let entries = match union_replay::read_until_type(first_key, &mut access, child)? {
+                BeforeType::AtType(entries) => entries,
+                BeforeType::NoType(val) => return Ok(degrade(val)),
+            };
+            match read_union_type_tag_opt(&mut access)? {
+                Ok(tag) => T::decode_stream_variant_opt(tag, ReplayMapAccess::new(entries, access)),
+                Err(bad_type) => {
+                    let val = union_replay::finish_tree(entries, bad_type, &mut access, child)?;
+                    Ok(degrade(val))
+                }
+            }
         }
 
         forward_non_matching_to_lenient_value!(
@@ -3087,6 +3120,611 @@ impl<'a> StreamMapState<'a> {
             }
         }
         map
+    }
+}
+
+/// Streaming for unions whose `"$type"` is not the first key.
+///
+/// Canonical DAG-CBOR key order (shorter keys first) and many JSON writers put
+/// keys such as `"cid"`, `"uri"` or `"alt"` before `"$type"`. Rather than
+/// reading the whole member into a [`Value`] tree and decoding that, the union
+/// visitors capture only the entries before `"$type"`, exactly as the
+/// deserializer presented them ([`Content`]), and then replay them ahead of
+/// the rest of the live map ([`ReplayMapAccess`]) into the variant's streaming
+/// decoder.
+///
+/// Parity with the tree path: capture runs the same checks the
+/// [`ValueVisitor`] that used to read these entries ran (depth limit, integers
+/// outside `i64`, duplicate keys at every level), so it fails exactly where the
+/// tree path failed. A map with no `"$type"`, a leading `"$link"`/`"$bytes"`
+/// key, or a `"$type"` that is not a nonempty string still goes through the
+/// tree path.
+mod union_replay {
+    use std::borrow::Cow;
+    use std::collections::BTreeMap;
+    use std::fmt;
+    use std::marker::PhantomData;
+
+    use serde::de::value::{BorrowedStrDeserializer, StringDeserializer};
+    use serde::de::{
+        self, DeserializeSeed, Deserializer, MapAccess, SeqAccess, Unexpected, Visitor,
+    };
+
+    use crate::value::{CowStrSeed, Value, ValueVisitor};
+
+    /// One value exactly as a self-describing deserializer presented it.
+    pub(super) enum Content<'de> {
+        Bool(bool),
+        I64(i64),
+        U64(u64),
+        F64(f64),
+        Str(Cow<'de, str>),
+        Bytes(Vec<u8>),
+        Unit,
+        None,
+        Some(Box<Content<'de>>),
+        Seq(Vec<Content<'de>>),
+        Map(Vec<(Cow<'de, str>, Content<'de>)>),
+    }
+
+    pub(super) type Entries<'de> = Vec<(Cow<'de, str>, Content<'de>)>;
+
+    fn duplicate<E: de::Error>() -> E {
+        E::custom("duplicate JSON object key")
+    }
+
+    /// Captures a value, checking what a [`ValueVisitor`] at the same depth
+    /// would check.
+    #[derive(Clone, Copy)]
+    pub(super) struct CaptureSeed(pub(super) ValueVisitor);
+
+    impl<'de> DeserializeSeed<'de> for CaptureSeed {
+        type Value = Content<'de>;
+
+        #[inline]
+        fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Content<'de>, D::Error> {
+            d.deserialize_any(self)
+        }
+    }
+
+    impl<'de> Visitor<'de> for CaptureSeed {
+        type Value = Content<'de>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("an AT Protocol data-model value")
+        }
+
+        fn visit_bool<E: de::Error>(self, v: bool) -> Result<Content<'de>, E> {
+            Ok(Content::Bool(v))
+        }
+
+        fn visit_i64<E: de::Error>(self, v: i64) -> Result<Content<'de>, E> {
+            Ok(Content::I64(v))
+        }
+
+        fn visit_u64<E: de::Error>(self, v: u64) -> Result<Content<'de>, E> {
+            self.0.visit_u64::<E>(v)?;
+            Ok(Content::U64(v))
+        }
+
+        fn visit_f64<E: de::Error>(self, v: f64) -> Result<Content<'de>, E> {
+            self.0.visit_f64::<E>(v)?;
+            Ok(Content::F64(v))
+        }
+
+        fn visit_borrowed_str<E: de::Error>(self, v: &'de str) -> Result<Content<'de>, E> {
+            Ok(Content::Str(Cow::Borrowed(v)))
+        }
+
+        fn visit_str<E: de::Error>(self, v: &str) -> Result<Content<'de>, E> {
+            Ok(Content::Str(Cow::Owned(v.to_owned())))
+        }
+
+        fn visit_string<E: de::Error>(self, v: String) -> Result<Content<'de>, E> {
+            Ok(Content::Str(Cow::Owned(v)))
+        }
+
+        fn visit_bytes<E: de::Error>(self, v: &[u8]) -> Result<Content<'de>, E> {
+            Ok(Content::Bytes(v.to_vec()))
+        }
+
+        fn visit_byte_buf<E: de::Error>(self, v: Vec<u8>) -> Result<Content<'de>, E> {
+            Ok(Content::Bytes(v))
+        }
+
+        fn visit_unit<E: de::Error>(self) -> Result<Content<'de>, E> {
+            Ok(Content::Unit)
+        }
+
+        fn visit_none<E: de::Error>(self) -> Result<Content<'de>, E> {
+            Ok(Content::None)
+        }
+
+        fn visit_some<D: Deserializer<'de>>(self, d: D) -> Result<Content<'de>, D::Error> {
+            Ok(Content::Some(Box::new(self.deserialize(d)?)))
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Content<'de>, A::Error> {
+            let child = Self(self.0.descend()?);
+            let mut items = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(64));
+            while let Some(item) = seq.next_element_seed(child)? {
+                items.push(item);
+            }
+            Ok(Content::Seq(items))
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Content<'de>, A::Error> {
+            let child = Self(self.0.descend()?);
+            let mut entries: Entries<'de> = Vec::new();
+            while let Some(key) = access.next_key_seed(CowStrSeed)? {
+                let val = access.next_value_seed(child)?;
+                push_unique(&mut entries, key, val)?;
+            }
+            ensure_unique(&entries)?;
+            Ok(Content::Map(entries))
+        }
+    }
+
+    /// Appends an entry, refusing a key already present (the tree path's
+    /// `BTreeMap` insert refused it too).
+    pub(super) fn push_unique<'de, E: de::Error>(
+        entries: &mut Entries<'de>,
+        key: Cow<'de, str>,
+        val: Content<'de>,
+    ) -> Result<(), E> {
+        if entries.len() < LINEAR_DUP_SCAN && entries.iter().any(|(k, _)| *k == key) {
+            return Err(duplicate());
+        }
+        entries.push((key, val));
+        Ok(())
+    }
+
+    /// Past this many entries [`push_unique`] stops scanning, and
+    /// [`ensure_unique`] checks the whole map once instead.
+    const LINEAR_DUP_SCAN: usize = 32;
+
+    /// Refuses duplicate keys [`push_unique`] did not scan for.
+    pub(super) fn ensure_unique<E: de::Error>(entries: &Entries<'_>) -> Result<(), E> {
+        if entries.len() <= LINEAR_DUP_SCAN {
+            return Ok(());
+        }
+        let mut keys: Vec<&str> = entries.iter().map(|(k, _)| &**k).collect();
+        keys.sort_unstable();
+        if keys.windows(2).any(|w| w[0] == w[1]) {
+            return Err(duplicate());
+        }
+        Ok(())
+    }
+
+    /// Rebuilds the tree-path [`Value`] of captured entries.
+    pub(super) fn entries_to_map<E: de::Error>(
+        entries: Entries<'_>,
+        child: ValueVisitor,
+    ) -> Result<BTreeMap<String, Value>, E> {
+        let mut map = BTreeMap::new();
+        for (key, val) in entries {
+            let val = child.deserialize(ContentDeserializer::<E>::new(val))?;
+            if map.insert(key.into_owned(), val).is_some() {
+                return Err(duplicate());
+            }
+        }
+        Ok(map)
+    }
+
+    fn unexpected<'a>(content: &'a Content<'_>) -> Unexpected<'a> {
+        match content {
+            Content::Bool(v) => Unexpected::Bool(*v),
+            Content::I64(v) => Unexpected::Signed(*v),
+            Content::U64(v) => Unexpected::Unsigned(*v),
+            Content::F64(v) => Unexpected::Float(*v),
+            Content::Str(v) => Unexpected::Str(v),
+            Content::Bytes(v) => Unexpected::Bytes(v),
+            Content::Unit | Content::None => Unexpected::Unit,
+            Content::Some(_) => Unexpected::Option,
+            Content::Seq(_) => Unexpected::Seq,
+            Content::Map(_) => Unexpected::Map,
+        }
+    }
+
+    /// Replays a [`Content`] the way `serde_json` presents the value it was
+    /// captured from: `deserialize_any` makes the same visitor call, and
+    /// typed hints accept and refuse what `serde_json` accepts and refuses.
+    pub(super) struct ContentDeserializer<'de, E> {
+        content: Content<'de>,
+        error: PhantomData<E>,
+    }
+
+    impl<'de, E> ContentDeserializer<'de, E> {
+        pub(super) fn new(content: Content<'de>) -> Self {
+            Self {
+                content,
+                error: PhantomData,
+            }
+        }
+
+        fn invalid<V: Visitor<'de>>(self, visitor: &V) -> E
+        where
+            E: de::Error,
+        {
+            E::invalid_type(unexpected(&self.content), visitor)
+        }
+    }
+
+    impl<'de, E: de::Error> Deserializer<'de> for ContentDeserializer<'de, E> {
+        type Error = E;
+
+        fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            match self.content {
+                Content::Bool(v) => visitor.visit_bool(v),
+                Content::I64(v) => visitor.visit_i64(v),
+                Content::U64(v) => visitor.visit_u64(v),
+                Content::F64(v) => visitor.visit_f64(v),
+                Content::Str(Cow::Borrowed(v)) => visitor.visit_borrowed_str(v),
+                Content::Str(Cow::Owned(v)) => visitor.visit_string(v),
+                Content::Bytes(v) => visitor.visit_byte_buf(v),
+                Content::Unit => visitor.visit_unit(),
+                Content::None => visitor.visit_none(),
+                Content::Some(v) => visitor.visit_some(ContentDeserializer::new(*v)),
+                Content::Seq(items) => visitor.visit_seq(SeqReplay::<E>::new(items)),
+                Content::Map(entries) => visitor.visit_map(MapReplay::<E>::new(entries)),
+            }
+        }
+
+        fn deserialize_bool<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            match self.content {
+                Content::Bool(v) => visitor.visit_bool(v),
+                _ => Err(self.invalid(&visitor)),
+            }
+        }
+
+        fn deserialize_i8<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_number(visitor)
+        }
+        fn deserialize_i16<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_number(visitor)
+        }
+        fn deserialize_i32<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_number(visitor)
+        }
+        fn deserialize_i64<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_number(visitor)
+        }
+        fn deserialize_u8<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_number(visitor)
+        }
+        fn deserialize_u16<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_number(visitor)
+        }
+        fn deserialize_u32<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_number(visitor)
+        }
+        fn deserialize_u64<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_number(visitor)
+        }
+        fn deserialize_f32<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_number(visitor)
+        }
+        fn deserialize_f64<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_number(visitor)
+        }
+
+        fn deserialize_char<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_str(visitor)
+        }
+
+        fn deserialize_str<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            match self.content {
+                Content::Str(Cow::Borrowed(v)) => visitor.visit_borrowed_str(v),
+                Content::Str(Cow::Owned(v)) => visitor.visit_string(v),
+                _ => Err(self.invalid(&visitor)),
+            }
+        }
+
+        fn deserialize_string<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_str(visitor)
+        }
+
+        fn deserialize_bytes<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            match self.content {
+                Content::Str(Cow::Borrowed(v)) => visitor.visit_borrowed_bytes(v.as_bytes()),
+                Content::Str(Cow::Owned(v)) => visitor.visit_byte_buf(v.into_bytes()),
+                Content::Bytes(v) => visitor.visit_byte_buf(v),
+                Content::Seq(items) => visitor.visit_seq(SeqReplay::<E>::new(items)),
+                _ => Err(self.invalid(&visitor)),
+            }
+        }
+
+        fn deserialize_byte_buf<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_bytes(visitor)
+        }
+
+        fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            match self.content {
+                Content::Unit | Content::None => visitor.visit_none(),
+                Content::Some(v) => visitor.visit_some(ContentDeserializer::new(*v)),
+                _ => visitor.visit_some(self),
+            }
+        }
+
+        fn deserialize_unit<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            match self.content {
+                Content::Unit | Content::None => visitor.visit_unit(),
+                _ => Err(self.invalid(&visitor)),
+            }
+        }
+
+        fn deserialize_unit_struct<V: Visitor<'de>>(
+            self,
+            _name: &'static str,
+            visitor: V,
+        ) -> Result<V::Value, E> {
+            self.deserialize_unit(visitor)
+        }
+
+        fn deserialize_newtype_struct<V: Visitor<'de>>(
+            self,
+            _name: &'static str,
+            visitor: V,
+        ) -> Result<V::Value, E> {
+            visitor.visit_newtype_struct(self)
+        }
+
+        fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            match self.content {
+                Content::Seq(items) => visitor.visit_seq(SeqReplay::<E>::new(items)),
+                _ => Err(self.invalid(&visitor)),
+            }
+        }
+
+        fn deserialize_tuple<V: Visitor<'de>>(
+            self,
+            _len: usize,
+            visitor: V,
+        ) -> Result<V::Value, E> {
+            self.deserialize_seq(visitor)
+        }
+
+        fn deserialize_tuple_struct<V: Visitor<'de>>(
+            self,
+            _name: &'static str,
+            _len: usize,
+            visitor: V,
+        ) -> Result<V::Value, E> {
+            self.deserialize_seq(visitor)
+        }
+
+        fn deserialize_map<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            match self.content {
+                Content::Map(entries) => visitor.visit_map(MapReplay::<E>::new(entries)),
+                _ => Err(self.invalid(&visitor)),
+            }
+        }
+
+        fn deserialize_struct<V: Visitor<'de>>(
+            self,
+            _name: &'static str,
+            _fields: &'static [&'static str],
+            visitor: V,
+        ) -> Result<V::Value, E> {
+            match self.content {
+                Content::Map(entries) => visitor.visit_map(MapReplay::<E>::new(entries)),
+                Content::Seq(items) => visitor.visit_seq(SeqReplay::<E>::new(items)),
+                _ => Err(self.invalid(&visitor)),
+            }
+        }
+
+        fn deserialize_enum<V: Visitor<'de>>(
+            self,
+            _name: &'static str,
+            _variants: &'static [&'static str],
+            visitor: V,
+        ) -> Result<V::Value, E> {
+            // Generated data-model types never read serde enums; refuse
+            // rather than guess at serde_json's externally tagged form.
+            Err(self.invalid(&visitor))
+        }
+
+        fn deserialize_identifier<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            self.deserialize_str(visitor)
+        }
+
+        fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            visitor.visit_unit()
+        }
+    }
+
+    impl<'de, E: de::Error> ContentDeserializer<'de, E> {
+        fn deserialize_number<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+            match self.content {
+                Content::I64(v) => visitor.visit_i64(v),
+                Content::U64(v) => visitor.visit_u64(v),
+                Content::F64(v) => visitor.visit_f64(v),
+                _ => Err(self.invalid(&visitor)),
+            }
+        }
+    }
+
+    struct SeqReplay<'de, E> {
+        items: std::vec::IntoIter<Content<'de>>,
+        error: PhantomData<E>,
+    }
+
+    impl<'de, E> SeqReplay<'de, E> {
+        fn new(items: Vec<Content<'de>>) -> Self {
+            Self {
+                items: items.into_iter(),
+                error: PhantomData,
+            }
+        }
+    }
+
+    impl<'de, E: de::Error> SeqAccess<'de> for SeqReplay<'de, E> {
+        type Error = E;
+
+        fn next_element_seed<T: DeserializeSeed<'de>>(
+            &mut self,
+            seed: T,
+        ) -> Result<Option<T::Value>, E> {
+            self.items
+                .next()
+                .map(|item| seed.deserialize(ContentDeserializer::new(item)))
+                .transpose()
+        }
+
+        fn size_hint(&self) -> Option<usize> {
+            Some(self.items.len())
+        }
+    }
+
+    fn key_seed<'de, T: DeserializeSeed<'de>, E: de::Error>(
+        seed: T,
+        key: Cow<'de, str>,
+    ) -> Result<T::Value, E> {
+        match key {
+            Cow::Borrowed(k) => seed.deserialize(BorrowedStrDeserializer::<E>::new(k)),
+            Cow::Owned(k) => seed.deserialize(StringDeserializer::<E>::new(k)),
+        }
+    }
+
+    struct MapReplay<'de, E> {
+        entries: std::vec::IntoIter<(Cow<'de, str>, Content<'de>)>,
+        value: Option<Content<'de>>,
+        error: PhantomData<E>,
+    }
+
+    impl<'de, E> MapReplay<'de, E> {
+        fn new(entries: Entries<'de>) -> Self {
+            Self {
+                entries: entries.into_iter(),
+                value: None,
+                error: PhantomData,
+            }
+        }
+    }
+
+    impl<'de, E: de::Error> MapAccess<'de> for MapReplay<'de, E> {
+        type Error = E;
+
+        fn next_key_seed<K: DeserializeSeed<'de>>(
+            &mut self,
+            seed: K,
+        ) -> Result<Option<K::Value>, E> {
+            let Some((key, value)) = self.entries.next() else {
+                return Ok(None);
+            };
+            self.value = Some(value);
+            key_seed(seed, key).map(Some)
+        }
+
+        fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, E> {
+            let value = self
+                .value
+                .take()
+                .ok_or_else(|| E::custom("map value requested before its key"))?;
+            seed.deserialize(ContentDeserializer::new(value))
+        }
+
+        fn size_hint(&self) -> Option<usize> {
+            Some(self.entries.len())
+        }
+    }
+
+    /// The captured entries before `"$type"`, then the rest of the live map.
+    pub(super) struct ReplayMapAccess<'de, A> {
+        entries: std::vec::IntoIter<(Cow<'de, str>, Content<'de>)>,
+        value: Option<Content<'de>>,
+        rest: A,
+    }
+
+    impl<'de, A> ReplayMapAccess<'de, A> {
+        #[inline]
+        pub(super) fn new(entries: Entries<'de>, rest: A) -> Self {
+            Self {
+                entries: entries.into_iter(),
+                value: None,
+                rest,
+            }
+        }
+    }
+
+    impl<'de, A: MapAccess<'de>> MapAccess<'de> for ReplayMapAccess<'de, A> {
+        type Error = A::Error;
+
+        #[inline]
+        fn next_key_seed<K: DeserializeSeed<'de>>(
+            &mut self,
+            seed: K,
+        ) -> Result<Option<K::Value>, A::Error> {
+            match self.entries.next() {
+                Some((key, value)) => {
+                    self.value = Some(value);
+                    key_seed(seed, key).map(Some)
+                }
+                None => self.rest.next_key_seed(seed),
+            }
+        }
+
+        #[inline]
+        fn next_value_seed<V: DeserializeSeed<'de>>(
+            &mut self,
+            seed: V,
+        ) -> Result<V::Value, A::Error> {
+            match self.value.take() {
+                Some(value) => seed.deserialize(ContentDeserializer::new(value)),
+                None => self.rest.next_value_seed(seed),
+            }
+        }
+
+        fn size_hint(&self) -> Option<usize> {
+            self.rest.size_hint().map(|n| n + self.entries.len())
+        }
+    }
+
+    /// Where reading up to a union's `"$type"` ended.
+    pub(super) enum BeforeType<'de> {
+        /// The next value in the live map is `"$type"`'s.
+        AtType(Entries<'de>),
+        /// The map ended without `"$type"`: its tree-path value.
+        NoType(Value),
+    }
+
+    /// Captures entries from `first_key` up to (not including) the value of
+    /// `"$type"`. `first_key` must not be `"$type"`, `"$link"` or `"$bytes"`.
+    pub(super) fn read_until_type<'de, A: MapAccess<'de>>(
+        first_key: Cow<'de, str>,
+        access: &mut A,
+        child: ValueVisitor,
+    ) -> Result<BeforeType<'de>, A::Error> {
+        let mut entries: Entries<'de> = Vec::with_capacity(4);
+        let mut key = first_key;
+        loop {
+            let val = access.next_value_seed(CaptureSeed(child))?;
+            push_unique(&mut entries, key, val)?;
+            match super::de_map_key(access)? {
+                Some(next) if next == "$type" => {
+                    ensure_unique(&entries)?;
+                    return Ok(BeforeType::AtType(entries));
+                }
+                Some(next) => key = next,
+                None => {
+                    return entries_to_map(entries, child)
+                        .map(|m| BeforeType::NoType(Value::Object(m)));
+                }
+            }
+        }
+    }
+
+    /// The tree-path value of a member whose `"$type"` value (`bad_type`) is
+    /// not a nonempty string: captured entries, the tag, and the rest.
+    pub(super) fn finish_tree<'de, A: MapAccess<'de>>(
+        entries: Entries<'de>,
+        bad_type: Value,
+        access: &mut A,
+        child: ValueVisitor,
+    ) -> Result<Value, A::Error> {
+        let mut map = entries_to_map(entries, child)?;
+        map.insert("$type".to_owned(), bad_type);
+        crate::value::finish_remaining_map(access, child, map)
     }
 }
 
