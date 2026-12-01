@@ -268,20 +268,7 @@ class ConfidentialGatewayStrategy(
         }
         try {
             if (session != null) {
-                val logoutUrl = composeGatewayUrl("/auth/logout")
-                try {
-                    val response: HttpResponse = http.post(logoutUrl) {
-                        header("Authorization", "Bearer $session")
-                        header("Content-Type", "application/json")
-                    }
-                    if (response.status != HttpStatusCode.OK) {
-                        logger.warning("Gateway logout returned HTTP ${response.status.value}")
-                    }
-                } catch (t: Throwable) {
-                    if (t is CancellationException) throw t
-                    // Don't fail logout if gateway is unreachable.
-                    logger.warning("Gateway logout request failed; clearing local state")
-                }
+                revokeAtGateway(session)
             } else if (did != null) {
                 logger.info("No gateway session for selected DID; clearing local state")
             }
@@ -289,6 +276,71 @@ class ConfidentialGatewayStrategy(
             clearLogoutState(did, session, logoutGeneration)
         }
         logger.info("Gateway logout complete")
+    }
+
+    /**
+     * Best-effort server-side logout of the account [did], then always clear
+     * the local state that belongs to it. Which account is current plays no
+     * part in choosing the session to revoke: it is read from storage by DID.
+     *
+     * Use this from a multi-account host that signs out an account other
+     * than the selected one, or whose current-account pointer can move while
+     * a sign-out is under way. [logout] without an argument revokes whichever
+     * account the pointer names at the instant it runs.
+     *
+     * - [did] is current: identical to [logout].
+     * - Another account is current: the session of [did] is revoked and
+     *   deleted; the current-account pointer and the client authorisation
+     *   are left alone unless they still belong to [did].
+     * - [did] has no stored session: no request is made.
+     */
+    suspend fun logout(did: String) {
+        logger.info("Gateway logout initiated for a named account")
+        val (session, currentGeneration) = mutex.withLock {
+            val current = runCatching { currentAccount.getCurrentDid() }
+                .onFailure { logCleanupFailure("read current account", it) }
+                .getOrNull()
+            val s = runCatching { storage.getSession(did) }
+                .onFailure { logCleanupFailure("read gateway session", it) }
+                .getOrNull()
+            // Only a logout of the current account ends the lifecycle
+            // generation. Bumping it for another account would abort the
+            // current account's unrelated in-flight sign-in or sign-out.
+            val generation = if (current == did) ++lifecycleGeneration else null
+            s to generation
+        }
+        try {
+            if (session != null) {
+                revokeAtGateway(session)
+            } else {
+                logger.info("No gateway session for the named DID; clearing its local state")
+            }
+        } finally {
+            if (currentGeneration != null) {
+                clearLogoutState(did, session, currentGeneration)
+            } else {
+                clearNamedLogoutState(did, session)
+            }
+        }
+        logger.info("Gateway logout complete")
+    }
+
+    /** Posts `/auth/logout` for [session]. Throws only on cancellation. */
+    private suspend fun revokeAtGateway(session: String) {
+        val logoutUrl = composeGatewayUrl("/auth/logout")
+        try {
+            val response: HttpResponse = http.post(logoutUrl) {
+                header("Authorization", "Bearer $session")
+                header("Content-Type", "application/json")
+            }
+            if (response.status != HttpStatusCode.OK) {
+                logger.warning("Gateway logout returned HTTP ${response.status.value}")
+            }
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            // Don't fail logout if gateway is unreachable.
+            logger.warning("Gateway logout request failed; clearing local state")
+        }
     }
 
     /**
@@ -534,6 +586,48 @@ class ConfidentialGatewayStrategy(
                 val headerMatches = session != null && currentHeaderToken == session
                 val didMatches = did != null && networkService.authenticatedDID == did
                 if (headerMatches && didMatches) {
+                    networkService.authenticatedDID = null
+                    networkService.authorizationHeader = null
+                }
+            }
+        }
+    }
+
+    /**
+     * Local cleanup for [logout] of a named account that was not current when
+     * the logout began. Everything here is compare-and-clear: only state that
+     * still belongs to [did] goes, so the current account keeps its session,
+     * the pointer and the client authorisation.
+     */
+    private suspend fun clearNamedLogoutState(did: String, session: String?) = mutex.withLock {
+        // Success(null) = known to have no stored session; a failed read leaves it unknown.
+        var remaining: Result<String?> = runCatching { storage.getSession(did) }
+            .onFailure { logCleanupFailure("read gateway session during logout", it) }
+        try {
+            // Delete only the session this logout revoked. One saved for the
+            // same account while the request was on the wire is a new sign-in.
+            if (session != null && remaining.getOrNull() == session) {
+                remaining = runCatching<String?> {
+                    storage.deleteSession(did)
+                    null
+                }.onFailure { logCleanupFailure("delete gateway session", it) }
+            }
+            if (remaining.isSuccess && remaining.getOrNull() == null) {
+                // The pointer can have moved to [did] since the logout began.
+                val current = runCatching { currentAccount.getCurrentDid() }
+                    .onFailure { logCleanupFailure("read current account during logout", it) }
+                    .getOrNull()
+                if (current == did) {
+                    runCatching { currentAccount.setCurrentDid(null) }
+                        .onFailure { logCleanupFailure("clear current account", it) }
+                }
+            }
+        } finally {
+            if (networkService.authenticatedDID == did) {
+                val hasNoSession = remaining.isSuccess && remaining.getOrNull() == null
+                val headerIsRevoked = session != null &&
+                    extractToken(networkService.authorizationHeader) == session
+                if (headerIsRevoked || hasNoSession) {
                     networkService.authenticatedDID = null
                     networkService.authorizationHeader = null
                 }
