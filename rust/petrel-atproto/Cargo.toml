@@ -29,6 +29,10 @@ wasm = [
 ]
 # Encrypted on-disk SecretStore (native only in practice).
 file-store = ["dep:aes-gcm", "dep:rustix", "dep:fs4", "dep:petrel-win-acl"]
+# Opt-in: inflate gzip/deflate response bodies with the zlib-rs backend of flate2 instead of
+# the default miniz_oxide. Pure Rust (no C toolchain), native only (flate2 is never in the
+# wasm32 graph), off by default.
+zlib-rs = ["flate2?/zlib-rs"]
 # Explicit local qualification fixture transport and loopback CONNECT relay.
 # Never enabled by default.
 debug-fixture = []
