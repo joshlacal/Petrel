@@ -358,14 +358,14 @@ fn add_viewer_state(viewer: Option<&ViewerState>, decision: &mut ModerationDecis
     let Some(viewer) = viewer else { return };
     if viewer.muted == Some(true) {
         if let Some(list) = &viewer.muted_by_list {
-            decision.add_muted_by_list(Some(list.clone()));
+            decision.add_muted_by_list(Some((**list).clone()));
         } else {
             decision.add_muted(true);
         }
     }
     if viewer.blocking.is_some() {
         if let Some(list) = &viewer.blocking_by_list {
-            decision.add_blocking_by_list(Some(list.clone()));
+            decision.add_blocking_by_list(Some((**list).clone()));
         } else {
             decision.add_blocking(true);
         }
@@ -451,7 +451,7 @@ fn decide_blocked_quoted_post(
         Some(subject.author.did.clone()),
         is_viewer(&subject.author.did, options),
     );
-    add_viewer_state(subject.author.viewer.as_ref(), &mut decision);
+    add_viewer_state(subject.author.viewer.as_deref(), &mut decision);
     decision
 }
 

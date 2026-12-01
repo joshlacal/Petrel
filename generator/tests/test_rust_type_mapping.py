@@ -14,6 +14,7 @@ from rust_enum_generator import RustEnumGenerator
 from rust_type_converter import (
     RustTypeConverter,
     compute_rust_boxed_fields,
+    compute_rust_size_boxed_fields,
     is_raw_bytes_schema,
     is_schemaless_json_body,
     resolve_rust_def_type_name,
@@ -330,6 +331,77 @@ class RustTypeMappingTests(unittest.TestCase):
                 "children", self_rec["defs"]["main"]["properties"]["children"], [], "Tree", def_name="main"
             ),
             "Option<Vec<Tree>>",
+        )
+
+    def test_large_ref_targets_are_boxed_by_estimated_size(self):
+        def strings(n):
+            return {f"s{i}": {"type": "string"} for i in range(n)}
+
+        defs = {
+            # 32 + 24 = 56 bytes: under both thresholds.
+            "small": {"type": "object", "properties": strings(1)},
+            # 32 + 4 * 24 = 128 bytes: over the optional threshold only.
+            "medium": {"type": "object", "properties": strings(4)},
+            # 32 + 12 * 24 = 320 bytes: over both thresholds.
+            "large": {"type": "object", "properties": strings(12)},
+            # Holds `large` through an optional field, so once that field is
+            # boxed this def is small again and its users need not box it.
+            "wrapper": {
+                "type": "object",
+                "properties": {"inner": {"type": "ref", "ref": "#large"}, **strings(2)},
+            },
+            "holder": {
+                "type": "object",
+                "required": ["reqMedium", "reqLarge", "reqWrapper"],
+                "properties": {
+                    "optSmall": {"type": "ref", "ref": "#small"},
+                    "optMedium": {"type": "ref", "ref": "#medium"},
+                    "reqMedium": {"type": "ref", "ref": "#medium"},
+                    "reqLarge": {"type": "ref", "ref": "#large"},
+                    "reqWrapper": {"type": "ref", "ref": "#wrapper"},
+                    "listLarge": {"type": "array", "items": {"type": "ref", "ref": "#large"}},
+                    "inlineBig": {"type": "object", "properties": strings(12)},
+                },
+            },
+        }
+        detector = CycleDetector()
+        for name, schema in defs.items():
+            detector.add_type("com.example.sizes", name, schema)
+
+        boxed = compute_rust_boxed_fields(detector.schemas_by_ref)
+        holder = "com.example.sizes#holder"
+        self.assertNotIn((holder, "optSmall"), boxed)
+        self.assertIn((holder, "optMedium"), boxed)
+        self.assertNotIn((holder, "reqMedium"), boxed)
+        self.assertIn((holder, "reqLarge"), boxed)
+        self.assertIn(("com.example.sizes#wrapper", "inner"), boxed)
+        self.assertNotIn((holder, "reqWrapper"), boxed)
+        # Vec<T> already keeps its elements on the heap.
+        self.assertNotIn((holder, "listLarge"), boxed)
+        self.assertIn((holder, "inlineBig"), boxed)
+
+        # Thresholds are parameters of the rule, and the rule is deterministic.
+        self.assertEqual(
+            compute_rust_size_boxed_fields(detector.schemas_by_ref, optional_above=1000, required_above=1000),
+            set(),
+        )
+        self.assertEqual(boxed, compute_rust_boxed_fields(dict(reversed(list(detector.schemas_by_ref.items())))))
+
+        lexicon = {"lexicon": 1, "id": "com.example.sizes", "defs": defs}
+        gen = _DummyRustGenerator(lexicon, detector)
+        props = defs["holder"]["properties"]
+        required = defs["holder"]["required"]
+        self.assertEqual(
+            gen.type_converter.determine_type("optMedium", props["optMedium"], required, "Holder", def_name="holder"),
+            "Option<Box<Medium>>",
+        )
+        self.assertEqual(
+            gen.type_converter.determine_type("reqLarge", props["reqLarge"], required, "Holder", def_name="holder"),
+            "Box<Large>",
+        )
+        self.assertEqual(
+            gen.type_converter.determine_type("reqMedium", props["reqMedium"], required, "Holder", def_name="holder"),
+            "Medium",
         )
 
     def test_known_collisions_external_and_record_def(self):

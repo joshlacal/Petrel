@@ -445,8 +445,8 @@ impl ProfileUpdate {
             avatar: existing.avatar.clone(),
             banner: existing.banner.clone(),
             labels: existing.labels.clone(),
-            joined_via_starter_pack: existing.joined_via_starter_pack.clone(),
-            pinned_post: existing.pinned_post.clone(),
+            joined_via_starter_pack: existing.joined_via_starter_pack.as_deref().cloned(),
+            pinned_post: existing.pinned_post.as_deref().cloned(),
             links: existing.links.clone(),
             created_at: existing.created_at.clone(),
             extra_data: existing.extra_data.clone(),
@@ -464,8 +464,8 @@ impl ProfileUpdate {
             avatar: self.avatar,
             banner: self.banner,
             labels: self.labels,
-            joined_via_starter_pack: self.joined_via_starter_pack,
-            pinned_post: self.pinned_post,
+            joined_via_starter_pack: self.joined_via_starter_pack.map(Box::new),
+            pinned_post: self.pinned_post.map(Box::new),
             links: self.links,
             created_at: self.created_at,
             extra_data: self.extra_data,
@@ -1275,7 +1275,7 @@ impl BskyAgent {
         via: Option<StrongRef>,
     ) -> Result<StrongRef, BskyAgentError> {
         let mut record = FeedLike::new(subject, now_datetime()?);
-        record.via = via;
+        record.via = via.map(Box::new);
         self.create_record(&record, Some(FeedLike::TYPE_IDENTIFIER), None, None, None)
             .await
     }
@@ -1293,7 +1293,7 @@ impl BskyAgent {
         via: Option<StrongRef>,
     ) -> Result<StrongRef, BskyAgentError> {
         let mut record = FeedRepost::new(subject, now_datetime()?);
-        record.via = via;
+        record.via = via.map(Box::new);
         self.create_record(&record, Some(FeedRepost::TYPE_IDENTIFIER), None, None, None)
             .await
     }
@@ -1311,7 +1311,7 @@ impl BskyAgent {
         via: Option<StrongRef>,
     ) -> Result<StrongRef, BskyAgentError> {
         let mut record = GraphFollow::new(subject, now_datetime()?);
-        record.via = via;
+        record.via = via.map(Box::new);
         self.create_record(
             &record,
             Some(GraphFollow::TYPE_IDENTIFIER),
@@ -2620,7 +2620,7 @@ fn build_post_record(
     };
     let mut record = Post::new(rich_text.text.clone(), created);
     record.facets = rich_text.record_facets();
-    record.reply = reply;
+    record.reply = reply.map(Box::new);
     record.embed = embed.and_then(PostEmbedBuilder::into_post_embed);
     record.langs = parsed_langs;
     record.labels = post_labels;
