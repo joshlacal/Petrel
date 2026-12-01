@@ -1,0 +1,284 @@
+import Foundation
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+@testable import Petrel
+import Testing
+
+private final class NamedLogoutTestURLProtocol: URLProtocol {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var handler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
+    private nonisolated(unsafe) static var requests: [URLRequest] = []
+
+    static func reset() {
+        lock.lock()
+        handler = nil
+        requests = []
+        lock.unlock()
+    }
+
+    static func setHandler(_ newHandler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?) {
+        lock.lock()
+        handler = newHandler
+        lock.unlock()
+    }
+
+    static func recordedRequests() -> [URLRequest] {
+        lock.lock()
+        defer { lock.unlock() }
+        return requests
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        NamedLogoutTestURLProtocol.lock.lock()
+        let currentHandler = NamedLogoutTestURLProtocol.handler
+        NamedLogoutTestURLProtocol.requests.append(request)
+        NamedLogoutTestURLProtocol.lock.unlock()
+
+        guard let currentHandler else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+
+        do {
+            let (response, data) = try currentHandler(request)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
+}
+
+@Suite("Confidential Gateway Named Logout", .serialized)
+struct ConfidentialGatewayNamedLogoutTests {
+    private static let gatewayURL = URL(string: "https://gateway.catbird.test")!
+    private static let aliceDID = "did:plc:alice123456789012345678"
+    private static let bobDID = "did:plc:bob9876543210987654321"
+
+    private func withHarness(
+        _ body: (ATProtoClient, KeychainStorage, String, String) async throws -> Void
+    ) async throws {
+        try await withSerializedStorageOverrideTest {
+            let backend = InMemorySecureStorage()
+            KeychainManager._setStorageOverride(backend)
+            NamedLogoutTestURLProtocol.reset()
+            _ = URLProtocol.registerClass(NamedLogoutTestURLProtocol.self)
+            NetworkService.setNetworkTestProtocolClasses([NamedLogoutTestURLProtocol.self])
+            NetworkService.dnsResolverOverride = { _ in ["93.184.216.34"] }
+            defer {
+                NetworkService.dnsResolverOverride = nil
+                URLProtocol.unregisterClass(NamedLogoutTestURLProtocol.self)
+                NetworkService.setNetworkTestProtocolClasses(nil)
+                NamedLogoutTestURLProtocol.reset()
+                KeychainManager._setStorageOverride(nil)
+            }
+
+            NamedLogoutTestURLProtocol.setHandler { request in
+                let response = HTTPURLResponse(
+                    url: request.url ?? Self.gatewayURL,
+                    statusCode: 200,
+                    httpVersion: nil,
+                    headerFields: ["Content-Type": "application/json"]
+                )!
+                return (response, Data(#"{"ok":true}"#.utf8))
+            }
+
+            let namespace = "test.gateway.namedlogout.\(UUID().uuidString)"
+            let storage = KeychainStorage(namespace: namespace)
+            let client = try await ATProtoClient(
+                oauthConfig: OAuthConfig(
+                    clientId: "https://catbird.blue/oauth/client-metadata.json",
+                    redirectUri: "https://catbird.blue/oauth/callback",
+                    scope: "atproto transition:generic"
+                ),
+                namespace: namespace,
+                authMode: .gateway(.legacyEquivalent(gatewayURL: Self.gatewayURL))
+            )
+
+            let aliceSession = UUID().uuidString.lowercased()
+            let bobSession = UUID().uuidString.lowercased()
+            try await storage.saveAccount(
+                Account(did: Self.aliceDID, handle: "alice.test", pdsURL: Self.gatewayURL),
+                for: Self.aliceDID
+            )
+            try await storage.saveAccount(
+                Account(did: Self.bobDID, handle: "bob.test", pdsURL: Self.gatewayURL),
+                for: Self.bobDID
+            )
+            try await storage.saveGatewaySession(aliceSession, for: Self.aliceDID)
+            try await storage.saveGatewaySession(bobSession, for: Self.bobDID)
+            try await client.switchToAccount(did: Self.aliceDID)
+
+            try await body(client, storage, aliceSession, bobSession)
+        }
+    }
+
+    @Test func namedLogoutOfNonCurrentAccountLeavesCurrentAccountAlone() async throws {
+        try await withHarness { client, storage, aliceSession, bobSession in
+            try await client.logout(did: Self.bobDID)
+
+            let logoutRequests = NamedLogoutTestURLProtocol.recordedRequests().filter {
+                $0.url?.path.hasSuffix("/auth/logout") == true
+            }
+            #expect(logoutRequests.count == 1)
+            #expect(logoutRequests.first?.httpMethod == "POST")
+            #expect(logoutRequests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer \(bobSession)")
+
+            #expect(try await storage.getGatewaySession(for: Self.bobDID) == nil)
+            #expect(try await storage.getGatewaySession(for: Self.aliceDID) == aliceSession)
+            #expect(await client.getCurrentAccount()?.did == Self.aliceDID)
+        }
+    }
+
+    @Test func namedLogoutOfCurrentAccountBehavesLikeLogout() async throws {
+        try await withHarness { client, storage, aliceSession, bobSession in
+            try await client.logout(did: Self.aliceDID)
+
+            let logoutRequests = NamedLogoutTestURLProtocol.recordedRequests().filter {
+                $0.url?.path.hasSuffix("/auth/logout") == true
+            }
+            #expect(logoutRequests.count == 1)
+            #expect(logoutRequests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer \(aliceSession)")
+
+            #expect(try await storage.getGatewaySession(for: Self.aliceDID) == nil)
+            #expect(try await storage.getGatewaySession(for: Self.bobDID) == bobSession)
+            #expect(await client.getCurrentAccount() == nil)
+        }
+    }
+
+    @Test func namedLogoutWithNoStoredSessionSendsNothing() async throws {
+        try await withHarness { client, storage, aliceSession, _ in
+            let ghostDID = "did:plc:ghost000000000000000000"
+            try await client.logout(did: ghostDID)
+
+            let logoutRequests = NamedLogoutTestURLProtocol.recordedRequests().filter {
+                $0.url?.path.hasSuffix("/auth/logout") == true
+            }
+            #expect(logoutRequests.isEmpty)
+            #expect(try await storage.getGatewaySession(for: Self.aliceDID) == aliceSession)
+            #expect(await client.getCurrentAccount()?.did == Self.aliceDID)
+        }
+    }
+
+    @Test func accountSwitchedJustBeforeNamedLogoutIsNotRevoked() async throws {
+        try await withHarness { client, storage, aliceSession, bobSession in
+            try await client.switchToAccount(did: Self.bobDID)
+            try await client.logout(did: Self.aliceDID)
+
+            let logoutRequests = NamedLogoutTestURLProtocol.recordedRequests().filter {
+                $0.url?.path.hasSuffix("/auth/logout") == true
+            }
+            #expect(logoutRequests.count == 1)
+            #expect(logoutRequests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer \(aliceSession)")
+
+            #expect(try await storage.getGatewaySession(for: Self.aliceDID) == nil)
+            #expect(try await storage.getGatewaySession(for: Self.bobDID) == bobSession)
+            #expect(await client.getCurrentAccount()?.did == Self.bobDID)
+        }
+    }
+
+    @Test func namedLogoutRetiresPendingUpgradeCandidateOfThatAccountOnly() async throws {
+        try await withHarness { client, storage, aliceSession, bobSession in
+            let aliceCandidate = UUID().uuidString.lowercased()
+            let bobCandidate = UUID().uuidString.lowercased()
+            let callbackURL = GatewayConfiguration.legacyPermissionCallbackURL
+
+            let alicePendingJSON = """
+            {
+              "oldSession": "\(aliceSession)",
+              "expectedDID": "\(Self.aliceDID)",
+              "requestedScopes": ["atproto"],
+              "priorScopes": ["atproto"],
+              "browserNonce": "nonce-alice",
+              "callbackURL": "\(callbackURL.absoluteString)",
+              "candidateSession": "\(aliceCandidate)"
+            }
+            """
+            let bobPendingJSON = """
+            {
+              "oldSession": "\(bobSession)",
+              "expectedDID": "\(Self.bobDID)",
+              "requestedScopes": ["atproto"],
+              "priorScopes": ["atproto"],
+              "browserNonce": "nonce-bob",
+              "callbackURL": "\(callbackURL.absoluteString)",
+              "candidateSession": "\(bobCandidate)"
+            }
+            """
+            try await storage.savePendingGatewayUpgradeData(Data(alicePendingJSON.utf8), for: Self.aliceDID)
+            try await storage.savePendingGatewayUpgradeData(Data(bobPendingJSON.utf8), for: Self.bobDID)
+
+            try await client.logout(did: Self.bobDID)
+
+            let authHeaders = NamedLogoutTestURLProtocol.recordedRequests()
+                .filter { $0.url?.path.hasSuffix("/auth/logout") == true }
+                .compactMap { $0.value(forHTTPHeaderField: "Authorization") }
+            #expect(Set(authHeaders) == Set(["Bearer \(bobCandidate)", "Bearer \(bobSession)"]))
+            #expect(try await storage.getPendingGatewayUpgradeData(for: Self.bobDID) == nil)
+            #expect(try await storage.getPendingGatewayUpgradeData(for: Self.aliceDID) != nil)
+            #expect(try await storage.getGatewaySession(for: Self.aliceDID) == aliceSession)
+            #expect(await client.getCurrentAccount()?.did == Self.aliceDID)
+        }
+    }
+
+    @Test func logoutWithoutArgumentIsUnchanged() async throws {
+        try await withHarness { client, storage, aliceSession, bobSession in
+            try await client.logout()
+
+            let logoutRequests = NamedLogoutTestURLProtocol.recordedRequests().filter {
+                $0.url?.path.hasSuffix("/auth/logout") == true
+            }
+            #expect(logoutRequests.count == 1)
+            #expect(logoutRequests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer \(aliceSession)")
+            #expect(try await storage.getGatewaySession(for: Self.aliceDID) == nil)
+            #expect(try await storage.getGatewaySession(for: Self.bobDID) == bobSession)
+            #expect(await client.getCurrentAccount() == nil)
+        }
+    }
+
+    @Test func nonGatewayNamedLogoutRejectsNonCurrentAccount() async throws {
+        try await withSerializedStorageOverrideTest {
+            let backend = InMemorySecureStorage()
+            KeychainManager._setStorageOverride(backend)
+            defer { KeychainManager._setStorageOverride(nil) }
+
+            let namespace = "test.legacy.namedlogout.\(UUID().uuidString)"
+            let storage = KeychainStorage(namespace: namespace)
+            let pdsURL = URL(string: "https://pds.example.test")!
+            let client = try await ATProtoClient(
+                oauthConfig: OAuthConfig(
+                    clientId: "https://catbird.blue/oauth/client-metadata.json",
+                    redirectUri: "https://catbird.blue/oauth/callback",
+                    scope: "atproto transition:generic"
+                ),
+                namespace: namespace,
+                authMode: .legacy
+            )
+            try await storage.saveAccount(
+                Account(did: Self.aliceDID, handle: "alice.test", pdsURL: pdsURL),
+                for: Self.aliceDID
+            )
+            try await client.switchToAccount(did: Self.aliceDID)
+
+            do {
+                try await client.logout(did: Self.bobDID)
+                Issue.record("Expected OAuthConfigurationError.unsupportedByAuthMode")
+            } catch OAuthConfigurationError.unsupportedByAuthMode {
+                // Expected
+            }
+            #expect(await client.getCurrentAccount()?.did == Self.aliceDID)
+        }
+    }
+}

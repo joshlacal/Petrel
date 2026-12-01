@@ -350,6 +350,20 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
         try await activeStrategy.logout()
     }
 
+    func logout(did: String) async throws {
+        await beginAuthContinuityMutation()
+        defer { endAuthContinuityMutation() }
+        if let gatewayStrategy = activeStrategy as? ConfidentialGatewayStrategy {
+            try await gatewayStrategy.logout(did: did)
+            return
+        }
+        if await accountManager.getCurrentAccount()?.did == did {
+            try await activeStrategy.logout()
+            return
+        }
+        throw OAuthConfigurationError.unsupportedByAuthMode
+    }
+
     func cancelOAuthFlow() async {
         await activeStrategy.cancelOAuthFlow()
     }

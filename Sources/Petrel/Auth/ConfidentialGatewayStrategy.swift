@@ -979,19 +979,23 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
     func logout() async throws {
         try await coordinator.run { [self] in
-            try await self.logoutLocked()
+            // Get the current account's DID for per-account session management
+            guard let currentAccount = await accountManager.getCurrentAccount() else {
+                logger.warning("🚪 No current account set, nothing to logout")
+                return
+            }
+            try await self.logoutLocked(did: currentAccount.did)
         }
     }
 
-    private func logoutLocked() async throws {
-        logger.info("🚪 Gateway logout initiated")
-
-        // Get the current account's DID for per-account session management
-        guard let currentAccount = await accountManager.getCurrentAccount() else {
-            logger.warning("🚪 No current account set, nothing to logout")
-            return
+    func logout(did: String) async throws {
+        try await coordinator.run { [self] in
+            try await self.logoutLocked(did: did)
         }
-        let did = currentAccount.did
+    }
+
+    private func logoutLocked(did: String) async throws {
+        logger.info("🚪 Gateway logout initiated for DID \(did.prefix(20))...")
 
         // Snapshot candidate session from pending state BEFORE deletion.
         // If pending read/decode fails, propagate immediately:
@@ -1060,7 +1064,9 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         // Always clear local session for this account
         logger.info("🚪 Clearing local gateway session for DID \(did.prefix(20))...")
         try await storage.deleteGatewaySession(for: did)
-        await accountManager.clearCurrentAccount()
+        if await accountManager.getCurrentAccount()?.did == did {
+            await accountManager.clearCurrentAccount()
+        }
         logger.info("🚪 Gateway logout complete")
     }
 
