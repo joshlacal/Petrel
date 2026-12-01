@@ -107,6 +107,14 @@ suspend fun ATProtoClient.gatewayLogoutViaStrategy() {
     requireGateway().logout()
 }
 
+/**
+ * Sign out the named account at the gateway, whichever account is current.
+ * See [ConfidentialGatewayStrategy.logout] (the overload that takes a DID).
+ */
+suspend fun ATProtoClient.gatewayLogoutViaStrategy(did: String) {
+    requireGateway().logout(did)
+}
+
 /** See [ConfidentialGatewayStrategy.tokensExist]. */
 suspend fun ATProtoClient.gatewayTokensExist(): Boolean =
     requireGateway().tokensExist()
