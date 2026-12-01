@@ -313,6 +313,9 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         case authenticationRequired
         case networkError(Error)
         case upgradeTemporarilyUnavailable
+        /// The gateway answered `/auth/session` with a rate limit (429) or a server error
+        /// (5xx). The session itself may be fine, so this must never be read as sign-out.
+        case temporarilyUnavailable(statusCode: Int)
         case upgradeFailed(String)
         var errorDescription: String? {
             switch self {
@@ -332,6 +335,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                 return "Network error: \(error.localizedDescription)"
             case .upgradeTemporarilyUnavailable:
                 return "Gateway upgrade is temporarily unavailable. Please try again later."
+            case .temporarilyUnavailable:
+                return "The sign-in server is busy. Please try again in a moment."
             case let .upgradeFailed(message):
                 return message
             }
@@ -1815,7 +1820,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     private func isRetryableCandidateRecoveryError(_ error: Error) -> Bool {
         switch error {
         case GatewayError.networkError,
-             GatewayError.upgradeTemporarilyUnavailable:
+             GatewayError.upgradeTemporarilyUnavailable,
+             GatewayError.temporarilyUnavailable:
             return true
         case let keychainError as KeychainError:
             switch keychainError {
@@ -2059,6 +2065,9 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             }
         case 401:
             throw GatewayError.sessionExpired
+        case 429, 500 ... 599:
+            // Rate limited or a gateway fault: the session is not known to be bad.
+            throw GatewayError.temporarilyUnavailable(statusCode: httpResponse.statusCode)
         default:
             throw GatewayError.invalidSession
         }
