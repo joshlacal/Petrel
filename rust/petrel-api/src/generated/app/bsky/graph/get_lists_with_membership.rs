@@ -279,8 +279,8 @@ impl petrel_core::XrpcRequest for GetListsWithMembership {
 /// A list and an optional list item indicating membership of a target user to that list.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ListWithMembership {
-    pub list: crate::generated::app::bsky::graph::defs::ListView,
-    pub list_item: Option<crate::generated::app::bsky::graph::defs::ListItemView>,
+    pub list: Box<crate::generated::app::bsky::graph::defs::ListView>,
+    pub list_item: Option<Box<crate::generated::app::bsky::graph::defs::ListItemView>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -288,7 +288,7 @@ impl ListWithMembership {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.getListsWithMembership#listWithMembership";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["list", "listItem"];
 
-    pub fn new(list: crate::generated::app::bsky::graph::defs::ListView) -> Self {
+    pub fn new(list: Box<crate::generated::app::bsky::graph::defs::ListView>) -> Self {
         Self {
             list,
             list_item: None,

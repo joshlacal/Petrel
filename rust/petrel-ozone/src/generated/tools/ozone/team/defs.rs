@@ -7,7 +7,7 @@ pub const NSID: &str = "tools.ozone.team.defs";
 pub struct Member {
     pub did: petrel_core::Did,
     pub disabled: Option<bool>,
-    pub profile: Option<petrel_api::generated::app::bsky::actor::defs::ProfileViewDetailed>,
+    pub profile: Option<Box<petrel_api::generated::app::bsky::actor::defs::ProfileViewDetailed>>,
     pub created_at: Option<petrel_core::Datetime>,
     pub updated_at: Option<petrel_core::Datetime>,
     pub last_updated_by: Option<String>,

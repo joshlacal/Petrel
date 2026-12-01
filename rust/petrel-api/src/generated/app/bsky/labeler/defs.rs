@@ -7,9 +7,9 @@ pub const NSID: &str = "app.bsky.labeler.defs";
 pub struct LabelerView {
     pub uri: petrel_core::AtUri,
     pub cid: petrel_core::CidString,
-    pub creator: crate::generated::app::bsky::actor::defs::ProfileView,
+    pub creator: Box<crate::generated::app::bsky::actor::defs::ProfileView>,
     pub like_count: Option<i64>,
-    pub viewer: Option<LabelerViewerState>,
+    pub viewer: Option<Box<LabelerViewerState>>,
     pub indexed_at: petrel_core::Datetime,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -19,7 +19,7 @@ impl LabelerView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.labeler.defs#labelerView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "creator", "likeCount", "viewer", "indexedAt", "labels"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, creator: crate::generated::app::bsky::actor::defs::ProfileView, indexed_at: petrel_core::Datetime) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, creator: Box<crate::generated::app::bsky::actor::defs::ProfileView>, indexed_at: petrel_core::Datetime) -> Self {
         Self {
             uri,
             cid,
@@ -338,10 +338,10 @@ impl<'de> serde::Deserialize<'de> for LabelerView {
 pub struct LabelerViewDetailed {
     pub uri: petrel_core::AtUri,
     pub cid: petrel_core::CidString,
-    pub creator: crate::generated::app::bsky::actor::defs::ProfileView,
+    pub creator: Box<crate::generated::app::bsky::actor::defs::ProfileView>,
     pub policies: LabelerPolicies,
     pub like_count: Option<i64>,
-    pub viewer: Option<LabelerViewerState>,
+    pub viewer: Option<Box<LabelerViewerState>>,
     pub indexed_at: petrel_core::Datetime,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
     /// The set of report reason 'codes' which are in-scope for this service to review and action. These usually align to policy categories. If not defined (distinct from empty array), all reason types are allowed.
@@ -357,7 +357,7 @@ impl LabelerViewDetailed {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.labeler.defs#labelerViewDetailed";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "creator", "policies", "likeCount", "viewer", "indexedAt", "labels", "reasonTypes", "subjectTypes", "subjectCollections"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, creator: crate::generated::app::bsky::actor::defs::ProfileView, policies: LabelerPolicies, indexed_at: petrel_core::Datetime) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, creator: Box<crate::generated::app::bsky::actor::defs::ProfileView>, policies: LabelerPolicies, indexed_at: petrel_core::Datetime) -> Self {
         Self {
             uri,
             cid,

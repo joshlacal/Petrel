@@ -9,7 +9,7 @@ pub const NSID: &str = "app.bsky.graph.follow";
 pub struct Follow {
     pub subject: petrel_core::Did,
     pub created_at: petrel_core::Datetime,
-    pub via: Option<crate::generated::com::atproto::repo::strong_ref::StrongRef>,
+    pub via: Option<Box<crate::generated::com::atproto::repo::strong_ref::StrongRef>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 

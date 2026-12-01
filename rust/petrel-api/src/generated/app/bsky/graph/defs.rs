@@ -12,7 +12,7 @@ pub struct ListViewBasic {
     pub avatar: Option<petrel_core::Uri>,
     pub list_item_count: Option<i64>,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
-    pub viewer: Option<ListViewerState>,
+    pub viewer: Option<Box<ListViewerState>>,
     pub indexed_at: Option<petrel_core::Datetime>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
@@ -384,7 +384,7 @@ impl<'de> serde::Deserialize<'de> for ListViewBasic {
 pub struct ListView {
     pub uri: petrel_core::AtUri,
     pub cid: petrel_core::CidString,
-    pub creator: crate::generated::app::bsky::actor::defs::ProfileView,
+    pub creator: Box<crate::generated::app::bsky::actor::defs::ProfileView>,
     pub name: String,
     pub purpose: ListPurpose,
     pub description: Option<String>,
@@ -392,7 +392,7 @@ pub struct ListView {
     pub avatar: Option<petrel_core::Uri>,
     pub list_item_count: Option<i64>,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
-    pub viewer: Option<ListViewerState>,
+    pub viewer: Option<Box<ListViewerState>>,
     pub indexed_at: petrel_core::Datetime,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
@@ -401,7 +401,7 @@ impl ListView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#listView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "creator", "name", "purpose", "description", "descriptionFacets", "avatar", "listItemCount", "labels", "viewer", "indexedAt"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, creator: crate::generated::app::bsky::actor::defs::ProfileView, name: String, purpose: ListPurpose, indexed_at: petrel_core::Datetime) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, creator: Box<crate::generated::app::bsky::actor::defs::ProfileView>, name: String, purpose: ListPurpose, indexed_at: petrel_core::Datetime) -> Self {
         Self {
             uri,
             cid,
@@ -815,7 +815,7 @@ impl<'de> serde::Deserialize<'de> for ListView {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ListItemView {
     pub uri: petrel_core::AtUri,
-    pub subject: crate::generated::app::bsky::actor::defs::ProfileView,
+    pub subject: Box<crate::generated::app::bsky::actor::defs::ProfileView>,
     /// Set to true when the subject has opted out of appearing in the reference list. Only set when the viewer owns the list.
     pub subject_opted_out: Option<bool>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -825,7 +825,7 @@ impl ListItemView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#listItemView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "subject", "subjectOptedOut"];
 
-    pub fn new(uri: petrel_core::AtUri, subject: crate::generated::app::bsky::actor::defs::ProfileView) -> Self {
+    pub fn new(uri: petrel_core::AtUri, subject: Box<crate::generated::app::bsky::actor::defs::ProfileView>) -> Self {
         Self {
             uri,
             subject,
@@ -1071,8 +1071,8 @@ pub struct StarterPackView {
     pub uri: petrel_core::AtUri,
     pub cid: petrel_core::CidString,
     pub record: petrel_core::Value,
-    pub creator: crate::generated::app::bsky::actor::defs::ProfileViewBasic,
-    pub list: Option<ListViewBasic>,
+    pub creator: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>,
+    pub list: Option<Box<ListViewBasic>>,
     pub list_items_sample: Option<Vec<ListItemView>>,
     pub feeds: Option<Vec<crate::generated::app::bsky::feed::defs::GeneratorView>>,
     pub joined_week_count: Option<i64>,
@@ -1086,7 +1086,7 @@ impl StarterPackView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#starterPackView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "record", "creator", "list", "listItemsSample", "feeds", "joinedWeekCount", "joinedAllTimeCount", "labels", "indexedAt"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, record: petrel_core::Value, creator: crate::generated::app::bsky::actor::defs::ProfileViewBasic, indexed_at: petrel_core::Datetime) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, record: petrel_core::Value, creator: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>, indexed_at: petrel_core::Datetime) -> Self {
         Self {
             uri,
             cid,
@@ -1487,7 +1487,7 @@ pub struct StarterPackViewBasic {
     pub uri: petrel_core::AtUri,
     pub cid: petrel_core::CidString,
     pub record: petrel_core::Value,
-    pub creator: crate::generated::app::bsky::actor::defs::ProfileViewBasic,
+    pub creator: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>,
     pub list_item_count: Option<i64>,
     pub joined_week_count: Option<i64>,
     pub joined_all_time_count: Option<i64>,
@@ -1500,7 +1500,7 @@ impl StarterPackViewBasic {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.defs#starterPackViewBasic";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "record", "creator", "listItemCount", "joinedWeekCount", "joinedAllTimeCount", "labels", "indexedAt"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, record: petrel_core::Value, creator: crate::generated::app::bsky::actor::defs::ProfileViewBasic, indexed_at: petrel_core::Datetime) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, record: petrel_core::Value, creator: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>, indexed_at: petrel_core::Datetime) -> Self {
         Self {
             uri,
             cid,

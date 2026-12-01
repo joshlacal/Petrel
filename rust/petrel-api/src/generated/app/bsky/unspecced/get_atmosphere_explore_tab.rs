@@ -1278,7 +1278,7 @@ impl<'de> serde::Deserialize<'de> for LivestreamList {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ArticleItem {
     pub featured: bool,
-    pub view: crate::generated::app::bsky::embed::external::ViewArticle,
+    pub view: Box<crate::generated::app::bsky::embed::external::ViewArticle>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -1286,7 +1286,7 @@ impl ArticleItem {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.unspecced.getAtmosphereExploreTab#articleItem";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["featured", "view"];
 
-    pub fn new(featured: bool, view: crate::generated::app::bsky::embed::external::ViewArticle) -> Self {
+    pub fn new(featured: bool, view: Box<crate::generated::app::bsky::embed::external::ViewArticle>) -> Self {
         Self {
             featured,
             view,
@@ -1508,7 +1508,7 @@ impl<'de> serde::Deserialize<'de> for ArticleItem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PublicationItem {
     pub featured: bool,
-    pub view: crate::generated::app::bsky::embed::external::ViewArticlePublication,
+    pub view: Box<crate::generated::app::bsky::embed::external::ViewArticlePublication>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -1516,7 +1516,7 @@ impl PublicationItem {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.unspecced.getAtmosphereExploreTab#publicationItem";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["featured", "view"];
 
-    pub fn new(featured: bool, view: crate::generated::app::bsky::embed::external::ViewArticlePublication) -> Self {
+    pub fn new(featured: bool, view: Box<crate::generated::app::bsky::embed::external::ViewArticlePublication>) -> Self {
         Self {
             featured,
             view,
@@ -1738,7 +1738,7 @@ impl<'de> serde::Deserialize<'de> for PublicationItem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GalleryItem {
     pub featured: bool,
-    pub view: crate::generated::app::bsky::embed::external::ViewGallery,
+    pub view: Box<crate::generated::app::bsky::embed::external::ViewGallery>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -1746,7 +1746,7 @@ impl GalleryItem {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.unspecced.getAtmosphereExploreTab#galleryItem";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["featured", "view"];
 
-    pub fn new(featured: bool, view: crate::generated::app::bsky::embed::external::ViewGallery) -> Self {
+    pub fn new(featured: bool, view: Box<crate::generated::app::bsky::embed::external::ViewGallery>) -> Self {
         Self {
             featured,
             view,
@@ -1968,7 +1968,7 @@ impl<'de> serde::Deserialize<'de> for GalleryItem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LivestreamItem {
     pub featured: bool,
-    pub view: crate::generated::app::bsky::embed::external::ViewLivestream,
+    pub view: Box<crate::generated::app::bsky::embed::external::ViewLivestream>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -1976,7 +1976,7 @@ impl LivestreamItem {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["featured", "view"];
 
-    pub fn new(featured: bool, view: crate::generated::app::bsky::embed::external::ViewLivestream) -> Self {
+    pub fn new(featured: bool, view: Box<crate::generated::app::bsky::embed::external::ViewLivestream>) -> Self {
         Self {
             featured,
             view,

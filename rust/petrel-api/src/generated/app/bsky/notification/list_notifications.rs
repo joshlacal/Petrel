@@ -322,13 +322,13 @@ impl petrel_core::XrpcRequest for ListNotifications {
 pub struct Notification {
     pub uri: petrel_core::AtUri,
     pub cid: petrel_core::CidString,
-    pub author: crate::generated::app::bsky::actor::defs::ProfileView,
+    pub author: Box<crate::generated::app::bsky::actor::defs::ProfileView>,
     /// The reason why this notification was delivered - e.g. your post was liked, or you received a new follower.
     pub reason: String,
     pub reason_subject: Option<petrel_core::AtUri>,
     pub record: petrel_core::Value,
     /// The starter pack associated with this notification. Present when the notification is for a follow originating from a starter pack.
-    pub starter_pack: Option<crate::generated::app::bsky::graph::defs::StarterPackViewBasic>,
+    pub starter_pack: Option<Box<crate::generated::app::bsky::graph::defs::StarterPackViewBasic>>,
     pub is_read: bool,
     pub indexed_at: petrel_core::Datetime,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
@@ -339,7 +339,7 @@ impl Notification {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.notification.listNotifications#notification";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "author", "reason", "reasonSubject", "record", "starterPack", "isRead", "indexedAt", "labels"];
 
-    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, author: crate::generated::app::bsky::actor::defs::ProfileView, reason: String, record: petrel_core::Value, is_read: bool, indexed_at: petrel_core::Datetime) -> Self {
+    pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, author: Box<crate::generated::app::bsky::actor::defs::ProfileView>, reason: String, record: petrel_core::Value, is_read: bool, indexed_at: petrel_core::Datetime) -> Self {
         Self {
             uri,
             cid,

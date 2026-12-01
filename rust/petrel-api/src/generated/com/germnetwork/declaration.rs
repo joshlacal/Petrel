@@ -12,7 +12,7 @@ pub struct Declaration {
     /// Opaque value, an ed25519 public key prefixed with a byte enum
     pub current_key: petrel_core::Bytes,
     /// Controls who can message this account
-    pub message_me: Option<MessageMe>,
+    pub message_me: Option<Box<MessageMe>>,
     /// Opaque value, contains MLS KeyPackage(s), and other signature data, and is signed by the currentKey
     pub key_package: Option<petrel_core::Bytes>,
     /// Array of opaque values to allow for key rolling

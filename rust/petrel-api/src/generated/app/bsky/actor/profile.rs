@@ -20,8 +20,8 @@ pub struct Profile {
     pub banner: Option<petrel_core::Blob>,
     /// Self-label values, specific to the Bluesky application, on the overall account.
     pub labels: Option<ProfileLabels>,
-    pub joined_via_starter_pack: Option<crate::generated::com::atproto::repo::strong_ref::StrongRef>,
-    pub pinned_post: Option<crate::generated::com::atproto::repo::strong_ref::StrongRef>,
+    pub joined_via_starter_pack: Option<Box<crate::generated::com::atproto::repo::strong_ref::StrongRef>>,
+    pub pinned_post: Option<Box<crate::generated::com::atproto::repo::strong_ref::StrongRef>>,
     /// Links shown on the profile, in display order. Each ref points to an app.bsky.actor.link record in this repo.
     pub links: Option<Vec<crate::generated::com::atproto::repo::strong_ref::StrongRef>>,
     pub created_at: Option<petrel_core::Datetime>,

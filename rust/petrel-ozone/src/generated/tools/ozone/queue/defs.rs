@@ -34,7 +34,7 @@ pub struct QueueView {
     /// When the queue was deleted, if applicable
     pub deleted_at: Option<petrel_core::Datetime>,
     /// Statistics about this queue
-    pub stats: QueueStats,
+    pub stats: Box<QueueStats>,
     /// Admins can always list this queue and browse its reports. Other roles require an active queue assignment. Individual report and moderation event access is unchanged.
     pub strict_access: Option<bool>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -44,7 +44,7 @@ impl QueueView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.queue.defs#queueView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "name", "subjectTypes", "collection", "reportTypes", "reporterTags", "accountTags", "description", "recommendedPolicies", "recommendedLabels", "createdBy", "createdAt", "updatedAt", "enabled", "deletedAt", "stats", "strictAccess"];
 
-    pub fn new(id: i64, name: String, created_by: petrel_core::Did, created_at: petrel_core::Datetime, updated_at: petrel_core::Datetime, enabled: bool, stats: QueueStats) -> Self {
+    pub fn new(id: i64, name: String, created_by: petrel_core::Did, created_at: petrel_core::Datetime, updated_at: petrel_core::Datetime, enabled: bool, stats: Box<QueueStats>) -> Self {
         Self {
             id,
             name,
@@ -1250,8 +1250,8 @@ pub struct AssignmentView {
     pub id: i64,
     pub did: petrel_core::Did,
     /// The moderator assigned to this queue
-    pub moderator: Option<crate::generated::tools::ozone::team::defs::Member>,
-    pub queue: QueueView,
+    pub moderator: Option<Box<crate::generated::tools::ozone::team::defs::Member>>,
+    pub queue: Box<QueueView>,
     pub start_at: petrel_core::Datetime,
     pub end_at: Option<petrel_core::Datetime>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -1261,7 +1261,7 @@ impl AssignmentView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.queue.defs#assignmentView";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "did", "moderator", "queue", "startAt", "endAt"];
 
-    pub fn new(id: i64, did: petrel_core::Did, queue: QueueView, start_at: petrel_core::Datetime) -> Self {
+    pub fn new(id: i64, did: petrel_core::Did, queue: Box<QueueView>, start_at: petrel_core::Datetime) -> Self {
         Self {
             id,
             did,

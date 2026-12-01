@@ -8,7 +8,7 @@ pub const NSID: &str = "site.standard.document";
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {
     /// Strong reference to a Bluesky post. Useful to keep track of comments off-platform.
-    pub bsky_post_ref: Option<crate::generated::com::atproto::repo::strong_ref::StrongRef>,
+    pub bsky_post_ref: Option<Box<crate::generated::com::atproto::repo::strong_ref::StrongRef>>,
     /// Open union used to define the record's content. Each entry must specify a $type and may be extended with other lexicons to support additional content formats.
     pub content: Option<DocumentContent>,
     pub contributors: Option<Vec<Contributor>>,

@@ -272,8 +272,8 @@ impl petrel_core::XrpcRequest for GetStarterPacksWithMembership {
 /// A starter pack and an optional list item indicating membership of a target user to that starter pack.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StarterPackWithMembership {
-    pub starter_pack: crate::generated::app::bsky::graph::defs::StarterPackView,
-    pub list_item: Option<crate::generated::app::bsky::graph::defs::ListItemView>,
+    pub starter_pack: Box<crate::generated::app::bsky::graph::defs::StarterPackView>,
+    pub list_item: Option<Box<crate::generated::app::bsky::graph::defs::ListItemView>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
@@ -281,7 +281,7 @@ impl StarterPackWithMembership {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["starterPack", "listItem"];
 
-    pub fn new(starter_pack: crate::generated::app::bsky::graph::defs::StarterPackView) -> Self {
+    pub fn new(starter_pack: Box<crate::generated::app::bsky::graph::defs::StarterPackView>) -> Self {
         Self {
             starter_pack,
             list_item: None,

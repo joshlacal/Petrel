@@ -270,7 +270,7 @@ impl petrel_core::XrpcRequest for FindRelatedAccounts {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RelatedAccount {
-    pub account: petrel_api::generated::com::atproto::admin::defs::AccountView,
+    pub account: Box<petrel_api::generated::com::atproto::admin::defs::AccountView>,
     pub similarities: Option<Vec<crate::generated::tools::ozone::signature::defs::SigDetail>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
@@ -279,7 +279,7 @@ impl RelatedAccount {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.signature.findRelatedAccounts#relatedAccount";
     pub const DECLARED_FIELDS: &'static [&'static str] = &["account", "similarities"];
 
-    pub fn new(account: petrel_api::generated::com::atproto::admin::defs::AccountView) -> Self {
+    pub fn new(account: Box<petrel_api::generated::com::atproto::admin::defs::AccountView>) -> Self {
         Self {
             account,
             similarities: None,

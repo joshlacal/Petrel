@@ -9,7 +9,7 @@ pub const NSID: &str = "app.bsky.feed.like";
 pub struct Like {
     pub subject: crate::generated::com::atproto::repo::strong_ref::StrongRef,
     pub created_at: petrel_core::Datetime,
-    pub via: Option<crate::generated::com::atproto::repo::strong_ref::StrongRef>,
+    pub via: Option<Box<crate::generated::com::atproto::repo::strong_ref::StrongRef>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
