@@ -1320,6 +1320,111 @@ fn named_mac_requests_select_the_requested_profile() {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[test]
+fn response_mac_accepts_rfc9421_created_and_binds_it_while_accept_signature_rejects_it() {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+
+    let (sk, pk_did) = generate_p256_keypair().unwrap();
+    let encap = encapsulate_p256(&pk_did).unwrap();
+    let decap = decapsulate_p256(&sk, &encap.key_share).unwrap();
+    let space = sample_space();
+    let repo = Did::parse("did:plc:ewvi7nxzyoun6zhxrhs64oiz").unwrap();
+    let rev = Tid::parse("3l2aaaaaaaaac").unwrap();
+    let data = [7u8; 32];
+
+    let sign_base = |profile: &str, covered: &str, sig_params: &str| {
+        let base = format!("\"{profile}\";sf: {covered}\n\"@signature-params\": {sig_params}");
+        let mac = petrel_crypto::SpaceMAC::authentication_code(base.as_bytes(), decap.as_slice())
+            .unwrap();
+        format!("mac=:{}:", BASE64_STANDARD.encode(mac))
+    };
+
+    // 1. Commit MAC response with RFC 9421 `created=` (and reordered params + alg) verifies.
+    let commit_covered = format!(
+        "ver=1, repo=\"{}\", space=\"{}\", rev=\"{}\", data=:{}:",
+        repo.as_str(),
+        space.as_str(),
+        rev.as_str(),
+        BASE64_STANDARD.encode(data)
+    );
+    let commit_params = format!(
+        "(\"atproto-space-commit\";sf);tag=\"atproto-space-commit\";created=1700000000;keyid=\"{}\";alg=\"hmac-sha256\"",
+        encap.key_share
+    );
+    let commit_sig_input = format!("mac={commit_params}");
+    let commit_sig = sign_base("atproto-space-commit", &commit_covered, &commit_params);
+    let verified_commit =
+        verify_commit_mac(&decap, &commit_covered, &commit_sig_input, &commit_sig).unwrap();
+    assert_eq!(verified_commit.keyid, encap.key_share);
+    assert_eq!(verified_commit.data, data);
+
+    // Tampering `created=` after signing must fail MAC verification (it is covered by @signature-params).
+    let tampered_commit_input =
+        commit_sig_input.replace("created=1700000000", "created=1700000001");
+    assert!(matches!(
+        verify_commit_mac(&decap, &commit_covered, &tampered_commit_input, &commit_sig),
+        Err(SpaceError::MacMismatch)
+    ));
+
+    // 2. Record MAC response with RFC 9421 `created=` verifies and binds `created=`.
+    let rec_uri = AtUri::parse_with_grammar(
+        "at:space/did:web:ds.catbird.blue/blue.catbird.mlsChat/3l2aaaaaaaaaa/did:plc:ewvi7nxzyoun6zhxrhs64oiz/app.bsky.feed.post/3l2aaaaaaaaab",
+        Grammar::RestrictedOrSpace,
+    )
+    .unwrap();
+    let cid = Cid::for_dag_cbor(b"\xa0");
+    let rec_covered = format!("uri=\"{}\", cid=\"{cid}\"", rec_uri.as_str());
+    let rec_params = format!(
+        "(\"atproto-space-record\";sf);created=1700000000;keyid=\"{}\";tag=\"atproto-space-record\"",
+        encap.key_share
+    );
+    let rec_sig_input = format!("mac={rec_params}");
+    let rec_sig = sign_base("atproto-space-record", &rec_covered, &rec_params);
+    let verified_rec = verify_record_mac(&decap, &rec_covered, &rec_sig_input, &rec_sig).unwrap();
+    assert_eq!(verified_rec.uri, rec_uri);
+    assert_eq!(verified_rec.cid, cid);
+
+    let tampered_rec_input = rec_sig_input.replace("created=1700000000", "created=1700000001");
+    assert!(matches!(
+        verify_record_mac(&decap, &rec_covered, &tampered_rec_input, &rec_sig),
+        Err(SpaceError::MacMismatch)
+    ));
+
+    // 3. Invalid `created` syntax/sign on response Signature-Input is rejected.
+    for bad_created in [
+        "created=-1",
+        "created=\"1700000000\"",
+        "created=1700000000.5",
+    ] {
+        let bad_params = format!(
+            "(\"atproto-space-commit\";sf);{bad_created};keyid=\"{}\";tag=\"atproto-space-commit\"",
+            encap.key_share
+        );
+        let bad_sig = sign_base("atproto-space-commit", &commit_covered, &bad_params);
+        assert!(
+            matches!(
+                verify_commit_mac(
+                    &decap,
+                    &commit_covered,
+                    &format!("mac={bad_params}"),
+                    &bad_sig
+                ),
+                Err(SpaceError::InvalidMacHeader(_))
+            ),
+            "expected InvalidMacHeader for {bad_created}"
+        );
+    }
+
+    // 4. Host-side Accept-Signature parsing still rejects `created=` (strict request negotiation).
+    assert!(parse_accept_signature(&commit_sig_input).is_err());
+    assert!(
+        petrel_spaces::parse_accept_signature_for_profile(&commit_sig_input, MacProfile::Commit)
+            .is_err()
+    );
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn star_enforces_frame_order_size_and_record_shape() {
     let space = sample_space();
     let repo = Did::parse("did:plc:ewvi7nxzyoun6zhxrhs64oiz").unwrap();
