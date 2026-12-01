@@ -110,6 +110,19 @@ class NativeWebSocketFramingTest {
     }
 
     @Test
+    fun aContinuationLengthThatOverflowsTheRunningTotalIsStillOverTheCap() {
+        RawWebSocketPeer(script = {
+            send(0x2, ByteArray(6), fin = false)
+            // 6 + Long.MAX_VALUE wraps negative in 64 bits; the cap must not be compared after the sum.
+            sendRaw(byteArrayOf(0x80.toByte(), 127) + ByteBuffer.allocate(8).putLong(Long.MAX_VALUE).array())
+            awaitEof()
+        }).use { peer ->
+            val error = assertFailsWith<TooBig> { connect(peer, maxMessageBytes = 10) { it.receive() } }
+            assertEquals(Long.MAX_VALUE, error.size)
+        }
+    }
+
+    @Test
     fun messageAtTheCapIsDelivered() {
         RawWebSocketPeer(script = { send(0x2, ByteArray(10)); awaitEof() }).use { peer ->
             connect(peer, maxMessageBytes = 10) { assertEquals(10, assertIs<SocketMessage.Binary>(it.receive()).data.size) }

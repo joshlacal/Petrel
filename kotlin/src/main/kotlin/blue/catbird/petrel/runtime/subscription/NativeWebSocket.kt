@@ -118,8 +118,11 @@ internal class NativeWebSocket private constructor(
                     if (opcode >= 0) throw WebSocketProtocolException("New message inside a fragmented message") else opcode = op
                 else -> throw WebSocketProtocolException("Unknown data opcode $op")
             }
+            // Compared before the sum: a length near Long.MAX_VALUE would wrap the total negative.
+            if (length > maxMessageBytes - total) {
+                throw tooBig(if (length > Long.MAX_VALUE - total) Long.MAX_VALUE else total + length)
+            }
             total += length
-            if (total > maxMessageBytes) throw tooBig(total)
             val payload = readFully(input, length.toInt())
             if (fin && parts == null) return message(opcode, payload)
             val buffer = parts ?: ByteArrayOutputStream().also { parts = it }
