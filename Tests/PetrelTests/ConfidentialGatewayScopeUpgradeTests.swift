@@ -701,6 +701,61 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
         }
     }
 
+    func testSessionFetchRateLimitOrServerErrorIsRetryableNotInvalidSession() async throws {
+        try await withInMemoryBackend { _ in
+            let namespace = "test.gateway.session.retryable.\(UUID().uuidString)"
+            let (client, storage) = try await self.makeClient(namespace: namespace)
+            let sessionBefore = try await storage.getGatewaySession(for: self.aliceDID)
+
+            for status in [429, 500, 503] {
+                GatewayUpgradeTestURLProtocol.reset()
+                GatewayUpgradeTestURLProtocol.setHandler { request in
+                    if request.url?.path == "/auth/session" {
+                        return (HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json", "Retry-After": "30"])!, #"{"error":"RateLimited"}"#.data(using: .utf8)!)
+                    }
+                    return (HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!, Data())
+                }
+
+                // Starting a scope upgrade must stop before /auth/upgrade with a retryable error.
+                do {
+                    _ = try await client.startGatewayScopeUpgrade(requesting: ["identity:handle"], for: self.aliceDID, callbackURL: self.validCallbackBase)
+                    XCTFail("Expected throw when /auth/session returns \(status)")
+                } catch let error as ConfidentialGatewayStrategy.GatewayError {
+                    guard case let .temporarilyUnavailable(statusCode) = error else {
+                        return XCTFail("Expected temporarilyUnavailable for \(status), got \(error)")
+                    }
+                    XCTAssertEqual(statusCode, status)
+                    // Catbird treats descriptions containing these words as "session is gone".
+                    for word in ["invalidSession", "sessionExpired", "missingSession"] {
+                        XCTAssertFalse(String(describing: error).contains(word), "\(status): \(error)")
+                    }
+                } catch {
+                    XCTFail("Expected GatewayError for \(status), got \(error)")
+                }
+                XCTAssertFalse(
+                    GatewayUpgradeTestURLProtocol.recordedRequests().contains { $0.url?.path == "/auth/upgrade" },
+                    "No upgrade request may be sent when the session check is refused (\(status))"
+                )
+
+                // Reading granted scopes reports the same retryable error.
+                do {
+                    _ = try await client.fetchGrantedScopes(for: self.aliceDID)
+                    XCTFail("Expected fetchGrantedScopes to throw for \(status)")
+                } catch let error as ConfidentialGatewayStrategy.GatewayError {
+                    guard case .temporarilyUnavailable = error else {
+                        return XCTFail("Expected temporarilyUnavailable from fetchGrantedScopes for \(status), got \(error)")
+                    }
+                } catch {
+                    XCTFail("Expected GatewayError from fetchGrantedScopes for \(status), got \(error)")
+                }
+            }
+
+            // The stored session is untouched: a busy gateway is not a sign-out.
+            let sessionAfter = try await storage.getGatewaySession(for: self.aliceDID)
+            XCTAssertEqual(sessionAfter, sessionBefore)
+        }
+    }
+
     // MARK: - 2. Complete Scope Upgrade Flow Tests
 
     func testCompleteUpgradeSuccessFlow() async throws {
