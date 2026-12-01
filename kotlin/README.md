@@ -130,7 +130,9 @@ The stream reconnects after a socket error, a clean close, `ConsumerTooSlow`, or
 
 Both clients accept only `wss://` (or `ws://` to loopback), reject private and loopback targets unless allowed, and connect only to DNS answers that passed the same address check as the HTTP client. A delivered frame over the configured limit ends the stream with a typed error. The socket also refuses any frame longer than four times that limit from its announced length, before the body is buffered, so a host cannot make the client allocate an arbitrarily large message. The engine may report that case as a disconnect, which the reconnect policy then handles. The default socket uses the Ktor CIO engine, whose TLS client speaks TLS 1.2. Pass your own `websocketClient` to use a different engine.
 
-Not included: zstd-compressed Jetstream (`compress=true`), because no pure JVM decoder with custom-dictionary support also runs on Android; the Jetstream v2 segment API; and firehose commit verification (signatures, MST proofs, CAR diffs), which callers do with the repository modules.
+To check a firehose commit, call `verify(signingKey)` on the `#commit` event with the account's key from its DID document, for example `IdentityResolver().resolveDid(event.repo).atprotoSigningKey().toDidKey()`. It checks that the event's commit link and `rev` name the signed commit in `blocks`, then runs the commit-diff verification described below. The subscription does not verify events on its own, and the caller keeps per-account state such as `rev` ordering. [Adapter](src/main/kotlin/blue/catbird/petrel/runtime/subscription/FirehoseCommitVerification.kt) · [Adapter tests](src/test/kotlin/blue/catbird/petrel/runtime/subscription/FirehoseCommitVerificationTest.kt)
+
+Not included: zstd-compressed Jetstream (`compress=true`), because no pure JVM decoder with custom-dictionary support also runs on Android, and the Jetstream v2 segment API.
 
 ## Create or edit a signed repository
 

@@ -1,8 +1,11 @@
 package blue.catbird.petrel.jetstream
 
 import blue.catbird.petrel.client.ATProtoClient
+import blue.catbird.petrel.core.repo.CommitDiffVerifier.CommitVerificationException
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposMessageUnion
+import blue.catbird.petrel.identity.IdentityResolver
 import blue.catbird.petrel.runtime.subscription.subscribeReposResilient
+import blue.catbird.petrel.runtime.subscription.verify
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -39,6 +42,43 @@ class StreamingLiveSmokeTest {
         val nextSeqs = next.mapNotNull { (it as? ComAtprotoSyncSubscribeReposMessageUnion.Commit)?.value?.seq }
         assertTrue(nextSeqs.all { it > cursor }, "resume replayed $nextSeqs at or before $cursor")
         println("LIVE firehose: ${commits.size} commits seq ${seqs.first()}..${seqs.last()}; resumed from $cursor -> ${next.size} events (${nextSeqs.size} commits) first=${nextSeqs.firstOrNull()}")
+    }
+
+    /**
+     * End to end across the SDK: firehose events from a relay, each account's signing key from its
+     * DID document, then signature, ops and `prevData` inversion for every commit.
+     */
+    @Test
+    @EnabledIfEnvironmentVariable(named = "FIREHOSE_SMOKE_URL", matches = ".+")
+    fun firehoseCommitsVerifyAgainstResolvedSigningKeys(): Unit = runBlocking {
+        val url = System.getenv("FIREHOSE_SMOKE_URL")
+        val sync = ATProtoClient("https://bsky.network").com.atproto.sync
+        val commits = withTimeout(60_000) {
+            sync.subscribeReposResilient(hostOverride = url).events
+                .filterIsInstance<ComAtprotoSyncSubscribeReposMessageUnion.Commit>().take(40).toList()
+        }.map { it.value }
+        val identity = IdentityResolver()
+        var verified = 0
+        var ops = 0
+        val unresolved = mutableListOf<String>()
+        val rejected = mutableListOf<String>()
+        for (commit in commits) {
+            val key = try {
+                withTimeout(20_000) { identity.resolveDid(commit.repo).atprotoSigningKey().toDidKey() }
+            } catch (error: Exception) {
+                unresolved += "${commit.repo}: ${error::class.simpleName}"
+                continue
+            }
+            try {
+                ops += commit.verify(key).ops.size
+                verified++
+            } catch (error: CommitVerificationException) {
+                rejected += "${commit.repo} seq ${commit.seq}: ${error.message}"
+            }
+        }
+        println("LIVE firehose verification: ${commits.size} commits, $verified verified ($ops ops), ${unresolved.size} unresolved $unresolved, ${rejected.size} rejected $rejected")
+        assertTrue(rejected.isEmpty(), "commits failed verification: $rejected")
+        assertTrue(verified >= commits.size * 3 / 4, "only $verified of ${commits.size} commits could be verified")
     }
 
     @Test
