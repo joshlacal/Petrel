@@ -657,7 +657,15 @@ impl OAuthClient {
             .send_as(server, AsEndpoint::Par, &parameters, key)
             .await?;
         require_success(&response)?;
-        let nonce = required_nonce(response.headers())?;
+        // RFC 9449 lets a server send a fresh nonce on any response, but not every
+        // server does (Swan's successful PAR carries none). Keep the nonce the
+        // request itself used, or none if the server never asked for one.
+        let nonce = nonce_header(response.headers())
+            .ok()
+            .flatten()
+            .map(str::to_owned)
+            .or_else(|| self.protocol.nonces.get(jkt, &server.par_endpoint))
+            .unwrap_or_default();
         let par: ParResponse =
             serde_json::from_slice(response.body()).map_err(|_| OAuthError::InvalidResponse)?;
         if par.request_uri.is_empty() || par.request_uri.bytes().any(|byte| byte.is_ascii_control())
@@ -679,7 +687,7 @@ impl OAuthClient {
         let stored = OAuthFlowState {
             state: state.to_owned(),
             code_verifier: verifier.to_string(),
-            nonce: nonce.to_owned(),
+            nonce,
             expected_issuer: server.issuer().to_owned(),
             expected_pds: target.expected_pds,
             expected_did: target.expected_did,
@@ -901,7 +909,8 @@ impl OAuthClient {
         if let Some(pds) = &flow.expected_pds {
             server.validates_resource(pds)?;
         }
-        if server.par_endpoint.origin() == server.token_endpoint.origin() {
+        if !flow.nonce.is_empty() && server.par_endpoint.origin() == server.token_endpoint.origin()
+        {
             self.protocol
                 .nonces
                 .put(&flow.dpop_jkt, &server.token_endpoint, &flow.nonce)
@@ -936,7 +945,7 @@ impl OAuthClient {
         server: &ValidatedAuthorizationServer,
         response: &Response<Bytes>,
     ) -> Result<Session, OAuthError> {
-        required_nonce(response.headers())?;
+        // A fresh nonce, when the server sends one, was already cached by `send_as`.
         let tokens = TokenResponse::decode(response.body())?;
         let did = tokens.did()?;
         if flow
@@ -1135,13 +1144,6 @@ pub(super) fn require_success(response: &Response<Bytes>) -> Result<(), OAuthErr
         return Err(OAuthError::NonceRetryExhausted);
     }
     Err(OAuthError::ServerStatus(response.status().as_u16()))
-}
-
-fn required_nonce(headers: &http::HeaderMap) -> Result<&str, OAuthError> {
-    nonce_header(headers)
-        .ok()
-        .flatten()
-        .ok_or(OAuthError::MissingNonce)
 }
 
 fn callback_parameter(url: &Url, name: &str) -> Result<Option<String>, OAuthError> {

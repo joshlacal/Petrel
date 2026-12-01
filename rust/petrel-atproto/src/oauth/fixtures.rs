@@ -70,6 +70,8 @@ enum Scenario {
     LostAtproto,
     ReducedScope,
     MissingParNonce,
+    /// Swan: challenges PAR for a nonce, then succeeds (PAR and token) without one.
+    NoncelessAfterChallenge,
     RepeatedAsNonce,
     CabRepeatedNonce,
     CabDenied,
@@ -320,15 +322,25 @@ impl Server {
         calls.par.push(form);
         if matches!(self.scenario, Scenario::RepeatedAsNonce) {
             json_response(400, Some("fresh-nonce"), &json!({"error":"use_dpop_nonce"}))
-        } else if matches!(self.scenario, Scenario::AsNonce) && calls.par.len() == 1 {
+        } else if matches!(
+            self.scenario,
+            Scenario::AsNonce | Scenario::NoncelessAfterChallenge
+        ) && calls.par.len() == 1
+        {
             assert!(proof.get("nonce").is_none());
             json_response(400, Some("fresh-nonce"), &json!({"error":"use_dpop_nonce"}))
         } else {
-            if matches!(self.scenario, Scenario::AsNonce) {
+            if matches!(
+                self.scenario,
+                Scenario::AsNonce | Scenario::NoncelessAfterChallenge
+            ) {
                 assert_eq!(proof["nonce"], "fresh-nonce");
             }
-            let nonce =
-                (!matches!(self.scenario, Scenario::MissingParNonce)).then_some("par-nonce");
+            let nonce = (!matches!(
+                self.scenario,
+                Scenario::MissingParNonce | Scenario::NoncelessAfterChallenge
+            ))
+            .then_some("par-nonce");
             json_response(
                 201,
                 nonce,
@@ -361,7 +373,14 @@ impl Server {
         form: &HashMap<String, String>,
         proof: &Value,
     ) -> Response<Bytes> {
-        assert_eq!(proof["nonce"], "par-nonce");
+        if matches!(self.scenario, Scenario::MissingParNonce) {
+            assert!(proof.get("nonce").is_none());
+        } else if matches!(self.scenario, Scenario::NoncelessAfterChallenge) {
+            // The nonce the PAR retry used is carried to the same-origin token endpoint.
+            assert_eq!(proof["nonce"], "fresh-nonce");
+        } else {
+            assert_eq!(proof["nonce"], "par-nonce");
+        }
         let index: usize = form["code"]
             .strip_prefix("fixture-code-")
             .unwrap()
@@ -386,7 +405,9 @@ impl Server {
                 .header(header::LOCATION, "https://untrusted.example/token")
                 .body(Bytes::new())
                 .unwrap(),
-            Scenario::MissingExchangeNonce => token_response(DID, "first", None),
+            Scenario::MissingExchangeNonce | Scenario::NoncelessAfterChallenge => {
+                token_response(DID, "first", None)
+            }
             Scenario::OmitRefresh => json_response(
                 200,
                 Some("token-nonce"),
@@ -776,12 +797,6 @@ async fn metadata_bindings_and_callback_are_enforced_before_or_after_exchange() 
             0,
         ),
         (
-            Scenario::MissingExchangeNonce,
-            ISSUER,
-            OAuthError::MissingNonce,
-            1,
-        ),
-        (
             Scenario::SubjectMismatch,
             ISSUER,
             OAuthError::IdentityChanged,
@@ -830,7 +845,7 @@ async fn metadata_bindings_and_callback_are_enforced_before_or_after_exchange() 
         assert_eq!(calls.unexpected_requests, 0);
         if matches!(
             scenario,
-            Scenario::MissingExchangeNonce | Scenario::SubjectMismatch | Scenario::WrongThumbprint
+            Scenario::SubjectMismatch | Scenario::WrongThumbprint
         ) {
             assert_eq!(calls.revokes, ["refresh-first"]);
         } else if matches!(scenario, Scenario::MalformedRefreshToken) {
@@ -1162,20 +1177,40 @@ async fn refresh_classifies_terminal_and_transient_failures() {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
-async fn par_nonce_is_required_and_repeated_challenges_are_bounded() {
-    for (scenario, error, expected_calls) in [
-        (Scenario::MissingParNonce, OAuthError::MissingNonce, 1),
-        (
-            Scenario::RepeatedAsNonce,
-            OAuthError::NonceRetryExhausted,
-            2,
-        ),
+async fn repeated_par_nonce_challenges_are_bounded() {
+    let server = Arc::new(Server::new(Scenario::RepeatedAsNonce));
+    let client = client(&server, ClientAuth::Public);
+    let target = OAuthTarget::Identifier(DID.parse().unwrap());
+    assert_eq!(
+        client.start_authorization(target).await.unwrap_err(),
+        OAuthError::NonceRetryExhausted
+    );
+    assert_eq!(server.exchanges.lock().unwrap().par.len(), 2);
+}
+
+/// RFC 9449 makes a fresh nonce on a successful response optional; Swan sends none
+/// on PAR or token responses. Sign-in must still complete.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn sign_in_completes_when_successful_responses_carry_no_nonce() {
+    for (scenario, par_calls) in [
+        (Scenario::MissingParNonce, 1),
+        (Scenario::MissingExchangeNonce, 1),
+        (Scenario::NoncelessAfterChallenge, 2),
     ] {
         let server = Arc::new(Server::new(scenario));
         let client = client(&server, ClientAuth::Public);
-        let target = OAuthTarget::Identifier(DID.parse().unwrap());
-        assert_eq!(client.start_authorization(target).await.unwrap_err(), error);
-        assert_eq!(server.exchanges.lock().unwrap().par.len(), expected_calls);
+        start(&client).await;
+        let session = client
+            .complete_authorization(&server.pushed_callback(ISSUER))
+            .await
+            .unwrap();
+        assert_eq!(session.access_token(), "access-first");
+        let calls = server.exchanges.lock().unwrap();
+        assert_eq!(calls.par.len(), par_calls);
+        assert_eq!(calls.tokens, 1);
+        assert_eq!(calls.revokes, Vec::<String>::new());
+        assert_eq!(calls.unexpected_requests, 0);
     }
 }
 
