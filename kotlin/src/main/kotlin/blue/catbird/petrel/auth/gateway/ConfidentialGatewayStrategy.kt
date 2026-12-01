@@ -376,6 +376,21 @@ class ConfidentialGatewayStrategy(
     }
 
     /**
+     * The `Authorization` header value for requests sent as [did], or null
+     * when [did] has no stored session. Selects nothing: the current-account
+     * pointer and the client's own authorisation stay as they are.
+     *
+     * Also makes sure the client will attach credentials to the gateway
+     * origin, as [restoreSession] does, so a header returned here is usable
+     * on a client that has not restored any account yet.
+     */
+    suspend fun authorizationHeader(did: String): String? = mutex.withLock {
+        val sessionId = storage.getSession(did) ?: return@withLock null
+        networkService.authorizedOrigin = NetworkOrigin.fromUrl(gatewayUrl)
+        "Bearer $sessionId"
+    }
+
+    /**
      * Query `/auth/session` on the gateway using the currently stored session id.
      * Throws [GatewayException.SessionExpired] if the session is dead on the server (401),
      * or [GatewayException.MissingSession] if no session is stored locally.

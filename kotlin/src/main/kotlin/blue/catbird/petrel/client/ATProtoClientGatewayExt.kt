@@ -3,11 +3,14 @@ package blue.catbird.petrel.client
 import blue.catbird.petrel.auth.gateway.ConfidentialGatewayStrategy
 import blue.catbird.petrel.auth.gateway.CurrentAccount
 import blue.catbird.petrel.auth.gateway.GatewayCallbackResult
+import blue.catbird.petrel.auth.gateway.GatewayException
 import blue.catbird.petrel.auth.gateway.GatewaySessionResponse
 import blue.catbird.petrel.auth.gateway.GatewaySessionStorage
+import blue.catbird.petrel.network.RequestAuthorization
 import io.ktor.client.HttpClient
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlinx.coroutines.withContext
 
 /**
  * Extension wiring that attaches a [ConfidentialGatewayStrategy] to an
@@ -113,6 +116,25 @@ suspend fun ATProtoClient.gatewayLogoutViaStrategy() {
  */
 suspend fun ATProtoClient.gatewayLogoutViaStrategy(did: String) {
     requireGateway().logout(did)
+}
+
+/**
+ * Runs [block] with every request it makes sent as the gateway account
+ * [did], whichever account this client is authorised as. Nothing is
+ * selected: the current-account pointer and the client's own authorisation
+ * are untouched, and requests made outside [block] are unaffected.
+ *
+ * Use it for a request that must go out as one specific saved account, such
+ * as unregistering the push token of an account that is being signed out.
+ * A terminal 401 inside [block] invalidates [did]'s session only.
+ *
+ * @throws GatewayException.MissingSession when [did] has no stored gateway
+ *   session. [block] is not run.
+ */
+suspend fun <R> ATProtoClient.gatewayAs(did: String, block: suspend () -> R): R {
+    val header = requireGateway().authorizationHeader(did)
+        ?: throw GatewayException.MissingSession()
+    return withContext(RequestAuthorization(header)) { block() }
 }
 
 /** See [ConfidentialGatewayStrategy.tokensExist]. */
