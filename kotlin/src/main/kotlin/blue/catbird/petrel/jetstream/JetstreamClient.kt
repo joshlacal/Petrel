@@ -4,6 +4,7 @@ import blue.catbird.petrel.runtime.subscription.StreamConnectionState
 import blue.catbird.petrel.runtime.subscription.StreamOptions
 import blue.catbird.petrel.runtime.subscription.StreamStep
 import blue.catbird.petrel.runtime.subscription.createDefaultSubscriptionClient
+import blue.catbird.petrel.runtime.subscription.forEachInboundFrame
 import blue.catbird.petrel.runtime.subscription.resilientFlow
 import blue.catbird.petrel.runtime.subscription.validateWebSocketUrl
 import io.ktor.client.HttpClient
@@ -181,7 +182,9 @@ class JetstreamSubscription internal constructor(
             session = this
             try {
                 if (client.config.requireHello) send(Frame.Text(filter.optionsUpdateMessage()))
-                for (frame in incoming) {
+                forEachInboundFrame(tooBig = { size ->
+                    JetstreamFrameTooLargeException(size.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), limit)
+                }) { frame ->
                     when (frame) {
                         is Frame.Text -> {
                             if (frame.data.size > limit) throw JetstreamFrameTooLargeException(frame.data.size, limit)

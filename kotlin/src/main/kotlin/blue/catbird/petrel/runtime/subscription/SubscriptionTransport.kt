@@ -9,18 +9,19 @@ import blue.catbird.petrel.network.SsrfBlockedException
 import blue.catbird.petrel.network.SsrfHostPolicy
 import blue.catbird.petrel.network.PublicNetworkDns
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
+import io.ktor.websocket.FrameTooBigException
 import io.ktor.websocket.readBytes
 import io.ktor.websocket.readText
 import io.ktor.util.AttributeKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.Dns
-import java.io.IOException
-import java.net.Proxy
 import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
 import java.util.logging.Logger
 
 /**
@@ -59,7 +60,7 @@ suspend fun ATProtoClient.openSubscription(
         ?: limits
     try {
         wsClient.webSocket(wsUrl) {
-            for (frame in incoming) {
+            forEachInboundFrame { frame ->
                 when (frame) {
                     is Frame.Binary -> {
                         val parsed = parseBinaryFrame(frame.readBytes(), effectiveLimits)
@@ -78,6 +79,28 @@ suspend fun ATProtoClient.openSubscription(
         if (websocketClient == null) {
             wsClient.close()
         }
+    }
+}
+
+/**
+ * Delivers inbound frames until the socket closes. When the socket refuses a frame over its hard
+ * ceiling, the engine either reports it (mapped here to [tooBig]) or just drops the connection,
+ * which callers see as an ordinary disconnect. Callers enforce their own frame limit on every
+ * delivered frame, so a frame between the limit and the ceiling always fails with a typed error.
+ */
+internal suspend fun DefaultClientWebSocketSession.forEachInboundFrame(
+    tooBig: (Long) -> Throwable = { size ->
+        CborLimitExceeded(
+            CborLimitExceeded.Reason.FRAME_SIZE,
+            "WebSocket frame of $size bytes exceeds the subscription frame limit",
+        )
+    },
+    onFrame: suspend (Frame) -> Unit,
+) {
+    try {
+        for (frame in incoming) onFrame(frame)
+    } catch (error: FrameTooBigException) {
+        throw tooBig(error.frameSize)
     }
 }
 
@@ -169,42 +192,49 @@ internal fun validateWebSocketUrl(url: String, allowLoopback: Boolean, allowPriv
 }
 
 /**
- * WebSocket client for subscriptions. Connections are bound to DNS answers that passed the SSRF
- * address check (the same [PublicNetworkDns] the HTTP path uses), so a hostname that passes URL
- * validation cannot rebind to a private or loopback address at connect time. OkHttp does not cap
- * inbound message size itself; the frame cap is enforced on every received frame before decoding.
+ * The socket refuses frames longer than this multiple of the caller's frame limit. See
+ * [createDefaultSubscriptionClient].
+ */
+internal const val SOCKET_FRAME_CEILING_FACTOR = 4L
+
+/**
+ * WebSocket client for subscriptions, with two properties the stream clients rely on:
+ * - Connections are bound to DNS answers that passed the SSRF address check (the same
+ *   [PublicNetworkDns] the HTTP path uses). The engine connects to the address this resolver
+ *   returns and performs no lookup of its own, so a hostname that passes URL validation cannot
+ *   rebind to a private or loopback address at connect time. IP literals take the same path.
+ * - Memory per inbound frame is bounded. The socket refuses a frame longer than
+ *   [SOCKET_FRAME_CEILING_FACTOR] x [maxFrameSize] from its announced length, before the body is
+ *   buffered, so a host cannot make the client allocate an arbitrarily large message. The stream
+ *   clients reject every delivered frame over [maxFrameSize] itself with a typed error; the
+ *   headroom makes that outcome deterministic for frames just over the limit.
+ *
+ * The CIO engine provides both. Its TLS client speaks TLS 1.2, validates the chain with the
+ * platform trust manager and checks the certificate's subject alternative names against the host.
  */
 internal fun createDefaultSubscriptionClient(
     maxFrameSize: Long = DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE,
     allowLoopback: Boolean = false,
     allowPrivateNetworks: Boolean = false,
     resolver: Dns = Dns.SYSTEM,
-): HttpClient =
-    HttpClient(OkHttp) {
+): HttpClient {
+    val frameCap = maxFrameSize.coerceIn(1L, Int.MAX_VALUE.toLong())
+    val vetted: Dns = if (allowPrivateNetworks) resolver else PublicNetworkDns(allowLoopback, resolver)
+    return HttpClient(CIO) {
+        followRedirects = false
         engine {
-            config {
-                proxy(Proxy.NO_PROXY)
-                followRedirects(false)
-                followSslRedirects(false)
-                pingInterval(30, TimeUnit.SECONDS)
-                readTimeout(0, TimeUnit.SECONDS)
-                if (!allowPrivateNetworks) {
-                    dns(PublicNetworkDns(allowLoopback, resolver))
-                    addInterceptor { chain ->
-                        // OkHttp connects to IP literals without consulting Dns.
-                        val url = chain.request().url
-                        val loopbackOk = allowLoopback && SsrfHostPolicy.isLoopbackHost(url.host)
-                        if ((!url.isHttps && !loopbackOk) ||
-                            SsrfHostPolicy.isBlockedTargetHost(url.host, loopbackOk)
-                        ) {
-                            throw IOException("Address is outside the permitted network scope")
-                        }
-                        chain.proceed(chain.request())
-                    }
-                } else {
-                    dns(resolver)
-                }
+            // A subscription stays open indefinitely; liveness is the stream's idle timeout and pings.
+            requestTimeout = 0
+            dnsResolver = { host ->
+                // Order IPv4 first: the engine dials only the first address.
+                withContext(Dispatchers.IO) { vetted.lookup(host) }
+                    .sortedBy { it.address.size }
+                    .map { it.hostAddress }
             }
         }
-        install(WebSockets)
-    }.also { it.attributes.put(SubscriptionMaxFrameBytesKey, maxFrameSize.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()) }
+        install(WebSockets) {
+            pingIntervalMillis = 30_000
+            this.maxFrameSize = frameCap * SOCKET_FRAME_CEILING_FACTOR
+        }
+    }.also { it.attributes.put(SubscriptionMaxFrameBytesKey, frameCap.toInt()) }
+}

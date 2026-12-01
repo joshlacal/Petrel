@@ -180,7 +180,7 @@ class JetstreamClientTest {
 
     @Test
     fun oversizedFrameIsRejectedWithoutRetry() = withServer(
-        listOf(script(commit(1).replace("\"hi\"", "\"" + "x".repeat(4_000) + "\""))),
+        listOf(script(commit(1).replace("\"hi\"", "\"" + "x".repeat(2_000) + "\""))),
         maxFrameBytes = 1_000,
     ) { server, client ->
         assertFailsWith<JetstreamFrameTooLargeException> { client.subscribe().events.toList() }
