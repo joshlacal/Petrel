@@ -13,7 +13,7 @@ use crate::identity::{DnsResolver, HickoryResolver};
 
 use super::{
     HttpTransport, SendOptions, TransportError,
-    body::{DecodeError, decode},
+    body::{DecodeError, decode_off_worker},
     policy::{
         PolicyError, retain_anonymous_headers, validate_request_uri, validate_resolved_addresses,
     },
@@ -134,15 +134,14 @@ async fn read_response(
     }
 
     let mut headers = std::mem::take(response.headers_mut());
-    let body =
-        decode(wire.freeze(), &headers, limit, MAX_EXPANSION_RATIO).map_err(
-            |error| match error {
-                DecodeError::TooLarge => large_response(),
-                DecodeError::Unsupported | DecodeError::Invalid(_) => {
-                    TransportError::Other(error.to_string())
-                }
-            },
-        )?;
+    let body = decode_off_worker(wire.freeze(), &headers, limit, MAX_EXPANSION_RATIO)
+        .await
+        .map_err(|error| match error {
+            DecodeError::TooLarge => large_response(),
+            DecodeError::Unsupported | DecodeError::Invalid(_) => {
+                TransportError::Other(error.to_string())
+            }
+        })?;
     if headers.remove(CONTENT_ENCODING).is_some() {
         headers.remove(CONTENT_LENGTH);
     }
