@@ -14,6 +14,7 @@ native = ["petrel-atproto/native"]
 wasm = ["petrel-atproto/wasm"]
 file-store = ["petrel-atproto/file-store"]
 zlib-rs = ["petrel-atproto/zlib-rs"]
+sha2-asm = ["petrel-core/sha2-asm"]
 debug-fixture = ["petrel-atproto/debug-fixture"]
 test-support = ["petrel-atproto/test-support"]
 

@@ -24,6 +24,12 @@ chrono = ["dep:chrono"]
 time = ["dep:time"]
 jiff = ["dep:jiff"]
 ipld-interop = ["dep:cid"]
+# Opt-in, default off: turn on the `asm` feature of `sha2`. On aarch64 (Apple
+# silicon, ARM servers) that is what enables the ARMv8 SHA-256 instructions;
+# without it `sha2` 0.10 hashes in portable code there. It adds the `sha2-asm`
+# crate, which needs a C toolchain at build time and does not build with MSVC.
+# x86_64 already uses SHA-NI without it. Never part of the wasm32 graph.
+sha2-asm = ["sha2/asm"]
 
 [dependencies]
 serde = { workspace = true }
