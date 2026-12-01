@@ -482,8 +482,20 @@ class OAuthClientTest {
             // Cross-origin request MUST NOT receive Authorization or DPoP headers
             assertTrue(authService.prepareAuthenticatedHeaders("GET", "https://evil.example.com/xrpc/foo").isEmpty())
 
-            // Logout revokes upstream refresh token and clears local session
-            authService.logout()
+            // A named logout of an account that is not the active one leaves the active session attached.
+            val revokedBefore = revokedTokens.size
+            authService.logout("did:plc:someoneelse")
+            assertEquals(SessionState.Active, authService.getSessionState(), "named logout of another account ($label)")
+            assertEquals(USER_DID, authService.getActiveDid())
+            assertEquals(USER_DID, atprotoClient.networkService.authenticatedDID)
+            assertNotNull(atprotoClient.networkService.directOAuthSession, "active session must stay attached ($label)")
+            assertEquals(revokedBefore, revokedTokens.size, "an unknown account has nothing to revoke ($label)")
+
+            // Logout revokes upstream refresh token and clears local session.
+            // The named form, given the active account, must do exactly what logout() does.
+            if (label == "public") authService.logout() else authService.logout(USER_DID)
+            assertNull(atprotoClient.networkService.authenticatedDID)
+            assertNull(atprotoClient.networkService.directOAuthSession)
             assertEquals(SessionState.None, authService.getSessionState())
             assertNull(authService.getActiveDid())
             assertTrue(revokedTokens.any { it.startsWith("rt-rotated-$label-") }, "Logout must revoke latest refresh token ($label)")
