@@ -1,5 +1,7 @@
 # Petrel
 
+![Petrel SDK banner](petrel-header.png)
+
 Petrel provides Swift, Rust, and Kotlin SDKs for the [AT Protocol](https://atproto.com) and
 [Bluesky](https://bsky.app). All three generate typed clients from the same Lexicon schemas.
 
