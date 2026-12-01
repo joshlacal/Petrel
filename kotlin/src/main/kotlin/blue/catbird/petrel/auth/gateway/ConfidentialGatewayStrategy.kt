@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
@@ -273,7 +274,12 @@ class ConfidentialGatewayStrategy(
                 logger.info("No gateway session for selected DID; clearing local state")
             }
         } finally {
-            clearLogoutState(did, session, logoutGeneration)
+            // The caller may have been cancelled (a host timeout around the
+            // logout). The local cleanup must still run, and it has to wait
+            // for the strategy lock, which a cancelled coroutine cannot do.
+            withContext(NonCancellable) {
+                clearLogoutState(did, session, logoutGeneration)
+            }
         }
         logger.info("Gateway logout complete")
     }
@@ -316,10 +322,13 @@ class ConfidentialGatewayStrategy(
                 logger.info("No gateway session for the named DID; clearing its local state")
             }
         } finally {
-            if (currentGeneration != null) {
-                clearLogoutState(did, session, currentGeneration)
-            } else {
-                clearNamedLogoutState(did, session)
+            // As in logout(): cleanup runs even when the caller was cancelled.
+            withContext(NonCancellable) {
+                if (currentGeneration != null) {
+                    clearLogoutState(did, session, currentGeneration)
+                } else {
+                    clearNamedLogoutState(did, session)
+                }
             }
         }
         logger.info("Gateway logout complete")

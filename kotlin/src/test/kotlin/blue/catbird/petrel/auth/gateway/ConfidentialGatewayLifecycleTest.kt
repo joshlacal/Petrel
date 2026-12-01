@@ -1317,6 +1317,108 @@ class ConfidentialGatewayLifecycleTest {
         assertEquals("Bearer $sessionId", network.authorizationHeader)
     }
 
+    // ----------------------------------------------------------------
+    // A logout whose caller is cancelled still finishes its local cleanup
+    // ----------------------------------------------------------------
+
+    /**
+     * Storage whose next `getSession` parks until released. A `checkSession()`
+     * reads the session inside the strategy lock, so parking it there keeps
+     * that lock busy for as long as the test needs.
+     */
+    private class ParkingStorage(
+        private val delegate: InMemoryGatewaySessionStorage = InMemoryGatewaySessionStorage(),
+    ) : GatewaySessionStorage by delegate, CurrentAccount by delegate {
+        @Volatile var parkNextRead: CompletableDeferred<Unit>? = null
+        val parked = CompletableDeferred<Unit>()
+
+        override suspend fun getSession(did: String): String? {
+            parkNextRead?.also { gate ->
+                parkNextRead = null
+                parked.complete(Unit)
+                gate.await()
+            }
+            return delegate.getSession(did)
+        }
+    }
+
+    /**
+     * Runs [logout] up to its gateway request, makes the strategy lock busy,
+     * cancels the logout and then frees the lock.
+     */
+    private suspend fun kotlinx.coroutines.CoroutineScope.cancelLogoutWhileStrategyLockIsBusy(
+        storage: ParkingStorage,
+        network: NetworkService,
+        logout: suspend (ConfidentialGatewayStrategy) -> Unit,
+    ) {
+        val logoutStarted = CompletableDeferred<Unit>()
+        val never = CompletableDeferred<Unit>()
+        val strategy = ConfidentialGatewayStrategy(
+            gatewayBaseUrl = "https://api.catbird.blue",
+            callbackUrl = "https://catbird.blue/oauth/callback",
+            storage = storage,
+            currentAccount = storage,
+            networkService = network,
+            httpClient = HttpClient(MockEngine { request ->
+                when (request.url.encodedPath) {
+                    "/auth/logout" -> {
+                        logoutStarted.complete(Unit)
+                        never.await()
+                        respond("", HttpStatusCode.OK)
+                    }
+                    "/auth/session" -> respond(
+                        content = """{"did":"$did","handle":"alice.test","active":true}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                    else -> error("Unexpected request: ${request.url}")
+                }
+            }),
+        )
+        storage.saveSession(did, sessionId)
+        storage.saveSession(bobDid, bobSession)
+        strategy.restoreSession(did)
+
+        val logoutJob = launch { logout(strategy) }
+        logoutStarted.await()
+        val lockHeld = CompletableDeferred<Unit>()
+        storage.parkNextRead = lockHeld
+        val lockHolder = launch { runCatching { strategy.checkSession() } }
+        storage.parked.await()
+
+        logoutJob.cancel()
+        lockHeld.complete(Unit)
+        logoutJob.join()
+        lockHolder.join()
+    }
+
+    @Test
+    fun `cancelled logout still clears local state when the strategy lock is busy`() = runTest {
+        val storage = ParkingStorage()
+        val network = NetworkService("https://api.catbird.blue")
+
+        cancelLogoutWhileStrategyLockIsBusy(storage, network) { it.logout() }
+
+        assertNull(storage.getSession(did))
+        assertNull(storage.getCurrentDid())
+        assertNull(network.authenticatedDID)
+        assertNull(network.authorizationHeader)
+        assertEquals(bobSession, storage.getSession(bobDid), "The other saved account must survive")
+    }
+
+    @Test
+    fun `cancelled named logout still clears the named account when the strategy lock is busy`() = runTest {
+        val storage = ParkingStorage()
+        val network = NetworkService("https://api.catbird.blue")
+
+        cancelLogoutWhileStrategyLockIsBusy(storage, network) { it.logout(bobDid) }
+
+        assertNull(storage.getSession(bobDid))
+        assertEquals(sessionId, storage.getSession(did), "The current account must be untouched")
+        assertEquals(did, storage.getCurrentDid())
+        assertEquals("Bearer $sessionId", network.authorizationHeader)
+    }
+
     private suspend fun authenticatedFixture(client: HttpClient): Fixture {
         val fixture = fixture(client)
         fixture.storage.saveSession(did, sessionId)
