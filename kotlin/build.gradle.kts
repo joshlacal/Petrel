@@ -60,6 +60,22 @@ dependencies {
     implementation("io.ktor:ktor-client-logging:3.6.1")
     implementation("io.ktor:ktor-client-websockets:3.6.1")
 
+    // secp256k1 private-key operations (signing, public-key derivation, key generation)
+    // run in bitcoin-core libsecp256k1 through ACINQ's JNI bindings. The API jar is pure
+    // Kotlin; the native library comes from per-platform jars. They are listed directly
+    // because the `secp256k1-kmp-jni-jvm` aggregator's Gradle metadata declares JVM 21
+    // although every class in the chain targets Java 8. The published POM carries the
+    // desktop/server natives (linux x86_64/aarch64, macOS universal, Windows x86_64). The
+    // Catbird Android app compiles this directory as a subproject and adds
+    // `secp256k1-kmp-jni-android` itself, so desktop natives stay out of the APK.
+    implementation("fr.acinq.secp256k1:secp256k1-kmp-jvm:0.24.0")
+    val secp256k1JvmNatives = listOf("linux", "darwin", "mingw").map { "fr.acinq.secp256k1:secp256k1-kmp-jni-jvm-$it:0.24.0" }
+    secp256k1JvmNatives.forEach { natives ->
+        if (project == rootProject) runtimeOnly(natives)
+        testRuntimeOnly(natives)
+        "benchmarkRuntimeOnly"(natives)
+    }
+
     // Testing
     testImplementation(kotlin("test"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")

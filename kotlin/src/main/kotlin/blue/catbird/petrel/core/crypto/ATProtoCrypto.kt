@@ -14,8 +14,7 @@ import java.security.spec.ECParameterSpec
 import java.security.spec.ECPoint
 import java.security.spec.ECPrivateKeySpec
 import java.security.spec.ECPublicKeySpec
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
+import javax.crypto.KeyAgreement
 
 /**
  * Supported AT Protocol elliptic curves (`ES256` / P-256 and `ES256K` / secp256k1).
@@ -30,17 +29,26 @@ enum class ATProtoCurve(
 }
 
 /**
- * Pure JVM/Kotlin AT Protocol cryptography:
- * - P-256 (`secp256r1`) and K-256 (`secp256k1`) key generation & scalar derivation
+ * AT Protocol cryptography for the JVM and Android:
+ * - P-256 (`secp256r1`) and K-256 (`secp256k1`) key generation and import from private bytes
  * - SHA-256 ECDSA signing with unconditional **low-S** normalization (64-byte compact `r || s`)
  * - Strict signature verification (**rejecting high-S and ASN.1 DER signatures**)
  * - `did:key` (`did:key:z...`), multikey (`z...`), and legacy W3C `publicKeyMultibase` codecs
  *
- * P-256 key generation and signing use the JVM cryptography provider. The software K-256
- * signer and public-key derivation from imported private bytes on either curve use
- * variable-time BigInteger arithmetic and table lookups indexed by secret scalar digits.
- * Use a separately qualified signing provider where private operations require timing resistance.
- * The K-256 verification benchmark measures public-key operations only.
+ * No private-key operation runs in Petrel's own arithmetic:
+ * - P-256 key generation, signing and public-key derivation from imported private bytes use the
+ *   JVM cryptography provider (SunEC on desktop JVMs, Conscrypt on Android). Derivation runs
+ *   provider ECDH against the generator for the x-coordinate and selects y with a provider signature.
+ * - K-256 signing (RFC 6979 deterministic nonces, low-S), key generation and public-key derivation
+ *   use bitcoin-core libsecp256k1 through `fr.acinq.secp256k1:secp256k1-kmp`. Its native library
+ *   comes from `secp256k1-kmp-jni-jvm-{linux,darwin,mingw}` (Linux x86_64/aarch64, macOS
+ *   x86_64/arm64, Windows x86_64; runtime dependencies of the published artifact) or `secp256k1-kmp-jni-android` on Android.
+ *   When neither loads, these operations throw [NativeSecp256k1UnavailableException]; there is no
+ *   software fallback.
+ *
+ * Verification handles only public inputs and stays in pure JVM code on both curves (the K-256
+ * Strauss-Shamir verifier in this file is variable-time by design), so verification and
+ * application-managed signers work without the native library.
  */
 object ATProtoCrypto {
 
@@ -119,7 +127,7 @@ object ATProtoCrypto {
 
     class KeyPair internal constructor(
         val curve: ATProtoCurve,
-        private val scalarD: BigInteger,
+        private val scalarD: BigInteger?,
         private val privateBytes32: ByteArray,
         val publicKey: PublicKey,
         @Volatile private var cachedJcaPrivate: ECPrivateKey? = null,
@@ -134,8 +142,8 @@ object ATProtoCrypto {
          * Signs [message] with SHA-256 ECDSA and returns a canonical 64-byte low-S `r || s` signature.
          */
         fun sign(message: ByteArray): ByteArray = when (curve) {
-            ATProtoCurve.P256 -> signP256LowS(this, message)
-            ATProtoCurve.K256 -> signK256DeterministicLowS(scalarD, privateBytes32, message)
+            ATProtoCurve.P256 -> signP256LowS(jcaP256PrivateKey(), message)
+            ATProtoCurve.K256 -> signK256Native(privateBytes32, message)
         }
 
         fun verify(message: ByteArray, signature: ByteArray): Boolean =
@@ -143,7 +151,7 @@ object ATProtoCrypto {
 
         internal fun jcaP256PrivateKey(): ECPrivateKey {
             cachedJcaPrivate?.let { return it }
-            val spec = ECPrivateKeySpec(scalarD, P256_SPEC)
+            val spec = ECPrivateKeySpec(checkNotNull(scalarD) { "Not a P-256 key pair" }, P256_SPEC)
             val priv = EC_KEY_FACTORY_TL.get().generatePrivate(spec) as ECPrivateKey
             cachedJcaPrivate = priv
             return priv
@@ -165,26 +173,82 @@ object ATProtoCrypto {
             val pubKey = PublicKey(ATProtoCurve.P256, comp, x, y, pub)
             return KeyPair(ATProtoCurve.P256, d, dBytes, pubKey, priv)
         }
-        val domain = EcDomain.K256
+        val secp256k1 = Secp256k1Native.get()
+        val candidate = ByteArray(32)
         while (true) {
-            val candidate = ByteArray(32)
             SECURE_RANDOM.nextBytes(candidate)
-            val d = BigInteger(1, candidate)
-            if (d >= BigInteger.ONE && d < domain.n) {
+            if (secp256k1.secKeyVerify(candidate)) {
                 return keyPairFromPrivateBytes(ATProtoCurve.K256, candidate)
             }
         }
     }
 
+    /**
+     * Imports a 32-byte big-endian private scalar in `[1, n-1]` and derives its public key.
+     *
+     * P-256 derivation uses the JVM provider; K-256 derivation uses libsecp256k1 and throws
+     * [NativeSecp256k1UnavailableException] when the native library is unavailable.
+     */
     fun keyPairFromPrivateBytes(curve: ATProtoCurve, privateKeyBytes: ByteArray): KeyPair {
         require(privateKeyBytes.size == 32) { "ECDSA private key must be exactly 32 bytes (got ${privateKeyBytes.size})" }
-        val domain = EcDomain.forCurve(curve)
-        val d = BigInteger(1, privateKeyBytes)
-        require(d >= BigInteger.ONE && d < domain.n) { "Private key scalar out of range [1, n-1]" }
-        val (qx, qy) = domain.multiplyGeneratorAffine(d)
-        val compressed = domain.compressAffine(qx, qy)
-        val pubKey = PublicKey(curve, compressed, qx, qy)
-        return KeyPair(curve, d, privateKeyBytes.copyOf(), pubKey)
+        val bytes = privateKeyBytes.copyOf()
+        return when (curve) {
+            ATProtoCurve.K256 -> {
+                val secp256k1 = Secp256k1Native.get()
+                require(secp256k1.secKeyVerify(bytes)) { "Private key scalar out of range [1, n-1]" }
+                val compressed = secp256k1.pubKeyCompress(secp256k1.pubkeyCreate(bytes))
+                KeyPair(ATProtoCurve.K256, null, bytes, publicKeyFromSec1(ATProtoCurve.K256, compressed))
+            }
+            ATProtoCurve.P256 -> {
+                require(isScalarInRange(bytes, EcDomain.P256.n)) { "Private key scalar out of range [1, n-1]" }
+                val d = BigInteger(1, bytes)
+                val privateKey = EC_KEY_FACTORY_TL.get().generatePrivate(ECPrivateKeySpec(d, P256_SPEC)) as ECPrivateKey
+                KeyPair(ATProtoCurve.P256, d, bytes, deriveP256PublicKey(privateKey), privateKey)
+            }
+        }
+    }
+
+    /**
+     * Branch-free check that a 32-byte big-endian scalar lies in `[1, n-1]`, so the range test
+     * does not leak where an imported private key first differs from the group order.
+     */
+    private fun isScalarInRange(scalar: ByteArray, n: BigInteger): Boolean {
+        val order = unsignedBigIntTo32Bytes(n)
+        var borrow = 0
+        var nonZero = 0
+        for (i in 31 downTo 0) {
+            val a = scalar[i].toInt() and 0xFF
+            val diff = a - (order[i].toInt() and 0xFF) - borrow
+            borrow = (diff ushr 31) and 1
+            nonZero = nonZero or a
+        }
+        // scalar - n borrows exactly when scalar < n.
+        return (borrow and ((nonZero or -nonZero) ushr 31)) == 1
+    }
+
+    private val P256_GENERATOR: ECPublicKey by lazy {
+        EC_KEY_FACTORY_TL.get().generatePublic(ECPublicKeySpec(P256_SPEC.generator, P256_SPEC)) as ECPublicKey
+    }
+
+    private val P256_DERIVATION_PROBE = "blue.catbird.petrel P-256 public key derivation".toByteArray(Charsets.UTF_8)
+
+    /**
+     * Derives `d * G` without Petrel arithmetic on the secret scalar. Provider ECDH against the
+     * generator yields the x-coordinate; the two points sharing it differ only in the sign of y,
+     * and a provider signature from the private key verifies under exactly one of them.
+     */
+    private fun deriveP256PublicKey(privateKey: ECPrivateKey): PublicKey {
+        val agreement = KeyAgreement.getInstance("ECDH")
+        agreement.init(privateKey)
+        agreement.doPhase(P256_GENERATOR, true)
+        val x = agreement.generateSecret()
+        check(x.size == 32) { "P-256 ECDH returned ${x.size} bytes" }
+        val signature = signP256LowS(privateKey, P256_DERIVATION_PROBE)
+        val candidates = listOf(0x02, 0x03).map { prefix ->
+            publicKeyFromSec1(ATProtoCurve.P256, byteArrayOf(prefix.toByte()) + x)
+        }
+        return candidates.singleOrNull { it.verify(P256_DERIVATION_PROBE, signature) }
+            ?: throw IllegalStateException("JVM provider produced an inconsistent P-256 public key")
     }
 
     fun publicKeyFromSec1(curve: ATProtoCurve, sec1Bytes: ByteArray): PublicKey {
@@ -311,9 +375,9 @@ object ATProtoCrypto {
         }
     }
 
-    private fun signP256LowS(keyPair: KeyPair, message: ByteArray): ByteArray {
+    private fun signP256LowS(privateKey: ECPrivateKey, message: ByteArray): ByteArray {
         val sig = ECDSA_SHA256_TL.get()
-        sig.initSign(keyPair.jcaP256PrivateKey(), SECURE_RANDOM)
+        sig.initSign(privateKey, SECURE_RANDOM)
         sig.update(message)
         val der = sig.sign()
         val (r, rawS) = decodeDerScalars(der)
@@ -322,48 +386,11 @@ object ATProtoCrypto {
         return packCompact64(r, lowS)
     }
 
-    private fun signK256DeterministicLowS(d: BigInteger, dBytes32: ByteArray, message: ByteArray): ByteArray {
-        val domain = EcDomain.K256
-        val h1 = sha256(message)
-        val z = BigInteger(1, h1).mod(domain.n)
-        val zBytes = unsignedBigIntTo32Bytes(z)
-
-        // RFC 6979 HMAC-DRBG (SHA-256)
-        val mac = Mac.getInstance("HmacSHA256")
-        var v = ByteArray(32) { 0x01 }
-        var kKey = ByteArray(32) { 0x00 }
-
-        fun hmac(key: ByteArray, vararg chunks: ByteArray): ByteArray {
-            mac.init(SecretKeySpec(key, "HmacSHA256"))
-            for (c in chunks) mac.update(c)
-            return mac.doFinal()
-        }
-
-        kKey = hmac(kKey, v, byteArrayOf(0x00), dBytes32, zBytes)
-        v = hmac(kKey, v)
-        kKey = hmac(kKey, v, byteArrayOf(0x01), dBytes32, zBytes)
-        v = hmac(kKey, v)
-
-        while (true) {
-            v = hmac(kKey, v)
-            val k = BigInteger(1, v)
-            if (k >= BigInteger.ONE && k < domain.n) {
-                val (rxPoint, _) = domain.multiplyGeneratorAffine(k)
-                val r = rxPoint.mod(domain.n)
-                if (r.signum() != 0) {
-                    val kInv = k.modInverse(domain.n)
-                    var s = kInv.multiply(z.add(r.multiply(d))).mod(domain.n)
-                    if (s.signum() != 0) {
-                        if (s > domain.halfN) {
-                            s = domain.n.subtract(s)
-                        }
-                        return packCompact64(r, s)
-                    }
-                }
-            }
-            kKey = hmac(kKey, v, byteArrayOf(0x00))
-            v = hmac(kKey, v)
-        }
+    /** libsecp256k1 `secp256k1_ecdsa_sign`: RFC 6979 nonce, compact `r || s`, always low-S. */
+    private fun signK256Native(privateKey: ByteArray, message: ByteArray): ByteArray {
+        val signature = Secp256k1Native.get().sign(sha256(message), privateKey)
+        check(isLowS(signature, ATProtoCurve.K256)) { "libsecp256k1 returned a non-canonical signature" }
+        return signature
     }
 
     internal fun unsignedBigIntTo32Bytes(value: BigInteger): ByteArray {
@@ -508,20 +535,8 @@ object Base58Btc {
 }
 
 // ---------------------------------------------------------------------------
-// Jacobian projective Weierstrass curve arithmetic (P-256 & secp256k1)
+// Short Weierstrass curve domain parameters and public-point codecs (P-256 & secp256k1)
 // ---------------------------------------------------------------------------
-
-internal data class JacobianPoint(
-    val x: BigInteger,
-    val y: BigInteger,
-    val z: BigInteger,
-) {
-    val isInfinity: Boolean get() = z.signum() == 0
-
-    companion object {
-        val INFINITY = JacobianPoint(BigInteger.ZERO, BigInteger.ONE, BigInteger.ZERO)
-    }
-}
 
 internal class EcDomain(
     val p: BigInteger,
@@ -533,28 +548,6 @@ internal class EcDomain(
 ) {
     val halfN: BigInteger = n.shiftRight(1)
     private val sqrtExponent: BigInteger = p.add(BigInteger.ONE).shiftRight(2) // p == 3 (mod 4) for both P-256 and K-256!
-    private val isAEqualZero: Boolean = a.signum() == 0
-    private val isAEqualMinus3: Boolean = a == p.subtract(BigInteger.valueOf(3))
-
-    // Lazy 8-bit precomputed generator table: 32 byte-windows x 256 affine points (null = infinity)
-    private val generatorTable: Array<Array<Pair<BigInteger, BigInteger>?>> by lazy {
-        val windows = Array(32) { arrayOfNulls<Pair<BigInteger, BigInteger>>(256) }
-        var baseJac = JacobianPoint(gx, gy, BigInteger.ONE)
-        for (w in 0 until 32) {
-            var acc = JacobianPoint.INFINITY
-            val row = windows[w]
-            row[0] = null
-            for (digit in 1..255) {
-                acc = addJacobian(acc, baseJac)
-                row[digit] = toAffine(acc)
-            }
-            // Advance baseJac by 2^8 doublings
-            repeat(8) {
-                baseJac = doubleJacobian(baseJac)
-            }
-        }
-        windows
-    }
 
     fun compressAffine(x: BigInteger, y: BigInteger): ByteArray {
         val out = ByteArray(33)
@@ -598,148 +591,7 @@ internal class EcDomain(
         }
     }
 
-    fun multiplyGeneratorJacobian(k: BigInteger): JacobianPoint {
-        val kMod = k.mod(n)
-        if (kMod.signum() == 0) return JacobianPoint.INFINITY
-        val kb = ATProtoCrypto.unsignedBigIntTo32Bytes(kMod)
-        val table = generatorTable
-        var acc = JacobianPoint.INFINITY
-        for (w in 0 until 32) {
-            val byteVal = kb[31 - w].toInt() and 0xFF
-            if (byteVal != 0) {
-                val pt = table[w][byteVal]!!
-                acc = addMixed(acc, pt.first, pt.second)
-            }
-        }
-        return acc
-    }
-
-    fun multiplyGeneratorAffine(k: BigInteger): Pair<BigInteger, BigInteger> =
-        toAffine(multiplyGeneratorJacobian(k))
-
-    fun multiplyAffineJacobian(k: BigInteger, qx: BigInteger, qy: BigInteger): JacobianPoint {
-        val kMod = k.mod(n)
-        if (kMod.signum() == 0) return JacobianPoint.INFINITY
-        // 4-bit windowed multiplication
-        val pre = arrayOfNulls<JacobianPoint>(16)
-        val qJac = JacobianPoint(qx, qy, BigInteger.ONE)
-        pre[0] = JacobianPoint.INFINITY
-        pre[1] = qJac
-        for (i in 2..15) {
-            pre[i] = if (i % 2 == 0) doubleJacobian(pre[i / 2]!!) else addMixed(pre[i - 1]!!, qx, qy)
-        }
-        val kb = ATProtoCrypto.unsignedBigIntTo32Bytes(kMod)
-        var acc = JacobianPoint.INFINITY
-        for (b in kb) {
-            val u = b.toInt() and 0xFF
-            val hi = u ushr 4
-            val lo = u and 0x0F
-            repeat(4) { acc = doubleJacobian(acc) }
-            if (hi != 0) acc = addJacobian(acc, pre[hi]!!)
-            repeat(4) { acc = doubleJacobian(acc) }
-            if (lo != 0) acc = addJacobian(acc, pre[lo]!!)
-        }
-        return acc
-    }
-
-    fun doubleJacobian(pt: JacobianPoint): JacobianPoint {
-        if (pt.isInfinity || pt.y.signum() == 0) return JacobianPoint.INFINITY
-        val x1 = pt.x
-        val y1 = pt.y
-        val z1 = pt.z
-
-        val y1Sq = y1.multiply(y1).mod(p)
-        val s = x1.multiply(y1Sq).shiftLeft(2).mod(p) // 4 * X1 * Y1^2
-        val m = when {
-            isAEqualZero -> {
-                val x1Sq = x1.multiply(x1).mod(p)
-                x1Sq.multiply(THREE).mod(p)
-            }
-            isAEqualMinus3 -> {
-                val z1Sq = z1.multiply(z1).mod(p)
-                x1.subtract(z1Sq).multiply(x1.add(z1Sq)).mod(p).multiply(THREE).mod(p)
-            }
-            else -> {
-                val x1Sq = x1.multiply(x1).mod(p)
-                val z1Pow4 = z1.multiply(z1).mod(p).let { it.multiply(it).mod(p) }
-                x1Sq.multiply(THREE).add(a.multiply(z1Pow4)).mod(p)
-            }
-        }
-        val x3 = m.multiply(m).subtract(s.shiftLeft(1)).mod(p)
-        val y1Pow4 = y1Sq.multiply(y1Sq).mod(p)
-        val y3 = m.multiply(s.subtract(x3)).subtract(y1Pow4.shiftLeft(3)).mod(p)
-        val z3 = y1.multiply(z1).shiftLeft(1).mod(p)
-        return JacobianPoint(x3, y3, z3)
-    }
-
-    fun addMixed(p1: JacobianPoint, x2: BigInteger, y2: BigInteger): JacobianPoint {
-        if (p1.isInfinity) return JacobianPoint(x2, y2, BigInteger.ONE)
-        val z1Sq = p1.z.multiply(p1.z).mod(p)
-        val u2 = x2.multiply(z1Sq).mod(p)
-        val z1Cu = z1Sq.multiply(p1.z).mod(p)
-        val s2 = y2.multiply(z1Cu).mod(p)
-
-        val h = u2.subtract(p1.x).mod(p)
-        val r = s2.subtract(p1.y).mod(p)
-        if (h.signum() == 0) {
-            return if (r.signum() == 0) doubleJacobian(p1) else JacobianPoint.INFINITY
-        }
-        val hSq = h.multiply(h).mod(p)
-        val hCu = hSq.multiply(h).mod(p)
-        val u1hSq = p1.x.multiply(hSq).mod(p)
-
-        val x3 = r.multiply(r).subtract(hCu).subtract(u1hSq.shiftLeft(1)).mod(p)
-        val y3 = r.multiply(u1hSq.subtract(x3)).subtract(p1.y.multiply(hCu)).mod(p)
-        val z3 = p1.z.multiply(h).mod(p)
-        return JacobianPoint(x3, y3, z3)
-    }
-
-    fun addJacobian(p1: JacobianPoint, p2: JacobianPoint): JacobianPoint {
-        if (p1.isInfinity) return p2
-        if (p2.isInfinity) return p1
-
-        val z1Sq = p1.z.multiply(p1.z).mod(p)
-        val z2Sq = p2.z.multiply(p2.z).mod(p)
-        val u1 = p1.x.multiply(z2Sq).mod(p)
-        val u2 = p2.x.multiply(z1Sq).mod(p)
-        val s1 = p1.y.multiply(z2Sq).mod(p).multiply(p2.z).mod(p)
-        val s2 = p2.y.multiply(z1Sq).mod(p).multiply(p1.z).mod(p)
-
-        val h = u2.subtract(u1).mod(p)
-        val r = s2.subtract(s1).mod(p)
-        if (h.signum() == 0) {
-            return if (r.signum() == 0) doubleJacobian(p1) else JacobianPoint.INFINITY
-        }
-        val hSq = h.multiply(h).mod(p)
-        val hCu = hSq.multiply(h).mod(p)
-        val u1hSq = u1.multiply(hSq).mod(p)
-
-        val x3 = r.multiply(r).subtract(hCu).subtract(u1hSq.shiftLeft(1)).mod(p)
-        val y3 = r.multiply(u1hSq.subtract(x3)).subtract(s1.multiply(hCu)).mod(p)
-        val z3 = p1.z.multiply(p2.z).mod(p).multiply(h).mod(p)
-        return JacobianPoint(x3, y3, z3)
-    }
-
-    fun jacobianXAffine(pt: JacobianPoint): BigInteger {
-        require(!pt.isInfinity) { "Point at infinity has no affine X" }
-        val zInv = pt.z.modInverse(p)
-        val zInvSq = zInv.multiply(zInv).mod(p)
-        return pt.x.multiply(zInvSq).mod(p)
-    }
-
-    fun toAffine(pt: JacobianPoint): Pair<BigInteger, BigInteger> {
-        require(!pt.isInfinity) { "Point at infinity has no affine coordinates" }
-        val zInv = pt.z.modInverse(p)
-        val zInvSq = zInv.multiply(zInv).mod(p)
-        val zInvCu = zInvSq.multiply(zInv).mod(p)
-        val ax = pt.x.multiply(zInvSq).mod(p)
-        val ay = pt.y.multiply(zInvCu).mod(p)
-        return ax to ay
-    }
-
     companion object {
-        private val THREE = BigInteger.valueOf(3)
-
         val P256 = EcDomain(
             p = BigInteger("FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF", 16),
             a = BigInteger("FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFC", 16),
@@ -786,10 +638,11 @@ internal object K256Fast {
     init {
         val g1x = EcDomain.K256.gx
         val g1y = EcDomain.K256.gy
-        val g2Jac = EcDomain.K256.doubleJacobian(JacobianPoint(g1x, g1y, BigInteger.ONE))
-        val (g2x, g2y) = EcDomain.K256.toAffine(g2Jac)
-        val g3Jac = EcDomain.K256.addMixed(g2Jac, g1x, g1y)
-        val (g3x, g3y) = EcDomain.K256.toAffine(g3Jac)
+        // Public constants 2*G and 3*G; secp256k1 verification vectors fail if either is wrong.
+        val g2x = BigInteger("C6047F9441ED7D6D3045406E95C07CD85C778E4B8CEF3CA7ABAC09B95C709EE5", 16)
+        val g2y = BigInteger("1AE168FEA63DC339A3C58419466CEAEEF7F632653266D0E1236431A950CFE52A", 16)
+        val g3x = BigInteger("F9308A019258C31049344F85F89D5229B531C845836F99B08601F113BCE036F9", 16)
+        val g3y = BigInteger("388F7B0F632DE8140FE337E62A37F3566500A99934C2231B6CB9FD7584B8E672", 16)
         G1_X = fromBigInteger(g1x)
         G1_Y = fromBigInteger(g1y)
         G2_X = fromBigInteger(g2x)

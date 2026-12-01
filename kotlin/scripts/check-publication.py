@@ -74,6 +74,8 @@ dependencies {{ implementation("blue.catbird:petrel-kotlin:{version}") }}
         source.write_text('''
 import blue.catbird.petrel.client.ATProtoClient
 import blue.catbird.petrel.core.cbor.AtprotoDataValue
+import blue.catbird.petrel.core.crypto.ATProtoCrypto
+import blue.catbird.petrel.core.crypto.ATProtoCurve
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposMessageUnion
 import blue.catbird.petrel.generated.subscribeRepos
 import io.ktor.client.HttpClient
@@ -90,6 +92,10 @@ fun main() {
             client.com.atproto.sync.subscribeRepos(websocketClient = transport)
         val json: JsonElement = AtprotoDataValue.Text("published SDK").toJsonElement()
         check(json == JsonPrimitive("published SDK"))
+        // K-256 signing loads libsecp256k1 from the natives the published metadata brings in.
+        val key = ATProtoCrypto.generateKeyPair(ATProtoCurve.K256)
+        val message = "published SDK".encodeToByteArray()
+        check(ATProtoCrypto.verify(key.toDidKey(), message, key.sign(message)))
         println("Verified published SDK, including " + events.javaClass.simpleName)
     } finally {
         transport.close()

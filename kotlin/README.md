@@ -26,6 +26,24 @@ dependencies {
 
 For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:2.1.0")`. This version is the default for this source checkout. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
 
+### secp256k1 native library
+
+Petrel signs with K-256 (secp256k1) keys through bitcoin-core libsecp256k1, using ACINQ's `fr.acinq.secp256k1:secp256k1-kmp` 0.24.0 bindings (Apache 2.0). Repository commits, PLC operations, service-auth tokens and generated or imported K-256 keys depend on it. On desktop and server JVMs the published artifact pulls in the native library as a runtime dependency. The library ships for Linux x86_64 and aarch64 (glibc), macOS x86_64 and arm64, and Windows x86_64. Android apps exclude those desktop jars and add the Android library, which ships for arm64-v8a, armeabi-v7a, x86 and x86_64:
+
+```kotlin
+// build.gradle.kts in an Android application module
+dependencies {
+    implementation("blue.catbird:petrel-kotlin:2.1.0") {
+        exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-linux")
+        exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-darwin")
+        exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-mingw")
+    }
+    implementation("fr.acinq.secp256k1:secp256k1-kmp-jni-android:0.24.0")
+}
+```
+
+On a platform without the native library, K-256 signing, key generation and private-key import throw `NativeSecp256k1UnavailableException`, which names the missing artifact. Petrel never falls back to software signing. K-256 verification, `did:key` decoding, every P-256 operation and application-managed signers work without the native library.
+
 ## Public XRPC query
 
 ```kotlin
@@ -97,7 +115,7 @@ For a hosted application, register client metadata and use `OAuthConfig.validate
 
 Create a `RepositoryWriter(did)` for a new account snapshot, or open a signed CAR archive with `RepositoryWriter.open(car, expectedDid, verificationKey)`. Use `put(collection, key, record)` to create or replace a record and `delete(collection, key)` to remove it. Call `commit(revision, signingKey)` with an increasing TID to export a complete signed CAR. The writer keeps the records in memory and rebuilds the canonical Merkle search tree at each commit. [Writer and signer overloads](src/main/kotlin/blue/catbird/petrel/core/repo/RepositoryWriter.kt) · [Snapshot and edit tests](src/test/kotlin/blue/catbird/petrel/core/repo/RepositoryWriterTest.kt)
 
-Applications with hardware or provider-managed signing keys can supply `commit(revision, publicKey, sign)`. The callback receives the unsigned commit bytes. Petrel verifies the returned signature before advancing the revision. The bundled software secp256k1 signing and imported private-key derivation use variable-time integer arithmetic. The OAuth and service authentication APIs also accept application-managed signers. [Cryptographic implementation](src/main/kotlin/blue/catbird/petrel/core/crypto/ATProtoCrypto.kt)
+Applications with hardware or provider-managed signing keys can supply `commit(revision, publicKey, sign)`. The callback receives the unsigned commit bytes. Petrel verifies the returned signature before advancing the revision. Petrel performs no private-key arithmetic itself. K-256 signing, key generation and public-key derivation run in libsecp256k1, which uses constant-time code and RFC 6979 nonces and always returns low-S signatures. P-256 key generation, signing and public-key derivation from imported private bytes use the JVM cryptography provider. Verification uses only public inputs and runs in pure JVM code. The OAuth and service authentication APIs also accept application-managed signers. [Cryptographic implementation](src/main/kotlin/blue/catbird/petrel/core/crypto/ATProtoCrypto.kt)
 
 ## Embedding the OAuth server
 
