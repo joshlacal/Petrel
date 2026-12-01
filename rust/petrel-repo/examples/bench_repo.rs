@@ -5,6 +5,8 @@
 
 use std::collections::BTreeMap;
 use std::hint::black_box;
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
 
 use petrel_core::{Cid, Did, Value};
@@ -25,6 +27,22 @@ const COLLECTIONS: [&str; 4] = [
     "app.bsky.graph.follow",
     "app.bsky.feed.repost",
 ];
+
+/// Drives a future to completion on the calling thread.
+///
+/// Everything benchmarked here reads from memory, so its futures never wait
+/// on a reactor. Not using an async runtime also keeps this example building
+/// on wasm32, where the workspace has none.
+fn block_on<F: Future>(future: F) -> F::Output {
+    let mut future = pin!(future);
+    let mut context = Context::from_waker(Waker::noop());
+    loop {
+        if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
+            return output;
+        }
+        std::thread::yield_now();
+    }
+}
 
 /// Deterministic xorshift64* generator.
 struct Rng(u64);
@@ -223,14 +241,11 @@ async fn synth_repo(target_bytes: usize) -> SynthRepo {
     }
 }
 
-fn bench_car(rt: &tokio::runtime::Runtime, label: &str, car: &[u8], iters: u32) {
+fn bench_car(label: &str, car: &[u8], iters: u32) {
     let limits = RepositoryLimits::network_scale();
     let policy = RepositoryReadPolicy::strict();
     let t = bench(iters, || {
-        black_box(
-            rt.block_on(PublicRepositoryCAR::import_bytes(car, &limits, &policy))
-                .unwrap(),
-        );
+        black_box(block_on(PublicRepositoryCAR::import_bytes(car, &limits, &policy)).unwrap());
     });
     report(&format!("{label} import_bytes"), t, Some(car.len()));
     let t = bench(iters, || {
@@ -261,18 +276,14 @@ fn main() {
     bench_mst(10_000);
     bench_mst(100_000);
 
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(1)
-        .build()
-        .unwrap();
-    let synth = rt.block_on(synth_repo(10 * 1024 * 1024));
+    let synth = block_on(synth_repo(10 * 1024 * 1024));
     println!("synth repo CAR: {} bytes", synth.car.len());
-    bench_car(&rt, "synth10MB", &synth.car, 5);
+    bench_car("synth10MB", &synth.car, 5);
 
     let key = synth.signer.public_key().clone();
     let t = bench(3, || {
         black_box(
-            rt.block_on(Repository::open_car(
+            block_on(Repository::open_car(
                 &synth.car,
                 OpenVerification::SigningKey(key.clone()),
                 Some(&synth.did),
@@ -287,7 +298,7 @@ fn main() {
     );
     let t = bench(2_000, || {
         black_box(
-            rt.block_on(Repository::verify_record_proof(
+            block_on(Repository::verify_record_proof(
                 &synth.proof_car,
                 &synth.did,
                 "app.bsky.feed.post",
@@ -300,5 +311,5 @@ fn main() {
     report("synth verify_record_proof", t, Some(synth.proof_car.len()));
 
     let real = include_bytes!("../../../Tests/PetrelRepoTests/Vectors/real-repo/repo.car");
-    bench_car(&rt, "real-repo fixture", real, 50);
+    bench_car("real-repo fixture", real, 50);
 }
