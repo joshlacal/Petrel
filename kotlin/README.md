@@ -195,7 +195,7 @@ Not included:
 - blob handling;
 - resolving the signing key from a DID document.
 
-`RepositoryTsInteropExportTest` writes `kotlin/build/repo-ts-interop/kotlin-repos.json`, the input for the TypeScript reference check in `Tests/PetrelRepoTests/Vectors/repo-ts-interop`. Run it from a directory where `@atproto/repo`, `@atproto/crypto` and `@atproto/lex-data` are installed: `node <path>/verify-petrel-repos.mjs kotlin/build/repo-ts-interop/kotlin-repos.json out.json`. CI does not run this check.
+`RepositoryTsInteropExportTest` writes `kotlin/build/repo-ts-interop/kotlin-repos.json`, the input for the TypeScript reference check in `Tests/PetrelRepoTests/Vectors/repo-ts-interop`. Run it from a directory where `@atproto/repo`, `@atproto/crypto` and `@atproto/lex-data` are installed: `node <path>/verify-petrel-repos.mjs kotlin/build/repo-ts-interop/kotlin-repos.json out.json`. The Kotlin workflow runs this check against the pinned reference packages on every change.
 
 ## Embedding the OAuth server
 
