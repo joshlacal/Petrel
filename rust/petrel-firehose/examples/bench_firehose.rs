@@ -145,7 +145,10 @@ fn commit_frame(rng: &mut Rng, seq: i64) -> Vec<u8> {
         ("rebase", Value::Bool(false)),
         ("tooBig", Value::Bool(false)),
         ("repo", s(&did(rng))),
-        ("commit", Value::Link(Cid::for_dag_cbor(&rng.next().to_be_bytes()))),
+        (
+            "commit",
+            Value::Link(Cid::for_dag_cbor(&rng.next().to_be_bytes())),
+        ),
         ("rev", s(&tid(rng))),
         ("since", s(&tid(rng))),
         ("blocks", Value::Bytes(blocks)),
@@ -208,16 +211,38 @@ fn post_bytes() -> Vec<u8> {
         (
             "facets",
             Value::Array(vec![
-                facet(6, 24, "app.bsky.richtext.facet#mention", "did", "did:plc:abcdefghijklmnopqrstuvwx"),
-                facet(30, 61, "app.bsky.richtext.facet#link", "uri", "https://example.com/some/long/path"),
+                facet(
+                    6,
+                    24,
+                    "app.bsky.richtext.facet#mention",
+                    "did",
+                    "did:plc:abcdefghijklmnopqrstuvwx",
+                ),
+                facet(
+                    30,
+                    61,
+                    "app.bsky.richtext.facet#link",
+                    "uri",
+                    "https://example.com/some/long/path",
+                ),
                 facet(62, 69, "app.bsky.richtext.facet#tag", "tag", "petrel"),
             ]),
         ),
         (
             "reply",
             obj(vec![
-                ("root", strong_ref("at://did:plc:abcdefghijklmnopqrstuvwx/app.bsky.feed.post/3k7v2abc23456")),
-                ("parent", strong_ref("at://did:plc:bcdefghijklmnopqrstuvwxy/app.bsky.feed.post/3k7v2abc23457")),
+                (
+                    "root",
+                    strong_ref(
+                        "at://did:plc:abcdefghijklmnopqrstuvwx/app.bsky.feed.post/3k7v2abc23456",
+                    ),
+                ),
+                (
+                    "parent",
+                    strong_ref(
+                        "at://did:plc:bcdefghijklmnopqrstuvwxy/app.bsky.feed.post/3k7v2abc23457",
+                    ),
+                ),
             ]),
         ),
         (
@@ -230,7 +255,10 @@ fn post_bytes() -> Vec<u8> {
                         ("alt", s("a petrel over the sea")),
                         (
                             "aspectRatio",
-                            obj(vec![("width", Value::Integer(1200)), ("height", Value::Integer(800))]),
+                            obj(vec![
+                                ("width", Value::Integer(1200)),
+                                ("height", Value::Integer(800)),
+                            ]),
                         ),
                         (
                             "image",
@@ -251,13 +279,23 @@ fn post_bytes() -> Vec<u8> {
 
 fn main() {
     let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
-    let commits: Vec<Vec<u8>> = (0..5_000).map(|i| commit_frame(&mut rng, 1_000 + i)).collect();
-    let identities: Vec<Vec<u8>> = (0..5_000).map(|i| identity_frame(&mut rng, 1_000 + i)).collect();
-    let accounts: Vec<Vec<u8>> = (0..5_000).map(|i| account_frame(&mut rng, 1_000 + i)).collect();
+    let commits: Vec<Vec<u8>> = (0..5_000)
+        .map(|i| commit_frame(&mut rng, 1_000 + i))
+        .collect();
+    let identities: Vec<Vec<u8>> = (0..5_000)
+        .map(|i| identity_frame(&mut rng, 1_000 + i))
+        .collect();
+    let accounts: Vec<Vec<u8>> = (0..5_000)
+        .map(|i| account_frame(&mut rng, 1_000 + i))
+        .collect();
     let total: usize = commits.iter().map(Vec::len).sum();
     println!("5k #commit frames, mean {} bytes", total / commits.len());
 
-    for (name, frames) in [("#commit", &commits), ("#identity", &identities), ("#account", &accounts)] {
+    for (name, frames) in [
+        ("#commit", &commits),
+        ("#identity", &identities),
+        ("#account", &accounts),
+    ] {
         report(
             &format!("{name}: RelayFrameDecoder::decode"),
             bench_frames(frames, |f| {
@@ -289,6 +327,12 @@ fn main() {
         "post: from_dag_cbor::<Post> (bytes->Value->typed)",
         bench_one(200_000, || {
             black_box(petrel_core::from_dag_cbor::<Post>(black_box(&post)).unwrap());
+        }),
+    );
+    report(
+        "post: dagcbor::from_slice::<Post> (streaming)",
+        bench_one(200_000, || {
+            black_box(dagcbor::from_slice::<Post>(black_box(&post)).unwrap());
         }),
     );
 }

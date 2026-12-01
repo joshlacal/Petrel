@@ -10,11 +10,20 @@
 //! - the only tag is 42, wrapping a byte string `0x00 ‖ binary CID`;
 //! - exactly one top-level item, no trailing bytes.
 //!
+//! [`from_slice`] decodes straight into a typed value under the same rules,
+//! without building a [`Value`] tree.
 use std::collections::BTreeMap;
 
 use crate::cid::Cid;
 use crate::error::{DagCborError, EncodeError};
 use crate::value::Value;
+
+mod stream;
+
+pub use stream::{
+    Deserializer, LINK_NEWTYPE, StreamError, from_slice, from_slice_prefix_with, from_slice_with,
+    stream_prefix_with,
+};
 
 /// Bounds on recursive work when decoding a DAG-CBOR value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

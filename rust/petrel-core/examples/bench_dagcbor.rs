@@ -55,12 +55,7 @@ fn s(text: &str) -> Value {
 fn post_bytes() -> Vec<u8> {
     let cid = Cid::for_dag_cbor(b"bench");
     let blob_cid = Cid::for_raw(b"image");
-    let strong_ref = |uri: &str| {
-        obj(&[
-            ("uri", s(uri)),
-            ("cid", s(&cid.to_string())),
-        ])
-    };
+    let strong_ref = |uri: &str| obj(&[("uri", s(uri)), ("cid", s(&cid.to_string()))]);
     let facet = |start: i64, end: i64, kind: &str, key: &str, value: &str| {
         obj(&[
             (
@@ -109,11 +104,15 @@ fn post_bytes() -> Vec<u8> {
             obj(&[
                 (
                     "root",
-                    strong_ref("at://did:plc:abcdefghijklmnopqrstuvwx/app.bsky.feed.post/3k7v2abc23456"),
+                    strong_ref(
+                        "at://did:plc:abcdefghijklmnopqrstuvwx/app.bsky.feed.post/3k7v2abc23456",
+                    ),
                 ),
                 (
                     "parent",
-                    strong_ref("at://did:plc:bcdefghijklmnopqrstuvwxy/app.bsky.feed.post/3k7v2abc23457"),
+                    strong_ref(
+                        "at://did:plc:bcdefghijklmnopqrstuvwxy/app.bsky.feed.post/3k7v2abc23457",
+                    ),
                 ),
             ]),
         ),
@@ -127,7 +126,10 @@ fn post_bytes() -> Vec<u8> {
                         ("alt", s("a petrel over the sea")),
                         (
                             "aspectRatio",
-                            obj(&[("width", Value::Integer(1200)), ("height", Value::Integer(800))]),
+                            obj(&[
+                                ("width", Value::Integer(1200)),
+                                ("height", Value::Integer(800)),
+                            ]),
                         ),
                         (
                             "image",
@@ -159,6 +161,12 @@ fn main() {
         "post: serde_bridge::from_dag_cbor::<Value>",
         median_ns_per_op(iterations, || {
             black_box(petrel_core::from_dag_cbor::<Value>(black_box(&post)).unwrap());
+        }),
+    );
+    report(
+        "post: dagcbor::from_slice::<Value> (streaming)",
+        median_ns_per_op(iterations, || {
+            black_box(dagcbor::from_slice::<Value>(black_box(&post)).unwrap());
         }),
     );
 }
