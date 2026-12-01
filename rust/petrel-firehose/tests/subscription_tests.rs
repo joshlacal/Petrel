@@ -139,11 +139,14 @@ async fn subscription_resumes_dedups_inclusive_cursor_and_reports_gaps() {
 }
 
 #[async_test]
-async fn subscription_handles_cursor_zero_and_rejects_duplicate_and_regression() {
+async fn subscription_handles_cursor_zero_skips_duplicate_and_rejects_regression() {
     // Cursor 0 suppresses gap notice on first event > 1.
     let s0 = Arc::new(common::ScriptedSession::from_actions(vec![
         Ok(encode_identity(100, "did:plc:u2")),
-        Ok(encode_identity(100, "did:plc:u2")), // duplicate within same stream -> error
+        // Relays repeat one frame when a resumed connection reaches the live stream: skipped.
+        Ok(encode_identity(100, "did:plc:u2")),
+        Ok(encode_identity(101, "did:plc:u3")),
+        Ok(encode_identity(99, "did:plc:u4")), // regression within the stream -> error
     ]));
     let factory = Arc::new(common::ScriptedWebSocketFactory::new(vec![Ok(s0)]));
     let mut config = FirehoseSubscriptionConfiguration::new(
@@ -159,21 +162,30 @@ async fn subscription_handles_cursor_zero_and_rejects_duplicate_and_regression()
         first,
         FirehoseSubscriptionEvent::Event(RelayEvent::Identity(ref i)) if i.seq == 100
     ));
-    let second = stream.next().await.unwrap();
-    assert_eq!(
+    // The repeated 100 is never delivered; the next event is 101.
+    let second = stream.next().await.unwrap().unwrap();
+    assert!(matches!(
         second,
+        FirehoseSubscriptionEvent::Event(RelayEvent::Identity(ref i)) if i.seq == 101
+    ));
+    let third = stream.next().await.unwrap();
+    assert_eq!(
+        third,
         Err(FirehoseStreamError::Subscription(
-            FirehoseSubscriptionError::DuplicateSequence(100)
+            FirehoseSubscriptionError::CursorRegression {
+                expected: 102,
+                received: 99
+            }
         ))
     );
 
     // Manual acknowledge regression error
-    assert_eq!(sub.acknowledge(10).await, Ok(()));
+    assert_eq!(sub.acknowledge(110).await, Ok(()));
     assert_eq!(
-        sub.acknowledge(9).await,
+        sub.acknowledge(109).await,
         Err(FirehoseSubscriptionError::CursorRegression {
-            expected: 11,
-            received: 9
+            expected: 111,
+            received: 109
         })
     );
 }

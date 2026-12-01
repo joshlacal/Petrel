@@ -474,9 +474,13 @@ impl<Output> PumpInner<Output> {
                             return Ok(());
                         }
                         if seq == last {
-                            return Err(FirehoseStreamError::Subscription(
-                                FirehoseSubscriptionError::DuplicateSequence(seq),
-                            ));
+                            // A repeat of the frame just delivered. Relays do this once when
+                            // a resumed connection hands over from backlog replay to the live
+                            // stream (seen on bsky.network, 2026-12-01). The sequence names the
+                            // event, so the copy is dropped: ending the stream here made every
+                            // resume reconnect, replay, hit the seam and reconnect again.
+                            tracing::debug!(seq, "skipping repeated firehose sequence");
+                            return Ok(());
                         }
                         if seq < last {
                             return Err(FirehoseStreamError::Subscription(
