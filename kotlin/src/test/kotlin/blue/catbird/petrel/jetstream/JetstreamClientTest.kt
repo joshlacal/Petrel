@@ -10,6 +10,7 @@ import blue.catbird.petrel.runtime.subscription.StreamOptions
 import blue.catbird.petrel.runtime.subscription.awaitClientClose
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.websocket.Frame
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -59,8 +60,9 @@ class JetstreamClientTest {
         requireHello: Boolean = false,
         idle: Duration? = null,
         maxFrameBytes: Int = 64 * 1024,
+        beforeUpgrade: (suspend () -> Unit)? = null,
         body: suspend (LoopbackWebSocketServer, JetstreamClient) -> Unit,
-    ): Unit = LoopbackWebSocketServer("/subscribe", scripts).use { server ->
+    ): Unit = LoopbackWebSocketServer("/subscribe", scripts, beforeUpgrade = beforeUpgrade).use { server ->
         val config = JetstreamConfig(
             endpoint = "${server.wsBase}/subscribe",
             filter = filter,
@@ -235,6 +237,78 @@ class JetstreamClientTest {
         }
         assertEquals("options_update", Json.parseToJsonElement(server.connections[0].received.single()).jsonObject["type"]!!.jsonPrimitive.content)
         assertEquals(listOf("app.bsky.feed.like"), server.connections[1].query.getAll("wantedCollections"))
+    }
+
+    @Test
+    fun updateOptionsDuringHandshakeIsSentUponConnect() {
+        val handshakeEntered = CompletableDeferred<Unit>()
+        val releaseHandshake = CompletableDeferred<Unit>()
+        withServer(
+            listOf<suspend DefaultWebSocketServerSession.(ServerConnection) -> Unit>({ conn ->
+                val update = incoming.receive() as Frame.Text
+                conn.received.add(String(update.data))
+                send(Frame.Text(commit(1)))
+                awaitClientClose(conn)
+            }),
+            filter = JetstreamFilter(listOf("app.bsky.feed.post")),
+            requireHello = false,
+            beforeUpgrade = {
+                handshakeEntered.complete(Unit)
+                releaseHandshake.await()
+            },
+        ) { server, client ->
+            val sub = client.subscribe()
+            coroutineScope {
+                val firstEvent = async { sub.events.first() }
+                handshakeEntered.await()
+                sub.updateOptions(JetstreamFilter(listOf("app.bsky.feed.like")))
+                releaseHandshake.complete(Unit)
+                assertEquals(1L, firstEvent.await().timeUs)
+            }
+            assertEquals(listOf("app.bsky.feed.post"), server.connections[0].query.getAll("wantedCollections"))
+            val update = Json.parseToJsonElement(server.connections[0].received.single()).jsonObject
+            assertEquals("options_update", update["type"]!!.jsonPrimitive.content)
+            assertEquals(
+                listOf("app.bsky.feed.like"),
+                update["payload"]!!.jsonObject["wantedCollections"]!!.jsonArray.map { it.jsonPrimitive.content },
+            )
+        }
+    }
+
+    @Test
+    fun updateOptionsDuringHandshakeSendsLatestFilterWhenRequireHello() {
+        val handshakeEntered = CompletableDeferred<Unit>()
+        val releaseHandshake = CompletableDeferred<Unit>()
+        withServer(
+            listOf<suspend DefaultWebSocketServerSession.(ServerConnection) -> Unit>({ conn ->
+                val hello = incoming.receive() as Frame.Text
+                conn.received.add(String(hello.data))
+                send(Frame.Text(commit(1)))
+                awaitClientClose(conn)
+            }),
+            filter = JetstreamFilter(listOf("app.bsky.feed.post")),
+            requireHello = true,
+            beforeUpgrade = {
+                handshakeEntered.complete(Unit)
+                releaseHandshake.await()
+            },
+        ) { server, client ->
+            val sub = client.subscribe()
+            coroutineScope {
+                val firstEvent = async { sub.events.first() }
+                handshakeEntered.await()
+                sub.updateOptions(JetstreamFilter(listOf("app.bsky.feed.like")))
+                releaseHandshake.complete(Unit)
+                assertEquals(1L, firstEvent.await().timeUs)
+            }
+            assertEquals("true", server.connections[0].query["requireHello"])
+            val hello = Json.parseToJsonElement(server.connections[0].received.single()).jsonObject
+            assertEquals("options_update", hello["type"]!!.jsonPrimitive.content)
+            assertEquals(
+                listOf("app.bsky.feed.like"),
+                hello["payload"]!!.jsonObject["wantedCollections"]!!.jsonArray.map { it.jsonPrimitive.content },
+            )
+        }
     }
 
     @Test

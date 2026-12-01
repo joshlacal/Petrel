@@ -11,11 +11,15 @@ import blue.catbird.petrel.runtime.subscription.resilientFlow
 import blue.catbird.petrel.runtime.subscription.validateWebSocketUrl
 import blue.catbird.petrel.runtime.subscription.withStreamSocket
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -143,8 +147,7 @@ class JetstreamSubscription internal constructor(
     private val delivered = DeliveredAtCursor()
     private val connection = MutableStateFlow<StreamConnectionState>(StreamConnectionState.Idle)
     private val filterState = MutableStateFlow(client.config.filter)
-
-    @Volatile
+    private val optionsLock = Mutex()
     private var session: StreamSocket? = null
 
     /**
@@ -162,37 +165,41 @@ class JetstreamSubscription internal constructor(
 
     /**
      * Replaces the server-side filter. The live socket (if any) receives an `options_update`
-     * message; later reconnects use the new filter in their query string.
+     * message; updates that land while a connection is still opening are sent as soon as that
+     * socket is ready, and later reconnects use the new filter in their query string.
      */
     suspend fun updateOptions(filter: JetstreamFilter) {
-        filterState.value = filter
-        session?.sendText(filter.optionsUpdateMessage())
-    }
-
-    val events: Flow<JetstreamEvent> = flow {
-        try {
-            resilientFlow(
-                options = client.config.stream,
-                cursor = cursorState,
-                state = connection,
-                isTerminal = { it is blue.catbird.petrel.network.NetworkSecurityException },
-                connect = { c -> connectOnce(c) },
-                classify = { event: JetstreamEvent -> StreamStep.Deliver(event, event.timeUs, event.replayKey()) },
-                delivered = delivered,
-            ).collect { emit(it) }
-        } finally {
-            session = null
+        optionsLock.withLock {
+            filterState.value = filter
+            session?.sendText(filter.optionsUpdateMessage())
         }
     }
 
+    val events: Flow<JetstreamEvent> = flow {
+        resilientFlow(
+            options = client.config.stream,
+            cursor = cursorState,
+            state = connection,
+            isTerminal = { it is blue.catbird.petrel.network.NetworkSecurityException },
+            connect = { c -> connectOnce(c) },
+            classify = { event: JetstreamEvent -> StreamStep.Deliver(event, event.timeUs, event.replayKey()) },
+            delivered = delivered,
+        ).collect { emit(it) }
+    }
+
     private fun connectOnce(cursor: Long?): Flow<JetstreamEvent> = flow {
-        val filter = filterState.value
+        val initialFilter = filterState.value
         val limit = client.config.maxFrameBytes
         val tooBig = { size: Long -> JetstreamFrameTooLargeException(size.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), limit) }
-        withStreamSocket(client.url(filter, cursor), client.providedClient, client.socketConfig, limit, tooBig) { socket ->
-            session = socket
+        withStreamSocket(client.url(initialFilter, cursor), client.providedClient, client.socketConfig, limit, tooBig) { socket ->
             try {
-                if (client.config.requireHello) socket.sendText(filter.optionsUpdateMessage())
+                optionsLock.withLock {
+                    session = socket
+                    val latest = filterState.value
+                    if (client.config.requireHello || latest != initialFilter) {
+                        socket.sendText(latest.optionsUpdateMessage())
+                    }
+                }
                 while (true) {
                     when (val message = socket.receive() ?: break) {
                         is SocketMessage.Text -> emit(JetstreamWire.decode(message.text))
@@ -201,7 +208,11 @@ class JetstreamSubscription internal constructor(
                     }
                 }
             } finally {
-                session = null
+                withContext(NonCancellable) {
+                    optionsLock.withLock {
+                        if (session === socket) session = null
+                    }
+                }
             }
         }
     }

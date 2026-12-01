@@ -1,6 +1,7 @@
 package blue.catbird.petrel.runtime.subscription
 
 import io.ktor.http.Parameters
+import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
@@ -28,10 +29,16 @@ class ServerConnection(val query: Parameters) {
 class LoopbackWebSocketServer(
     path: String,
     private val scripts: List<suspend DefaultWebSocketServerSession.(ServerConnection) -> Unit>,
+    private val beforeUpgrade: (suspend () -> Unit)? = null,
 ) : AutoCloseable {
     val connections = CopyOnWriteArrayList<ServerConnection>()
     private val server: EmbeddedServer<*, *> = embeddedServer(CIO, port = 0, host = "127.0.0.1") {
         install(WebSockets) { maxFrameSize = Long.MAX_VALUE }
+        if (beforeUpgrade != null) {
+            intercept(ApplicationCallPipeline.Plugins) {
+                beforeUpgrade.invoke()
+            }
+        }
         routing {
             webSocket(path) {
                 val connection = ServerConnection(call.request.queryParameters)
