@@ -21,6 +21,7 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.InflaterInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
@@ -567,7 +568,14 @@ open class NetworkService(
         val isOriginAuthorized = authorizedOrigin?.matches(targetUrl) == true
         val shouldAttachAuth = isOriginAuthorized && (targetOrigin.isSecure || targetOrigin.isLoopback)
 
+        // A caller's own header first, then one installed for this coroutine
+        // (see RequestAuthorization) when bound to this service and target
+        // origin, then the shared header below.
+        val contextAuthHeader = currentCoroutineContext()[RequestAuthorization]
+            ?.takeIf { it.appliesTo(this, targetUrl) }
+            ?.header
         val explicitAuthHeader = headers.entries.firstOrNull { it.key.equals(HttpHeaders.Authorization, ignoreCase = true) }?.value
+            ?: contextAuthHeader
         val effectiveAuth = if (shouldAttachAuth) {
             explicitAuthHeader ?: authorizationHeader
         } else {

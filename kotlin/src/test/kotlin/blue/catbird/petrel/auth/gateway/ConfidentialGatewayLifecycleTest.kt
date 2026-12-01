@@ -3,6 +3,7 @@ package blue.catbird.petrel.auth.gateway
 import blue.catbird.petrel.client.ATProtoClient
 import blue.catbird.petrel.client.configureGateway
 import blue.catbird.petrel.client.gatewayCheckSession
+import blue.catbird.petrel.client.gatewayLogoutViaStrategy
 import blue.catbird.petrel.client.gatewayRestoreSession
 import blue.catbird.petrel.client.onSessionInvalidated
 import blue.catbird.petrel.network.ATProtoResponse
@@ -1105,6 +1106,366 @@ class ConfidentialGatewayLifecycleTest {
         assertEquals(did, storage.getCurrentDid(), "Current DID must remain Alice")
         assertEquals(did, network.authenticatedDID, "Network authenticated DID must remain Alice")
         assertEquals("Bearer $aliceNewSession", network.authorizationHeader, "Network authorization header must remain new session")
+    }
+
+    // ----------------------------------------------------------------
+    // logout(did): sign out a named account, whichever account is current
+    // ----------------------------------------------------------------
+
+    private val bobDid = "did:plc:bob"
+    private val bobSession = "22222222-e89b-12d3-a456-426614174000"
+
+    @Test
+    fun `named logout of an account that is not current leaves the current account untouched`() = runTest {
+        val bearers = mutableListOf<String?>()
+        val fixture = authenticatedFixture(HttpClient(MockEngine { request ->
+            check(request.url.encodedPath == "/auth/logout") { "Unexpected request: ${request.url}" }
+            bearers += request.headers[HttpHeaders.Authorization]
+            respond("", HttpStatusCode.OK)
+        }))
+        fixture.storage.saveSession(bobDid, bobSession)
+
+        fixture.strategy.logout(bobDid)
+
+        assertEquals(listOf<String?>("Bearer $bobSession"), bearers, "Only Bob's session may be revoked")
+        assertNull(fixture.storage.getSession(bobDid), "Bob's stored session must be deleted")
+        assertEquals(sessionId, fixture.storage.getSession(did), "Alice's session must survive")
+        assertEquals(did, fixture.storage.getCurrentDid(), "Alice must stay the current account")
+        assertEquals(did, fixture.network.authenticatedDID)
+        assertEquals("Bearer $sessionId", fixture.network.authorizationHeader)
+    }
+
+    @Test
+    fun `named logout of the current account behaves like logout`() = runTest {
+        val bearers = mutableListOf<String?>()
+        val fixture = authenticatedFixture(HttpClient(MockEngine { request ->
+            check(request.url.encodedPath == "/auth/logout") { "Unexpected request: ${request.url}" }
+            bearers += request.headers[HttpHeaders.Authorization]
+            respond("", HttpStatusCode.OK)
+        }))
+        fixture.storage.saveSession(bobDid, bobSession)
+
+        fixture.strategy.logout(did)
+
+        assertEquals(listOf<String?>("Bearer $sessionId"), bearers)
+        assertLocallyLoggedOut(fixture)
+        assertEquals(bobSession, fixture.storage.getSession(bobDid), "The other saved account must survive")
+    }
+
+    @Test
+    fun `named logout of an account with no stored session makes no request`() = runTest {
+        val fixture = authenticatedFixture(HttpClient(MockEngine { error("unexpected request") }))
+
+        fixture.strategy.logout(bobDid)
+
+        assertEquals(sessionId, fixture.storage.getSession(did))
+        assertEquals(did, fixture.storage.getCurrentDid())
+        assertEquals(did, fixture.network.authenticatedDID)
+        assertEquals("Bearer $sessionId", fixture.network.authorizationHeader)
+    }
+
+    @Test
+    fun `named logout of the current account with no stored session clears its local state without a request`() = runTest {
+        val fixture = fixture(HttpClient(MockEngine { error("unexpected request") }))
+        fixture.storage.setCurrentDid(did)
+        fixture.network.authenticatedDID = did
+        fixture.network.authorizationHeader = "Bearer $sessionId"
+
+        fixture.strategy.logout(did)
+
+        assertLocallyLoggedOut(fixture)
+    }
+
+    @Test
+    fun `named logout network failure still clears only the named account`() = runTest {
+        val fixture = authenticatedFixture(HttpClient(MockEngine {
+            throw IOException("connect failed with $bobSession")
+        }))
+        fixture.storage.saveSession(bobDid, bobSession)
+
+        val logs = captureLogs { fixture.strategy.logout(bobDid) }
+
+        assertNull(fixture.storage.getSession(bobDid))
+        assertEquals(sessionId, fixture.storage.getSession(did))
+        assertEquals(did, fixture.storage.getCurrentDid())
+        assertEquals("Bearer $sessionId", fixture.network.authorizationHeader)
+        assertFalse(logs.contains(bobSession), logs)
+    }
+
+    @Test
+    fun `named logout clears a bearer still bound to the named account when the pointer names another`() = runTest {
+        // A host app can move the current-account pointer through its own
+        // CurrentAccount store without going through restoreSession, leaving
+        // the client still authorised as the previous account.
+        val fixture = authenticatedFixture(HttpClient(MockEngine { respond("", HttpStatusCode.OK) }))
+        fixture.storage.saveSession(bobDid, bobSession)
+        fixture.storage.setCurrentDid(bobDid)
+
+        fixture.strategy.logout(did)
+
+        assertNull(fixture.storage.getSession(did))
+        assertNull(fixture.network.authenticatedDID, "A bearer of the revoked session must not stay installed")
+        assertNull(fixture.network.authorizationHeader)
+        assertEquals(bobDid, fixture.storage.getCurrentDid(), "The pointer belongs to Bob and must stay")
+        assertEquals(bobSession, fixture.storage.getSession(bobDid))
+    }
+
+    @Test
+    fun `account restored while a named logout is in flight is never the one revoked`() = runTest {
+        val bearers = mutableListOf<String?>()
+        val logoutStarted = CompletableDeferred<Unit>()
+        val logoutRelease = CompletableDeferred<Unit>()
+        val fixture = authenticatedFixture(HttpClient(MockEngine { request ->
+            check(request.url.encodedPath == "/auth/logout") { "Unexpected request: ${request.url}" }
+            bearers += request.headers[HttpHeaders.Authorization]
+            logoutStarted.complete(Unit)
+            logoutRelease.await()
+            respond("", HttpStatusCode.OK)
+        }))
+        fixture.storage.saveSession(bobDid, bobSession)
+
+        val logoutJob = launch { fixture.strategy.logout(did) }
+        logoutStarted.await()
+        // An account switch lands while Alice's revocation is on the wire.
+        assertEquals(bobSession, fixture.strategy.restoreSession(bobDid))
+        logoutRelease.complete(Unit)
+        logoutJob.join()
+
+        assertEquals(listOf<String?>("Bearer $sessionId"), bearers, "Only Alice's session may be revoked")
+        assertNull(fixture.storage.getSession(did))
+        assertEquals(bobSession, fixture.storage.getSession(bobDid))
+        assertEquals(bobDid, fixture.storage.getCurrentDid())
+        assertEquals(bobDid, fixture.network.authenticatedDID)
+        assertEquals("Bearer $bobSession", fixture.network.authorizationHeader)
+    }
+
+    @Test
+    fun `account restored just before a named logout is not the one revoked`() = runTest {
+        // The no-argument logout() revokes whichever account the pointer
+        // names. A restore that lands between the caller choosing an account
+        // and the logout reading the pointer redirects it; the named logout
+        // has no such window because it never reads the pointer to pick a
+        // session.
+        val bearers = mutableListOf<String?>()
+        val fixture = authenticatedFixture(HttpClient(MockEngine { request ->
+            check(request.url.encodedPath == "/auth/logout") { "Unexpected request: ${request.url}" }
+            bearers += request.headers[HttpHeaders.Authorization]
+            respond("", HttpStatusCode.OK)
+        }))
+        fixture.storage.saveSession(bobDid, bobSession)
+        fixture.strategy.restoreSession(bobDid)
+
+        fixture.strategy.logout(did)
+
+        assertEquals(listOf<String?>("Bearer $sessionId"), bearers)
+        assertNull(fixture.storage.getSession(did))
+        assertEquals(bobSession, fixture.storage.getSession(bobDid))
+        assertEquals(bobDid, fixture.storage.getCurrentDid())
+        assertEquals("Bearer $bobSession", fixture.network.authorizationHeader)
+    }
+
+    @Test
+    fun `session saved for the named account while its logout is in flight survives`() = runTest {
+        val newBobSession = "33333333-e89b-12d3-a456-426614174000"
+        val logoutStarted = CompletableDeferred<Unit>()
+        val logoutRelease = CompletableDeferred<Unit>()
+        val fixture = authenticatedFixture(HttpClient(MockEngine {
+            logoutStarted.complete(Unit)
+            logoutRelease.await()
+            respond("", HttpStatusCode.OK)
+        }))
+        fixture.storage.saveSession(bobDid, bobSession)
+
+        val logoutJob = launch { fixture.strategy.logout(bobDid) }
+        logoutStarted.await()
+        fixture.storage.saveSession(bobDid, newBobSession)
+        logoutRelease.complete(Unit)
+        logoutJob.join()
+
+        assertEquals(newBobSession, fixture.storage.getSession(bobDid), "A session the logout never revoked must not be deleted")
+        assertEquals(did, fixture.storage.getCurrentDid())
+        assertEquals("Bearer $sessionId", fixture.network.authorizationHeader)
+    }
+
+    @Test
+    fun `named logout through the client extension revokes the named account only`() = runTest {
+        val bearers = mutableListOf<String?>()
+        val mockEngine = MockEngine { request ->
+            check(request.url.encodedPath == "/auth/logout") { "Unexpected request: ${request.url}" }
+            bearers += request.headers[HttpHeaders.Authorization]
+            respond("", HttpStatusCode.OK)
+        }
+        val storage = InMemoryGatewaySessionStorage()
+        val network = NetworkService("https://api.catbird.blue", client = HttpClient(mockEngine))
+        val client = ATProtoClient(network)
+        client.configureGateway(
+            gatewayBaseUrl = "https://api.catbird.blue",
+            callbackUrl = "https://catbird.blue/oauth/callback",
+            storage = storage,
+            currentAccount = storage,
+            httpClient = HttpClient(mockEngine),
+        )
+        storage.saveSession(did, sessionId)
+        storage.saveSession(bobDid, bobSession)
+        client.gatewayRestoreSession(did)
+
+        client.gatewayLogoutViaStrategy(bobDid)
+
+        assertEquals(listOf<String?>("Bearer $bobSession"), bearers)
+        assertNull(storage.getSession(bobDid))
+        assertEquals(did, storage.getCurrentDid())
+        assertEquals("Bearer $sessionId", network.authorizationHeader)
+    }
+
+    // ----------------------------------------------------------------
+    // A logout whose caller is cancelled still finishes its local cleanup
+    // ----------------------------------------------------------------
+
+    /**
+     * Storage whose next `getSession` parks until released. A `checkSession()`
+     * reads the session inside the strategy lock, so parking it there keeps
+     * that lock busy for as long as the test needs.
+     */
+    private class ParkingStorage(
+        private val delegate: InMemoryGatewaySessionStorage = InMemoryGatewaySessionStorage(),
+    ) : GatewaySessionStorage by delegate, CurrentAccount by delegate {
+        @Volatile var parkNextRead: CompletableDeferred<Unit>? = null
+        val parked = CompletableDeferred<Unit>()
+
+        override suspend fun getSession(did: String): String? {
+            parkNextRead?.also { gate ->
+                parkNextRead = null
+                parked.complete(Unit)
+                gate.await()
+            }
+            return delegate.getSession(did)
+        }
+    }
+
+    /**
+     * Runs [logout] up to its gateway request, makes the strategy lock busy,
+     * cancels the logout and then frees the lock.
+     */
+    private suspend fun kotlinx.coroutines.CoroutineScope.cancelLogoutWhileStrategyLockIsBusy(
+        storage: ParkingStorage,
+        network: NetworkService,
+        logout: suspend (ConfidentialGatewayStrategy) -> Unit,
+    ) {
+        val logoutStarted = CompletableDeferred<Unit>()
+        val never = CompletableDeferred<Unit>()
+        val strategy = ConfidentialGatewayStrategy(
+            gatewayBaseUrl = "https://api.catbird.blue",
+            callbackUrl = "https://catbird.blue/oauth/callback",
+            storage = storage,
+            currentAccount = storage,
+            networkService = network,
+            httpClient = HttpClient(MockEngine { request ->
+                when (request.url.encodedPath) {
+                    "/auth/logout" -> {
+                        logoutStarted.complete(Unit)
+                        never.await()
+                        respond("", HttpStatusCode.OK)
+                    }
+                    "/auth/session" -> respond(
+                        content = """{"did":"$did","handle":"alice.test","active":true}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                    else -> error("Unexpected request: ${request.url}")
+                }
+            }),
+        )
+        storage.saveSession(did, sessionId)
+        storage.saveSession(bobDid, bobSession)
+        strategy.restoreSession(did)
+
+        val logoutJob = launch { logout(strategy) }
+        logoutStarted.await()
+        val lockHeld = CompletableDeferred<Unit>()
+        storage.parkNextRead = lockHeld
+        val lockHolder = launch { runCatching { strategy.checkSession() } }
+        storage.parked.await()
+
+        logoutJob.cancel()
+        lockHeld.complete(Unit)
+        logoutJob.join()
+        lockHolder.join()
+    }
+
+    @Test
+    fun `cancelled logout still clears local state when the strategy lock is busy`() = runTest {
+        val storage = ParkingStorage()
+        val network = NetworkService("https://api.catbird.blue")
+
+        cancelLogoutWhileStrategyLockIsBusy(storage, network) { it.logout() }
+
+        assertNull(storage.getSession(did))
+        assertNull(storage.getCurrentDid())
+        assertNull(network.authenticatedDID)
+        assertNull(network.authorizationHeader)
+        assertEquals(bobSession, storage.getSession(bobDid), "The other saved account must survive")
+    }
+
+    @Test
+    fun `cancelled named logout still clears the named account when the strategy lock is busy`() = runTest {
+        val storage = ParkingStorage()
+        val network = NetworkService("https://api.catbird.blue")
+
+        cancelLogoutWhileStrategyLockIsBusy(storage, network) { it.logout(bobDid) }
+
+        assertNull(storage.getSession(bobDid))
+        assertEquals(sessionId, storage.getSession(did), "The current account must be untouched")
+        assertEquals(did, storage.getCurrentDid())
+        assertEquals("Bearer $sessionId", network.authorizationHeader)
+    }
+
+    @Test
+    fun `named logout when pointer moved without restoreSession preserves the authenticated account credentials`() = runTest {
+        val bearers = mutableListOf<String?>()
+        val fixture = authenticatedFixture(HttpClient(MockEngine { request ->
+            check(request.url.encodedPath == "/auth/logout") { "Unexpected request: ${request.url}" }
+            bearers += request.headers[HttpHeaders.Authorization]
+            respond("", HttpStatusCode.OK)
+        }))
+        fixture.storage.saveSession(bobDid, bobSession)
+        // Host moves the pointer directly without calling restoreSession: Alice is still
+        // authorised on networkService while the pointer names Bob.
+        fixture.storage.setCurrentDid(bobDid)
+
+        fixture.strategy.logout(bobDid)
+
+        assertEquals(listOf<String?>("Bearer $bobSession"), bearers)
+        assertNull(fixture.storage.getSession(bobDid))
+        assertNull(fixture.storage.getCurrentDid())
+        assertEquals(sessionId, fixture.storage.getSession(did))
+        assertEquals(did, fixture.network.authenticatedDID, "Alice's authenticated DID must be untouched")
+        assertEquals("Bearer $sessionId", fixture.network.authorizationHeader, "Alice's bearer must be untouched")
+    }
+
+    @Test
+    fun `named logout of current account preserves a pointer moved directly during revocation`() = runTest {
+        val logoutStarted = CompletableDeferred<Unit>()
+        val logoutRelease = CompletableDeferred<Unit>()
+        val fixture = authenticatedFixture(HttpClient(MockEngine { request ->
+            check(request.url.encodedPath == "/auth/logout") { "Unexpected request: ${request.url}" }
+            logoutStarted.complete(Unit)
+            logoutRelease.await()
+            respond("", HttpStatusCode.OK)
+        }))
+        fixture.storage.saveSession(bobDid, bobSession)
+
+        val logoutJob = launch { fixture.strategy.logout(did) }
+        logoutStarted.await()
+        // Host moves the pointer directly to Bob while Alice's logout request is in flight.
+        fixture.storage.setCurrentDid(bobDid)
+        logoutRelease.complete(Unit)
+        logoutJob.join()
+
+        assertNull(fixture.storage.getSession(did))
+        assertEquals(bobSession, fixture.storage.getSession(bobDid))
+        assertEquals(bobDid, fixture.storage.getCurrentDid(), "Bob's pointer must not be erased")
+        assertNull(fixture.network.authenticatedDID, "Alice's stale authenticated DID must be cleared")
+        assertNull(fixture.network.authorizationHeader, "Alice's stale bearer must be cleared")
     }
 
     private suspend fun authenticatedFixture(client: HttpClient): Fixture {

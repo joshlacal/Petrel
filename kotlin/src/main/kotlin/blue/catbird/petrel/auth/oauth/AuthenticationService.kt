@@ -187,6 +187,28 @@ class AuthenticationService(
     }
 
     /**
+     * Revokes the OAuth session of the account [did] upstream (best-effort) and clears its local
+     * session, DPoP key and nonces, whichever account is active.
+     *
+     * [logout] without an argument signs out the active account, or failing that the stored
+     * current one, and always detaches the active session. A host that keeps several accounts
+     * and is signing out one particular account should name it: when [did] is not the active
+     * account, the active session stays attached and usable. When it is, this does what
+     * [logout] does. An account with no stored session causes no request.
+     */
+    suspend fun logout(did: String) {
+        try {
+            oauthClient.logout(did)
+        } finally {
+            if (activeDid == did) {
+                activeDid = null
+                sessionState = SessionState.None
+                detachNetworkSession()
+            }
+        }
+    }
+
+    /**
      * Prepares sender-constrained `Authorization: DPoP <token>` + `DPoP: <proof>` headers for [targetUrl].
      */
     suspend fun prepareAuthenticatedHeaders(method: String, targetUrl: String): Map<String, String> {
