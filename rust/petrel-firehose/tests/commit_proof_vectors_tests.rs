@@ -1,5 +1,6 @@
 mod common;
 
+use petrel_core::Map;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -557,7 +558,7 @@ async fn commit_proof_rejects_long_chain_of_empty_mst_nodes_without_stack_overfl
         ("e".to_owned(), Value::Array(Vec::new())),
         ("l".to_owned(), Value::Null),
     ]);
-    let empty_bytes = dagcbor::encode(&Value::Object(empty));
+    let empty_bytes = dagcbor::encode(&Value::Object(empty.into()));
     let mut cur_cid = Cid::for_dag_cbor(&empty_bytes);
     blocks.insert(cur_cid.clone(), empty_bytes);
 
@@ -567,7 +568,7 @@ async fn commit_proof_rejects_long_chain_of_empty_mst_nodes_without_stack_overfl
             ("e".to_owned(), Value::Array(Vec::new())),
             ("l".to_owned(), Value::Link(cur_cid.clone())),
         ]);
-        let bytes = dagcbor::encode(&Value::Object(node));
+        let bytes = dagcbor::encode(&Value::Object(node.into()));
         cur_cid = Cid::for_dag_cbor(&bytes);
         blocks.insert(cur_cid.clone(), bytes);
     }
@@ -601,7 +602,7 @@ async fn verified_commit_with_over_10000_cbor_values_decodes_via_records() {
 
     // >10,000 CBOR values while well under 1 MiB (exceeds Limits::STANDARD, allowed by Limits::REPOSITORY_BLOCK).
     let items: Vec<Value> = (0..10_500_i64).map(Value::Integer).collect();
-    let record_bytes = dagcbor::encode(&Value::Object(BTreeMap::from([
+    let record_bytes = dagcbor::encode(&Value::Object(Map::from([
         (
             "$type".to_owned(),
             Value::String("app.bsky.feed.post".to_owned()),
@@ -921,7 +922,7 @@ async fn verify_mst_inversion_handles_ancestor_create_and_non_spine_grandchild_o
 fn record_results_isolates_per_operation_failures() {
     use petrel_firehose::RelayRecordOperationError;
 
-    let good_bytes = dagcbor::encode(&Value::Object(BTreeMap::from([
+    let good_bytes = dagcbor::encode(&Value::Object(Map::from([
         (
             "$type".to_owned(),
             Value::String("app.bsky.feed.post".to_owned()),
@@ -932,7 +933,7 @@ fn record_results_isolates_per_operation_failures() {
     // Valid DAG-CBOR block but not a record (no `$type`).
     let bad_bytes = dagcbor::encode(&Value::Integer(5));
     let bad_cid = Cid::for_dag_cbor(&bad_bytes);
-    let commit_bytes = dagcbor::encode(&Value::Object(BTreeMap::new()));
+    let commit_bytes = dagcbor::encode(&Value::Object(Map::new()));
     let commit_cid = Cid::for_dag_cbor(&commit_bytes);
 
     let blocks = common::encode_car(
@@ -1005,7 +1006,7 @@ async fn verify_mst_inversion_rejects_malformed_mst_proofs_rs04() {
     let (valid_root, mut valid_blocks) =
         common::build_mst_blocks(&BTreeMap::from([(key.clone(), leaf_cid.clone())]));
 
-    let wrapper_node = Value::Object(BTreeMap::from([
+    let wrapper_node = Value::Object(Map::from([
         ("e".to_owned(), Value::Array(Vec::new())),
         ("l".to_owned(), Value::Link(valid_root.clone())),
     ]));
@@ -1068,28 +1069,34 @@ async fn verify_mst_inversion_rejects_malformed_mst_proofs_rs04() {
         .zip(second_key.as_bytes())
         .take_while(|(a, b)| a == b)
         .count();
-    let mixed_node = Value::Object(BTreeMap::from([
+    let mixed_node = Value::Object(Map::from([
         (
             "e".to_owned(),
             Value::Array(vec![
-                Value::Object(BTreeMap::from([
-                    ("k".to_owned(), Value::Bytes(first_key.as_bytes().to_vec())),
-                    ("p".to_owned(), Value::Integer(0)),
-                    ("t".to_owned(), Value::Null),
-                    ("v".to_owned(), Value::Link(leaf_cid.clone())),
-                ])),
-                Value::Object(BTreeMap::from([
-                    (
-                        "k".to_owned(),
-                        Value::Bytes(second_key.as_bytes()[shared_prefix..].to_vec()),
-                    ),
-                    (
-                        "p".to_owned(),
-                        Value::Integer(i64::try_from(shared_prefix).unwrap()),
-                    ),
-                    ("t".to_owned(), Value::Null),
-                    ("v".to_owned(), Value::Link(leaf_cid.clone())),
-                ])),
+                Value::Object(
+                    BTreeMap::from([
+                        ("k".to_owned(), Value::Bytes(first_key.as_bytes().to_vec())),
+                        ("p".to_owned(), Value::Integer(0)),
+                        ("t".to_owned(), Value::Null),
+                        ("v".to_owned(), Value::Link(leaf_cid.clone())),
+                    ])
+                    .into(),
+                ),
+                Value::Object(
+                    BTreeMap::from([
+                        (
+                            "k".to_owned(),
+                            Value::Bytes(second_key.as_bytes()[shared_prefix..].to_vec()),
+                        ),
+                        (
+                            "p".to_owned(),
+                            Value::Integer(i64::try_from(shared_prefix).unwrap()),
+                        ),
+                        ("t".to_owned(), Value::Null),
+                        ("v".to_owned(), Value::Link(leaf_cid.clone())),
+                    ])
+                    .into(),
+                ),
             ]),
         ),
         ("l".to_owned(), Value::Null),

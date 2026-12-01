@@ -305,11 +305,11 @@ fn constraints_nullable_unions_tokens_and_blobs() {
         "kind".to_owned(),
         Value::String("com.example.testRecord#marker".to_owned()),
     );
-    record.insert("attachment".to_owned(), Value::Object(blob_map));
-    record.insert("item".to_owned(), Value::Object(branch));
-    record.insert("openItem".to_owned(), Value::Object(open_branch));
+    record.insert("attachment".to_owned(), Value::Object(blob_map.into()));
+    record.insert("item".to_owned(), Value::Object(branch.into()));
+    record.insert("openItem".to_owned(), Value::Object(open_branch.into()));
 
-    let rec_val = Value::Object(record.clone());
+    let rec_val = Value::Object(record.clone().into());
     catalog
         .validate_record_value(
             "com.example.testRecord",
@@ -325,7 +325,7 @@ fn constraints_nullable_unions_tokens_and_blobs() {
     assert!(matches!(
         catalog.validate_record_value(
             "com.example.testRecord",
-            &Value::Object(missing_type),
+            &Value::Object(missing_type.into()),
             Some("self"),
             LexiconValidationOptions::strict()
         ),
@@ -341,7 +341,7 @@ fn constraints_nullable_unions_tokens_and_blobs() {
     assert!(matches!(
         catalog.validate_record_value(
             "com.example.testRecord",
-            &Value::Object(wrong_type),
+            &Value::Object(wrong_type.into()),
             Some("self"),
             LexiconValidationOptions::strict()
         ),
@@ -363,7 +363,7 @@ fn constraints_nullable_unions_tokens_and_blobs() {
                     "createdAt".to_owned(),
                     Value::String("2026-01-01T00:00:00Z".to_owned()),
                 );
-                Ok(Value::Object(m))
+                Ok(Value::Object(m.into()))
             }
         }
         LexiconCatalog::bundled()
@@ -394,11 +394,11 @@ fn constraints_nullable_unions_tokens_and_blobs() {
         "$type".to_owned(),
         Value::String("com.example.other".to_owned()),
     );
-    bad_union.insert("item".to_owned(), Value::Object(unknown));
+    bad_union.insert("item".to_owned(), Value::Object(unknown.into()));
     assert!(matches!(
         catalog.validate_record_value(
             "com.example.testRecord",
-            &Value::Object(bad_union),
+            &Value::Object(bad_union.into()),
             None,
             LexiconValidationOptions::strict()
         ),
@@ -413,7 +413,7 @@ fn constraints_nullable_unions_tokens_and_blobs() {
     assert!(matches!(
         catalog.validate_record_value(
             "com.example.testRecord",
-            &Value::Object(bad_mime),
+            &Value::Object(bad_mime.into()),
             None,
             LexiconValidationOptions::strict()
         ),
@@ -467,7 +467,7 @@ fn xrpc_query_params_input_output_and_subscription_validation() {
     catalog
         .validate_xrpc_input(
             "com.atproto.repo.deleteRecord",
-            &Value::Object(delete_input),
+            &Value::Object(delete_input.into()),
             LexiconValidationOptions::standard(),
         )
         .expect("valid deleteRecord input");
@@ -482,7 +482,7 @@ fn xrpc_query_params_input_output_and_subscription_validation() {
     catalog
         .validate_xrpc_output(
             "com.atproto.server.describeServer",
-            &Value::Object(output),
+            &Value::Object(output.into()),
             LexiconValidationOptions::standard(),
         )
         .expect("valid describeServer output");
@@ -500,7 +500,7 @@ fn xrpc_query_params_input_output_and_subscription_validation() {
     catalog
         .validate_xrpc_message(
             "com.atproto.sync.subscribeRepos",
-            &Value::Object(info_msg),
+            &Value::Object(info_msg.into()),
             LexiconValidationOptions::standard(),
         )
         .expect("valid subscribeRepos #info message");
@@ -595,12 +595,15 @@ fn ref_to_record_enforces_type_and_unknown_rejects_blobs() {
             "at://{actor}/com.atproto.lexicon.schema/app.bsky.feed.post"
         )),
     );
-    resolve_out.insert("schema".to_owned(), Value::Object(schema_record.clone()));
+    resolve_out.insert(
+        "schema".to_owned(),
+        Value::Object(schema_record.clone().into()),
+    );
 
     catalog
         .validate_xrpc_output(
             "com.atproto.lexicon.resolveLexicon",
-            &Value::Object(resolve_out.clone()),
+            &Value::Object(resolve_out.clone().into()),
             LexiconValidationOptions::strict(),
         )
         .expect("resolveLexicon output with matching referenced record $type validates");
@@ -609,11 +612,14 @@ fn ref_to_record_enforces_type_and_unknown_rejects_blobs() {
     let mut missing_schema_type = schema_record.clone();
     missing_schema_type.remove("$type");
     let mut out_missing = resolve_out.clone();
-    out_missing.insert("schema".to_owned(), Value::Object(missing_schema_type));
+    out_missing.insert(
+        "schema".to_owned(),
+        Value::Object(missing_schema_type.into()),
+    );
     assert!(matches!(
         catalog.validate_xrpc_output(
             "com.atproto.lexicon.resolveLexicon",
-            &Value::Object(out_missing),
+            &Value::Object(out_missing.into()),
             LexiconValidationOptions::strict(),
         ),
         Err(LexiconValidationError::MissingRequiredField { ref path, ref field })
@@ -627,11 +633,11 @@ fn ref_to_record_enforces_type_and_unknown_rejects_blobs() {
         Value::String("app.bsky.feed.post".to_owned()),
     );
     let mut out_wrong = resolve_out.clone();
-    out_wrong.insert("schema".to_owned(), Value::Object(wrong_schema_type));
+    out_wrong.insert("schema".to_owned(), Value::Object(wrong_schema_type.into()));
     assert!(matches!(
         catalog.validate_xrpc_output(
             "com.atproto.lexicon.resolveLexicon",
-            &Value::Object(out_wrong),
+            &Value::Object(out_wrong.into()),
             LexiconValidationOptions::strict(),
         ),
         Err(LexiconValidationError::RecordTypeMismatch { ref path, ref expected, ref actual })
@@ -644,11 +650,11 @@ fn ref_to_record_enforces_type_and_unknown_rejects_blobs() {
     let mut bad_nested = schema_record;
     bad_nested.insert("lexicon".to_owned(), Value::String("one".to_owned()));
     let mut out_nested = resolve_out;
-    out_nested.insert("schema".to_owned(), Value::Object(bad_nested));
+    out_nested.insert("schema".to_owned(), Value::Object(bad_nested.into()));
     assert!(matches!(
         catalog.validate_xrpc_output(
             "com.atproto.lexicon.resolveLexicon",
-            &Value::Object(out_nested),
+            &Value::Object(out_nested.into()),
             LexiconValidationOptions::strict(),
         ),
         Err(LexiconValidationError::TypeMismatch { ref path, .. }) if path == "/schema/lexicon"
@@ -668,12 +674,12 @@ fn ref_to_record_enforces_type_and_unknown_rejects_blobs() {
         Value::String("app.bsky.feed.post".to_owned()),
     );
     put_record_input.insert("rkey".to_owned(), Value::String("3jui7kd54zh2y".to_owned()));
-    put_record_input.insert("record".to_owned(), Value::Object(blob_map));
+    put_record_input.insert("record".to_owned(), Value::Object(blob_map.into()));
 
     assert!(matches!(
         catalog.validate_xrpc_input(
             "com.atproto.repo.putRecord",
-            &Value::Object(put_record_input),
+            &Value::Object(put_record_input.into()),
             LexiconValidationOptions::strict(),
         ),
         Err(LexiconValidationError::TypeMismatch { ref path, ref expected, ref actual })
@@ -769,7 +775,7 @@ fn query_unknown_params_and_array_bounds() {
     catalog
         .validate_xrpc_params_value(
             "com.example.search",
-            &Value::Object(params_obj),
+            &Value::Object(params_obj.into()),
             LexiconValidationOptions::strict(),
         )
         .expect("typed params value accepts unknown query params");
@@ -794,13 +800,13 @@ fn embedded_union_requires_absolute_type_while_frame_t_allows_relative() {
     apply_input.insert("repo".to_owned(), Value::String(actor.to_string()));
     apply_input.insert(
         "writes".to_owned(),
-        Value::Array(vec![Value::Object(rel_write.clone())]),
+        Value::Array(vec![Value::Object(rel_write.clone().into())]),
     );
 
     assert!(matches!(
         catalog.validate_xrpc_input(
             "com.atproto.repo.applyWrites",
-            &Value::Object(apply_input.clone()),
+            &Value::Object(apply_input.clone().into()),
             LexiconValidationOptions::strict(),
         ),
         Err(LexiconValidationError::UnionMismatch { ref path, .. }) if path == "/writes/0/$type"
@@ -814,12 +820,12 @@ fn embedded_union_requires_absolute_type_while_frame_t_allows_relative() {
     );
     apply_input.insert(
         "writes".to_owned(),
-        Value::Array(vec![Value::Object(abs_write)]),
+        Value::Array(vec![Value::Object(abs_write.into())]),
     );
     catalog
         .validate_xrpc_input(
             "com.atproto.repo.applyWrites",
-            &Value::Object(apply_input),
+            &Value::Object(apply_input.into()),
             LexiconValidationOptions::strict(),
         )
         .expect("absolute union member $type passes applyWrites");
@@ -833,7 +839,7 @@ fn embedded_union_requires_absolute_type_while_frame_t_allows_relative() {
     assert!(matches!(
         catalog.validate_xrpc_message(
             "com.atproto.sync.subscribeRepos",
-            &Value::Object(main_suffix_info),
+            &Value::Object(main_suffix_info.into()),
             LexiconValidationOptions::strict(),
         ),
         Err(LexiconValidationError::UnionMismatch { ref path, .. }) if path == "/$type"
@@ -849,7 +855,7 @@ fn embedded_union_requires_absolute_type_while_frame_t_allows_relative() {
     assert!(matches!(
         catalog.validate_xrpc_message(
             "com.atproto.sync.subscribeRepos",
-            &Value::Object(rel_dollar_type),
+            &Value::Object(rel_dollar_type.into()),
             LexiconValidationOptions::strict(),
         ),
         Err(LexiconValidationError::UnionMismatch { ref path, .. }) if path == "/$type"
@@ -902,7 +908,7 @@ fn record_key_literal_preserves_inner_literal_prefix() {
         catalog
             .validate_record_value(
                 "com.example.literalPrefix",
-                &Value::Object(record.clone()),
+                &Value::Object(record.clone().into()),
                 Some("literal:foo"),
                 LexiconValidationOptions::standard(),
             )
@@ -912,7 +918,7 @@ fn record_key_literal_preserves_inner_literal_prefix() {
         catalog
             .validate_record_value(
                 "com.example.literalPrefix",
-                &Value::Object(record),
+                &Value::Object(record.into()),
                 Some("foo"),
                 LexiconValidationOptions::standard(),
             )
@@ -1025,8 +1031,8 @@ fn lb08_validate_params_object_preserves_depth() {
     let mut inner_val = BTreeMap::new();
     inner_val.insert("p".to_owned(), Value::String("ok".to_owned()));
     let mut outer_val = BTreeMap::new();
-    outer_val.insert("nested".to_owned(), Value::Object(inner_val));
-    let val = Value::Object(outer_val);
+    outer_val.insert("nested".to_owned(), Value::Object(inner_val.into()));
+    let val = Value::Object(outer_val.into());
 
     // Depth path: outer object (0) -> Params (1) -> validate_params_object (2) -> prop "p" (3).
     let tight = LexiconValidationOptions {
@@ -1086,7 +1092,7 @@ fn lb12_validate_cid_link_requires_blessed_and_blob_accept_strict_mime() {
     assert!(matches!(
         catalog.validate_record_value(
             "com.example.lb12",
-            &Value::Object(rec),
+            &Value::Object(rec.into()),
             None,
             LexiconValidationOptions::standard(),
         ),
@@ -1108,12 +1114,12 @@ fn lb12_validate_cid_link_requires_blessed_and_blob_accept_strict_mime() {
             "$type".to_owned(),
             Value::String("com.example.lb12".to_owned()),
         );
-        rec.insert("media".to_owned(), Value::Object(blob_map));
+        rec.insert("media".to_owned(), Value::Object(blob_map.into()));
         assert!(
             matches!(
                 catalog.validate_record_value(
                     "com.example.lb12",
-                    &Value::Object(rec),
+                    &Value::Object(rec.into()),
                     None,
                     LexiconValidationOptions::standard(),
                 ),

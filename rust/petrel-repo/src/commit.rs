@@ -117,7 +117,7 @@ impl CommitCodec {
     /// `data`, `prev`, `version`).
     pub fn encode_unsigned(descriptor: &CommitDescriptor) -> Result<Vec<u8>, CommitError> {
         let map = build_unsigned_v3_map(descriptor);
-        Ok(dagcbor::encode(&Value::Object(map)))
+        Ok(dagcbor::encode(&Value::Object(map.into())))
     }
 
     /// Computes exact signed commit byte length without calling the signer
@@ -131,7 +131,7 @@ impl CommitCodec {
         // wait: encoding a dummy 64-byte zero signature computes exact canonical length!
         let mut signed_map = build_unsigned_v3_map(descriptor);
         signed_map.insert("sig".to_owned(), Value::Bytes(vec![0_u8; 64]));
-        let exact_len = dagcbor::encode(&Value::Object(signed_map)).len();
+        let exact_len = dagcbor::encode(&Value::Object(signed_map.into())).len();
         debug_assert!(exact_len > unsigned.len());
         if exact_len > limits.max_single_block_bytes {
             return Err(CommitError::CommitTooLarge {
@@ -160,7 +160,7 @@ impl CommitCodec {
 
         let mut signed_map = build_unsigned_v3_map(descriptor);
         signed_map.insert("sig".to_owned(), Value::Bytes(signature.clone()));
-        let signed_commit_bytes = dagcbor::encode(&Value::Object(signed_map));
+        let signed_commit_bytes = dagcbor::encode(&Value::Object(signed_map.into()));
         if signed_commit_bytes.len() > limits.max_single_block_bytes {
             return Err(CommitError::CommitTooLarge {
                 len: signed_commit_bytes.len(),
@@ -611,11 +611,11 @@ mod tests {
         // A future protocol revision adds a field that this implementation does not know.
         let mut unsigned = build_unsigned_v3_map(&desc);
         unsigned.insert("futureField".to_owned(), Value::String("v1".to_owned()));
-        let unsigned_bytes = dagcbor::encode(&Value::Object(unsigned.clone()));
+        let unsigned_bytes = dagcbor::encode(&Value::Object(unsigned.clone().into()));
         let sig = key.sign(&unsigned_bytes).await.unwrap();
         let mut signed = unsigned.clone();
         signed.insert("sig".to_owned(), Value::Bytes(sig.clone()));
-        let signed_bytes = dagcbor::encode(&Value::Object(signed));
+        let signed_bytes = dagcbor::encode(&Value::Object(signed.into()));
         let cid = Cid::for_dag_cbor(&signed_bytes);
 
         let verified =
@@ -629,7 +629,7 @@ mod tests {
         let mut tampered = unsigned;
         tampered.insert("futureField".to_owned(), Value::String("v2".to_owned()));
         tampered.insert("sig".to_owned(), Value::Bytes(sig));
-        let tampered_bytes = dagcbor::encode(&Value::Object(tampered));
+        let tampered_bytes = dagcbor::encode(&Value::Object(tampered.into()));
         let err = CommitCodec::verify(&tampered_bytes, None, Some(&did), &trusted_key, &policy)
             .await
             .unwrap_err();

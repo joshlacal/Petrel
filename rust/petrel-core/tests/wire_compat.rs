@@ -133,7 +133,7 @@ fn a_malformed_lookalike_is_still_refused_where_it_must_be_typed() {
 fn a_well_formed_lookalike_map_still_has_no_json_form() {
     let mut map = BTreeMap::new();
     map.insert("$bytes".to_owned(), Value::String("AAEC".into()));
-    assert!(to_json(&Value::Object(map)).is_err());
+    assert!(to_json(&Value::Object(map.into())).is_err());
 }
 
 // --- JSON depth -------------------------------------------------------------

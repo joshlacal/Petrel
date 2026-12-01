@@ -83,7 +83,7 @@ fn parent_with(field: &str, value: &str) -> Value {
         ("requiredNullable".to_owned(), Value::Null),
     ]);
     fields.insert(field.to_owned(), parse(value));
-    Value::Object(fields)
+    Value::Object(fields.into())
 }
 
 #[test]

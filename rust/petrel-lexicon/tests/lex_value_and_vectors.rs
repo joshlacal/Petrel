@@ -265,8 +265,8 @@ fn strict_dag_cbor_rejections_and_nfc_nfd_keys() {
     let mut nested_link = BTreeMap::new();
     nested_link.insert("$link".to_owned(), Value::String("AA".to_owned()));
     let mut outer = BTreeMap::new();
-    outer.insert("inner".to_owned(), Value::Object(nested_link));
-    let nested_cbor = petrel_core::dagcbor::encode(&Value::Object(outer));
+    outer.insert("inner".to_owned(), Value::Object(nested_link.into()));
+    let nested_cbor = petrel_core::dagcbor::encode(&Value::Object(outer.into()));
     assert!(matches!(
         LexValue::from_dag_cbor(&nested_cbor, ParseOptions::standard()),
         Err(LexValueError::InvalidLink { ref path, .. }) if path == "/inner"

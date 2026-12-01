@@ -764,7 +764,7 @@ pub(crate) fn parse_header_cbor(
             "CAR header must be a CBOR map".into(),
         ));
     };
-    for key in map.keys() {
+    for (key, _) in map.sorted_entries() {
         if key != "version" && key != "roots" {
             return Err(CARError::InvalidHeader(format!(
                 "unexpected key {key:?} in CAR header"
@@ -1381,7 +1381,7 @@ fn parse_car_reader_internal(
             "header must be a CBOR map".into(),
         ));
     };
-    for key in map.keys() {
+    for (key, _) in map.sorted_entries() {
         if key != "version" && key != "roots" {
             return Err(CARReaderError::InvalidHeader(format!(
                 "unexpected key {key:?} in header"
@@ -1771,7 +1771,7 @@ fn parse_car_blocks<'a, B: From<&'a [u8]> + AsRef<[u8]>>(
             "header must be a CBOR map".into(),
         ));
     };
-    for key in map.keys() {
+    for (key, _) in map.sorted_entries() {
         if key != "version" && key != "roots" {
             return Err(CARReaderError::InvalidHeader(format!(
                 "unexpected key {key:?} in header"
@@ -2070,7 +2070,7 @@ mod tests {
             "roots".to_owned(),
             Value::Array(roots.iter().cloned().map(Value::Link).collect()),
         );
-        let bytes = dagcbor::encode(&Value::Object(map));
+        let bytes = dagcbor::encode(&Value::Object(map.into()));
         let mut out = Vec::new();
         varint::push_varint(bytes.len() as u64, &mut out).unwrap();
         out.extend_from_slice(&bytes);

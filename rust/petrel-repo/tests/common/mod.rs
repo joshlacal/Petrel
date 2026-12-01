@@ -63,7 +63,7 @@ pub fn encode_raw_car(roots: &[Cid], frames: &[(Vec<u8>, Vec<u8>)]) -> Vec<u8> {
         Value::Array(roots.iter().cloned().map(Value::Link).collect()),
     );
     header_map.insert("version".to_owned(), Value::Integer(1));
-    let header_cbor = dagcbor::encode(&Value::Object(header_map));
+    let header_cbor = dagcbor::encode(&Value::Object(header_map.into()));
     let mut out = Vec::new();
     petrel_repo::car::varint::push_varint(header_cbor.len() as u64, &mut out).unwrap();
     out.extend_from_slice(&header_cbor);

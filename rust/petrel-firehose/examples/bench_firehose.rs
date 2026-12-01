@@ -75,7 +75,8 @@ fn obj(entries: Vec<(&str, Value)>) -> Value {
         entries
             .into_iter()
             .map(|(k, v)| (k.to_owned(), v))
-            .collect::<BTreeMap<_, _>>(),
+            .collect::<BTreeMap<_, _>>()
+            .into(),
     )
 }
 

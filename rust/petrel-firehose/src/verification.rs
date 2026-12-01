@@ -655,7 +655,7 @@ fn canonical_empty_mst_bytes() -> Vec<u8> {
     let mut map = BTreeMap::new();
     map.insert("l".to_owned(), petrel_core::Value::Null);
     map.insert("e".to_owned(), petrel_core::Value::Array(Vec::new()));
-    petrel_core::dagcbor::encode(&petrel_core::Value::Object(map))
+    petrel_core::dagcbor::encode(&petrel_core::Value::Object(map.into()))
 }
 
 fn hex_lower(bytes: &[u8]) -> String {

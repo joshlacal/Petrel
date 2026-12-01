@@ -1,5 +1,6 @@
 mod common;
 
+use petrel_core::Map;
 use std::collections::BTreeMap;
 
 use petrel_core::{Cid, Value, dagcbor};
@@ -31,7 +32,7 @@ fn car_reader_rejects_empty_and_truncated_inputs() {
         CARReader::parse(&[0x05, 0xa2]),
         Err(CARReaderError::Truncated)
     ));
-    let (cid, payload) = cbor_block(&Value::Object(BTreeMap::new()));
+    let (cid, payload) = cbor_block(&Value::Object(Map::new()));
     let mut car = PublicRepositoryCAR::write(
         std::slice::from_ref(&cid),
         &[RepositoryBlock::new(cid.clone(), payload)],
@@ -76,7 +77,7 @@ fn car_reader_rejects_non_canonical_and_overflow_varints() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn car_reader_rejects_bad_headers() {
-    let (cid, payload) = cbor_block(&Value::Object(BTreeMap::new()));
+    let (cid, payload) = cbor_block(&Value::Object(Map::new()));
     // Version 2
     let mut bad_ver = BTreeMap::new();
     bad_ver.insert(
@@ -84,7 +85,7 @@ fn car_reader_rejects_bad_headers() {
         Value::Array(vec![Value::Link(cid.clone())]),
     );
     bad_ver.insert("version".to_owned(), Value::Integer(2));
-    let header_bytes = dagcbor::encode(&Value::Object(bad_ver));
+    let header_bytes = dagcbor::encode(&Value::Object(bad_ver.into()));
     let mut car = Vec::new();
     varint::push_varint(header_bytes.len() as u64, &mut car).unwrap();
     car.extend_from_slice(&header_bytes);
@@ -97,7 +98,7 @@ fn car_reader_rejects_bad_headers() {
     let mut empty_roots = BTreeMap::new();
     empty_roots.insert("roots".to_owned(), Value::Array(vec![]));
     empty_roots.insert("version".to_owned(), Value::Integer(1));
-    let header_bytes = dagcbor::encode(&Value::Object(empty_roots));
+    let header_bytes = dagcbor::encode(&Value::Object(empty_roots.into()));
     let mut car = Vec::new();
     varint::push_varint(header_bytes.len() as u64, &mut car).unwrap();
     car.extend_from_slice(&header_bytes);
@@ -111,7 +112,7 @@ fn car_reader_rejects_bad_headers() {
     extra.insert("roots".to_owned(), Value::Array(vec![Value::Link(cid)]));
     extra.insert("version".to_owned(), Value::Integer(1));
     extra.insert("extra".to_owned(), Value::Integer(9));
-    let header_bytes = dagcbor::encode(&Value::Object(extra));
+    let header_bytes = dagcbor::encode(&Value::Object(extra.into()));
     let mut car = Vec::new();
     varint::push_varint(header_bytes.len() as u64, &mut car).unwrap();
     car.extend_from_slice(&header_bytes);
@@ -130,7 +131,7 @@ fn car_reader_accepts_cidv0_and_rejects_hash_mismatch_and_conflicting_duplicates
     let mut cidv0 = vec![0x12, 0x20];
     cidv0.extend_from_slice(&digest);
 
-    let (root_cid, root_bytes) = cbor_block(&Value::Object(BTreeMap::new()));
+    let (root_cid, root_bytes) = cbor_block(&Value::Object(Map::new()));
     let valid_car = common::encode_raw_car(
         std::slice::from_ref(&root_cid),
         &[
@@ -202,7 +203,7 @@ fn car_repository_detects_mst_cycles_depth_and_ordering() {
         Value::String("app.bsky.feed.post".into()),
     );
     rec_map.insert("text".to_owned(), Value::String("deep".into()));
-    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(rec_map));
+    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(rec_map.into()));
 
     let mut cur_cid = rec_cid.clone();
     let mut blocks = vec![(rec_cid.as_bytes().to_vec(), rec_bytes)];
@@ -234,10 +235,10 @@ fn car_repository_detects_mst_cycles_depth_and_ordering() {
     commit.insert("data".to_owned(), Value::Link(cur_cid));
     commit.insert("prev".to_owned(), Value::Null);
     commit.insert("version".to_owned(), Value::Integer(3));
-    let unsigned = dagcbor::encode(&Value::Object(commit.clone()));
+    let unsigned = dagcbor::encode(&Value::Object(commit.clone().into()));
     let sig = signer.sign_sync(&unsigned).unwrap();
     commit.insert("sig".to_owned(), Value::Bytes(sig));
-    let (commit_cid, commit_bytes) = cbor_block(&Value::Object(commit));
+    let (commit_cid, commit_bytes) = cbor_block(&Value::Object(commit.into()));
     blocks.push((commit_cid.as_bytes().to_vec(), commit_bytes));
 
     let car = common::encode_raw_car(std::slice::from_ref(&commit_cid), &blocks);
@@ -594,7 +595,7 @@ fn car_reader_and_car_repository_enforce_limits() {
         Value::String("app.bsky.feed.post".into()),
     );
     rec_map.insert("text".to_owned(), Value::String("ok".into()));
-    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(rec_map));
+    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(rec_map.into()));
     let (mst, mst_blocks) = petrel_repo::mst::tree::build_mst_from_entries(
         vec![
             ("app.bsky.feed.post/r1".to_owned(), rec_cid.clone()),
@@ -609,10 +610,10 @@ fn car_reader_and_car_repository_enforce_limits() {
     commit.insert("data".to_owned(), Value::Link(mst.root_cid().clone()));
     commit.insert("prev".to_owned(), Value::Null);
     commit.insert("version".to_owned(), Value::Integer(3));
-    let unsigned = dagcbor::encode(&Value::Object(commit.clone()));
+    let unsigned = dagcbor::encode(&Value::Object(commit.clone().into()));
     let sig = signer.sign_sync(&unsigned).unwrap();
     commit.insert("sig".to_owned(), Value::Bytes(sig));
-    let (commit_cid, commit_bytes) = cbor_block(&Value::Object(commit));
+    let (commit_cid, commit_bytes) = cbor_block(&Value::Object(commit.into()));
     let mut repo_blocks = vec![
         (commit_cid.as_bytes().to_vec(), commit_bytes),
         (rec_cid.as_bytes().to_vec(), rec_bytes),
@@ -677,12 +678,12 @@ fn car_reader_and_car_repository_enforce_limits() {
     deep_commit.insert("data".to_owned(), Value::Link(deep_mst.root_cid().clone()));
     deep_commit.insert("prev".to_owned(), Value::Null);
     deep_commit.insert("version".to_owned(), Value::Integer(3));
-    let deep_unsigned = dagcbor::encode(&Value::Object(deep_commit.clone()));
+    let deep_unsigned = dagcbor::encode(&Value::Object(deep_commit.clone().into()));
     deep_commit.insert(
         "sig".to_owned(),
         Value::Bytes(signer.sign_sync(&deep_unsigned).unwrap()),
     );
-    let (deep_commit_cid, deep_commit_bytes) = cbor_block(&Value::Object(deep_commit));
+    let (deep_commit_cid, deep_commit_bytes) = cbor_block(&Value::Object(deep_commit.into()));
     let mut deep_blocks = vec![(deep_commit_cid.as_bytes().to_vec(), deep_commit_bytes)];
     for b in deep_mst_blocks {
         deep_blocks.push((b.cid.as_bytes().to_vec(), b.bytes));
@@ -705,12 +706,12 @@ fn car_reader_and_car_repository_enforce_limits() {
     depth2_commit.insert("data".to_owned(), Value::Link(wrap_cid.clone()));
     depth2_commit.insert("prev".to_owned(), Value::Null);
     depth2_commit.insert("version".to_owned(), Value::Integer(3));
-    let depth2_unsigned = dagcbor::encode(&Value::Object(depth2_commit.clone()));
+    let depth2_unsigned = dagcbor::encode(&Value::Object(depth2_commit.clone().into()));
     depth2_commit.insert(
         "sig".to_owned(),
         Value::Bytes(signer.sign_sync(&depth2_unsigned).unwrap()),
     );
-    let (depth2_commit_cid, depth2_commit_bytes) = cbor_block(&Value::Object(depth2_commit));
+    let (depth2_commit_cid, depth2_commit_bytes) = cbor_block(&Value::Object(depth2_commit.into()));
     deep_blocks.push((wrap_cid.as_bytes().to_vec(), wrap_bytes));
     deep_blocks.push((depth2_commit_cid.as_bytes().to_vec(), depth2_commit_bytes));
     let depth2_car = common::encode_raw_car(std::slice::from_ref(&depth2_commit_cid), &deep_blocks);
@@ -731,7 +732,7 @@ fn car_repository_parses_mst_node_exceeding_10k_cbor_values() {
         Value::String("app.bsky.feed.post".into()),
     );
     rec_map.insert("text".to_owned(), Value::String("wide".into()));
-    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(rec_map));
+    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(rec_map.into()));
 
     let mut entries = Vec::with_capacity(2_050);
     let mut idx = 0_usize;
@@ -761,12 +762,12 @@ fn car_repository_parses_mst_node_exceeding_10k_cbor_values() {
     commit.insert("data".to_owned(), Value::Link(mst_cid.clone()));
     commit.insert("prev".to_owned(), Value::Null);
     commit.insert("version".to_owned(), Value::Integer(3));
-    let unsigned = dagcbor::encode(&Value::Object(commit.clone()));
+    let unsigned = dagcbor::encode(&Value::Object(commit.clone().into()));
     commit.insert(
         "sig".to_owned(),
         Value::Bytes(signer.sign_sync(&unsigned).unwrap()),
     );
-    let (commit_cid, commit_bytes) = cbor_block(&Value::Object(commit));
+    let (commit_cid, commit_bytes) = cbor_block(&Value::Object(commit.into()));
 
     let car = common::encode_raw_car(
         std::slice::from_ref(&commit_cid),
@@ -793,7 +794,7 @@ fn car_repository_rejects_oversized_prefix_compressed_mst_keys_and_unblessed_cid
         Value::String("app.bsky.feed.post".into()),
     );
     rec_map.insert("text".to_owned(), Value::String("x".into()));
-    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(rec_map));
+    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(rec_map.into()));
 
     let make_commit = |data_cid: Cid, rev: &str| {
         let mut commit = BTreeMap::new();
@@ -802,12 +803,12 @@ fn car_repository_rejects_oversized_prefix_compressed_mst_keys_and_unblessed_cid
         commit.insert("data".to_owned(), Value::Link(data_cid));
         commit.insert("prev".to_owned(), Value::Null);
         commit.insert("version".to_owned(), Value::Integer(3));
-        let unsigned = dagcbor::encode(&Value::Object(commit.clone()));
+        let unsigned = dagcbor::encode(&Value::Object(commit.clone().into()));
         commit.insert(
             "sig".to_owned(),
             Value::Bytes(signer.sign_sync(&unsigned).unwrap()),
         );
-        cbor_block(&Value::Object(commit))
+        cbor_block(&Value::Object(commit.into()))
     };
 
     // (a) RS-03: Quadratic prefix-compressed MST key bomb (>1024 B base key + 500 suffixes).
@@ -819,7 +820,7 @@ fn car_repository_rejects_oversized_prefix_compressed_mst_keys_and_unblessed_cid
     first_entry.insert("p".to_owned(), Value::Integer(0));
     first_entry.insert("t".to_owned(), Value::Null);
     first_entry.insert("v".to_owned(), Value::Link(rec_cid.clone()));
-    raw_entries.push(Value::Object(first_entry));
+    raw_entries.push(Value::Object(first_entry.into()));
     for i in 0..500_usize {
         let mut entry = BTreeMap::new();
         entry.insert(
@@ -829,12 +830,12 @@ fn car_repository_rejects_oversized_prefix_compressed_mst_keys_and_unblessed_cid
         entry.insert("p".to_owned(), Value::Integer(500_019));
         entry.insert("t".to_owned(), Value::Null);
         entry.insert("v".to_owned(), Value::Link(rec_cid.clone()));
-        raw_entries.push(Value::Object(entry));
+        raw_entries.push(Value::Object(entry.into()));
     }
     let mut mst_map = BTreeMap::new();
     mst_map.insert("e".to_owned(), Value::Array(raw_entries));
     mst_map.insert("l".to_owned(), Value::Null);
-    let (bomb_mst_cid, bomb_mst_bytes) = cbor_block(&Value::Object(mst_map));
+    let (bomb_mst_cid, bomb_mst_bytes) = cbor_block(&Value::Object(mst_map.into()));
     let (bomb_commit_cid, bomb_commit_bytes) = make_commit(bomb_mst_cid.clone(), "3jzfcijpj2z2h");
     let bomb_car = common::encode_raw_car(
         std::slice::from_ref(&bomb_commit_cid),
@@ -953,7 +954,7 @@ async fn shared_cid_record_cloning_bomb_is_deduplicated_and_bounded() {
         Value::String("app.bsky.feed.post".into()),
     );
     big_rec.insert("text".to_owned(), Value::String("A".repeat(64 * 1024)));
-    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(big_rec));
+    let (rec_cid, rec_bytes) = cbor_block(&Value::Object(big_rec.into()));
 
     let pairs: Vec<(String, Cid)> = (0..64_usize)
         .map(|i| (format!("app.bsky.feed.post/r{i:04}"), rec_cid.clone()))
@@ -970,12 +971,12 @@ async fn shared_cid_record_cloning_bomb_is_deduplicated_and_bounded() {
     commit.insert("data".to_owned(), Value::Link(mst.root_cid().clone()));
     commit.insert("prev".to_owned(), Value::Null);
     commit.insert("version".to_owned(), Value::Integer(3));
-    let unsigned = dagcbor::encode(&Value::Object(commit.clone()));
+    let unsigned = dagcbor::encode(&Value::Object(commit.clone().into()));
     commit.insert(
         "sig".to_owned(),
         Value::Bytes(signer.sign_sync(&unsigned).unwrap()),
     );
-    let (commit_cid, commit_bytes) = cbor_block(&Value::Object(commit));
+    let (commit_cid, commit_bytes) = cbor_block(&Value::Object(commit.into()));
 
     let mut car_blocks = vec![
         RepositoryBlock::new(commit_cid.clone(), commit_bytes),

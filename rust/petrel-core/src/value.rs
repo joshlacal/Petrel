@@ -20,7 +20,7 @@
 //! Record validation uses [`Value::from_json_data_model`], which enforces
 //! reserved-key shapes and recognizes exact signed integers in decimal syntax.
 
-use std::collections::BTreeMap;
+use crate::map::{Map, MapBuilder};
 use std::fmt;
 
 use base64::Engine as _;
@@ -147,7 +147,7 @@ pub enum Value {
     /// An array.
     Array(Vec<Value>),
     /// A map with string keys.
-    Object(BTreeMap<String, Value>),
+    Object(Map),
     /// A JSON number with a fractional part, only ever produced by lenient
     /// JSON decoding. Not data-model: it has no DAG-CBOR form. See [`Float`].
     Float(Float),
@@ -178,7 +178,7 @@ impl Value {
     }
 
     /// The map, if this is an object.
-    pub fn as_object(&self) -> Option<&BTreeMap<String, Value>> {
+    pub fn as_object(&self) -> Option<&Map> {
         match self {
             Self::Object(map) => Some(map),
             _ => None,
@@ -254,7 +254,7 @@ impl Value {
         }
     }
 
-    fn validate_type(fields: &BTreeMap<String, Self>) -> Result<(), DecodeError> {
+    fn validate_type(fields: &Map) -> Result<(), DecodeError> {
         let Some(type_id) = fields.get("$type") else {
             return Ok(());
         };
@@ -283,7 +283,7 @@ impl Value {
     /// A lenient read keeps a one-key lookalike whose payload is malformed as
     /// a plain object: it sits in an untyped position (a typed `cid-link` or
     /// `bytes` field still refuses an object), and it reads back the same way.
-    fn from_json_object(map: BTreeMap<String, Value>, mode: JsonMode) -> Result<Self, DecodeError> {
+    fn from_json_object(map: Map, mode: JsonMode) -> Result<Self, DecodeError> {
         let strict = mode == JsonMode::DataModel;
         if strict || map.len() == 1 {
             if let Some(link) = map.get("$link") {
@@ -323,7 +323,7 @@ impl Value {
 
     /// The key of a one-key map that would read back from JSON as a link or
     /// bytes, which would make its JSON form a different value.
-    fn wrapper_lookalike_key(map: &BTreeMap<String, Self>) -> Option<&str> {
+    fn wrapper_lookalike_key(map: &Map) -> Option<&str> {
         if map.len() != 1 {
             return None;
         }
@@ -373,8 +373,9 @@ impl Serialize for Value {
                         "an object whose only field is `{key}` cannot be written as JSON"
                     )));
                 }
+                // Byte order, as the `BTreeMap` representation wrote it.
                 let mut out = serializer.serialize_map(Some(map.len()))?;
-                for (key, item) in map {
+                for (key, item) in map.sorted_entries() {
                     out.serialize_entry(key, item)?;
                 }
                 out.end()
@@ -508,7 +509,7 @@ impl<'de> Visitor<'de> for ValueVisitor {
     fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Value, A::Error> {
         let child = self.descend()?;
         let Some(first_key) = access.next_key_seed(CowStrSeed)? else {
-            return Ok(Value::Object(BTreeMap::new()));
+            return Ok(Value::Object(Map::new()));
         };
         self.visit_map_after_first_key_with_child(first_key, access, child)
     }
@@ -536,9 +537,9 @@ impl ValueVisitor {
                 if second_key == "$link" {
                     return Err(de::Error::custom("duplicate JSON object key"));
                 }
-                let mut map = BTreeMap::new();
-                map.insert("$link".to_owned(), first_val.into_value());
-                map.insert(second_key.into_owned(), access.next_value_seed(child)?);
+                let mut map = MapBuilder::new();
+                map.push_new("$link".to_owned(), first_val.into_value());
+                map.push_new(second_key.into_owned(), access.next_value_seed(child)?);
                 return finish_remaining_map(&mut access, child, map);
             }
             let parsed = match &first_val {
@@ -551,8 +552,8 @@ impl ValueVisitor {
             return match parsed {
                 Ok(cid) => Ok(Value::Link(cid)),
                 Err(_) if self.mode == JsonMode::Lenient => {
-                    let mut map = BTreeMap::new();
-                    map.insert("$link".to_owned(), first_val.into_value());
+                    let mut map = Map::with_capacity(1);
+                    map.push_unchecked("$link".to_owned(), first_val.into_value());
                     Ok(Value::Object(map))
                 }
                 Err(err) => Err(de::Error::custom(err)),
@@ -565,9 +566,9 @@ impl ValueVisitor {
                 if second_key == "$bytes" {
                     return Err(de::Error::custom("duplicate JSON object key"));
                 }
-                let mut map = BTreeMap::new();
-                map.insert("$bytes".to_owned(), first_val.into_value());
-                map.insert(second_key.into_owned(), access.next_value_seed(child)?);
+                let mut map = MapBuilder::new();
+                map.push_new("$bytes".to_owned(), first_val.into_value());
+                map.push_new(second_key.into_owned(), access.next_value_seed(child)?);
                 return finish_remaining_map(&mut access, child, map);
             }
             let decoded = match &first_val {
@@ -578,8 +579,8 @@ impl ValueVisitor {
             return match decoded {
                 Ok(bytes) => Ok(Value::Bytes(bytes)),
                 Err(_) if self.mode == JsonMode::Lenient => {
-                    let mut map = BTreeMap::new();
-                    map.insert("$bytes".to_owned(), first_val.into_value());
+                    let mut map = Map::with_capacity(1);
+                    map.push_unchecked("$bytes".to_owned(), first_val.into_value());
                     Ok(Value::Object(map))
                 }
                 Err(err) => Err(de::Error::custom(err)),
@@ -587,8 +588,8 @@ impl ValueVisitor {
         }
 
         let first_val = access.next_value_seed(child)?;
-        let mut map = BTreeMap::new();
-        map.insert(first_key.into_owned(), first_val);
+        let mut map = MapBuilder::new();
+        map.push_new(first_key.into_owned(), first_val);
         finish_remaining_map(&mut access, child, map)
     }
 }
@@ -596,15 +597,15 @@ impl ValueVisitor {
 pub(crate) fn finish_remaining_map<'de, A: MapAccess<'de>>(
     access: &mut A,
     child: ValueVisitor,
-    mut map: BTreeMap<String, Value>,
+    mut map: MapBuilder,
 ) -> Result<Value, A::Error> {
     while let Some(key) = access.next_key::<String>()? {
         let val = access.next_value_seed(child)?;
-        if map.insert(key, val).is_some() {
+        if map.try_push(key, val).is_err() {
             return Err(de::Error::custom("duplicate JSON object key"));
         }
     }
-    Ok(Value::Object(map))
+    Ok(Value::Object(map.finish()))
 }
 
 pub(crate) struct CowStrSeed;
@@ -800,20 +801,17 @@ impl<'a> JsonReader<'a> {
     fn object(&mut self, depth: usize) -> Result<Value, DecodeError> {
         self.pos += 1;
         self.skip_whitespace();
-        let mut fields = BTreeMap::new();
+        let mut fields = MapBuilder::new();
         if !self.take(b"}") {
             loop {
                 let key = self.string()?;
                 self.skip_whitespace();
                 self.require(b":")?;
-                match fields.entry(key) {
-                    std::collections::btree_map::Entry::Vacant(entry) => {
-                        entry.insert(self.value(depth)?);
-                    }
-                    std::collections::btree_map::Entry::Occupied(entry) => {
-                        return Err(DecodeError::DuplicateKey(entry.key().clone()));
-                    }
+                if fields.contains_key(&key) {
+                    return Err(DecodeError::DuplicateKey(key));
                 }
+                let value = self.value(depth)?;
+                fields.push_new(key, value);
                 self.skip_whitespace();
                 if self.take(b"}") {
                     break;
@@ -822,7 +820,7 @@ impl<'a> JsonReader<'a> {
                 self.skip_whitespace();
             }
         }
-        Value::from_json_object(fields, JsonMode::DataModel)
+        Value::from_json_object(fields.finish(), JsonMode::DataModel)
     }
 
     fn array(&mut self, depth: usize) -> Result<Value, DecodeError> {
@@ -1157,7 +1155,7 @@ struct BlobFields<'a> {
 }
 
 impl<'a> BlobFields<'a> {
-    fn read(fields: &'a BTreeMap<String, Value>) -> Result<Self, DecodeError> {
+    fn read(fields: &'a Map) -> Result<Self, DecodeError> {
         let required = |name: &str| {
             fields
                 .get(name)

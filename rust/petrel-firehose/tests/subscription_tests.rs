@@ -288,8 +288,8 @@ async fn lenient_stream_delivers_ignored_frame_for_invalid_commit_payload_withou
     hdr.insert("t".to_owned(), Value::String("#commit".to_owned()));
     let mut body = BTreeMap::new();
     body.insert("seq".to_owned(), Value::Integer(4));
-    let mut bad_commit = dagcbor::encode(&Value::Object(hdr));
-    bad_commit.extend_from_slice(&dagcbor::encode(&Value::Object(body)));
+    let mut bad_commit = dagcbor::encode(&Value::Object(hdr.into()));
+    bad_commit.extend_from_slice(&dagcbor::encode(&Value::Object(body.into())));
 
     let s = Arc::new(common::ScriptedSession::from_actions(vec![
         Ok(bad_commit),
@@ -348,10 +348,10 @@ async fn malformed_frame_is_ignored_and_never_moves_the_cursor() {
     let mut hdr = BTreeMap::new();
     hdr.insert("op".to_owned(), Value::Integer(1));
     hdr.insert("t".to_owned(), Value::String("#identity".to_owned()));
-    let mut non_canonical = dagcbor::encode(&Value::Object(hdr.clone()));
+    let mut non_canonical = dagcbor::encode(&Value::Object(hdr.clone().into()));
     non_canonical.extend_from_slice(&[0xA1, 0x63, b's', b'e', b'q', 0x18, 0x02]);
     // Truncated body: nothing recoverable, delivered without advancing the cursor.
-    let mut garbage = dagcbor::encode(&Value::Object(hdr));
+    let mut garbage = dagcbor::encode(&Value::Object(hdr.into()));
     garbage.push(0xFF);
 
     let s = Arc::new(common::ScriptedSession::from_actions(vec![

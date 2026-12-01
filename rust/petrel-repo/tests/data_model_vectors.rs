@@ -1,5 +1,6 @@
 mod common;
 
+use petrel_core::Map;
 use std::collections::BTreeMap;
 
 use base64::Engine as _;
@@ -151,7 +152,7 @@ fn record_codec_enforces_safe_integers_depth_type_and_blessed_links() {
     unsafe_map.insert("n".to_owned(), Value::Integer(MAX_SAFE_INT + 1));
     assert!(matches!(
         RecordCodec::prepare_for_write(
-            &Value::Object(unsafe_map.clone()),
+            &Value::Object(unsafe_map.clone().into()),
             &collection,
             &limits,
             &RepositoryReadPolicy::strict()
@@ -161,7 +162,7 @@ fn record_codec_enforces_safe_integers_depth_type_and_blessed_links() {
     unsafe_map.insert("n".to_owned(), Value::Integer(MIN_SAFE_INT - 1));
     assert!(matches!(
         RecordCodec::prepare_for_write(
-            &Value::Object(unsafe_map.clone()),
+            &Value::Object(unsafe_map.clone().into()),
             &collection,
             &limits,
             &RepositoryReadPolicy::strict()
@@ -170,7 +171,7 @@ fn record_codec_enforces_safe_integers_depth_type_and_blessed_links() {
     ));
     assert!(
         RecordCodec::prepare_for_write(
-            &Value::Object(unsafe_map),
+            &Value::Object(unsafe_map.into()),
             &collection,
             &limits,
             &RepositoryReadPolicy::data_model()
@@ -186,7 +187,7 @@ fn record_codec_enforces_safe_integers_depth_type_and_blessed_links() {
     );
     assert!(matches!(
         RecordCodec::prepare_for_write(
-            &Value::Object(wrong_type),
+            &Value::Object(wrong_type.into()),
             &collection,
             &limits,
             &RepositoryReadPolicy::strict()
@@ -208,7 +209,7 @@ fn record_codec_enforces_safe_integers_depth_type_and_blessed_links() {
     unblessed.insert("link".to_owned(), Value::Link(custom_cid));
     assert!(matches!(
         RecordCodec::prepare_for_write(
-            &Value::Object(unblessed.clone()),
+            &Value::Object(unblessed.clone().into()),
             &collection,
             &limits,
             &RepositoryReadPolicy::strict()
@@ -229,7 +230,7 @@ fn record_codec_enforces_safe_integers_depth_type_and_blessed_links() {
     deep_map.insert("deep".to_owned(), nested);
     assert!(matches!(
         RecordCodec::prepare_for_write(
-            &Value::Object(deep_map),
+            &Value::Object(deep_map.into()),
             &collection,
             &limits,
             &RepositoryReadPolicy::strict()
@@ -314,12 +315,12 @@ fn record_codec_rejects_reserved_cbor_map_keys_and_gates_raw_blob_cids_rs07() {
     ] {
         let mut inner = BTreeMap::new();
         inner.insert(reserved_key.to_owned(), reserved_val.clone());
-        let nested_rec = Value::Object(BTreeMap::from([
+        let nested_rec = Value::Object(Map::from([
             (
                 "$type".to_owned(),
                 Value::String("app.bsky.feed.post".to_owned()),
             ),
-            ("nested".to_owned(), Value::Object(inner)),
+            ("nested".to_owned(), Value::Object(inner.into())),
         ]));
         let cbor_bytes = dagcbor::encode(&nested_rec);
 
@@ -345,7 +346,7 @@ fn record_codec_rejects_reserved_cbor_map_keys_and_gates_raw_blob_cids_rs07() {
         );
 
         // Top-level reserved key must also be rejected.
-        let top_rec = Value::Object(BTreeMap::from([
+        let top_rec = Value::Object(Map::from([
             (
                 "$type".to_owned(),
                 Value::String("app.bsky.feed.post".to_owned()),
@@ -367,13 +368,13 @@ fn record_codec_rejects_reserved_cbor_map_keys_and_gates_raw_blob_cids_rs07() {
     assert!(!RepositoryReadPolicy::data_model().requires_raw_blob_cids);
 
     let make_blob_record = |blob_cid: &Cid| {
-        let blob = Value::Object(BTreeMap::from([
+        let blob = Value::Object(Map::from([
             ("$type".to_owned(), Value::String("blob".to_owned())),
             ("ref".to_owned(), Value::Link(blob_cid.clone())),
             ("mimeType".to_owned(), Value::String("image/png".to_owned())),
             ("size".to_owned(), Value::Integer(128)),
         ]));
-        Value::Object(BTreeMap::from([
+        Value::Object(Map::from([
             (
                 "$type".to_owned(),
                 Value::String("app.bsky.feed.post".to_owned()),

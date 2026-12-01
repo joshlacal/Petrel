@@ -71,7 +71,7 @@ fn sample_record_value(text: &str) -> Value {
         Value::String("app.bsky.feed.post".to_owned()),
     );
     map.insert("text".to_owned(), Value::String(text.to_owned()));
-    Value::Object(map)
+    Value::Object(map.into())
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
@@ -643,7 +643,7 @@ fn star_record_over_10000_nodes_roundtrips() {
         Value::String("blue.catbird.mlsChat.bulk".to_owned()),
     );
     map.insert("items".to_owned(), Value::Array(items));
-    let val = Value::Object(map);
+    let val = Value::Object(map.into());
 
     let archive = write_star_repo(&space, &repo, &rev, &[("app.bsky.feed.post/1", &val)]).unwrap();
     let decoded = read_star_repo(&archive, 2 * 1024 * 1024).unwrap();

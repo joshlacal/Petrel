@@ -62,6 +62,8 @@
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+
+use crate::map::{Map, MapBuilder};
 use std::fmt;
 
 use serde::de::{self, DeserializeSeed, Error as _, MapAccess, SeqAccess, Visitor};
@@ -255,16 +257,17 @@ pub trait FromValue: Sized {
     ) -> Result<Self, A::Error> {
         let _depth = enter_stream_depth::<A::Error>()?;
         let child = ValueVisitor::lenient_at_depth(current_stream_depth());
-        let mut map = BTreeMap::new();
+        let mut map = MapBuilder::new();
         while let Some(key) = access.next_key::<String>()? {
             if key == "$type" {
                 return Err(de::Error::custom("duplicate JSON object key"));
             }
             let val = access.next_value_seed(child)?;
-            if map.insert(key, val).is_some() {
+            if map.try_push(key, val).is_err() {
                 return Err(de::Error::custom("duplicate JSON object key"));
             }
         }
+        let map = map.finish();
         Self::from_value(Value::Object(map)).map_err(de::Error::custom)
     }
 
@@ -278,16 +281,17 @@ pub trait FromValue: Sized {
     ) -> Result<Result<Self, Value>, A::Error> {
         let _depth = enter_stream_depth::<A::Error>()?;
         let child = ValueVisitor::lenient_at_depth(current_stream_depth());
-        let mut map = BTreeMap::new();
+        let mut map = MapBuilder::new();
         while let Some(key) = access.next_key::<String>()? {
             if key == "$type" {
                 return Err(de::Error::custom("duplicate JSON object key"));
             }
             let val = access.next_value_seed(child)?;
-            if map.insert(key, val).is_some() {
+            if map.try_push(key, val).is_err() {
                 return Err(de::Error::custom("duplicate JSON object key"));
             }
         }
+        let map = map.finish();
         Ok(match Self::try_from_value(Value::Object(map)) {
             Ok(typed) => Ok(typed),
             Err((_, raw)) => Err(crate::unknown::restore_type_tag(
@@ -445,6 +449,9 @@ fn mismatch(expected: &'static str, found: &Value) -> DecodeError {
 }
 
 fn reject_floats(value: &Value) -> Result<(), DecodeError> {
+    if !value.contains_float() {
+        return Ok(());
+    }
     let mut stack: Vec<(Option<&str>, &Value)> = vec![(None, value)];
     while let Some((field, current)) = stack.pop() {
         match current {
@@ -463,7 +470,9 @@ fn reject_floats(value: &Value) -> Result<(), DecodeError> {
                 }
             }
             Value::Object(map) => {
-                for (key, item) in map.iter().rev() {
+                // Byte order, so the float reported is the one the earlier
+                // `BTreeMap` walk found first.
+                for (key, item) in map.sorted_entries().into_iter().rev() {
                     stack.push((Some(key.as_str()), item));
                 }
             }
@@ -907,9 +916,9 @@ impl<T: FromValue> FromValue for BTreeMap<String, T> {
         if !T::SUPPORTS_RAW_RECOVERY {
             return None;
         }
-        let mut out = BTreeMap::new();
+        let mut out = Map::with_capacity(self.len());
         for (key, item) in self {
-            out.insert(key, item.into_raw_value_lossy()?);
+            out.push_unchecked(key, item.into_raw_value_lossy()?);
         }
         Some(Value::Object(out))
     }
@@ -923,7 +932,7 @@ impl<T: FromValue> FromValue for BTreeMap<String, T> {
 /// the code that reads the fields is the same for both.
 #[derive(Debug)]
 pub struct ObjectReader {
-    fields: BTreeMap<String, Value>,
+    fields: Map,
     degraded: BTreeMap<String, Value>,
     strict: bool,
 }
@@ -983,7 +992,7 @@ impl ObjectReader {
     pub fn required<T: FromValue>(&mut self, name: &str) -> Result<T, DecodeError> {
         let value = self
             .fields
-            .remove(name)
+            .swap_remove(name)
             .ok_or_else(|| DecodeError::MissingField(name.to_owned()))?;
         self.decode(name, value)
     }
@@ -993,7 +1002,7 @@ impl ObjectReader {
     /// and its raw form is kept for [`finish`](Self::finish) to return, so a
     /// lenient reader never returns an error here.
     pub fn optional<T: FromValue>(&mut self, name: &str) -> Result<Option<T>, DecodeError> {
-        match self.fields.remove(name) {
+        match self.fields.swap_remove(name) {
             None => Ok(None),
             // A strict reader rejects an explicit `null` in a field that is not
             // nullable: decoding `null` as `T` fails unless `T` itself accepts it.
@@ -1010,7 +1019,7 @@ impl ObjectReader {
         &mut self,
         name: &str,
     ) -> Result<Option<T>, DecodeError> {
-        match self.fields.remove(name) {
+        match self.fields.swap_remove(name) {
             None => Err(DecodeError::MissingField(name.to_owned())),
             Some(Value::Null) => Ok(None),
             Some(value) => self.decode(name, value).map(Some),
@@ -1025,7 +1034,7 @@ impl ObjectReader {
         &mut self,
         name: &str,
     ) -> Result<Option<Nullable<T>>, DecodeError> {
-        match self.fields.remove(name) {
+        match self.fields.swap_remove(name) {
             None => Ok(None),
             Some(Value::Null) => Ok(Some(Nullable::Null)),
             Some(value) if self.strict => self
@@ -1051,7 +1060,7 @@ impl ObjectReader {
     /// references so explicit `null` is still rejected even when the enclosing
     /// reader is lenient.
     pub fn optional_raw(&mut self, name: &str) -> Option<Value> {
-        self.fields.remove(name)
+        self.fields.swap_remove(name)
     }
 
     /// Wire names of the optional fields that failed to decode so far. Only
@@ -1080,7 +1089,7 @@ impl ObjectReader {
         };
         if type_val.as_str() == Some(expected_type) {
             if !keep_matching {
-                self.fields.remove("$type");
+                self.fields.swap_remove("$type");
             }
             return Ok(());
         }
@@ -1095,7 +1104,7 @@ impl ObjectReader {
         }
         // Lenient mode: never retain an arbitrary or malformed wire `$type`
         // that conflicts with this type's canonical identifier.
-        self.fields.remove("$type");
+        self.fields.swap_remove("$type");
         Ok(())
     }
 
@@ -1104,7 +1113,7 @@ impl ObjectReader {
     /// field, or `None` when there is nothing. This is the type's
     /// `extra_data`.
     pub fn finish(mut self) -> Option<BTreeMap<String, Value>> {
-        self.fields.remove("$type");
+        self.fields.swap_remove("$type");
         self.finish_preserving_type()
     }
 
@@ -1123,8 +1132,7 @@ impl ObjectReader {
         expected_type: &str,
     ) -> Result<Option<BTreeMap<String, Value>>, DecodeError> {
         self.validate_and_filter_type(expected_type, false)?;
-        self.fields.append(&mut self.degraded);
-        Ok((!self.fields.is_empty()).then_some(self.fields))
+        Ok(self.into_extra())
     }
 
     /// Finishes an object that does not write its own `$type` (a named or
@@ -1136,10 +1144,9 @@ impl ObjectReader {
         if let Some(type_val) = self.fields.get("$type")
             && !matches!(type_val, Value::String(tag) if !tag.is_empty())
         {
-            self.fields.remove("$type");
+            self.fields.swap_remove("$type");
         }
-        self.fields.append(&mut self.degraded);
-        (!self.fields.is_empty()).then_some(self.fields)
+        self.into_extra()
     }
 
     /// Finishes a named or inline object whose canonical `$type` is
@@ -1160,8 +1167,19 @@ impl ObjectReader {
         expected_type: &str,
     ) -> Result<Option<BTreeMap<String, Value>>, DecodeError> {
         self.validate_and_filter_type(expected_type, true)?;
-        self.fields.append(&mut self.degraded);
-        Ok((!self.fields.is_empty()).then_some(self.fields))
+        Ok(self.into_extra())
+    }
+
+    /// The unread fields plus the raw form of every degraded field, as
+    /// `extra_data`, or `None` when there is nothing.
+    fn into_extra(self) -> Option<BTreeMap<String, Value>> {
+        if self.fields.is_empty() && self.degraded.is_empty() {
+            return None;
+        }
+        let mut extra = self.fields.into_btree_map();
+        let mut degraded = self.degraded;
+        extra.append(&mut degraded);
+        Some(extra)
     }
 }
 
@@ -1170,7 +1188,7 @@ const ABSENT_DECLARED_INLINE_CAP: usize = 256;
 /// Writes the fields of one object. See the [module docs](self) for the rules.
 #[derive(Debug)]
 pub struct ObjectWriter {
-    fields: BTreeMap<String, Value>,
+    fields: Map,
     absent_buf: [u8; ABSENT_DECLARED_INLINE_CAP],
     absent_len: u16,
     absent_overflow: Vec<String>,
@@ -1179,7 +1197,7 @@ pub struct ObjectWriter {
 impl Default for ObjectWriter {
     fn default() -> Self {
         Self {
-            fields: BTreeMap::new(),
+            fields: Map::new(),
             absent_buf: [0; ABSENT_DECLARED_INLINE_CAP],
             absent_len: 0,
             absent_overflow: Vec::new(),
@@ -1311,9 +1329,9 @@ impl ObjectWriter {
                     continue;
                 }
             }
-            self.fields
-                .entry(key.clone())
-                .or_insert_with(|| value.clone());
+            if !self.fields.contains_key(key) {
+                self.fields.push_unchecked(key.clone(), value.clone());
+            }
         }
     }
 
@@ -2382,8 +2400,8 @@ pub fn finish_union_unknown_map<'de, A: MapAccess<'de>>(
 ) -> Result<Value, A::Error> {
     let _depth = enter_stream_depth::<A::Error>()?;
     let child = ValueVisitor::lenient_at_depth(current_stream_depth());
-    let mut map = BTreeMap::new();
-    map.insert("$type".to_owned(), Value::String(tag));
+    let mut map = MapBuilder::new();
+    map.push_new("$type".to_owned(), Value::String(tag));
     crate::value::finish_remaining_map(&mut access, child, map)
 }
 
@@ -2479,7 +2497,7 @@ where
                 });
             }
             let Some(first_key) = de_map_key(&mut access)? else {
-                return Ok(LenientOpt::Degraded(Value::Object(BTreeMap::new())));
+                return Ok(LenientOpt::Degraded(Value::Object(Map::new())));
             };
             if first_key == "$type" {
                 return match read_union_type_tag_opt(&mut access)? {
@@ -2489,8 +2507,8 @@ where
                     Err(bad_type_val) => {
                         let _depth = enter_stream_depth::<A::Error>()?;
                         let child = ValueVisitor::lenient_at_depth(current_stream_depth());
-                        let mut map = BTreeMap::new();
-                        map.insert("$type".to_owned(), bad_type_val);
+                        let mut map = MapBuilder::new();
+                        map.push_new("$type".to_owned(), bad_type_val);
                         crate::value::finish_remaining_map(&mut access, child, map)
                             .map(LenientOpt::Degraded)
                     }
@@ -2739,7 +2757,7 @@ pub fn de_optional_nullable<'de, A: MapAccess<'de>, T: FromValue>(
 /// Restores a decoded field into `map` when recovering a degraded enclosing struct.
 #[doc(hidden)]
 #[cold]
-pub fn recover_field<T: ToValue>(map: &mut BTreeMap<String, Value>, name: &str, val: Option<&T>) {
+pub fn recover_field<T: ToValue>(map: &mut Map, name: &str, val: Option<&T>) {
     if let Some(v) = val
         && let Ok(raw) = v.to_value()
     {
@@ -2750,11 +2768,7 @@ pub fn recover_field<T: ToValue>(map: &mut BTreeMap<String, Value>, name: &str, 
 /// Restores a decoded required-nullable field into `map` when recovering a degraded enclosing struct.
 #[doc(hidden)]
 #[cold]
-pub fn recover_req_nullable<T: ToValue>(
-    map: &mut BTreeMap<String, Value>,
-    name: &str,
-    val: Option<&Option<T>>,
-) {
+pub fn recover_req_nullable<T: ToValue>(map: &mut Map, name: &str, val: Option<&Option<T>>) {
     match val {
         Some(Some(v)) => {
             if let Ok(raw) = v.to_value() {
@@ -3093,7 +3107,7 @@ impl<'a> StreamMapState<'a> {
     }
 
     #[cold]
-    pub fn into_degraded_map(self, declared_fields: &[&str]) -> BTreeMap<String, Value> {
+    pub fn into_degraded_map(self, declared_fields: &[&str]) -> Map {
         let mut map = BTreeMap::new();
         if let Some(tag) = self.union_type_tag {
             map.insert("$type".to_owned(), Value::String(tag.to_owned()));
@@ -3119,7 +3133,7 @@ impl<'a> StreamMapState<'a> {
                 }
             }
         }
-        map
+        Map::from(map)
     }
 }
 
@@ -3140,8 +3154,8 @@ impl<'a> StreamMapState<'a> {
 /// key, or a `"$type"` that is not a nonempty string still goes through the
 /// tree path.
 mod union_replay {
+    use crate::map::MapBuilder;
     use std::borrow::Cow;
-    use std::collections::BTreeMap;
     use std::fmt;
     use std::marker::PhantomData;
 
@@ -3300,11 +3314,11 @@ mod union_replay {
     pub(super) fn entries_to_map<E: de::Error>(
         entries: Entries<'_>,
         child: ValueVisitor,
-    ) -> Result<BTreeMap<String, Value>, E> {
-        let mut map = BTreeMap::new();
+    ) -> Result<MapBuilder, E> {
+        let mut map = MapBuilder::new();
         for (key, val) in entries {
             let val = child.deserialize(ContentDeserializer::<E>::new(val))?;
-            if map.insert(key.into_owned(), val).is_some() {
+            if map.try_push(key.into_owned(), val).is_err() {
                 return Err(duplicate());
             }
         }
@@ -3708,7 +3722,7 @@ mod union_replay {
                 Some(next) => key = next,
                 None => {
                     return entries_to_map(entries, child)
-                        .map(|m| BeforeType::NoType(Value::Object(m)));
+                        .map(|m| BeforeType::NoType(Value::Object(m.finish())));
                 }
             }
         }

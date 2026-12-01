@@ -1,11 +1,10 @@
 #![cfg(feature = "com_atproto")]
 
-use std::collections::BTreeMap;
-
 use petrel_api::generated::com::atproto::admin::update_subject_status::Input as UpdateSubjectStatusInput;
 use petrel_api::generated::com::atproto::sync::subscribe_repos::{
     Error as SubscribeReposError, Info, Message as SubscribeReposMessage, SubscribeRepos,
 };
+use petrel_core::Map;
 use petrel_core::{
     DecodedSubscriptionFrame, FrameHeader, SubscriptionFrame, Value, XrpcInput, XrpcSubscription,
     decode_subscription_frame, encode_frame, encode_subscription_message,
@@ -67,7 +66,7 @@ fn generated_subscription_round_trips_messages_errors_and_unknowns() {
     let future_msg_wire = encode_frame(&SubscriptionFrame::Message {
         header: FrameHeader::message("#futureEvent"),
         message_type: "#futureEvent".to_owned(),
-        payload: Value::Object(BTreeMap::from([("seq".to_owned(), Value::Integer(99))])),
+        payload: Value::Object(Map::from([("seq".to_owned(), Value::Integer(99))])),
         sequence: Some(99),
     })
     .unwrap();

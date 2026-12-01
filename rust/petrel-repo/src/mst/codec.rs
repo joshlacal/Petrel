@@ -216,7 +216,7 @@ pub(crate) fn encode_mst_node_reference(view: &MstNodeView) -> Result<(Cid, Vec<
             },
         );
         map.insert("v".to_owned(), Value::Link(entry.value.clone()));
-        encoded_entries.push(Value::Object(map));
+        encoded_entries.push(Value::Object(map.into()));
     }
 
     let mut root_map = BTreeMap::new();
@@ -228,7 +228,7 @@ pub(crate) fn encode_mst_node_reference(view: &MstNodeView) -> Result<(Cid, Vec<
             None => Value::Null,
         },
     );
-    let bytes = dagcbor::encode(&Value::Object(root_map));
+    let bytes = dagcbor::encode(&Value::Object(root_map.into()));
     let cid = Cid::for_dag_cbor(&bytes);
     Ok((cid, bytes))
 }

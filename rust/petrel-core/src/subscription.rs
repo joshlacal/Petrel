@@ -5,7 +5,7 @@
 //! `xrpc.v1.json` JSON envelope subprotocol (`{"$type": "message", "payload": ...}`
 //! / `{"$type": "error", ...}`).
 
-use std::collections::BTreeMap;
+use crate::map::Map;
 
 use crate::dagcbor::{self, Limits};
 use crate::error::{DagCborError, DecodeError, EncodeError};
@@ -262,16 +262,15 @@ pub fn encode_frame(frame: &SubscriptionFrame) -> Result<Vec<u8>, FrameError> {
                     "message payload must be a CBOR map",
                 ));
             }
-            let header_map = BTreeMap::from([
+            let header_map = Map::from([
                 ("op".to_owned(), Value::Integer(1)),
                 ("t".to_owned(), Value::String(wire_type.to_owned())),
             ]);
             (Value::Object(header_map), payload.clone())
         }
         SubscriptionFrame::Error { error, message } => {
-            let header_map = BTreeMap::from([("op".to_owned(), Value::Integer(-1))]);
-            let mut payload_map =
-                BTreeMap::from([("error".to_owned(), Value::String(error.clone()))]);
+            let header_map = Map::from([("op".to_owned(), Value::Integer(-1))]);
+            let mut payload_map = Map::from([("error".to_owned(), Value::String(error.clone()))]);
             if let Some(text) = message {
                 payload_map.insert("message".to_owned(), Value::String(text.clone()));
             }
@@ -283,8 +282,8 @@ pub fn encode_frame(frame: &SubscriptionFrame) -> Result<Vec<u8>, FrameError> {
                     "unknown operation cannot use reserved op 1 or -1",
                 ));
             }
-            let header_map = BTreeMap::from([("op".to_owned(), Value::Integer(*op))]);
-            (Value::Object(header_map), Value::Object(BTreeMap::new()))
+            let header_map = Map::from([("op".to_owned(), Value::Integer(*op))]);
+            (Value::Object(header_map), Value::Object(Map::new()))
         }
     };
 
@@ -369,7 +368,7 @@ where
             }
             let full_type = resolve_message_type(&raw_type, Some(S::NSID));
             map.insert("$type".to_owned(), Value::String(full_type));
-            let envelope = Value::Object(BTreeMap::from([
+            let envelope = Value::Object(Map::from([
                 ("$type".to_owned(), Value::String("message".to_owned())),
                 ("payload".to_owned(), value),
             ]));
@@ -391,7 +390,7 @@ pub fn encode_subscription_error<S: XrpcSubscription>(
             message: message.map(str::to_owned),
         }),
         Some(XRPC_V1_JSON_SUBPROTOCOL) => {
-            let mut envelope = BTreeMap::from([
+            let mut envelope = Map::from([
                 ("$type".to_owned(), Value::String("error".to_owned())),
                 (
                     "error".to_owned(),

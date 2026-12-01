@@ -129,7 +129,7 @@ pub(crate) fn encode_header(roots: &[Cid]) -> Result<Vec<u8>, CARError> {
         Value::Array(roots.iter().cloned().map(Value::Link).collect()),
     );
     header_map.insert("version".to_owned(), Value::Integer(1));
-    let header_cbor = dagcbor::encode(&Value::Object(header_map));
+    let header_cbor = dagcbor::encode(&Value::Object(header_map.into()));
     let mut out = Vec::with_capacity(9 + header_cbor.len());
     varint::push_varint(header_cbor.len() as u64, &mut out)?;
     out.extend_from_slice(&header_cbor);

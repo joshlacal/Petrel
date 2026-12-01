@@ -210,13 +210,13 @@ async fn build_proof_fixture_with_record(
             let mut blocks = bundle.blocks.clone();
             let mut commit_map: BTreeMap<String, Value> =
                 match dagcbor::decode(&blocks[0].bytes).unwrap() {
-                    Value::Object(m) => m,
+                    Value::Object(m) => m.into(),
                     _ => panic!("commit map"),
                 };
             if let Some(Value::Bytes(sig)) = commit_map.get_mut("sig") {
                 sig[0] ^= 0xff;
             }
-            let new_bytes = dagcbor::encode(&Value::Object(commit_map));
+            let new_bytes = dagcbor::encode(&Value::Object(commit_map.into()));
             let new_cid = Cid::for_dag_cbor(&new_bytes);
             blocks[0] = RepositoryBlock::new(new_cid.clone(), new_bytes);
             PublicRepositoryCAR::write(&[new_cid], &blocks).unwrap()
@@ -225,7 +225,7 @@ async fn build_proof_fixture_with_record(
             let mut blocks = bundle.blocks.clone();
             let mut commit_map: BTreeMap<String, Value> =
                 match dagcbor::decode(&blocks[0].bytes).unwrap() {
-                    Value::Object(m) => m,
+                    Value::Object(m) => m.into(),
                     _ => panic!("commit map"),
                 };
             if let Some(Value::Bytes(sig)) = commit_map.get("sig") {
@@ -245,7 +245,7 @@ async fn build_proof_fixture_with_record(
                 }
                 commit_map.insert("sig".into(), Value::Bytes(mutated.to_vec()));
             }
-            let new_bytes = dagcbor::encode(&Value::Object(commit_map));
+            let new_bytes = dagcbor::encode(&Value::Object(commit_map.into()));
             let new_cid = Cid::for_dag_cbor(&new_bytes);
             blocks[0] = RepositoryBlock::new(new_cid.clone(), new_bytes);
             PublicRepositoryCAR::write(&[new_cid], &blocks).unwrap()

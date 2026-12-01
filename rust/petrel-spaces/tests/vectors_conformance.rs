@@ -470,7 +470,7 @@ fn star_v02_cid_link_decodes_when_upgraded_to_nov24_space_uri() {
     map.insert("ref".to_owned(), Value::Link(link_cid.clone()));
     map.insert("text".to_owned(), Value::String("hello".to_owned()));
     map.insert("count".to_owned(), Value::Integer(1));
-    let val = Value::Object(map);
+    let val = Value::Object(map.into());
     let archive =
         write_star_repo(&space, &repo, &rev, &[("app.bsky.feed.post/self", &val)]).unwrap();
     let decoded = read_star_repo(&archive, DEFAULT_MAX_ARCHIVE_BYTES).unwrap();

@@ -1,6 +1,8 @@
 //! AT Protocol Lexicon Data Model values with strict JSON and DAG-CBOR codecs.
 
 use std::collections::BTreeMap;
+
+use petrel_core::Map;
 use std::fmt;
 use std::ops::Deref;
 
@@ -190,7 +192,7 @@ impl LexBlobRef {
 
     /// Parse and validate a blob object from a [`petrel_core::Value`] map.
     pub fn from_object(
-        object: &BTreeMap<String, Value>,
+        object: &Map,
         options: &ParseOptions,
         path: &str,
     ) -> Result<Self, LexValueError> {
@@ -198,7 +200,7 @@ impl LexBlobRef {
     }
 
     fn from_object_at(
-        object: &BTreeMap<String, Value>,
+        object: &Map,
         options: &ParseOptions,
         path: PathRef<'_>,
     ) -> Result<Self, LexValueError> {
@@ -303,7 +305,7 @@ impl LexBlobRef {
         map.insert("ref".to_owned(), Value::Link(self.r#ref.clone()));
         map.insert("mimeType".to_owned(), Value::String(self.mime_type.clone()));
         map.insert("size".to_owned(), Value::Integer(self.size));
-        Value::Object(map)
+        Value::Object(map.into())
     }
 }
 
@@ -349,8 +351,8 @@ impl LexValue {
     }
 
     /// Construct an object value.
-    pub const fn object(fields: BTreeMap<String, Value>) -> Self {
-        Self(Value::Object(fields))
+    pub fn object(fields: impl Into<Map>) -> Self {
+        Self(Value::Object(fields.into()))
     }
 
     /// Wrap an existing [`petrel_core::Value`].
@@ -613,7 +615,7 @@ pub(crate) fn join_pointer(base: &str, segment: &str) -> String {
 }
 
 fn validate_object_special_markers(
-    map: &BTreeMap<String, Value>,
+    map: &Map,
     options: &ParseOptions,
     path: PathRef<'_>,
 ) -> Result<Option<Value>, LexValueError> {
@@ -668,7 +670,7 @@ fn validate_object_special_markers(
 }
 
 fn validate_typed_object(
-    map: &BTreeMap<String, Value>,
+    map: &Map,
     options: &ParseOptions,
     path: PathRef<'_>,
 ) -> Result<(), LexValueError> {
@@ -1003,10 +1005,10 @@ impl<'a> JsonParser<'a> {
         }
         self.pos += 1; // '{'
         self.skip_ws();
-        let mut map = BTreeMap::new();
+        let mut map = petrel_core::MapBuilder::new();
         if self.peek() == Some(b'}') {
             self.pos += 1;
-            return Ok(Value::Object(map));
+            return Ok(Value::Object(Map::new()));
         }
         loop {
             self.skip_ws();
@@ -1043,7 +1045,7 @@ impl<'a> JsonParser<'a> {
                     key,
                 });
             }
-            map.insert(key, val);
+            map.push_new(key, val);
             self.skip_ws();
             match self.peek() {
                 Some(b',') => {
@@ -1062,6 +1064,7 @@ impl<'a> JsonParser<'a> {
             }
         }
 
+        let map = map.finish();
         if let Some(special) =
             validate_object_special_markers(&map, &self.options, PathRef::Stack(path))?
         {
@@ -1409,7 +1412,8 @@ fn write_json_value(value: &Value, out: &mut String) {
         }
         Value::Object(map) => {
             out.push('{');
-            for (idx, (key, val)) in map.iter().enumerate() {
+            // Byte order, as the `BTreeMap` representation wrote it.
+            for (idx, (key, val)) in map.sorted_entries().into_iter().enumerate() {
                 if idx > 0 {
                     out.push(',');
                 }
@@ -1751,7 +1755,7 @@ impl<'a> CborDecoder<'a> {
             }
         })?;
         self.reserve_container(count, 2, 2, path)?;
-        let mut map = BTreeMap::new();
+        let mut map = Map::new();
         let mut prev_key: Option<&'a str> = None;
         for _ in 0..count {
             self.reserved_bytes -= 1;
@@ -1802,7 +1806,8 @@ impl<'a> CborDecoder<'a> {
                 seg: PathSeg::Key(key),
             };
             let val = self.decode_item(depth + 1, Some(&val_path))?;
-            map.insert(key.to_owned(), val);
+            // Strictly increasing key order already rules out a repeat.
+            map.push_unchecked(key.to_owned(), val);
         }
         if map.contains_key("$link") {
             return Err(LexValueError::InvalidLink {

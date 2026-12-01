@@ -244,7 +244,7 @@ fn verify_rust_to_swift(driver: &Path, scratch: &Path) {
         "text".to_owned(),
         Value::String("rust-to-swift-space-interop".to_owned()),
     );
-    let rec_val = Value::Object(rec_map);
+    let rec_val = Value::Object(rec_map.into());
     let rec_cbor = encode(&rec_val);
     let rec_cid = Cid::for_dag_cbor(&rec_cbor);
     let rec_path = format!("{col}/{rkey}");
