@@ -90,6 +90,11 @@ class RepositoryWriter(val did: DID) {
         for (op in ops) proofBlocks.putAll(tree.coveringProof(op.path))
         val firehose = LinkedHashMap(newBlocks)
         for ((id, bytes) in proofBlocks) firehose.putIfAbsent(id, bytes)
+        // A created or updated record may reuse content an earlier revision already stored, so
+        // its block is not "new". The event must still carry the record for every write.
+        for (op in ops) {
+            if (op.cid != null) firehose.putIfAbsent(op.cid, records.getValue(op.path).bytes)
+        }
 
         val result = RepositoryCommit(
             commitCid = cid,

@@ -61,6 +61,16 @@ object CommitDiffVerifier {
         if (ops.map { it.path }.toSet().size != ops.size) fail(Reason.INVALID_OPS, "duplicate op paths")
         if (!ops.all { MstKeys.isValid(it.path) }) fail(Reason.INVALID_OPS, "invalid op path")
 
+        val expectedPrevious = prevData ?: Mst.emptyRootCid
+        if (ops.isEmpty()) {
+            // A commit may change only its revision and signature. Nothing is inverted, so the
+            // signed root must be the previous root, and no tree block is needed to show it.
+            if (commit.dataCid != expectedPrevious) {
+                fail(Reason.PREV_DATA_MISMATCH, "commit has no ops but its root ${commit.dataCid} differs from prevData $expectedPrevious")
+            }
+            return VerifiedCommit(commit, ops)
+        }
+
         mstStep {
             val after = Mst.load(commit.dataCid, blocks)
             for (op in ops) {
@@ -79,9 +89,8 @@ object CommitDiffVerifier {
                     RepoOp.Action.DELETE -> before.add(op.path, op.prev!!)
                 }
             }
-            val expected = prevData ?: Mst.emptyRootCid
-            if (before.rootCid != expected) {
-                fail(Reason.PREV_DATA_MISMATCH, "inverting the ops gives ${before.rootCid}, prevData is $expected")
+            if (before.rootCid != expectedPrevious) {
+                fail(Reason.PREV_DATA_MISMATCH, "inverting the ops gives ${before.rootCid}, prevData is $expectedPrevious")
             }
         }
         return VerifiedCommit(commit, ops)

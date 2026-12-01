@@ -34,7 +34,8 @@ data class RepoOp(
  * - [diffCar]: only blocks new since the previous revision: commit, new MST nodes, new record blocks.
  * - [proofBlocks]: covering-proof MST nodes for every op path in the new tree; with [prevData] they let
  *   a consumer invert the ops (sync 1.1 inductive verification).
- * - [firehoseCar]: [diffCar] plus [proofBlocks], the `blocks` field of a sync 1.1 `#commit` event.
+ * - [firehoseCar]: the `blocks` field of a sync 1.1 `#commit` event: [diffCar], [proofBlocks], and the
+ *   record block of every create and update, including one whose content an earlier revision stored.
  * - [prevData]: MST root of the previous revision; null for the writer's first commit of a new repository.
  */
 class RepositoryCommit(

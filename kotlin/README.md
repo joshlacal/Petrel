@@ -149,7 +149,9 @@ Applications with hardware or provider-managed signing keys can supply `commit(r
 - `diffCar`: only the blocks that are new since the previous revision: the commit, the new tree nodes and the new record blocks. Applied on top of the previous snapshot, it yields the new one.
 - `prevData`: the tree root of the previous revision. It is null on the first commit of a new repository.
 - `proofBlocks`: the tree nodes a consumer needs to undo each operation. These are the reference implementation's covering proofs.
-- `firehoseCar`: `diffCar` plus `proofBlocks`. This is the `blocks` field of a sync 1.1 `#commit` event.
+- `firehoseCar`: the `blocks` field of a sync 1.1 `#commit` event. It holds `diffCar`, `proofBlocks`, and the record block of every create and update. That last part matters when a write reuses content an earlier revision already stored: the block is not new, so `diffCar` omits it, but the event still has to carry it.
+
+A commit with no record changes has no operations. `CommitDiffVerifier` accepts it only when its tree root equals `prevData`.
 
 The writer has no "previous revision" until its first commit or `open`. [Diff types](src/main/kotlin/blue/catbird/petrel/core/repo/RepositoryDiff.kt)
 
