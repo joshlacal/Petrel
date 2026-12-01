@@ -2,8 +2,8 @@
 //!
 //! [`try_decode`] reads the header and body straight from the frame bytes
 //! through `petrel_core::dagcbor::Deserializer` (the same canonical DAG-CBOR
-//! rules and [`Limits::STANDARD`] as `dagcbor::decode_prefix_with` /
-//! `decode_with`) into a borrowed tree: strings, keys and the `blocks`
+//! rules as `dagcbor::decode_prefix_with` / `decode_with`, under the tighter
+//! resource bounds of [`fast_limits`]) into a borrowed tree: strings, keys and the `blocks`
 //! payload stay slices of the frame until the event is built, links are read
 //! from their binary form, and no `BTreeMap`, owned key or `Value` is made.
 //!
@@ -15,6 +15,14 @@
 //! generic path owns, a literal `$link`/`$bytes` key) returns `None`, and the
 //! caller runs the generic path, so every refusal and every ignored frame is
 //! exactly what it was.
+//!
+//! The generic path also bounds resources: at most 128 entries in any map,
+//! 10,000 CBOR nodes in the whole frame (header and body together) and 64
+//! levels of nesting. The fast path never accepts what those bounds refuse:
+//! it refuses a larger map itself, and reads the header and the body under
+//! [`fast_limits`], whose budgets stay inside the generic ones even when both
+//! items use theirs in full. A frame past the fast bounds is not an error
+//! here; it takes the generic path, which decides it.
 
 use petrel_core::dagcbor::{Deserializer, LINK_NEWTYPE, Limits};
 use petrel_core::{Cid, Did, Nsid, RecordKey, Tid};
@@ -111,6 +119,9 @@ impl<'de> Visitor<'de> for FastVisitor {
     fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Fast<'de>, A::Error> {
         let mut entries = Vec::with_capacity(access.size_hint().unwrap_or(0).min(64));
         while let Some(key) = access.next_key::<&'de str>()? {
+            if entries.len() >= MAX_MAP_ENTRIES {
+                return Err(de::Error::custom("map exceeds the firehose entry limit"));
+            }
             // The generic path owns the NFD key-collision check; it can only
             // fire on a non-ASCII key.
             if !key.is_ascii() {
@@ -136,8 +147,27 @@ impl<'de> Visitor<'de> for LinkVisitor {
     }
 }
 
+/// Entry limit of every map in a frame, as enforced by the generic reader.
+const MAX_MAP_ENTRIES: usize = 128;
+
+/// Limits for one item (the header or the body) on the fast path.
+///
+/// Both readers count one node per value. The generic reader shares one
+/// budget of [`FirehoseFrameLimits::MAXIMUM_AGGREGATE_NODES`] between the
+/// header and the body, so each item gets less than half of it here. Depth is
+/// capped at half the generic limit, which keeps clear of any difference in
+/// how the two readers count levels. A full 200-operation commit uses about
+/// 2,000 nodes and four levels.
+fn fast_limits() -> Limits {
+    let mut limits = Limits::STANDARD;
+    limits.max_depth = FirehoseFrameLimits::MAXIMUM_DEPTH / 2;
+    limits.max_nodes = FirehoseFrameLimits::MAXIMUM_AGGREGATE_NODES * 2 / 5;
+    limits.max_container_elements = limits.max_nodes;
+    limits
+}
+
 fn read_item(bytes: &[u8]) -> Option<(Fast<'_>, &[u8])> {
-    let mut deserializer = Deserializer::new_native(bytes, Limits::STANDARD).ok()?;
+    let mut deserializer = Deserializer::new_native(bytes, fast_limits()).ok()?;
     let item = FastSeed.deserialize(&mut deserializer).ok()?;
     Some((item, deserializer.remainder()))
 }

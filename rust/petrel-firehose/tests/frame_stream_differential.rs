@@ -361,6 +361,65 @@ fn streaming_frame_decode_matches_on_edge_frames() {
     }
 }
 
+/// A known event whose body carries one unknown field `extra`.
+fn info_frame_with_extra(extra: Value) -> Vec<u8> {
+    let mut frame = dagcbor::encode(&obj(vec![("op", Value::Integer(1)), ("t", s("#info"))]));
+    frame.extend_from_slice(&dagcbor::encode(&obj(vec![
+        ("extra", extra),
+        ("name", s("OutdatedCursor")),
+    ])));
+    frame
+}
+
+fn ascii_map(entries: usize) -> Value {
+    Value::Object(
+        (0..entries)
+            .map(|i| (format!("k{i:04}"), Value::Integer(i as i64)))
+            .collect(),
+    )
+}
+
+fn nested_arrays(depth: usize) -> Value {
+    (0..depth).fold(Value::Integer(0), |inner, _| Value::Array(vec![inner]))
+}
+
+/// The generic path bounds every map at 128 entries, the whole frame at
+/// 10,000 CBOR nodes and nesting at 64 levels. The fast path must not accept a
+/// frame that any of those bounds refuses.
+#[test]
+fn streaming_frame_decode_keeps_the_reference_resource_bounds() {
+    let mut stats = Stats::default();
+
+    // Map entry limit, at the top of an unknown field and nested inside one.
+    for entries in [127, 128, 129, 130, 500] {
+        compare(&info_frame_with_extra(ascii_map(entries)), &mut stats);
+        compare(
+            &info_frame_with_extra(Value::Array(vec![obj(vec![("m", ascii_map(entries))])])),
+            &mut stats,
+        );
+    }
+    let oversized = info_frame_with_extra(ascii_map(129));
+    assert!(
+        RelayFrameDecoder::decode_frame(&oversized, RelayFrameDecodingMode::Lenient).is_err(),
+        "a 129-entry map must be refused, as on the generic path"
+    );
+
+    // Aggregate node budget: the header and the body share one budget.
+    for elements in [
+        4_000, 4_100, 9_980, 9_985, 9_990, 9_994, 9_995, 9_999, 10_000, 10_010,
+    ] {
+        let array = Value::Array(vec![Value::Integer(0); elements]);
+        compare(&info_frame_with_extra(array), &mut stats);
+    }
+
+    // Nesting depth, on both sides of each path's limit.
+    for depth in 28..=70 {
+        compare(&info_frame_with_extra(nested_arrays(depth)), &mut stats);
+    }
+
+    assert!(stats.events > 0 && stats.errors > 0, "{stats:?}");
+}
+
 fn check_typed<T: FromValue + ToValue + PartialEq + std::fmt::Debug>(
     bytes: &[u8],
     canonical_source: bool,
