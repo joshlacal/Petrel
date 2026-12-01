@@ -216,6 +216,7 @@ impl PublicRepositoryCAR {
             seen: HashMap::with_capacity(est_blocks.min(limits.max_block_count)),
             frames,
             done: false,
+            failure: None,
         })
     }
 
@@ -1122,6 +1123,8 @@ pub struct CARBlockIter<'a> {
     frames: SliceCarFrames<'a>,
     seen: HashMap<Cid, &'a [u8]>,
     done: bool,
+    /// The frame error that ended iteration, kept so `finish` reports it.
+    failure: Option<CARError>,
 }
 
 impl fmt::Debug for CARBlockIter<'_> {
@@ -1153,11 +1156,17 @@ impl<'a> CARBlockIter<'a> {
 
     /// Reads any remaining frames and returns the same [`ParsedCAR`] summary
     /// [`PublicRepositoryCAR::import_bytes`] reports, or the first error.
+    ///
+    /// The error is returned even when [`Iterator::next`] already yielded it:
+    /// an archive that failed part-way never finishes successfully.
     pub fn finish(mut self) -> Result<ParsedCAR, CARError> {
         for block in self.by_ref() {
             block?;
         }
-        Ok(self.frames.into_parsed())
+        match self.failure {
+            Some(err) => Err(err),
+            None => Ok(self.frames.into_parsed()),
+        }
     }
 }
 
@@ -1179,6 +1188,7 @@ impl<'a> Iterator for CARBlockIter<'a> {
             }
             Err(err) => {
                 self.done = true;
+                self.failure = Some(err.clone());
                 Some(Err(err))
             }
         }
@@ -2253,6 +2263,50 @@ mod tests {
             }
         }
         (ok, err)
+    }
+
+    /// A caller that sees a frame error from `next()` and then calls
+    /// `finish()` must get that error again, not a summary of a partly read
+    /// archive.
+    #[test]
+    fn finish_after_a_yielded_error_returns_that_error() {
+        let car: &[u8] =
+            include_bytes!("../../../../Tests/PetrelRepoTests/Vectors/real-repo/repo.car");
+        let limits = RepositoryLimits::standard();
+        let policy = RepositoryReadPolicy::data_model();
+        let mut checked = 0;
+        for cut in (car.len() / 4..car.len()).step_by(car.len() / 40 + 1) {
+            let truncated = &car[..cut];
+            let Err(expected) = PublicRepositoryCAR::import_bytes_raw(truncated, &limits, policy)
+            else {
+                continue;
+            };
+            let mut iter = PublicRepositoryCAR::blocks(truncated, &limits, &policy)
+                .expect("the header is intact at these cut points");
+            let mut yielded = 0;
+            let seen = loop {
+                match iter.next() {
+                    Some(Ok(_)) => yielded += 1,
+                    Some(Err(err)) => break err,
+                    None => panic!("iterator ended without the error import_bytes reports"),
+                }
+            };
+            assert_eq!(seen, expected);
+            assert!(
+                iter.next().is_none(),
+                "the iterator is fused after an error"
+            );
+            assert_eq!(
+                iter.finish().unwrap_err(),
+                expected,
+                "cut {cut}, {yielded} blocks"
+            );
+            checked += 1;
+        }
+        assert!(
+            checked >= 10,
+            "only {checked} truncations produced a frame error"
+        );
     }
 
     #[test]
