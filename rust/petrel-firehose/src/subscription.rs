@@ -198,12 +198,13 @@ impl FirehoseSubscription {
     /// Connects and returns a pull-based stream of firehose events.
     ///
     /// A single bad frame never ends the stream: frames that fail canonical parsing or schema
-    /// decoding arrive as [`FirehoseSubscriptionEvent::IgnoredFrame`]. The stream ends on a
-    /// server `#error` frame (except `ConsumerTooSlow` when reconnecting is enabled), a
-    /// non-retryable transport error, a sequence regression or duplicate, a cursor storage
-    /// failure, or too many oversize frames at one position. With
-    /// `auto_acknowledge == false`, reconnects redeliver unacknowledged events (see
-    /// [`FirehoseSubscriptionConfiguration::auto_acknowledge`]).
+    /// decoding arrive as [`FirehoseSubscriptionEvent::IgnoredFrame`], and an exact repeat of
+    /// the previous frame (relays send one when a resumed connection catches up to the live
+    /// stream) is dropped. The stream ends on a server `#error` frame (except `ConsumerTooSlow`
+    /// when reconnecting is enabled), a non-retryable transport error, a sequence regression, a
+    /// different frame reusing the previous sequence, a cursor storage failure, or too many
+    /// oversize frames at one position. With `auto_acknowledge == false`, reconnects redeliver
+    /// unacknowledged events (see [`FirehoseSubscriptionConfiguration::auto_acknowledge`]).
     pub fn events(
         &self,
     ) -> BoxedEventStream<Result<FirehoseSubscriptionEvent, FirehoseStreamError>> {

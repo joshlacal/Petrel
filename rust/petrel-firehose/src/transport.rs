@@ -74,7 +74,9 @@ pub enum FirehoseSubscriptionError {
     /// The WebSocket connection closed.
     #[error("WebSocket connection closed")]
     ConnectionClosed,
-    /// The server sent the same sequence number twice within one connection.
+    /// The server sent two different frames with the same sequence number within one
+    /// connection. An exact repeat of the previous frame is dropped instead (relays send one
+    /// when a resumed connection reaches the live stream).
     #[error("duplicate sequence number: {0}")]
     DuplicateSequence(i64),
     /// A sequence number or acknowledgement moved backwards.
