@@ -212,6 +212,8 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
         public let opThreadPostCount: Int?
         public let embeds: [ViewRecordEmbedsUnion]?
         public let indexedAt: ATProtocolDate
+        /// Present if the record has been edited. Timestamp when the current version of the record was indexed. indexedAt is unchanged by edits.
+        public let editedAt: ATProtocolDate?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
@@ -231,6 +233,7 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             opThreadPostCount: Int? = nil,
             embeds: [ViewRecordEmbedsUnion]? = nil,
             indexedAt: ATProtocolDate,
+            editedAt: ATProtocolDate? = nil,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
             self.uri = uri
@@ -246,6 +249,7 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             self.opThreadPostCount = opThreadPostCount
             self.embeds = embeds
             self.indexedAt = indexedAt
+            self.editedAt = editedAt
             self.extraFields = extraFields
             wireTypeTag = nil
         }
@@ -342,6 +346,14 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 malformedFields.insert("embeds")
             }
             indexedAt = try container.decode(ATProtocolDate.self, forKey: "indexedAt")
+            do {
+                editedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "editedAt", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("editedAt", error)
+                editedAt = nil
+                malformedFields.insert("editedAt")
+            }
             extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
@@ -381,6 +393,9 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 try container.encode(value, forKey: .embeds)
             }
             try container.encode(indexedAt, forKey: .indexedAt)
+            if let value = editedAt {
+                try container.encode(value, forKey: .editedAt)
+            }
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
@@ -435,6 +450,11 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 hasher.combine(nil as Int?)
             }
             hasher.combine(indexedAt)
+            if let value = editedAt {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(extraFields)
         }
 
@@ -483,11 +503,14 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             if lhs.indexedAt != rhs.indexedAt {
                 return false
             }
+            if lhs.editedAt != rhs.editedAt {
+                return false
+            }
             return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 13)
+            var map = OrderedCBORMap(minimumCapacity: 14)
             let uriValue = try uri.toCBORValue()
             map.append(key: "uri", value: uriValue)
             let cidValue = try cid.toCBORValue()
@@ -530,13 +553,17 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             }
             let indexedAtValue = try indexedAt.toCBORValue()
             map.append(key: "indexedAt", value: indexedAtValue)
+            if let value = editedAt {
+                let editedAtValue = try value.toCBORValue()
+                map.append(key: "editedAt", value: editedAtValue)
+            }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "uri", "cid", "author", "value", "labels", "replyCount", "repostCount", "likeCount", "quoteCount", "opThreadPostIndex", "opThreadPostCount", "embeds", "indexedAt"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "uri", "cid", "author", "value", "labels", "replyCount", "repostCount", "likeCount", "quoteCount", "opThreadPostIndex", "opThreadPostCount", "embeds", "indexedAt", "editedAt"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
@@ -555,6 +582,7 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             case "opThreadPostCount": return opThreadPostCount != nil
             case "embeds": return embeds != nil
             case "indexedAt": return true
+            case "editedAt": return editedAt != nil
             default: return false
             }
         }
@@ -574,6 +602,7 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             case opThreadPostCount
             case embeds
             case indexedAt
+            case editedAt
         }
     }
 

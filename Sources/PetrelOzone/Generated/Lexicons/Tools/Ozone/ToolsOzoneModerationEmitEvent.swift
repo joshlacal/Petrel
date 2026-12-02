@@ -20,6 +20,10 @@ public enum ToolsOzoneModerationEmitEvent {
         public let all: Bool?
         /// Target all eligible reports on the account and its owned subjects, including records, messages, and conversations. Only valid for account subjects and events that close reports. Excludes assigned, escalated, and actively assigned reports unless explicitly targeted by ID.
         public let allOwned: Bool?
+        /// Expands report targeting to include additional subjects. Requires event subject to be an account. Mutually exclusive with `subjectTypes`.
+        public let subjects: [ReportActionSubjectsUnion]?
+        /// Expands report targeting to include owned subjects of these types. Requires event subject to be an account. Mutually exclusive with `subjects`.
+        public let subjectTypes: [ReportActionSubjectTypes]?
         /// Note to send to reporter(s) when actioning their report
         public let note: String?
         /// Set true when the report activities are created by an automated process.
@@ -34,6 +38,8 @@ public enum ToolsOzoneModerationEmitEvent {
             types: [String]? = nil,
             all: Bool? = nil,
             allOwned: Bool? = nil,
+            subjects: [ReportActionSubjectsUnion]? = nil,
+            subjectTypes: [ReportActionSubjectTypes]? = nil,
             note: String? = nil,
             isAutomated: Bool? = nil,
             extraFields: [String: ATProtocolValueContainer] = [:]
@@ -42,6 +48,8 @@ public enum ToolsOzoneModerationEmitEvent {
             self.types = types
             self.all = all
             self.allOwned = allOwned
+            self.subjects = subjects
+            self.subjectTypes = subjectTypes
             self.note = note
             self.isAutomated = isAutomated
             self.extraFields = extraFields
@@ -104,6 +112,22 @@ public enum ToolsOzoneModerationEmitEvent {
                 malformedFields.insert("allOwned")
             }
             do {
+                subjects = try container.decodeIfPresent([ReportActionSubjectsUnion].self, forKey: "subjects", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjects", error)
+                subjects = nil
+                malformedFields.insert("subjects")
+            }
+            do {
+                subjectTypes = try container.decodeIfPresent([ReportActionSubjectTypes].self, forKey: "subjectTypes", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectTypes", error)
+                subjectTypes = nil
+                malformedFields.insert("subjectTypes")
+            }
+            do {
                 note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
@@ -141,6 +165,12 @@ public enum ToolsOzoneModerationEmitEvent {
             if let value = allOwned {
                 try container.encode(value, forKey: .allOwned)
             }
+            if let value = subjects {
+                try container.encode(value, forKey: .subjects)
+            }
+            if let value = subjectTypes {
+                try container.encode(value, forKey: .subjectTypes)
+            }
             if let value = note {
                 try container.encode(value, forKey: .note)
             }
@@ -176,6 +206,16 @@ public enum ToolsOzoneModerationEmitEvent {
             } else {
                 hasher.combine(nil as Int?)
             }
+            if let value = subjects {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = subjectTypes {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             if let value = note {
                 hasher.combine(value)
             } else {
@@ -207,6 +247,12 @@ public enum ToolsOzoneModerationEmitEvent {
             if lhs.allOwned != rhs.allOwned {
                 return false
             }
+            if lhs.subjects != rhs.subjects {
+                return false
+            }
+            if lhs.subjectTypes != rhs.subjectTypes {
+                return false
+            }
             if lhs.note != rhs.note {
                 return false
             }
@@ -217,7 +263,7 @@ public enum ToolsOzoneModerationEmitEvent {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 6)
+            var map = OrderedCBORMap(minimumCapacity: 8)
             if let value = ids {
                 let idsValue = try value.toCBORValue()
                 map.append(key: "ids", value: idsValue)
@@ -234,6 +280,14 @@ public enum ToolsOzoneModerationEmitEvent {
                 let allOwnedValue = try value.toCBORValue()
                 map.append(key: "allOwned", value: allOwnedValue)
             }
+            if let value = subjects {
+                let subjectsValue = try value.toCBORValue()
+                map.append(key: "subjects", value: subjectsValue)
+            }
+            if let value = subjectTypes {
+                let subjectTypesValue = try value.toCBORValue()
+                map.append(key: "subjectTypes", value: subjectTypesValue)
+            }
             if let value = note {
                 let noteValue = try value.toCBORValue()
                 map.append(key: "note", value: noteValue)
@@ -248,7 +302,7 @@ public enum ToolsOzoneModerationEmitEvent {
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "ids", "types", "all", "allOwned", "note", "isAutomated"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "ids", "types", "all", "allOwned", "subjects", "subjectTypes", "note", "isAutomated"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
@@ -258,6 +312,8 @@ public enum ToolsOzoneModerationEmitEvent {
             case "types": return types != nil
             case "all": return all != nil
             case "allOwned": return allOwned != nil
+            case "subjects": return subjects != nil
+            case "subjectTypes": return subjectTypes != nil
             case "note": return note != nil
             case "isAutomated": return isAutomated != nil
             default: return false
@@ -270,6 +326,8 @@ public enum ToolsOzoneModerationEmitEvent {
             case types
             case all
             case allOwned
+            case subjects
+            case subjectTypes
             case note
             case isAutomated
         }
@@ -1137,6 +1195,173 @@ public enum ToolsOzoneModerationEmitEvent {
             case let .unexpected(container):
                 return try container.toCBORValue()
             }
+        }
+    }
+
+    public enum ReportActionSubjectsUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+        case comAtprotoAdminDefsRepoRef(ComAtprotoAdminDefs.RepoRef)
+        case comAtprotoRepoStrongRef(ComAtprotoRepoStrongRef)
+        /// A value whose `$type` this union does not declare. Open unions accept and
+        /// re-encode such values unchanged.
+        case unexpected(ATProtocolValueContainer)
+        public init(_ value: ComAtprotoAdminDefs.RepoRef) {
+            self = .comAtprotoAdminDefsRepoRef(value)
+        }
+
+        public init(_ value: ComAtprotoRepoStrongRef) {
+            self = .comAtprotoRepoStrongRef(value)
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
+
+            switch typeValue {
+            case "com.atproto.admin.defs#repoRef":
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoAdminDefs.RepoRef.self, from: container, decoder: decoder)
+                self = .comAtprotoAdminDefsRepoRef(value)
+            case "com.atproto.repo.strongRef":
+                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: container, decoder: decoder)
+                self = .comAtprotoRepoStrongRef(value)
+            default:
+                let unknownValue = try ATProtocolValueContainer(from: decoder)
+                self = .unexpected(unknownValue)
+            }
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            switch self {
+            case let .comAtprotoAdminDefsRepoRef(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoRef", to: encoder)
+            case let .comAtprotoRepoStrongRef(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.repo.strongRef", to: encoder)
+            case let .unexpected(container):
+                try container.encode(to: encoder)
+            }
+        }
+
+        public func hash(into hasher: inout Hasher) {
+            switch self {
+            case let .comAtprotoAdminDefsRepoRef(value):
+                hasher.combine("com.atproto.admin.defs#repoRef")
+                hasher.combine(value)
+            case let .comAtprotoRepoStrongRef(value):
+                hasher.combine("com.atproto.repo.strongRef")
+                hasher.combine(value)
+            case let .unexpected(container):
+                hasher.combine("unexpected")
+                hasher.combine(container)
+            }
+        }
+
+        public static func == (lhs: ReportActionSubjectsUnion, rhs: ReportActionSubjectsUnion) -> Bool {
+            switch (lhs, rhs) {
+            case let (
+                .comAtprotoAdminDefsRepoRef(lhsValue),
+                .comAtprotoAdminDefsRepoRef(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .comAtprotoRepoStrongRef(lhsValue),
+                .comAtprotoRepoStrongRef(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (.unexpected(lhsValue), .unexpected(rhsValue)):
+                return lhsValue == rhsValue
+            default:
+                return false
+            }
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? ReportActionSubjectsUnion else { return false }
+            return self == other
+        }
+
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
+        public func toCBORValue() throws -> Any {
+            switch self {
+            case let .comAtprotoAdminDefsRepoRef(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.admin.defs#repoRef",
+                    payload: value.toCBORValue()
+                )
+            case let .comAtprotoRepoStrongRef(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.atproto.repo.strongRef",
+                    payload: value.toCBORValue()
+                )
+            case let .unexpected(container):
+                return try container.toCBORValue()
+            }
+        }
+    }
+
+    /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
+    /// before this build knows it: such a value decodes as `.unknown` and is written back
+    /// unchanged, instead of failing the object that holds it.
+    public enum ReportActionSubjectTypes: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+        case value_account
+        case value_record
+        case value_message
+        case value_conversation
+        /// A value this build does not know (a newer peer added it), kept verbatim.
+        case unknown(String)
+
+        /// Never returns `nil`: a value this build does not know is `.unknown`. The
+        /// initializer stays failable to keep the shape of `RawRepresentable`.
+        public init?(rawValue: String) {
+            self = Self.parse(rawValue)
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .value_account: return "account"
+            case .value_record: return "record"
+            case .value_message: return "message"
+            case .value_conversation: return "conversation"
+            case let .unknown(value): return value
+            }
+        }
+
+        private static func parse(_ value: String) -> Self {
+            switch value {
+            case "account": return .value_account
+            case "record": return .value_record
+            case "message": return .value_message
+            case "conversation": return .value_conversation
+            default: return .unknown(value)
+            }
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            self = try Self.parse(container.decode(String.self))
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(rawValue)
+        }
+
+        /// Values are equal when their wire strings are, so `.unknown` holding a known
+        /// value equals that value's case.
+        public static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.rawValue == rhs.rawValue
+        }
+
+        public func hash(into hasher: inout Hasher) {
+            hasher.combine(rawValue)
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let otherValue = other as? ReportActionSubjectTypes else { return false }
+            return self == otherValue
+        }
+
+        public func toCBORValue() throws -> Any {
+            return rawValue
         }
     }
 }

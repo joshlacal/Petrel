@@ -107,7 +107,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
 
         init() {
             var entries: [String: Entry] = [:]
-            entries.reserveCapacity(408)
+            entries.reserveCapacity(432)
 
             Self.registerChunk0(into: &entries)
 
@@ -142,6 +142,8 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             Self.registerChunk15(into: &entries)
 
             Self.registerChunk16(into: &entries)
+
+            Self.registerChunk17(into: &entries)
 
             self.entries = Mutex(entries)
         }
@@ -781,12 +783,28 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         }
 
         private static func registerChunk3(into entries: inout [String: Entry]) {
+            entries["app.bsky.embed.external#viewArticleViewerState"] = Entry(
+                decoders: typedDecoders(AppBskyEmbedExternal.ViewArticleViewerState.self, label: "AppBskyEmbedExternal.ViewArticleViewerState"),
+                typeIdentifierVerified: AppBskyEmbedExternal.ViewArticleViewerState.typeIdentifier == "app.bsky.embed.external#viewArticleViewerState",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyEmbedExternal.ViewArticleViewerState.typeIdentifier == "app.bsky.embed.external#viewArticleViewerState") && isGeneratedObject(AppBskyEmbedExternal.ViewArticleViewerState.self),
+                registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewArticleViewerState.self)
+            )
+
             entries["app.bsky.embed.external#viewArticlePublication"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewArticlePublication.self, label: "AppBskyEmbedExternal.ViewArticlePublication"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewArticlePublication.typeIdentifier == "app.bsky.embed.external#viewArticlePublication",
                 isCoreID: true,
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewArticlePublication.typeIdentifier == "app.bsky.embed.external#viewArticlePublication") && isGeneratedObject(AppBskyEmbedExternal.ViewArticlePublication.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewArticlePublication.self)
+            )
+
+            entries["app.bsky.embed.external#viewArticlePublicationViewerState"] = Entry(
+                decoders: typedDecoders(AppBskyEmbedExternal.ViewArticlePublicationViewerState.self, label: "AppBskyEmbedExternal.ViewArticlePublicationViewerState"),
+                typeIdentifierVerified: AppBskyEmbedExternal.ViewArticlePublicationViewerState.typeIdentifier == "app.bsky.embed.external#viewArticlePublicationViewerState",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyEmbedExternal.ViewArticlePublicationViewerState.typeIdentifier == "app.bsky.embed.external#viewArticlePublicationViewerState") && isGeneratedObject(AppBskyEmbedExternal.ViewArticlePublicationViewerState.self),
+                registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewArticlePublicationViewerState.self)
             )
 
             entries["app.bsky.embed.external#viewArticlePublicationTheme"] = Entry(
@@ -803,6 +821,14 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isCoreID: true,
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewGallery.typeIdentifier == "app.bsky.embed.external#viewGallery") && isGeneratedObject(AppBskyEmbedExternal.ViewGallery.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewGallery.self)
+            )
+
+            entries["app.bsky.embed.external#viewGalleryViewerState"] = Entry(
+                decoders: typedDecoders(AppBskyEmbedExternal.ViewGalleryViewerState.self, label: "AppBskyEmbedExternal.ViewGalleryViewerState"),
+                typeIdentifierVerified: AppBskyEmbedExternal.ViewGalleryViewerState.typeIdentifier == "app.bsky.embed.external#viewGalleryViewerState",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyEmbedExternal.ViewGalleryViewerState.typeIdentifier == "app.bsky.embed.external#viewGalleryViewerState") && isGeneratedObject(AppBskyEmbedExternal.ViewGalleryViewerState.self),
+                registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewGalleryViewerState.self)
             )
 
             entries["app.bsky.embed.external#viewGalleryImage"] = Entry(
@@ -956,7 +982,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedVideo.typeIdentifier == "app.bsky.embed.video") && isGeneratedObject(AppBskyEmbedVideo.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedVideo.self)
             )
+        }
 
+        private static func registerChunk4(into entries: inout [String: Entry]) {
             entries["app.bsky.embed.video#caption"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedVideo.Caption.self, label: "AppBskyEmbedVideo.Caption"),
                 typeIdentifierVerified: AppBskyEmbedVideo.Caption.typeIdentifier == "app.bsky.embed.video#caption",
@@ -980,9 +1008,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.PostView.typeIdentifier == "app.bsky.feed.defs#postView") && isGeneratedObject(AppBskyFeedDefs.PostView.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.PostView.self)
             )
-        }
 
-        private static func registerChunk4(into entries: inout [String: Entry]) {
             entries["app.bsky.feed.defs#viewerState"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.ViewerState.self, label: "AppBskyFeedDefs.ViewerState"),
                 typeIdentifierVerified: AppBskyFeedDefs.ViewerState.typeIdentifier == "app.bsky.feed.defs#viewerState",
@@ -1158,7 +1184,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedGetLikes.Like.typeIdentifier == "app.bsky.feed.getLikes#like") && isGeneratedObject(AppBskyFeedGetLikes.Like.self),
                 registeredType: ObjectIdentifier(AppBskyFeedGetLikes.Like.self)
             )
+        }
 
+        private static func registerChunk5(into entries: inout [String: Entry]) {
             entries["app.bsky.feed.like"] = Entry(
                 decoders: typedDecoders(AppBskyFeedLike.self, label: "AppBskyFeedLike"),
                 typeIdentifierVerified: AppBskyFeedLike.typeIdentifier == "app.bsky.feed.like",
@@ -1182,9 +1210,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedPost.ReplyRef.typeIdentifier == "app.bsky.feed.post#replyRef") && isGeneratedObject(AppBskyFeedPost.ReplyRef.self),
                 registeredType: ObjectIdentifier(AppBskyFeedPost.ReplyRef.self)
             )
-        }
 
-        private static func registerChunk5(into entries: inout [String: Entry]) {
             entries["app.bsky.feed.post#entity"] = Entry(
                 decoders: typedDecoders(AppBskyFeedPost.Entity.self, label: "AppBskyFeedPost.Entity"),
                 typeIdentifierVerified: AppBskyFeedPost.Entity.typeIdentifier == "app.bsky.feed.post#entity",
@@ -1360,7 +1386,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.typeIdentifier == "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership") && isGeneratedObject(AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.self),
                 registeredType: ObjectIdentifier(AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.self)
             )
+        }
 
+        private static func registerChunk6(into entries: inout [String: Entry]) {
             entries["app.bsky.graph.list"] = Entry(
                 decoders: typedDecoders(AppBskyGraphList.self, label: "AppBskyGraphList"),
                 typeIdentifierVerified: AppBskyGraphList.typeIdentifier == "app.bsky.graph.list",
@@ -1384,9 +1412,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphListitem.typeIdentifier == "app.bsky.graph.listitem") && isGeneratedObject(AppBskyGraphListitem.self),
                 registeredType: ObjectIdentifier(AppBskyGraphListitem.self)
             )
-        }
 
-        private static func registerChunk6(into entries: inout [String: Entry]) {
             entries["app.bsky.graph.referencelistoptout"] = Entry(
                 decoders: typedDecoders(AppBskyGraphReferencelistoptout.self, label: "AppBskyGraphReferencelistoptout"),
                 typeIdentifierVerified: AppBskyGraphReferencelistoptout.typeIdentifier == "app.bsky.graph.referencelistoptout",
@@ -1562,7 +1588,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.self)
             )
+        }
 
+        private static func registerChunk7(into entries: inout [String: Entry]) {
             entries["app.bsky.notification.getGroupedNotifications#multiPostRepostGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup.self, label: "AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup",
@@ -1586,9 +1614,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.self)
             )
-        }
 
-        private static func registerChunk7(into entries: inout [String: Entry]) {
             entries["app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem.self, label: "AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostItem",
@@ -1764,7 +1790,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.self)
             )
+        }
 
+        private static func registerChunk8(into entries: inout [String: Entry]) {
             entries["app.bsky.notification.getGroupedNotifications#contactMatchNotification"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.ContactMatchNotification.self, label: "AppBskyNotificationGetGroupedNotifications.ContactMatchNotification"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.ContactMatchNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#contactMatchNotification",
@@ -1788,9 +1816,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyRichtextFacet.typeIdentifier == "app.bsky.richtext.facet") && isGeneratedObject(AppBskyRichtextFacet.self),
                 registeredType: ObjectIdentifier(AppBskyRichtextFacet.self)
             )
-        }
 
-        private static func registerChunk8(into entries: inout [String: Entry]) {
             entries["app.bsky.richtext.facet#mention"] = Entry(
                 decoders: typedDecoders(AppBskyRichtextFacet.Mention.self, label: "AppBskyRichtextFacet.Mention"),
                 typeIdentifierVerified: AppBskyRichtextFacet.Mention.typeIdentifier == "app.bsky.richtext.facet#mention",
@@ -1919,12 +1945,36 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.AgeAssuranceEvent.self)
             )
 
+            entries["app.bsky.unspecced.getAtmosphereActivityRecommendations#item"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.self, label: "AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.typeIdentifier == "app.bsky.unspecced.getAtmosphereActivityRecommendations#item",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.typeIdentifier == "app.bsky.unspecced.getAtmosphereActivityRecommendations#item") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereApps#appCard"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereApps.AppCard.self, label: "AppBskyUnspeccedGetAtmosphereApps.AppCard"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereApps.AppCard.typeIdentifier == "app.bsky.unspecced.getAtmosphereApps#appCard",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereApps.AppCard.typeIdentifier == "app.bsky.unspecced.getAtmosphereApps#appCard") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereApps.AppCard.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereApps.AppCard.self)
+            )
+
             entries["app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.self, label: "AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article",
                 isCoreID: true,
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations#gallery"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.self, label: "AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations#gallery",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations#gallery") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.self)
             )
 
             entries["app.bsky.unspecced.getAtmosphereExploreTab#articleList"] = Entry(
@@ -1942,7 +1992,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#publicationList") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.self)
             )
+        }
 
+        private static func registerChunk9(into entries: inout [String: Entry]) {
             entries["app.bsky.unspecced.getAtmosphereExploreTab#galleryList"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#galleryList",
@@ -1990,9 +2042,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.self)
             )
-        }
 
-        private static func registerChunk9(into entries: inout [String: Entry]) {
             entries["app.bsky.unspecced.getAtmosphereExploreTab#announcementBanner"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#announcementBanner",
@@ -2007,6 +2057,152 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isCoreID: true,
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#appCard") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereRecommendedActivity#item"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.self, label: "AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecommendedActivity#item",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecommendedActivity#item") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereRecordViews#recordRef"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.self, label: "AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordRef",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordRef") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereRecordViews#recordView"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self, label: "AppBskyUnspeccedGetAtmosphereRecordViews.RecordView"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordView",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordView") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimeline#activityRecord"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRecord",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRecord") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimeline#viewerState"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ViewerState"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#viewerState",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#viewerState") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimeline#activityItem"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityItem",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimeline#activitySubject"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubject",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubject") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimelineV2#activityItem"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self)
+            )
+
+            entries["app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self)
+            )
+        }
+
+        private static func registerChunk10(into entries: inout [String: Entry]) {
+            entries["app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem"] = Entry(
+                decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem"),
+                typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem",
+                isCoreID: true,
+                isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self),
+                registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self)
             )
 
             entries["app.bsky.unspecced.getConfig#liveNowConfig"] = Entry(
@@ -2192,9 +2388,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataUnlockConvo.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataUnlockConvo") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataUnlockConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataUnlockConvo.self)
             )
-        }
 
-        private static func registerChunk10(into entries: inout [String: Entry]) {
             entries["chat.bsky.convo.defs#systemMessageDataLockConvoPermanently"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self, label: "ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently",
@@ -2202,7 +2396,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self)
             )
+        }
 
+        private static func registerChunk11(into entries: inout [String: Entry]) {
             entries["chat.bsky.convo.defs#systemMessageDataEditGroup"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataEditGroup.self, label: "ChatBskyConvoDefs.SystemMessageDataEditGroup"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataEditGroup.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEditGroup",
@@ -2394,9 +2590,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogRemoveReaction.typeIdentifier == "chat.bsky.convo.defs#logRemoveReaction") && isGeneratedObject(ChatBskyConvoDefs.LogRemoveReaction.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogRemoveReaction.self)
             )
-        }
 
-        private static func registerChunk11(into entries: inout [String: Entry]) {
             entries["chat.bsky.convo.defs#logReadConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogReadConvo.self, label: "ChatBskyConvoDefs.LogReadConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogReadConvo.typeIdentifier == "chat.bsky.convo.defs#logReadConvo",
@@ -2404,7 +2598,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogReadConvo.typeIdentifier == "chat.bsky.convo.defs#logReadConvo") && isGeneratedObject(ChatBskyConvoDefs.LogReadConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogReadConvo.self)
             )
+        }
 
+        private static func registerChunk12(into entries: inout [String: Entry]) {
             entries["chat.bsky.convo.defs#logAddMember"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogAddMember.self, label: "ChatBskyConvoDefs.LogAddMember"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogAddMember.typeIdentifier == "chat.bsky.convo.defs#logAddMember",
@@ -2596,9 +2792,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyGroupDefs.JoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#joinLinkPreviewView") && isGeneratedObject(ChatBskyGroupDefs.JoinLinkPreviewView.self),
                 registeredType: ObjectIdentifier(ChatBskyGroupDefs.JoinLinkPreviewView.self)
             )
-        }
 
-        private static func registerChunk12(into entries: inout [String: Entry]) {
             entries["chat.bsky.group.defs#disabledJoinLinkPreviewView"] = Entry(
                 decoders: typedDecoders(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self, label: "ChatBskyGroupDefs.DisabledJoinLinkPreviewView"),
                 typeIdentifierVerified: ChatBskyGroupDefs.DisabledJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#disabledJoinLinkPreviewView",
@@ -2606,7 +2800,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyGroupDefs.DisabledJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#disabledJoinLinkPreviewView") && isGeneratedObject(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self),
                 registeredType: ObjectIdentifier(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self)
             )
+        }
 
+        private static func registerChunk13(into entries: inout [String: Entry]) {
             entries["chat.bsky.group.defs#invalidJoinLinkPreviewView"] = Entry(
                 decoders: typedDecoders(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self, label: "ChatBskyGroupDefs.InvalidJoinLinkPreviewView"),
                 typeIdentifierVerified: ChatBskyGroupDefs.InvalidJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#invalidJoinLinkPreviewView",
@@ -2798,9 +2994,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoAdminDefs.RepoRef.typeIdentifier == "com.atproto.admin.defs#repoRef") && isGeneratedObject(ComAtprotoAdminDefs.RepoRef.self),
                 registeredType: ObjectIdentifier(ComAtprotoAdminDefs.RepoRef.self)
             )
-        }
 
-        private static func registerChunk13(into entries: inout [String: Entry]) {
             entries["com.atproto.admin.defs#repoBlobRef"] = Entry(
                 decoders: typedDecoders(ComAtprotoAdminDefs.RepoBlobRef.self, label: "ComAtprotoAdminDefs.RepoBlobRef"),
                 typeIdentifierVerified: ComAtprotoAdminDefs.RepoBlobRef.typeIdentifier == "com.atproto.admin.defs#repoBlobRef",
@@ -2808,7 +3002,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoAdminDefs.RepoBlobRef.typeIdentifier == "com.atproto.admin.defs#repoBlobRef") && isGeneratedObject(ComAtprotoAdminDefs.RepoBlobRef.self),
                 registeredType: ObjectIdentifier(ComAtprotoAdminDefs.RepoBlobRef.self)
             )
+        }
 
+        private static func registerChunk14(into entries: inout [String: Entry]) {
             entries["com.atproto.admin.defs#threatSignature"] = Entry(
                 decoders: typedDecoders(ComAtprotoAdminDefs.ThreatSignature.self, label: "ComAtprotoAdminDefs.ThreatSignature"),
                 typeIdentifierVerified: ComAtprotoAdminDefs.ThreatSignature.typeIdentifier == "com.atproto.admin.defs#threatSignature",
@@ -3000,9 +3196,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoDefs.CommitMeta.typeIdentifier == "com.atproto.repo.defs#commitMeta") && isGeneratedObject(ComAtprotoRepoDefs.CommitMeta.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoDefs.CommitMeta.self)
             )
-        }
 
-        private static func registerChunk14(into entries: inout [String: Entry]) {
             entries["com.atproto.repo.listMissingBlobs#recordBlob"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoListMissingBlobs.RecordBlob.self, label: "ComAtprotoRepoListMissingBlobs.RecordBlob"),
                 typeIdentifierVerified: ComAtprotoRepoListMissingBlobs.RecordBlob.typeIdentifier == "com.atproto.repo.listMissingBlobs#recordBlob",
@@ -3010,7 +3204,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoListMissingBlobs.RecordBlob.typeIdentifier == "com.atproto.repo.listMissingBlobs#recordBlob") && isGeneratedObject(ComAtprotoRepoListMissingBlobs.RecordBlob.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoListMissingBlobs.RecordBlob.self)
             )
+        }
 
+        private static func registerChunk15(into entries: inout [String: Entry]) {
             entries["com.atproto.repo.listRecords#record"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoListRecords.Record.self, label: "ComAtprotoRepoListRecords.Record"),
                 typeIdentifierVerified: ComAtprotoRepoListRecords.Record.typeIdentifier == "com.atproto.repo.listRecords#record",
@@ -3202,9 +3398,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.typeIdentifier == "com.atproto.space.notifySpaceUpdate#registrationExpired") && isGeneratedObject(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self)
             )
-        }
 
-        private static func registerChunk15(into entries: inout [String: Entry]) {
             entries["com.atproto.space.policy"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpacePolicy.self, label: "ComAtprotoSpacePolicy"),
                 typeIdentifierVerified: ComAtprotoSpacePolicy.typeIdentifier == "com.atproto.space.policy",
@@ -3212,7 +3406,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpacePolicy.typeIdentifier == "com.atproto.space.policy") && isGeneratedObject(ComAtprotoSpacePolicy.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpacePolicy.self)
             )
+        }
 
+        private static func registerChunk16(into entries: inout [String: Entry]) {
             entries["com.atproto.sync.listHosts#host"] = Entry(
                 decoders: typedDecoders(ComAtprotoSyncListHosts.Host.self, label: "ComAtprotoSyncListHosts.Host"),
                 typeIdentifierVerified: ComAtprotoSyncListHosts.Host.typeIdentifier == "com.atproto.sync.listHosts#host",
@@ -3404,9 +3600,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardDocument.Contributor.typeIdentifier == "site.standard.document#contributor") && isGeneratedObject(SiteStandardDocument.Contributor.self),
                 registeredType: ObjectIdentifier(SiteStandardDocument.Contributor.self)
             )
-        }
 
-        private static func registerChunk16(into entries: inout [String: Entry]) {
             entries["site.standard.document"] = Entry(
                 decoders: typedDecoders(SiteStandardDocument.self, label: "SiteStandardDocument"),
                 typeIdentifierVerified: SiteStandardDocument.typeIdentifier == "site.standard.document",
@@ -3414,7 +3608,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardDocument.typeIdentifier == "site.standard.document") && isGeneratedObject(SiteStandardDocument.self),
                 registeredType: ObjectIdentifier(SiteStandardDocument.self)
             )
+        }
 
+        private static func registerChunk17(into entries: inout [String: Entry]) {
             entries["site.standard.publication"] = Entry(
                 decoders: typedDecoders(SiteStandardPublication.self, label: "SiteStandardPublication"),
                 typeIdentifierVerified: SiteStandardPublication.typeIdentifier == "site.standard.publication",

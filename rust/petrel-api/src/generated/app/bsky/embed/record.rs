@@ -451,12 +451,14 @@ pub struct ViewRecord {
     pub op_thread_post_count: Option<i64>,
     pub embeds: Option<Vec<ViewRecordEmbeds>>,
     pub indexed_at: petrel_core::Datetime,
+    /// Present if the record has been edited. Timestamp when the current version of the record was indexed. indexedAt is unchanged by edits.
+    pub edited_at: Option<petrel_core::Datetime>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
 impl ViewRecord {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.record#viewRecord";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "author", "value", "labels", "replyCount", "repostCount", "likeCount", "quoteCount", "opThreadPostIndex", "opThreadPostCount", "embeds", "indexedAt"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "author", "value", "labels", "replyCount", "repostCount", "likeCount", "quoteCount", "opThreadPostIndex", "opThreadPostCount", "embeds", "indexedAt", "editedAt"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, author: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>, value: petrel_core::Value, indexed_at: petrel_core::Datetime) -> Self {
         Self {
@@ -473,6 +475,7 @@ impl ViewRecord {
             op_thread_post_count: None,
             embeds: None,
             indexed_at,
+            edited_at: None,
             extra_data: None,
         }
     }
@@ -542,6 +545,13 @@ impl ViewRecord {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "embeds");
     }
 
+    /// Clears `edited_at` and removes any degraded raw `"editedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_edited_at(&mut self) {
+        self.edited_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "editedAt");
+    }
+
     /// Encodes this value while omitting any degraded declared fields from
     /// `extra_data` (only genuinely unknown wire fields are written back).
     pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
@@ -559,6 +569,7 @@ impl ViewRecord {
         writer.optional("opThreadPostCount", &self.op_thread_post_count)?;
         writer.optional("embeds", &self.embeds)?;
         writer.field("indexedAt", &self.indexed_at)?;
+        writer.optional("editedAt", &self.edited_at)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
@@ -580,6 +591,7 @@ impl petrel_core::ToValue for ViewRecord {
         writer.optional("opThreadPostCount", &self.op_thread_post_count)?;
         writer.optional("embeds", &self.embeds)?;
         writer.field("indexedAt", &self.indexed_at)?;
+        writer.optional("editedAt", &self.edited_at)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
@@ -591,7 +603,7 @@ impl petrel_core::ToValue for ViewRecord {
                 serializer,
             );
         }
-        let len = 5usize + usize::from(self.labels.is_some()) + usize::from(self.reply_count.is_some()) + usize::from(self.repost_count.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.quote_count.is_some()) + usize::from(self.op_thread_post_index.is_some()) + usize::from(self.op_thread_post_count.is_some()) + usize::from(self.embeds.is_some());
+        let len = 5usize + usize::from(self.labels.is_some()) + usize::from(self.reply_count.is_some()) + usize::from(self.repost_count.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.quote_count.is_some()) + usize::from(self.op_thread_post_index.is_some()) + usize::from(self.op_thread_post_count.is_some()) + usize::from(self.embeds.is_some()) + usize::from(self.edited_at.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -612,7 +624,7 @@ impl petrel_core::ToValue for ViewRecord {
                 serializer,
             );
         }
-        let len = 6 + usize::from(self.labels.is_some()) + usize::from(self.reply_count.is_some()) + usize::from(self.repost_count.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.quote_count.is_some()) + usize::from(self.op_thread_post_index.is_some()) + usize::from(self.op_thread_post_count.is_some()) + usize::from(self.embeds.is_some());
+        let len = 6 + usize::from(self.labels.is_some()) + usize::from(self.reply_count.is_some()) + usize::from(self.repost_count.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.quote_count.is_some()) + usize::from(self.op_thread_post_index.is_some()) + usize::from(self.op_thread_post_count.is_some()) + usize::from(self.embeds.is_some()) + usize::from(self.edited_at.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -630,6 +642,7 @@ impl ViewRecord {
         }
         petrel_core::serde_bridge::ser_field(map, "author", &self.author)?;
         petrel_core::serde_bridge::ser_field(map, "cid", &self.cid)?;
+        petrel_core::serde_bridge::ser_optional(map, "editedAt", &self.edited_at)?;
         petrel_core::serde_bridge::ser_optional(map, "embeds", &self.embeds)?;
         petrel_core::serde_bridge::ser_field(map, "indexedAt", &self.indexed_at)?;
         petrel_core::serde_bridge::ser_optional(map, "labels", &self.labels)?;
@@ -661,6 +674,7 @@ impl ViewRecord {
             op_thread_post_count: reader.optional("opThreadPostCount")?,
             embeds: reader.optional("embeds")?,
             indexed_at: reader.required("indexedAt")?,
+            edited_at: reader.optional("editedAt")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
@@ -689,6 +703,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewRecord {
         let mut f_10 = None;
         let mut f_11 = None;
         let mut f_12 = None;
+        let mut f_13 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -784,6 +799,13 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewRecord {
                     seen_mask |= 1_u64 << 12;
                     f_12 = petrel_core::serde_bridge::de_required_field(&mut access, "indexedAt", &mut state)?;
                 }
+                "editedAt" => {
+                    if (seen_mask & (1_u64 << 13)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 13;
+                    f_13 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "editedAt", 13, &mut state)?;
+                }
                 _ => state.read_unknown(&mut access, key)?,
             }
         }
@@ -808,6 +830,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewRecord {
             petrel_core::serde_bridge::recover_field(&mut map, "opThreadPostCount", f_10.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "embeds", f_11.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "indexedAt", f_12.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "editedAt", f_13.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
@@ -824,6 +847,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewRecord {
             op_thread_post_count: f_10,
             embeds: f_11,
             indexed_at: f_12.ok_or_else(|| serde::de::Error::missing_field("indexedAt"))?,
+            edited_at: f_13,
             extra_data: state.finish_extra(),
         }))
     }

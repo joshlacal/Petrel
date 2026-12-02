@@ -290,6 +290,8 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         public static let typeIdentifier = "app.bsky.embed.external#view"
 
         public let external: ViewExternal
+        /// Hydrated modality-specific data for the external embed, when available.
+        public let data: ViewDataUnion?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
@@ -297,9 +299,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
 
         public init(
             external: ViewExternal,
+            data: ViewDataUnion? = nil,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
             self.external = external
+            self.data = data
             self.extraFields = extraFields
             wireTypeTag = nil
         }
@@ -323,11 +327,20 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
 
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
-            strict _: Bool,
+            strict: Bool,
             hidingTypeTag: Bool
         ) throws {
+            var malformedFields: Swift.Set<String> = []
             external = try container.decode(ViewExternal.self, forKey: "external")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            do {
+                data = try container.decodeIfPresent(ViewDataUnion.self, forKey: "data", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("data", error)
+                data = nil
+                malformedFields.insert("data")
+            }
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -338,8 +351,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(external, forKey: .external)
+            if let value = data {
+                try container.encode(value, forKey: .data)
+            }
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -348,6 +364,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
 
         public func hash(into hasher: inout Hasher) {
             hasher.combine(external)
+            if let value = data {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(extraFields)
         }
 
@@ -360,24 +381,42 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             if lhs.external != rhs.external {
                 return false
             }
+            if lhs.data != rhs.data {
+                return false
+            }
             return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 1)
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let externalValue = try external.toCBORValue()
             map.append(key: "external", value: externalValue)
+            if let value = data {
+                let dataValue = try value.toCBORValue()
+                map.append(key: "data", value: dataValue)
+            }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "external"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "external", "data"]
+
+        /// Whether this value writes the wire field `name` itself. An extra field of the
+        /// same name (a malformed value kept from decoding) is written only when it is not.
+        private func hasValue(forField name: String) -> Bool {
+            switch name {
+            case "external": return true
+            case "data": return data != nil
+            default: return false
+            }
+        }
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
             case external
+            case data
         }
     }
 
@@ -1274,6 +1313,8 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
     public struct ViewArticle: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.embed.external#viewArticle"
 
+        /// Best-effort provider domain for cosmetic attribution, such as pckt.blog. Not verified provenance.
+        public let providerId: String?
         public let uri: URI
         public let title: String
         public let description: String
@@ -1285,8 +1326,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         public let image: URI?
         public let publisher: ViewArticlePublication?
         public let readingTime: Int?
+        public let viewer: ViewArticleViewerState?
         public let likeCount: Int?
-        /// Available profile previews. Selected deterministically by DID; not a ranking.
+        /// Available profile previews. Selected deterministically by DID; not a ranking. Deprecated: use viewer.knownLikers instead.
         public let likers: [AppBskyActorDefs.ProfileViewBasic]?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
@@ -1294,6 +1336,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         private let wireTypeTag: String?
 
         public init(
+            providerId: String? = nil,
             uri: URI,
             title: String,
             description: String,
@@ -1305,10 +1348,12 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             image: URI? = nil,
             publisher: ViewArticlePublication? = nil,
             readingTime: Int? = nil,
+            viewer: ViewArticleViewerState? = nil,
             likeCount: Int? = nil,
             likers: [AppBskyActorDefs.ProfileViewBasic]? = nil,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
+            self.providerId = providerId
             self.uri = uri
             self.title = title
             self.description = description
@@ -1320,6 +1365,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             self.image = image
             self.publisher = publisher
             self.readingTime = readingTime
+            self.viewer = viewer
             self.likeCount = likeCount
             self.likers = likers
             self.extraFields = extraFields
@@ -1349,6 +1395,14 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
+            do {
+                providerId = try container.decodeIfPresent(String.self, forKey: "providerId", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("providerId", error)
+                providerId = nil
+                malformedFields.insert("providerId")
+            }
             uri = try container.decode(URI.self, forKey: "uri")
             title = try container.decode(String.self, forKey: "title")
             description = try container.decode(String.self, forKey: "description")
@@ -1417,6 +1471,14 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
                 malformedFields.insert("readingTime")
             }
             do {
+                viewer = try container.decodeIfPresent(ViewArticleViewerState.self, forKey: "viewer", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewer", error)
+                viewer = nil
+                malformedFields.insert("viewer")
+            }
+            do {
                 likeCount = try container.decodeIfPresent(Int.self, forKey: "likeCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
@@ -1442,6 +1504,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
+            if let value = providerId {
+                try container.encode(value, forKey: .providerId)
+            }
             try container.encode(uri, forKey: .uri)
             try container.encode(title, forKey: .title)
             try container.encode(description, forKey: .description)
@@ -1469,6 +1534,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             if let value = readingTime {
                 try container.encode(value, forKey: .readingTime)
             }
+            if let value = viewer {
+                try container.encode(value, forKey: .viewer)
+            }
             if let value = likeCount {
                 try container.encode(value, forKey: .likeCount)
             }
@@ -1484,6 +1552,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public func hash(into hasher: inout Hasher) {
+            if let value = providerId {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(uri)
             hasher.combine(title)
             hasher.combine(description)
@@ -1527,6 +1600,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             } else {
                 hasher.combine(nil as Int?)
             }
+            if let value = viewer {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             if let value = likeCount {
                 hasher.combine(value)
             } else {
@@ -1546,6 +1624,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
+            if lhs.providerId != rhs.providerId {
+                return false
+            }
             if lhs.uri != rhs.uri {
                 return false
             }
@@ -1579,6 +1660,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             if lhs.readingTime != rhs.readingTime {
                 return false
             }
+            if lhs.viewer != rhs.viewer {
+                return false
+            }
             if lhs.likeCount != rhs.likeCount {
                 return false
             }
@@ -1589,7 +1673,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 13)
+            var map = OrderedCBORMap(minimumCapacity: 15)
+            if let value = providerId {
+                let providerIdValue = try value.toCBORValue()
+                map.append(key: "providerId", value: providerIdValue)
+            }
             let uriValue = try uri.toCBORValue()
             map.append(key: "uri", value: uriValue)
             let titleValue = try title.toCBORValue()
@@ -1628,6 +1716,10 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
                 let readingTimeValue = try value.toCBORValue()
                 map.append(key: "readingTime", value: readingTimeValue)
             }
+            if let value = viewer {
+                let viewerValue = try value.toCBORValue()
+                map.append(key: "viewer", value: viewerValue)
+            }
             if let value = likeCount {
                 let likeCountValue = try value.toCBORValue()
                 map.append(key: "likeCount", value: likeCountValue)
@@ -1642,12 +1734,13 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "image", "publisher", "readingTime", "likeCount", "likers"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "providerId", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "image", "publisher", "readingTime", "viewer", "likeCount", "likers"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         private func hasValue(forField name: String) -> Bool {
             switch name {
+            case "providerId": return providerId != nil
             case "uri": return true
             case "title": return true
             case "description": return true
@@ -1659,6 +1752,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             case "image": return image != nil
             case "publisher": return publisher != nil
             case "readingTime": return readingTime != nil
+            case "viewer": return viewer != nil
             case "likeCount": return likeCount != nil
             case "likers": return likers != nil
             default: return false
@@ -1667,6 +1761,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
+            case providerId
             case uri
             case title
             case description
@@ -1678,14 +1773,197 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             case image
             case publisher
             case readingTime
+            case viewer
             case likeCount
             case likers
+        }
+    }
+
+    /// Metadata about the requesting account's relationship with the subject article. Only has meaningful content for authed requests.
+    public struct ViewArticleViewerState: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "app.bsky.embed.external#viewArticleViewerState"
+
+        /// The requesting account's site.standard.graph.recommend record for this article, if recommended.
+        public let like: ATProtocolURI?
+        /// Up to 3 accounts the requesting account follows that recommended the subject, newest first. Never includes the requesting account.
+        public let knownLikers: [AppBskyActorDefs.ProfileViewBasic]?
+        /// Total number of accounts the requesting account follows that recommended the subject, including those in knownLikers.
+        public let knownLikerCount: Int?
+        /// Wire fields this Lexicon revision does not declare. They are kept on decode and
+        /// written back on encode, so re-serializing data never drops them.
+        public let extraFields: [String: ATProtocolValueContainer]
+        private let wireTypeTag: String?
+
+        public init(
+            like: ATProtocolURI? = nil,
+            knownLikers: [AppBskyActorDefs.ProfileViewBasic]? = nil,
+            knownLikerCount: Int? = nil,
+            extraFields: [String: ATProtocolValueContainer] = [:]
+        ) {
+            self.like = like
+            self.knownLikers = knownLikers
+            self.knownLikerCount = knownLikerCount
+            self.extraFields = extraFields
+            wireTypeTag = nil
+        }
+
+        public init(from decoder: Decoder) throws {
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            var malformedFields: Swift.Set<String> = []
+            do {
+                like = try container.decodeIfPresent(ATProtocolURI.self, forKey: "like", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("like", error)
+                like = nil
+                malformedFields.insert("like")
+            }
+            do {
+                knownLikers = try container.decodeIfPresent([AppBskyActorDefs.ProfileViewBasic].self, forKey: "knownLikers", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("knownLikers", error)
+                knownLikers = nil
+                malformedFields.insert("knownLikers")
+            }
+            do {
+                knownLikerCount = try container.decodeIfPresent(Int.self, forKey: "knownLikerCount", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("knownLikerCount", error)
+                knownLikerCount = nil
+                malformedFields.insert("knownLikerCount")
+            }
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            if let value = like {
+                try container.encode(value, forKey: .like)
+            }
+            if let value = knownLikers {
+                try container.encode(value, forKey: .knownLikers)
+            }
+            if let value = knownLikerCount {
+                try container.encode(value, forKey: .knownLikerCount)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
+        }
+
+        public func hash(into hasher: inout Hasher) {
+            if let value = like {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = knownLikers {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = knownLikerCount {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            hasher.combine(extraFields)
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? Self else { return false }
+            return self == other
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> Bool {
+            if lhs.like != rhs.like {
+                return false
+            }
+            if lhs.knownLikers != rhs.knownLikers {
+                return false
+            }
+            if lhs.knownLikerCount != rhs.knownLikerCount {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
+        }
+
+        public func toCBORValue() throws -> Any {
+            var map = OrderedCBORMap(minimumCapacity: 3)
+            if let value = like {
+                let likeValue = try value.toCBORValue()
+                map.append(key: "like", value: likeValue)
+            }
+            if let value = knownLikers {
+                let knownLikersValue = try value.toCBORValue()
+                map.append(key: "knownLikers", value: knownLikersValue)
+            }
+            if let value = knownLikerCount {
+                let knownLikerCountValue = try value.toCBORValue()
+                map.append(key: "knownLikerCount", value: knownLikerCountValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
+            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+        }
+
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "like", "knownLikers", "knownLikerCount"]
+
+        /// Whether this value writes the wire field `name` itself. An extra field of the
+        /// same name (a malformed value kept from decoding) is written only when it is not.
+        private func hasValue(forField name: String) -> Bool {
+            switch name {
+            case "like": return like != nil
+            case "knownLikers": return knownLikers != nil
+            case "knownLikerCount": return knownLikerCount != nil
+            default: return false
+            }
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
+            case like
+            case knownLikers
+            case knownLikerCount
         }
     }
 
     public struct ViewArticlePublication: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.embed.external#viewArticlePublication"
 
+        /// Best-effort provider domain for cosmetic attribution, such as pckt.blog. Not verified provenance.
+        public let providerId: String?
         public let uri: URI
         public let title: String
         public let description: String
@@ -1697,6 +1975,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         public let logo: URI?
         public let image: URI?
         public let theme: ViewArticlePublicationTheme?
+        public let viewer: ViewArticlePublicationViewerState?
         public let subscriptionCount: Int?
         /// Available profile previews. Selected deterministically by DID; not a ranking.
         public let subscribers: [AppBskyActorDefs.ProfileViewBasic]?
@@ -1706,6 +1985,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         private let wireTypeTag: String?
 
         public init(
+            providerId: String? = nil,
             uri: URI,
             title: String,
             description: String,
@@ -1717,10 +1997,12 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             logo: URI? = nil,
             image: URI? = nil,
             theme: ViewArticlePublicationTheme? = nil,
+            viewer: ViewArticlePublicationViewerState? = nil,
             subscriptionCount: Int? = nil,
             subscribers: [AppBskyActorDefs.ProfileViewBasic]? = nil,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
+            self.providerId = providerId
             self.uri = uri
             self.title = title
             self.description = description
@@ -1732,6 +2014,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             self.logo = logo
             self.image = image
             self.theme = theme
+            self.viewer = viewer
             self.subscriptionCount = subscriptionCount
             self.subscribers = subscribers
             self.extraFields = extraFields
@@ -1761,6 +2044,14 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
+            do {
+                providerId = try container.decodeIfPresent(String.self, forKey: "providerId", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("providerId", error)
+                providerId = nil
+                malformedFields.insert("providerId")
+            }
             uri = try container.decode(URI.self, forKey: "uri")
             title = try container.decode(String.self, forKey: "title")
             description = try container.decode(String.self, forKey: "description")
@@ -1829,6 +2120,14 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
                 malformedFields.insert("theme")
             }
             do {
+                viewer = try container.decodeIfPresent(ViewArticlePublicationViewerState.self, forKey: "viewer", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewer", error)
+                viewer = nil
+                malformedFields.insert("viewer")
+            }
+            do {
                 subscriptionCount = try container.decodeIfPresent(Int.self, forKey: "subscriptionCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
@@ -1854,6 +2153,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
+            if let value = providerId {
+                try container.encode(value, forKey: .providerId)
+            }
             try container.encode(uri, forKey: .uri)
             try container.encode(title, forKey: .title)
             try container.encode(description, forKey: .description)
@@ -1881,6 +2183,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             if let value = theme {
                 try container.encode(value, forKey: .theme)
             }
+            if let value = viewer {
+                try container.encode(value, forKey: .viewer)
+            }
             if let value = subscriptionCount {
                 try container.encode(value, forKey: .subscriptionCount)
             }
@@ -1896,6 +2201,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public func hash(into hasher: inout Hasher) {
+            if let value = providerId {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(uri)
             hasher.combine(title)
             hasher.combine(description)
@@ -1939,6 +2249,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             } else {
                 hasher.combine(nil as Int?)
             }
+            if let value = viewer {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             if let value = subscriptionCount {
                 hasher.combine(value)
             } else {
@@ -1958,6 +2273,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
+            if lhs.providerId != rhs.providerId {
+                return false
+            }
             if lhs.uri != rhs.uri {
                 return false
             }
@@ -1991,6 +2309,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             if lhs.theme != rhs.theme {
                 return false
             }
+            if lhs.viewer != rhs.viewer {
+                return false
+            }
             if lhs.subscriptionCount != rhs.subscriptionCount {
                 return false
             }
@@ -2001,7 +2322,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 13)
+            var map = OrderedCBORMap(minimumCapacity: 15)
+            if let value = providerId {
+                let providerIdValue = try value.toCBORValue()
+                map.append(key: "providerId", value: providerIdValue)
+            }
             let uriValue = try uri.toCBORValue()
             map.append(key: "uri", value: uriValue)
             let titleValue = try title.toCBORValue()
@@ -2040,6 +2365,10 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
                 let themeValue = try value.toCBORValue()
                 map.append(key: "theme", value: themeValue)
             }
+            if let value = viewer {
+                let viewerValue = try value.toCBORValue()
+                map.append(key: "viewer", value: viewerValue)
+            }
             if let value = subscriptionCount {
                 let subscriptionCountValue = try value.toCBORValue()
                 map.append(key: "subscriptionCount", value: subscriptionCountValue)
@@ -2054,12 +2383,13 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "logo", "image", "theme", "subscriptionCount", "subscribers"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "providerId", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "logo", "image", "theme", "viewer", "subscriptionCount", "subscribers"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         private func hasValue(forField name: String) -> Bool {
             switch name {
+            case "providerId": return providerId != nil
             case "uri": return true
             case "title": return true
             case "description": return true
@@ -2071,6 +2401,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             case "logo": return logo != nil
             case "image": return image != nil
             case "theme": return theme != nil
+            case "viewer": return viewer != nil
             case "subscriptionCount": return subscriptionCount != nil
             case "subscribers": return subscribers != nil
             default: return false
@@ -2079,6 +2410,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
+            case providerId
             case uri
             case title
             case description
@@ -2090,8 +2422,189 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             case logo
             case image
             case theme
+            case viewer
             case subscriptionCount
             case subscribers
+        }
+    }
+
+    /// Metadata about the requesting account's relationship with the subject publication. Only has meaningful content for authed requests.
+    public struct ViewArticlePublicationViewerState: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "app.bsky.embed.external#viewArticlePublicationViewerState"
+
+        /// The requesting account's site.standard.graph.subscription record for this publication, if subscribed.
+        public let subscription: ATProtocolURI?
+        /// Up to 3 accounts the requesting account follows that subscribed to the subject, newest first. Never includes the requesting account.
+        public let knownSubscribers: [AppBskyActorDefs.ProfileViewBasic]?
+        /// Total number of accounts the requesting account follows that subscribed to the subject, including those in knownSubscribers.
+        public let knownSubscriberCount: Int?
+        /// Wire fields this Lexicon revision does not declare. They are kept on decode and
+        /// written back on encode, so re-serializing data never drops them.
+        public let extraFields: [String: ATProtocolValueContainer]
+        private let wireTypeTag: String?
+
+        public init(
+            subscription: ATProtocolURI? = nil,
+            knownSubscribers: [AppBskyActorDefs.ProfileViewBasic]? = nil,
+            knownSubscriberCount: Int? = nil,
+            extraFields: [String: ATProtocolValueContainer] = [:]
+        ) {
+            self.subscription = subscription
+            self.knownSubscribers = knownSubscribers
+            self.knownSubscriberCount = knownSubscriberCount
+            self.extraFields = extraFields
+            wireTypeTag = nil
+        }
+
+        public init(from decoder: Decoder) throws {
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            var malformedFields: Swift.Set<String> = []
+            do {
+                subscription = try container.decodeIfPresent(ATProtocolURI.self, forKey: "subscription", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subscription", error)
+                subscription = nil
+                malformedFields.insert("subscription")
+            }
+            do {
+                knownSubscribers = try container.decodeIfPresent([AppBskyActorDefs.ProfileViewBasic].self, forKey: "knownSubscribers", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("knownSubscribers", error)
+                knownSubscribers = nil
+                malformedFields.insert("knownSubscribers")
+            }
+            do {
+                knownSubscriberCount = try container.decodeIfPresent(Int.self, forKey: "knownSubscriberCount", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("knownSubscriberCount", error)
+                knownSubscriberCount = nil
+                malformedFields.insert("knownSubscriberCount")
+            }
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            if let value = subscription {
+                try container.encode(value, forKey: .subscription)
+            }
+            if let value = knownSubscribers {
+                try container.encode(value, forKey: .knownSubscribers)
+            }
+            if let value = knownSubscriberCount {
+                try container.encode(value, forKey: .knownSubscriberCount)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
+        }
+
+        public func hash(into hasher: inout Hasher) {
+            if let value = subscription {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = knownSubscribers {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = knownSubscriberCount {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            hasher.combine(extraFields)
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? Self else { return false }
+            return self == other
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> Bool {
+            if lhs.subscription != rhs.subscription {
+                return false
+            }
+            if lhs.knownSubscribers != rhs.knownSubscribers {
+                return false
+            }
+            if lhs.knownSubscriberCount != rhs.knownSubscriberCount {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
+        }
+
+        public func toCBORValue() throws -> Any {
+            var map = OrderedCBORMap(minimumCapacity: 3)
+            if let value = subscription {
+                let subscriptionValue = try value.toCBORValue()
+                map.append(key: "subscription", value: subscriptionValue)
+            }
+            if let value = knownSubscribers {
+                let knownSubscribersValue = try value.toCBORValue()
+                map.append(key: "knownSubscribers", value: knownSubscribersValue)
+            }
+            if let value = knownSubscriberCount {
+                let knownSubscriberCountValue = try value.toCBORValue()
+                map.append(key: "knownSubscriberCount", value: knownSubscriberCountValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
+            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+        }
+
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "subscription", "knownSubscribers", "knownSubscriberCount"]
+
+        /// Whether this value writes the wire field `name` itself. An extra field of the
+        /// same name (a malformed value kept from decoding) is written only when it is not.
+        private func hasValue(forField name: String) -> Bool {
+            switch name {
+            case "subscription": return subscription != nil
+            case "knownSubscribers": return knownSubscribers != nil
+            case "knownSubscriberCount": return knownSubscriberCount != nil
+            default: return false
+            }
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
+            case subscription
+            case knownSubscribers
+            case knownSubscriberCount
         }
     }
 
@@ -2306,6 +2819,8 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
     public struct ViewGallery: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.embed.external#viewGallery"
 
+        /// Best-effort provider domain for cosmetic attribution, such as grain.social. Not verified provenance.
+        public let providerId: String?
         public let uri: URI
         public let title: String
         public let description: String
@@ -2316,8 +2831,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         public let associatedProfiles: [AppBskyActorDefs.ProfileViewBasic]?
         /// The media items in the gallery. Each item may be of a different type, but all types must be supported by the client.
         public let items: [ViewGalleryItemsUnion]
+        /// Total number of gallery item backlinks, independent of the items included in this view.
+        public let photoCount: Int?
+        public let viewer: ViewGalleryViewerState?
         public let likeCount: Int?
-        /// Available profile previews. Selected deterministically by DID; not a ranking.
+        /// Available profile previews. Selected deterministically by DID; not a ranking. Deprecated: use viewer.knownLikers instead.
         public let likers: [AppBskyActorDefs.ProfileViewBasic]?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
@@ -2325,6 +2843,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         private let wireTypeTag: String?
 
         public init(
+            providerId: String? = nil,
             uri: URI,
             title: String,
             description: String,
@@ -2334,10 +2853,13 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             associatedRefs: [ComAtprotoRepoStrongRef]? = nil,
             associatedProfiles: [AppBskyActorDefs.ProfileViewBasic]? = nil,
             items: [ViewGalleryItemsUnion],
+            photoCount: Int? = nil,
+            viewer: ViewGalleryViewerState? = nil,
             likeCount: Int? = nil,
             likers: [AppBskyActorDefs.ProfileViewBasic]? = nil,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
+            self.providerId = providerId
             self.uri = uri
             self.title = title
             self.description = description
@@ -2347,6 +2869,8 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             self.associatedRefs = associatedRefs
             self.associatedProfiles = associatedProfiles
             self.items = items
+            self.photoCount = photoCount
+            self.viewer = viewer
             self.likeCount = likeCount
             self.likers = likers
             self.extraFields = extraFields
@@ -2376,6 +2900,14 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
+            do {
+                providerId = try container.decodeIfPresent(String.self, forKey: "providerId", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("providerId", error)
+                providerId = nil
+                malformedFields.insert("providerId")
+            }
             uri = try container.decode(URI.self, forKey: "uri")
             title = try container.decode(String.self, forKey: "title")
             description = try container.decode(String.self, forKey: "description")
@@ -2421,6 +2953,22 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             }
             items = try container.decode([ViewGalleryItemsUnion].self, forKey: "items")
             do {
+                photoCount = try container.decodeIfPresent(Int.self, forKey: "photoCount", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("photoCount", error)
+                photoCount = nil
+                malformedFields.insert("photoCount")
+            }
+            do {
+                viewer = try container.decodeIfPresent(ViewGalleryViewerState.self, forKey: "viewer", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewer", error)
+                viewer = nil
+                malformedFields.insert("viewer")
+            }
+            do {
                 likeCount = try container.decodeIfPresent(Int.self, forKey: "likeCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
@@ -2446,6 +2994,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
+            if let value = providerId {
+                try container.encode(value, forKey: .providerId)
+            }
             try container.encode(uri, forKey: .uri)
             try container.encode(title, forKey: .title)
             try container.encode(description, forKey: .description)
@@ -2465,6 +3016,12 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
                 try container.encode(value, forKey: .associatedProfiles)
             }
             try container.encode(items, forKey: .items)
+            if let value = photoCount {
+                try container.encode(value, forKey: .photoCount)
+            }
+            if let value = viewer {
+                try container.encode(value, forKey: .viewer)
+            }
             if let value = likeCount {
                 try container.encode(value, forKey: .likeCount)
             }
@@ -2480,6 +3037,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public func hash(into hasher: inout Hasher) {
+            if let value = providerId {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(uri)
             hasher.combine(title)
             hasher.combine(description)
@@ -2509,6 +3071,16 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
                 hasher.combine(nil as Int?)
             }
             hasher.combine(items)
+            if let value = photoCount {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = viewer {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             if let value = likeCount {
                 hasher.combine(value)
             } else {
@@ -2528,6 +3100,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
+            if lhs.providerId != rhs.providerId {
+                return false
+            }
             if lhs.uri != rhs.uri {
                 return false
             }
@@ -2555,6 +3130,12 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             if lhs.items != rhs.items {
                 return false
             }
+            if lhs.photoCount != rhs.photoCount {
+                return false
+            }
+            if lhs.viewer != rhs.viewer {
+                return false
+            }
             if lhs.likeCount != rhs.likeCount {
                 return false
             }
@@ -2565,7 +3146,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 11)
+            var map = OrderedCBORMap(minimumCapacity: 14)
+            if let value = providerId {
+                let providerIdValue = try value.toCBORValue()
+                map.append(key: "providerId", value: providerIdValue)
+            }
             let uriValue = try uri.toCBORValue()
             map.append(key: "uri", value: uriValue)
             let titleValue = try title.toCBORValue()
@@ -2594,6 +3179,14 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             }
             let itemsValue = try items.toCBORValue()
             map.append(key: "items", value: itemsValue)
+            if let value = photoCount {
+                let photoCountValue = try value.toCBORValue()
+                map.append(key: "photoCount", value: photoCountValue)
+            }
+            if let value = viewer {
+                let viewerValue = try value.toCBORValue()
+                map.append(key: "viewer", value: viewerValue)
+            }
             if let value = likeCount {
                 let likeCountValue = try value.toCBORValue()
                 map.append(key: "likeCount", value: likeCountValue)
@@ -2608,12 +3201,13 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "items", "likeCount", "likers"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "providerId", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "items", "photoCount", "viewer", "likeCount", "likers"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         private func hasValue(forField name: String) -> Bool {
             switch name {
+            case "providerId": return providerId != nil
             case "uri": return true
             case "title": return true
             case "description": return true
@@ -2623,6 +3217,8 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             case "associatedRefs": return associatedRefs != nil
             case "associatedProfiles": return associatedProfiles != nil
             case "items": return true
+            case "photoCount": return photoCount != nil
+            case "viewer": return viewer != nil
             case "likeCount": return likeCount != nil
             case "likers": return likers != nil
             default: return false
@@ -2631,6 +3227,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
+            case providerId
             case uri
             case title
             case description
@@ -2640,8 +3237,190 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             case associatedRefs
             case associatedProfiles
             case items
+            case photoCount
+            case viewer
             case likeCount
             case likers
+        }
+    }
+
+    /// Metadata about the requesting account's relationship with the subject gallery. Only has meaningful content for authed requests.
+    public struct ViewGalleryViewerState: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "app.bsky.embed.external#viewGalleryViewerState"
+
+        /// The requesting account's social.grain.favorite record for this gallery, if favorited.
+        public let like: ATProtocolURI?
+        /// Up to 3 accounts the requesting account follows that favorited the subject, newest first. Never includes the requesting account.
+        public let knownLikers: [AppBskyActorDefs.ProfileViewBasic]?
+        /// Total number of accounts the requesting account follows that favorited the subject, including those in knownLikers.
+        public let knownLikerCount: Int?
+        /// Wire fields this Lexicon revision does not declare. They are kept on decode and
+        /// written back on encode, so re-serializing data never drops them.
+        public let extraFields: [String: ATProtocolValueContainer]
+        private let wireTypeTag: String?
+
+        public init(
+            like: ATProtocolURI? = nil,
+            knownLikers: [AppBskyActorDefs.ProfileViewBasic]? = nil,
+            knownLikerCount: Int? = nil,
+            extraFields: [String: ATProtocolValueContainer] = [:]
+        ) {
+            self.like = like
+            self.knownLikers = knownLikers
+            self.knownLikerCount = knownLikerCount
+            self.extraFields = extraFields
+            wireTypeTag = nil
+        }
+
+        public init(from decoder: Decoder) throws {
+            let strict = decoder.isATProtoStrictDecoding
+            if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+                self = try .init(
+                    _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: true
+                )
+            } else {
+                self = try .init(
+                    _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                    strict: strict,
+                    hidingTypeTag: false
+                )
+            }
+        }
+
+        public init(
+            _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+            strict: Bool,
+            hidingTypeTag: Bool
+        ) throws {
+            var malformedFields: Swift.Set<String> = []
+            do {
+                like = try container.decodeIfPresent(ATProtocolURI.self, forKey: "like", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("like", error)
+                like = nil
+                malformedFields.insert("like")
+            }
+            do {
+                knownLikers = try container.decodeIfPresent([AppBskyActorDefs.ProfileViewBasic].self, forKey: "knownLikers", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("knownLikers", error)
+                knownLikers = nil
+                malformedFields.insert("knownLikers")
+            }
+            do {
+                knownLikerCount = try container.decodeIfPresent(Int.self, forKey: "knownLikerCount", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("knownLikerCount", error)
+                knownLikerCount = nil
+                malformedFields.insert("knownLikerCount")
+            }
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            try _encode(to: encoder, withTypeTag: nil)
+        }
+
+        public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            if let value = like {
+                try container.encode(value, forKey: .like)
+            }
+            if let value = knownLikers {
+                try container.encode(value, forKey: .knownLikers)
+            }
+            if let value = knownLikerCount {
+                try container.encode(value, forKey: .knownLikerCount)
+            }
+            if !extraFields.isEmpty {
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+            }
+            if let tag = typeTag ?? wireTypeTag {
+                try container.encode(tag, forKey: .typeIdentifier)
+            }
+        }
+
+        public func hash(into hasher: inout Hasher) {
+            if let value = like {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = knownLikers {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = knownLikerCount {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            hasher.combine(extraFields)
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? Self else { return false }
+            return self == other
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> Bool {
+            if lhs.like != rhs.like {
+                return false
+            }
+            if lhs.knownLikers != rhs.knownLikers {
+                return false
+            }
+            if lhs.knownLikerCount != rhs.knownLikerCount {
+                return false
+            }
+            return lhs.extraFields == rhs.extraFields
+        }
+
+        public func toCBORValue() throws -> Any {
+            var map = OrderedCBORMap(minimumCapacity: 3)
+            if let value = like {
+                let likeValue = try value.toCBORValue()
+                map.append(key: "like", value: likeValue)
+            }
+            if let value = knownLikers {
+                let knownLikersValue = try value.toCBORValue()
+                map.append(key: "knownLikers", value: knownLikersValue)
+            }
+            if let value = knownLikerCount {
+                let knownLikerCountValue = try value.toCBORValue()
+                map.append(key: "knownLikerCount", value: knownLikerCountValue)
+            }
+            if extraFields.isEmpty, wireTypeTag == nil {
+                return map
+            }
+            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+        }
+
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "like", "knownLikers", "knownLikerCount"]
+
+        /// Whether this value writes the wire field `name` itself. An extra field of the
+        /// same name (a malformed value kept from decoding) is written only when it is not.
+        private func hasValue(forField name: String) -> Bool {
+            switch name {
+            case "like": return like != nil
+            case "knownLikers": return knownLikers != nil
+            case "knownLikerCount": return knownLikerCount != nil
+            default: return false
+            }
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case typeIdentifier = "$type"
+            case like
+            case knownLikers
+            case knownLikerCount
         }
     }
 
@@ -2825,6 +3604,8 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
     public struct ViewLivestream: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.embed.external#viewLivestream"
 
+        /// Best-effort provider domain for cosmetic attribution, such as stream.place. Not verified provenance.
+        public let providerId: String?
         public let uri: URI
         public let title: String
         public let description: String
@@ -2838,12 +3619,15 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         public let active: Bool
         public let startedAt: ATProtocolDate?
         public let endedAt: ATProtocolDate?
+        /// When the livestream last reported that it was live. A livestream without endedAt is considered active until two minutes after its last heartbeat; clients can apply the same window to tell whether a cached view is still live.
+        public let lastSeenAt: ATProtocolDate?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
         private let wireTypeTag: String?
 
         public init(
+            providerId: String? = nil,
             uri: URI,
             title: String,
             description: String,
@@ -2856,8 +3640,10 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             active: Bool,
             startedAt: ATProtocolDate? = nil,
             endedAt: ATProtocolDate? = nil,
+            lastSeenAt: ATProtocolDate? = nil,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
+            self.providerId = providerId
             self.uri = uri
             self.title = title
             self.description = description
@@ -2870,6 +3656,7 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             self.active = active
             self.startedAt = startedAt
             self.endedAt = endedAt
+            self.lastSeenAt = lastSeenAt
             self.extraFields = extraFields
             wireTypeTag = nil
         }
@@ -2897,6 +3684,14 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
+            do {
+                providerId = try container.decodeIfPresent(String.self, forKey: "providerId", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("providerId", error)
+                providerId = nil
+                malformedFields.insert("providerId")
+            }
             uri = try container.decode(URI.self, forKey: "uri")
             title = try container.decode(String.self, forKey: "title")
             description = try container.decode(String.self, forKey: "description")
@@ -2965,6 +3760,14 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
                 endedAt = nil
                 malformedFields.insert("endedAt")
             }
+            do {
+                lastSeenAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "lastSeenAt", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("lastSeenAt", error)
+                lastSeenAt = nil
+                malformedFields.insert("lastSeenAt")
+            }
             extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
@@ -2975,6 +3778,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
+            if let value = providerId {
+                try container.encode(value, forKey: .providerId)
+            }
             try container.encode(uri, forKey: .uri)
             try container.encode(title, forKey: .title)
             try container.encode(description, forKey: .description)
@@ -3003,6 +3809,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             if let value = endedAt {
                 try container.encode(value, forKey: .endedAt)
             }
+            if let value = lastSeenAt {
+                try container.encode(value, forKey: .lastSeenAt)
+            }
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
@@ -3012,6 +3821,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public func hash(into hasher: inout Hasher) {
+            if let value = providerId {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(uri)
             hasher.combine(title)
             hasher.combine(description)
@@ -3056,6 +3870,11 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             } else {
                 hasher.combine(nil as Int?)
             }
+            if let value = lastSeenAt {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(extraFields)
         }
 
@@ -3065,6 +3884,9 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
+            if lhs.providerId != rhs.providerId {
+                return false
+            }
             if lhs.uri != rhs.uri {
                 return false
             }
@@ -3101,11 +3923,18 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             if lhs.endedAt != rhs.endedAt {
                 return false
             }
+            if lhs.lastSeenAt != rhs.lastSeenAt {
+                return false
+            }
             return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 12)
+            var map = OrderedCBORMap(minimumCapacity: 14)
+            if let value = providerId {
+                let providerIdValue = try value.toCBORValue()
+                map.append(key: "providerId", value: providerIdValue)
+            }
             let uriValue = try uri.toCBORValue()
             map.append(key: "uri", value: uriValue)
             let titleValue = try title.toCBORValue()
@@ -3146,18 +3975,23 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
                 let endedAtValue = try value.toCBORValue()
                 map.append(key: "endedAt", value: endedAtValue)
             }
+            if let value = lastSeenAt {
+                let lastSeenAtValue = try value.toCBORValue()
+                map.append(key: "lastSeenAt", value: lastSeenAtValue)
+            }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "image", "active", "startedAt", "endedAt"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "providerId", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "image", "active", "startedAt", "endedAt", "lastSeenAt"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         private func hasValue(forField name: String) -> Bool {
             switch name {
+            case "providerId": return providerId != nil
             case "uri": return true
             case "title": return true
             case "description": return true
@@ -3170,12 +4004,14 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             case "active": return true
             case "startedAt": return startedAt != nil
             case "endedAt": return endedAt != nil
+            case "lastSeenAt": return lastSeenAt != nil
             default: return false
             }
         }
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
+            case providerId
             case uri
             case title
             case description
@@ -3188,6 +4024,153 @@ public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _Lexicon
             case active
             case startedAt
             case endedAt
+            case lastSeenAt
+        }
+    }
+
+    public indirect enum ViewDataUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+        case appBskyEmbedExternalViewArticle(AppBskyEmbedExternal.ViewArticle)
+        case appBskyEmbedExternalViewArticlePublication(AppBskyEmbedExternal.ViewArticlePublication)
+        case appBskyEmbedExternalViewGallery(AppBskyEmbedExternal.ViewGallery)
+        case appBskyEmbedExternalViewLivestream(AppBskyEmbedExternal.ViewLivestream)
+        /// A value whose `$type` this union does not declare. Open unions accept and
+        /// re-encode such values unchanged.
+        case unexpected(ATProtocolValueContainer)
+        public init(_ value: AppBskyEmbedExternal.ViewArticle) {
+            self = .appBskyEmbedExternalViewArticle(value)
+        }
+
+        public init(_ value: AppBskyEmbedExternal.ViewArticlePublication) {
+            self = .appBskyEmbedExternalViewArticlePublication(value)
+        }
+
+        public init(_ value: AppBskyEmbedExternal.ViewGallery) {
+            self = .appBskyEmbedExternalViewGallery(value)
+        }
+
+        public init(_ value: AppBskyEmbedExternal.ViewLivestream) {
+            self = .appBskyEmbedExternalViewLivestream(value)
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
+
+            switch typeValue {
+            case "app.bsky.embed.external#viewArticle":
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyEmbedExternal.ViewArticle.self, from: container, decoder: decoder)
+                self = .appBskyEmbedExternalViewArticle(value)
+            case "app.bsky.embed.external#viewArticlePublication":
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyEmbedExternal.ViewArticlePublication.self, from: container, decoder: decoder)
+                self = .appBskyEmbedExternalViewArticlePublication(value)
+            case "app.bsky.embed.external#viewGallery":
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyEmbedExternal.ViewGallery.self, from: container, decoder: decoder)
+                self = .appBskyEmbedExternalViewGallery(value)
+            case "app.bsky.embed.external#viewLivestream":
+                let value = try _LexiconUnionCoding.decodeMember(AppBskyEmbedExternal.ViewLivestream.self, from: container, decoder: decoder)
+                self = .appBskyEmbedExternalViewLivestream(value)
+            default:
+                let unknownValue = try ATProtocolValueContainer(from: decoder)
+                self = .unexpected(unknownValue)
+            }
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            switch self {
+            case let .appBskyEmbedExternalViewArticle(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewArticle", to: encoder)
+            case let .appBskyEmbedExternalViewArticlePublication(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewArticlePublication", to: encoder)
+            case let .appBskyEmbedExternalViewGallery(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewGallery", to: encoder)
+            case let .appBskyEmbedExternalViewLivestream(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewLivestream", to: encoder)
+            case let .unexpected(container):
+                try container.encode(to: encoder)
+            }
+        }
+
+        public func hash(into hasher: inout Hasher) {
+            switch self {
+            case let .appBskyEmbedExternalViewArticle(value):
+                hasher.combine("app.bsky.embed.external#viewArticle")
+                hasher.combine(value)
+            case let .appBskyEmbedExternalViewArticlePublication(value):
+                hasher.combine("app.bsky.embed.external#viewArticlePublication")
+                hasher.combine(value)
+            case let .appBskyEmbedExternalViewGallery(value):
+                hasher.combine("app.bsky.embed.external#viewGallery")
+                hasher.combine(value)
+            case let .appBskyEmbedExternalViewLivestream(value):
+                hasher.combine("app.bsky.embed.external#viewLivestream")
+                hasher.combine(value)
+            case let .unexpected(container):
+                hasher.combine("unexpected")
+                hasher.combine(container)
+            }
+        }
+
+        public static func == (lhs: ViewDataUnion, rhs: ViewDataUnion) -> Bool {
+            switch (lhs, rhs) {
+            case let (
+                .appBskyEmbedExternalViewArticle(lhsValue),
+                .appBskyEmbedExternalViewArticle(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .appBskyEmbedExternalViewArticlePublication(lhsValue),
+                .appBskyEmbedExternalViewArticlePublication(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .appBskyEmbedExternalViewGallery(lhsValue),
+                .appBskyEmbedExternalViewGallery(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .appBskyEmbedExternalViewLivestream(lhsValue),
+                .appBskyEmbedExternalViewLivestream(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (.unexpected(lhsValue), .unexpected(rhsValue)):
+                return lhsValue == rhsValue
+            default:
+                return false
+            }
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? ViewDataUnion else { return false }
+            return self == other
+        }
+
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
+        public func toCBORValue() throws -> Any {
+            switch self {
+            case let .appBskyEmbedExternalViewArticle(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.embed.external#viewArticle",
+                    payload: value.toCBORValue()
+                )
+            case let .appBskyEmbedExternalViewArticlePublication(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.embed.external#viewArticlePublication",
+                    payload: value.toCBORValue()
+                )
+            case let .appBskyEmbedExternalViewGallery(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.embed.external#viewGallery",
+                    payload: value.toCBORValue()
+                )
+            case let .appBskyEmbedExternalViewLivestream(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "app.bsky.embed.external#viewLivestream",
+                    payload: value.toCBORValue()
+                )
+            case let .unexpected(container):
+                return try container.toCBORValue()
+            }
         }
     }
 
