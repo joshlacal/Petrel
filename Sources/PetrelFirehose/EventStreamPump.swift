@@ -1,3 +1,4 @@
+import Crypto
 import Foundation
 #if canImport(FoundationNetworking)
   import FoundationNetworking
@@ -117,6 +118,9 @@ actor EventStreamPump<Output: Sendable> {
   /// Sequence of the last element handed out; persisted once the consumer asks for more.
   private var unacknowledged: Int64?
   private var awaitingFirstSequence = true
+  /// SHA-256 digest of the raw frame that last set `watermark` on this connection, so a repeat of
+  /// the same sequence is dropped only when it is the same frame byte for byte.
+  private var watermarkFrameDigest: SHA256Digest?
   private var currentDelay: TimeInterval?
   private var pendingDelay: TimeInterval?
   private var finished = false
@@ -220,6 +224,7 @@ actor EventStreamPump<Output: Sendable> {
   private func finish() async {
     finished = true
     pending.removeAll()
+    watermarkFrameDigest = nil
     await closeSession()
   }
 
@@ -243,6 +248,7 @@ actor EventStreamPump<Output: Sendable> {
     let resume = persisted ?? watermark
     watermark = resume
     awaitingFirstSequence = true
+    watermarkFrameDigest = nil
     let url = Self.urlWithCursor(configuration.url, cursor: resume)
     let opened = try await configuration.sessionFactory.makeSession(url: url)
     if Task.isCancelled {
@@ -279,9 +285,17 @@ actor EventStreamPump<Output: Sendable> {
           // Cursor resume is inclusive ("greater-or-equal"): the event at the cursor was
           // already processed, so the replayed copy is dropped.
           awaitingFirstSequence = false
+          watermarkFrameDigest = SHA256.hash(data: data)
           return
         }
         if sequence == last {
+          // Relays repeat one frame, byte for byte, when a resumed connection hands over from
+          // backlog replay to the live stream. Dropping an exact copy avoids a reconnect loop at
+          // the seam, while a different frame reusing the sequence still fails so an event can
+          // never be silently lost.
+          if watermarkFrameDigest == SHA256.hash(data: data) {
+            return
+          }
           throw FirehoseSubscriptionError.duplicateSequence(sequence)
         }
         if sequence < last {
@@ -295,6 +309,7 @@ actor EventStreamPump<Output: Sendable> {
       }
       awaitingFirstSequence = false
       watermark = sequence
+      watermarkFrameDigest = SHA256.hash(data: data)
     }
     if step.output != nil || step.sequence != nil {
       pending.append((step.output, step.sequence))

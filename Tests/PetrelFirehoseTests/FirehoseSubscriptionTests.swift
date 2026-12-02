@@ -265,7 +265,7 @@ final class FirehoseSubscriptionTests: XCTestCase {
     )
     let frame2 = try FirehoseFrameEncoder.identityFrame(
       seq: 10,
-      material: .init(did: did, handle: nil, time: time)
+      material: .init(did: did, handle: "other.test", time: time)
     )
 
     let session = FakeWebSocketSession(messages: [frame1, frame2])

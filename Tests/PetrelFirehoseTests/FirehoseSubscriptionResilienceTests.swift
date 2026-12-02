@@ -16,7 +16,7 @@ struct FirehoseSubscriptionResilienceTests {
   static let url = URL(string: "wss://relay.example/xrpc/com.atproto.sync.subscribeRepos")!
   static let fastBackoff = FirehoseBackoffConfiguration(initialDelay: 0.001, maxDelay: 0.002, multiplier: 1)
 
-  static func identity(_ seq: Int64) -> Data {
+  static func identity(_ seq: Int64, did: String = did) -> Data {
     TestDAGCBOR.messageFrame(type: "#identity", payload: [
       ("seq", .int(seq)), ("did", .text(did)), ("time", .text(time)),
     ])
@@ -255,12 +255,68 @@ struct FirehoseSubscriptionResilienceTests {
     #expect(await factory.cursors == [nil, "11"])
   }
 
-  @Test("a duplicate sequence in the middle of a connection is an error")
+  @Test("an exact byte-identical repeat of the previous frame is dropped and the stream continues")
+  func exactRepeatMidStreamIsDropped() async throws {
+    let session = ScriptedWebSocketSession(messages: [
+      Self.identity(5), Self.identity(6), Self.identity(6), Self.identity(7),
+    ])
+    let factory = ScriptedWebSocketFactory(sessions: [session])
+    #expect(try await Self.collect(Self.subscription(factory), count: 3) == ["event 5", "event 6", "event 7"])
+    #expect(await factory.connectedURLs.count == 1)
+  }
+
+  @Test("a different frame reusing the previous sequence in the middle of a connection is a terminal error")
   func duplicateMidStream() async throws {
-    let session = ScriptedWebSocketSession(messages: [Self.identity(5), Self.identity(6), Self.identity(6)])
+    let session = ScriptedWebSocketSession(messages: [
+      Self.identity(5), Self.identity(6), Self.identity(6, did: "did:plc:someoneelse000000000000"),
+    ])
+    let factory = ScriptedWebSocketFactory(sessions: [session])
+    var received: [String] = []
     await #expect(throws: FirehoseSubscriptionError.duplicateSequence(6)) {
-      _ = try await Self.collect(Self.subscription(ScriptedWebSocketFactory(sessions: [session])), count: 5)
+      for try await event in Self.subscription(factory).events() {
+        received.append(Self.summary(event))
+      }
     }
+    #expect(received == ["event 5", "event 6"])
+    #expect(await factory.connectedURLs.count == 1)
+  }
+
+  @Test("resume drops the inclusive cursor frame and an exact repeat of it at the replay-to-live seam")
+  func resumeDropsInclusiveCursorFrameAndExactRepeat() async throws {
+    let session = ScriptedWebSocketSession(messages: [
+      Self.identity(10), Self.identity(10), Self.identity(11),
+    ])
+    let factory = ScriptedWebSocketFactory(sessions: [session])
+    let subscription = Self.subscription(factory, storage: InMemoryFirehoseCursorStorage(initialCursor: 10))
+    #expect(try await Self.collect(subscription, count: 1) == ["event 11"])
+    #expect(await factory.cursors == ["10"])
+    #expect(await factory.connectedURLs.count == 1)
+  }
+
+  @Test("resume still rejects a different frame reusing the inclusive cursor sequence")
+  func resumeRejectsDistinctFrameReusingInclusiveCursorSequence() async throws {
+    let session = ScriptedWebSocketSession(messages: [
+      Self.identity(10), Self.identity(10, did: "did:plc:someoneelse000000000000"),
+    ])
+    let factory = ScriptedWebSocketFactory(sessions: [session])
+    let subscription = Self.subscription(factory, storage: InMemoryFirehoseCursorStorage(initialCursor: 10))
+    await #expect(throws: FirehoseSubscriptionError.duplicateSequence(10)) {
+      _ = try await Self.collect(subscription, count: 5)
+    }
+    #expect(await factory.connectedURLs.count == 1)
+  }
+
+  @Test("an exact repeat immediately after a sequence gap adds no second gap or event")
+  func exactRepeatAfterGapAddsNoSecondGapOrEvent() async throws {
+    let session = ScriptedWebSocketSession(messages: [
+      Self.identity(11), Self.identity(15), Self.identity(15), Self.identity(16),
+    ])
+    let subscription = Self.subscription(
+      ScriptedWebSocketFactory(sessions: [session]),
+      storage: InMemoryFirehoseCursorStorage(initialCursor: 10)
+    )
+    #expect(try await Self.collect(subscription, count: 4)
+      == ["event 11", "gap 12-15", "event 15", "event 16"])
   }
 
   // MARK: - Connection failures
