@@ -81,7 +81,9 @@ public enum FirehoseSubscriptionError: Error, Sendable, Equatable {
   /// A WebSocket text message arrived on a binary event stream.
   case unsupportedMessageFormat
   case connectionClosed
-  /// The server sent the same sequence number twice within one connection.
+  /// The server sent two different frames with the same sequence number within one connection.
+  /// An exact repeat of the previous frame is dropped instead (relays send one when a resumed
+  /// connection hands over from backlog replay to the live stream).
   case duplicateSequence(Int64)
   /// A sequence number lower than one already seen, or an acknowledgement that would move the
   /// cursor backwards.
@@ -151,10 +153,12 @@ public struct FirehoseSubscriptionConfiguration: Sendable {
 
 /// A resilient consumer of `com.atproto.sync.subscribeRepos` (the firehose of a relay or PDS).
 ///
-/// The stream reconnects with exponential backoff and resumes from the cursor. It ends by
-/// throwing when continuing would be wrong: an error frame such as `FutureCursor`
-/// (`EventStreamError`), invalid framing or CBOR (``RelayVerifierError``), a
-/// duplicate or decreasing sequence number, or an upgrade response that must not be retried.
+/// The stream reconnects with exponential backoff and resumes from the cursor. An exact repeat
+/// of the previous frame (relays send one when a resumed connection catches up to the live
+/// stream) is dropped silently. The stream ends by throwing when continuing would be wrong: an
+/// error frame such as `FutureCursor` (`EventStreamError`), invalid framing or CBOR
+/// (``RelayVerifierError``), a different frame reusing the previous sequence number, a
+/// decreasing sequence number, or an upgrade response that must not be retried.
 public final class FirehoseSubscription: Sendable {
   public let configuration: FirehoseSubscriptionConfiguration
   private let coordinator: EventStreamCursorCoordinator

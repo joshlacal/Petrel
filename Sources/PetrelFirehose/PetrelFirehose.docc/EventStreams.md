@@ -154,7 +154,8 @@ finished processing; Petrel sends it as the `cursor` query parameter on every (r
 | A payload that does not match its schema | skipped; reported as `.ignoredFrame` with the reason | one bad event must not stall the stream |
 | Invalid framing or CBOR, or a frame above 5 MB | stream ends with ``RelayVerifierError`` | "hard errors, and the client should drop the entire connection" |
 | Error frame (`op: -1`) | socket closed; stream ends with `EventStreamError` | "Streams should be closed immediately following … an error frame" |
-| Duplicate or decreasing `seq` within a connection | stream ends with ``FirehoseSubscriptionError`` | suggested client behaviour |
+| Exact repeat of the previous frame (same `seq` and bytes) | dropped silently | relay replay-to-live handover seam |
+| Different frame reusing the previous `seq`, or decreasing `seq` within a connection | stream ends with ``FirehoseSubscriptionError`` | suggested client behaviour |
 | Connection lost, close frame, `429`, `5xx` other than `501` | reconnect with backoff from the cursor | Connection section |
 | Upgrade refused with `501` or another `4xx` | stream ends with ``FirehoseSubscriptionError/upgradeRejected(status:retryAfter:)`` | "`501` … should not be retried" |
 
