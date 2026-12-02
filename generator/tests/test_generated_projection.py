@@ -2092,6 +2092,7 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
         for manifest_path, language in (
             ("generator/manifests/petrel-core.json", "all"),
             ("generator/manifests/petrel-ozone.json", "swift"),
+            ("generator/manifests/petrel-ozone.json", "rust"),
             ("Tests/LexiconFixture/lexgen.json", "swift"),
         ):
             self.assertIn(
@@ -2126,6 +2127,7 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
                 "kotlin/src/main/kotlin/blue/catbird/petrel/generated/**",
                 "rust/petrel-api/src/generated/**",
                 "rust/petrel-lexicon/src/generated/**",
+                "rust/petrel-ozone/src/generated/**",
             ],
         )
 

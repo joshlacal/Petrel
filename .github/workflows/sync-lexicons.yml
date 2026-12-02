@@ -103,6 +103,9 @@ jobs:
             --manifest generator/manifests/petrel-ozone.json \
             --language swift
           "$PETREL_PYTHON" run.py \
+            --manifest generator/manifests/petrel-ozone.json \
+            --language rust
+          "$PETREL_PYTHON" run.py \
             --manifest Tests/LexiconFixture/lexgen.json \
             --language swift
           "$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \
@@ -124,6 +127,7 @@ jobs:
             kotlin/src/main/kotlin/blue/catbird/petrel/generated/**
             rust/petrel-api/src/generated/**
             rust/petrel-lexicon/src/generated/**
+            rust/petrel-ozone/src/generated/**
           body: |
             Automated weekly sync of the standard lexicon namespaces from their canonical
             repositories, followed by regeneration of the closed Swift, Kotlin, and Rust
