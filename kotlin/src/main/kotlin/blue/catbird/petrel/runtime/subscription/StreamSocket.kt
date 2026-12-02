@@ -2,12 +2,15 @@ package blue.catbird.petrel.runtime.subscription
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.FrameTooBigException
 import io.ktor.websocket.readBytes
 import io.ktor.websocket.readText
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
 /** The server refused or botched the WebSocket upgrade. [status] is its HTTP status when it sent one. */
@@ -59,7 +62,16 @@ internal suspend fun withStreamSocket(
     if (provided == null) {
         NativeWebSocket.use(url, config, maxMessageBytes, tooBig, block)
     } else {
-        provided.webSocket(url) { block(KtorStreamSocket(this, maxMessageBytes, tooBig)) }
+        val frameCap = maxMessageBytes.toLong()
+        val cappedClient = provided.config {
+            install(WebSockets) {
+                maxFrameSize = frameCap
+            }
+        }
+        cappedClient.webSocket(url) {
+            maxFrameSize = frameCap
+            block(KtorStreamSocket(this, maxMessageBytes, tooBig))
+        }
     }
 }
 
@@ -74,9 +86,23 @@ internal class KtorStreamSocket(
             val frame = try {
                 session.incoming.receive()
             } catch (_: ClosedReceiveChannelException) {
+                val reason = withTimeoutOrNull(250) { session.closeReason.await() }
+                if (reason?.code == CloseReason.Codes.TOO_BIG.code) {
+                    val reportedSize = Regex("""(\d+)""")
+                        .find(reason.message)
+                        ?.groupValues
+                        ?.getOrNull(1)
+                        ?.toLongOrNull()
+                        ?: (maxMessageBytes.toLong() + 1L)
+                    throw tooBig(reportedSize)
+                }
                 return null
             } catch (error: FrameTooBigException) {
                 throw tooBig(error.frameSize)
+            } catch (error: Throwable) {
+                val ftb = generateSequence(error) { it.cause }.filterIsInstance<FrameTooBigException>().firstOrNull()
+                if (ftb != null) throw tooBig(ftb.frameSize)
+                throw error
             }
             when (frame) {
                 is Frame.Binary -> return SocketMessage.Binary(checked(frame).readBytes())

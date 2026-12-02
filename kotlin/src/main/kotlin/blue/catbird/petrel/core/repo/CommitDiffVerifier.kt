@@ -14,6 +14,7 @@ import blue.catbird.petrel.core.types.DID
  * prevData if the ops describe the whole change, so unlisted or misreported edits are rejected.
  */
 object CommitDiffVerifier {
+    const val MAX_COMMIT_OPS = 200
 
     enum class Reason { INVALID_CAR, INVALID_COMMIT, DID_MISMATCH, BAD_SIGNATURE, INVALID_OPS, OP_MISMATCH, MISSING_BLOCK, INVALID_MST, PREV_DATA_MISMATCH }
 
@@ -29,14 +30,15 @@ object CommitDiffVerifier {
         } catch (e: IllegalArgumentException) {
             throw CommitVerificationException(Reason.INVALID_CAR, e.message ?: "unreadable CAR", e)
         }
-        return verify(archive.blocks, archive.rootCid, ops, prevData, expectedDid, signingKey)
+        return verify(archive.blocks, archive.rootCid, ops, prevData, expectedDid, signingKey, blocksPreverified = true)
     }
 
     /**
      * [prevData] null means the previous tree was empty (a repository's first commit); a sync 1.0
      * event without `prevData` therefore fails unless it really starts from an empty repository.
-     * [blocks] are hash-checked here when they did not come from [CarRepo.readCar].
+     * [blocks] are hash-checked here when they did not come from [CarRepo.readCar] ([blocksPreverified] = false).
      */
+    @JvmOverloads
     fun verify(
         blocks: Map<CidV1, ByteArray>,
         commitCid: CidV1,
@@ -44,6 +46,7 @@ object CommitDiffVerifier {
         prevData: CidV1?,
         expectedDid: DID,
         signingKey: String,
+        blocksPreverified: Boolean = false,
     ): VerifiedCommit {
         val commitBytes = blocks[commitCid] ?: fail(Reason.MISSING_BLOCK, "commit block $commitCid")
         val commit = try {
@@ -58,6 +61,7 @@ object CommitDiffVerifier {
             throw CommitVerificationException(Reason.BAD_SIGNATURE, "unusable signing key: ${e.message}", e)
         }
         if (!signed) fail(Reason.BAD_SIGNATURE, "commit signature does not verify")
+        if (ops.size > MAX_COMMIT_OPS) fail(Reason.INVALID_OPS, "commit has ${ops.size} ops, exceeding limit of $MAX_COMMIT_OPS")
         if (ops.map { it.path }.toSet().size != ops.size) fail(Reason.INVALID_OPS, "duplicate op paths")
         if (!ops.all { MstKeys.isValid(it.path) }) fail(Reason.INVALID_OPS, "invalid op path")
 
@@ -73,12 +77,15 @@ object CommitDiffVerifier {
 
         mstStep {
             val after = Mst.load(commit.dataCid, blocks)
+            val verifiedCids = if (blocksPreverified) null else HashSet<CidV1>()
             for (op in ops) {
                 val found = after.get(op.path)
                 if (found != op.cid) fail(Reason.OP_MISMATCH, "${op.action.wire} ${op.path}: tree holds $found, op says ${op.cid}")
                 op.cid?.let { cid ->
                     val record = blocks[cid] ?: fail(Reason.MISSING_BLOCK, "record block $cid for ${op.path}")
-                    if (!cid.matchesContent(record)) fail(Reason.INVALID_CAR, "record block does not hash to $cid")
+                    if (verifiedCids != null && verifiedCids.add(cid) && !cid.matchesContent(record)) {
+                        fail(Reason.INVALID_CAR, "record block does not hash to $cid")
+                    }
                 }
             }
             var before = after

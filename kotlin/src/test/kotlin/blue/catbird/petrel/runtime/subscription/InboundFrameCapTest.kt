@@ -1,5 +1,8 @@
 package blue.catbird.petrel.runtime.subscription
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.InetAddress
@@ -76,6 +79,40 @@ class InboundFrameCapTest {
             assertEquals(CborLimitExceeded.Reason.FRAME_SIZE, error.reason)
             assertTrue(error.message!!.contains(announcedBytes.toString()), error.message)
             assertTrue(written.get() < announcedBytes, "the server never sent the announced body")
+        }
+    }
+
+    @Test
+    fun callerProvidedKtorClientAlsoRefusesOversizedFrameBeforeItsBodyArrives(): Unit = runBlocking {
+        // Without maxFrameSize = maxMessageBytes.toLong(), Ktor CIO's default 2 GiB frame cap
+        // would block waiting for all 1 GiB from serveAnnouncedHugeFrame and time out. With the
+        // cap installed on the derived Ktor client/session, Ktor immediately aborts from the
+        // 10-byte header (sending Close 1009 TOO_BIG and ending incoming without buffering).
+        HttpClient(CIO) { install(WebSockets) }.use { provided ->
+            ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+                val written = AtomicLong()
+                serveAnnouncedHugeFrame(server, written)
+                withTimeout(5_000) {
+                    val result = runCatching {
+                        withStreamSocket(
+                            "ws://127.0.0.1:${server.localPort}/xrpc/com.atproto.sync.subscribeRepos",
+                            provided = provided,
+                            config = NativeSocketConfig(allowLoopback = true),
+                            maxMessageBytes = 1_000,
+                            tooBig = ::subscriptionFrameTooBig,
+                        ) { socket ->
+                            val delivered = socket.receive()
+                            if (delivered != null) {
+                                fail("an oversized frame must never be delivered")
+                            }
+                        }
+                    }
+                    result.exceptionOrNull()?.let { ex ->
+                        assertTrue(ex is CborLimitExceeded && ex.reason == CborLimitExceeded.Reason.FRAME_SIZE, "unexpected error: $ex")
+                    }
+                }
+                assertTrue(written.get() < announcedBytes, "the server never sent the announced body")
+            }
         }
     }
 }

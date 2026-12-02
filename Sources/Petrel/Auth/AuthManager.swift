@@ -192,6 +192,7 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
             bskyChatDID: bskyChatDID
         )
     }
+
     func startOAuthFlowWithState(
         identifier: String? = nil,
         bskyAppViewDID: String? = nil,
@@ -203,7 +204,6 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
             bskyChatDID: bskyChatDID
         )
     }
-
 
     /// Starts an OAuth flow from an account identifier or a server, optionally
     /// requesting a scope other than the configured one. Only OAuth strategies
@@ -323,14 +323,14 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
     }
 
     #if DEBUG && canImport(Network) && canImport(Security)
-    func adoptFixtureGatewaySession(_ session: String) async throws -> (did: String, handle: String?, pdsURL: URL) {
-        guard currentMode.isGateway, let gateway = activeStrategy as? ConfidentialGatewayStrategy else {
-            throw AuthError.invalidOAuthConfiguration
+        func adoptFixtureGatewaySession(_ session: String) async throws -> (did: String, handle: String?, pdsURL: URL) {
+            guard currentMode.isGateway, let gateway = activeStrategy as? ConfidentialGatewayStrategy else {
+                throw AuthError.invalidOAuthConfiguration
+            }
+            await beginAuthContinuityMutation()
+            defer { endAuthContinuityMutation() }
+            return try await gateway.adoptFixtureGatewaySession(session)
         }
-        await beginAuthContinuityMutation()
-        defer { endAuthContinuityMutation() }
-        return try await gateway.adoptFixtureGatewaySession(session)
-    }
     #endif
 
     func loginWithPassword(
@@ -441,6 +441,10 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
     }
 
     // MARK: - AuthenticationProvider Forwarding
+
+    func currentAuthenticatedAccountDID() async -> String? {
+        await accountManager.getCurrentAccount()?.did
+    }
 
     func prepareAuthenticatedRequest(_ request: URLRequest) async throws -> URLRequest {
         try await activeStrategy.prepareAuthenticatedRequest(request)
@@ -627,7 +631,9 @@ private extension AuthManager.Mode {
 extension AuthManager.Mode {
     /// Whether this is gateway mode, whatever its configuration.
     var isGateway: Bool {
-        if case .gateway = self { return true }
+        if case .gateway = self {
+            return true
+        }
         return false
     }
 }

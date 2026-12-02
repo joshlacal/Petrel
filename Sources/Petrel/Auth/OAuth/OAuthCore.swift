@@ -7,10 +7,10 @@
 
 import Crypto
 import Foundation
+import PetrelCrypto
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
-import PetrelCrypto
 
 /// Shared OAuth machinery (DPoP, PKCE, nonce tracking, metadata fetching,
 /// refresh coordination with deduplication & circuit breaking).
@@ -68,6 +68,7 @@ actor OAuthCore {
         let thumbprint: String
         let headerBase64: String
     }
+
     private var dpopMaterialCache: [String: DPoPMaterial] = [:]
     private var activeDPoPLoadTasks: [String: (generation: UInt64, task: Task<DPoPMaterial, Error>)] = [:]
     /// Token for the DPoP key mutation observer. Initialized during init and cleaned up in deinit.
@@ -76,8 +77,6 @@ actor OAuthCore {
     var onCoalescedDPoPWaiterAwaited: (@Sendable () -> Void)?
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
-
-
 
     /// Which thumbprints hold cached nonces for which DID, so one account's logout
     /// clears exactly its own entries. Thumbprints are per-DID (each account has its
@@ -120,6 +119,7 @@ actor OAuthCore {
     func setPerformActualRefresh(_ closure: @escaping @Sendable (Account, Session) async throws -> TokenRefreshResult) {
         performActualRefresh = closure
     }
+
     init(
         storage: KeychainStorage,
         accountManager: AccountManaging,
@@ -136,7 +136,7 @@ actor OAuthCore {
         self.clientAuthenticator = clientAuthenticator ?? PublicClientAuthenticator(clientId: oauthConfig.clientId)
 
         // Register synchronously on init so no storage mutation event can be missed
-        self.dpopKeyObserverToken = storage.keyMutationHub.addObserver { [weak self] did in
+        dpopKeyObserverToken = storage.keyMutationHub.addObserver { [weak self] did in
             guard let self else { return }
             if let did {
                 await self.clearDPoPKeyCache(for: did)
@@ -151,8 +151,6 @@ actor OAuthCore {
             storage.keyMutationHub.removeObserver(token)
         }
     }
-
-
 
     // MARK: - PKCE Helpers
 
@@ -228,7 +226,9 @@ actor OAuthCore {
         if (comps.scheme == "https" && comps.port == 443) || (comps.scheme == "http" && comps.port == 80) {
             comps.port = nil
         }
-        if comps.path.isEmpty { comps.path = "/" }
+        if comps.path.isEmpty {
+            comps.path = "/"
+        }
         comps.fragment = nil
         comps.query = nil
         return comps.string ?? url.absoluteString
@@ -341,7 +341,7 @@ actor OAuthCore {
 
     /// Injects a test hook invoked whenever a concurrent caller awaits an active in-flight load task.
     func setCoalescedWaiterHook(_ hook: (@Sendable () -> Void)?) {
-        self.onCoalescedDPoPWaiterAwaited = hook
+        onCoalescedDPoPWaiterAwaited = hook
     }
 
     func clearDPoPKeyCache(for did: String) {
@@ -359,10 +359,6 @@ actor OAuthCore {
             }
         }
     }
-
-
-
-
 
     // MARK: - DPoP Proof Creation
 
@@ -436,7 +432,7 @@ actor OAuthCore {
             // The recipient is not the server the stored nonces came from (e.g. a
             // client assertion backend): a nonce is only ever sent back to its issuer.
             finalNonce = nil
-        } else if did == nil && ephemeralKeyRawRepresentation != nil,
+        } else if did == nil, ephemeralKeyRawRepresentation != nil,
                   let urlObject = URL(string: url),
                   let domain = urlObject.host?.lowercased()
         {
@@ -523,8 +519,6 @@ actor OAuthCore {
         return newKey
     }
 
-
-
     /// Records `nonce` in every store `createDPoPProof` reads for `did`: the in-memory
     /// JKT map, the persisted JKT-scoped map, and the persisted DID-scoped map.
     ///
@@ -610,7 +604,6 @@ actor OAuthCore {
         }
     }
 
-
     /// Applies a server-issued nonce for `domain` to all of `did`'s nonce stores.
     /// - Returns: `false` when the write could not reach the JKT-scoped stores, so a
     ///   retry would replay the stale nonce the server just rejected.
@@ -659,7 +652,6 @@ actor OAuthCore {
         didsWithUnpersistedNonces.remove(did)
         clearDPoPKeyCache(for: did)
     }
-
 
     /// Upper bound on the number of in-flight OAuth flows holding a nonce. Flows are
     /// short-lived and user-driven, so anything past this is abandoned logins whose
@@ -1209,6 +1201,10 @@ actor OAuthCore {
         await writeNonceToAllStores(domain: domain, nonce: nonce, did: resolvedDID, thumbprint: jkt)
     }
 
+    func currentAuthenticatedAccountDID() async -> String? {
+        await accountManager.getCurrentAccount()?.did
+    }
+
     func prepareAuthenticatedRequest(_ request: URLRequest) async throws -> URLRequest {
         return try await prepareAuthenticatedRequestWithContext(request).0
     }
@@ -1220,8 +1216,23 @@ actor OAuthCore {
             throw AuthError.noActiveAccount
         }
 
+        guard let requestURL = request.url,
+              let requestOrigin = OAuthOrigin.canonical(of: requestURL)
+        else {
+            throw NetworkError.securityViolation
+        }
+
         var req = request
-        let isTokenEndpoint = account.authorizationServerMetadata?.tokenEndpoint == request.url?.absoluteString
+        let isTokenEndpoint = account.authorizationServerMetadata?.tokenEndpoint == requestURL.absoluteString
+        if !isTokenEndpoint {
+            guard requestOrigin == OAuthOrigin.canonical(of: account.pdsURL) else {
+                LogManager.logError(
+                    "OAuthCore - Refused to attach access token: request origin does not match account PDS",
+                    category: .authentication
+                )
+                throw NetworkError.securityViolation
+            }
+        }
         let type: DPoPProofType = isTokenEndpoint ? .tokenRequest : .resourceAccess
 
         // Generate DPoP and obtain its thumbprint atomically from the same material
@@ -1239,7 +1250,6 @@ actor OAuthCore {
         }
 
         return (req, AuthContext(did: account.did, jkt: thumbprint))
-
     }
 
     // MARK: - Refresh Coordination
@@ -1268,14 +1278,18 @@ actor OAuthCore {
 
             let did = account.did
 
-            if let task = activeRefreshTasks[did] { return try await task.value }
+            if let task = activeRefreshTasks[did] {
+                return try await task.value
+            }
 
             guard let refreshToken = session.refreshToken else {
                 // A session granted without a refresh token (the client did not
                 // declare the refresh_token grant) is good for as long as its
                 // access token is: there is nothing to refresh it with, so it
                 // must not be refused while the token still works.
-                if !forceRefresh, !session.isExpired { return .stillValid }
+                if !forceRefresh, !session.isExpired {
+                    return .stillValid
+                }
                 LogManager.logInfo(
                     "Session for DID \(LogManager.logDID(did)) has no refresh token and its access token can no longer be used; the user must sign in again",
                     category: .authentication
@@ -1296,11 +1310,17 @@ actor OAuthCore {
             guard await refreshCircuitBreaker.canAttemptRefresh(for: did) else { throw AuthError.tokenRefreshFailed }
 
             // Another caller may have started a refresh during the suspensions above.
-            if let task = activeRefreshTasks[did] { return try await task.value }
-            if usedRefreshTokens.contains(refreshToken) { continue }
+            if let task = activeRefreshTasks[did] {
+                return try await task.value
+            }
+            if usedRefreshTokens.contains(refreshToken) {
+                continue
+            }
 
             // Check expiry
-            if !forceRefresh && !session.isExpiringSoon { return .stillValid }
+            if !forceRefresh && !session.isExpiringSoon {
+                return .stillValid
+            }
 
             // Tests may substitute the wire exchange; production always runs the real one.
             let performRefresh: @Sendable (Account, Session) async throws -> TokenRefreshResult =
@@ -1402,8 +1422,8 @@ struct JWK: Codable, Sendable, Equatable {
     let y: String
 
     init(x: String, y: String) {
-        self.kty = "EC"
-        self.crv = "P-256"
+        kty = "EC"
+        crv = "P-256"
         self.x = x
         self.y = y
     }
@@ -1422,8 +1442,8 @@ private struct DPoPHeader: Codable, Sendable {
     let jwk: JWK
 
     init(jwk: JWK) {
-        self.typ = "dpop+jwt"
-        self.alg = "ES256"
+        typ = "dpop+jwt"
+        alg = "ES256"
         self.jwk = jwk
     }
 }

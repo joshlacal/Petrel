@@ -1,6 +1,6 @@
+import Crypto
 import Foundation
 import Petrel
-import Crypto
 
 public struct PublicRepositoryImportEnvelope: Sendable {
     public let requestID: String
@@ -21,7 +21,9 @@ public struct PublicRepositoryImportEnvelope: Sendable {
         self.requestDigest = requestDigest
         self.did = did
         self.rootCID = rootCID
-        if let expectedExistingRootCID { try PublicRepositoryCID.validate(expectedExistingRootCID) }
+        if let expectedExistingRootCID {
+            try PublicRepositoryCID.validate(expectedExistingRootCID)
+        }
         self.expectedExistingRootCID = expectedExistingRootCID
         self.blocks = blocks
         self.referencedBlobs = referencedBlobs
@@ -86,12 +88,13 @@ public struct PublicRepositoryReferenceImportVerifier: Sendable {
 
     public init(
         maximumBlocks: Int = 100_000,
-        maximumBytes: Int = 512 * 1_024 * 1_024,
+        maximumBytes: Int = 512 * 1024 * 1024,
         maximumReferencedBlobs: Int = 100_000,
-        maximumReferenceBytes: Int = 8 * 1_024 * 1_024
+        maximumReferenceBytes: Int = 8 * 1024 * 1024
     ) throws {
         guard maximumBlocks > 0, maximumBytes > 0,
-              maximumReferencedBlobs > 0, maximumReferenceBytes > 0 else {
+              maximumReferencedBlobs > 0, maximumReferenceBytes > 0
+        else {
             throw PublicRepositoryReferenceImportError.blockLimitExceeded
         }
         self.maximumBlocks = maximumBlocks
@@ -106,15 +109,48 @@ public struct PublicRepositoryReferenceImportVerifier: Sendable {
     static let requestDigestDomain = "swan.repo.import.v1"
 
     public static func canonicalRequestDigest(for envelope: PublicRepositoryImportEnvelope) -> Data {
-        var bytes = Data((requestDigestDomain + "\0").utf8)
-        func append(_ data: Data) { var n = UInt64(data.count).bigEndian; bytes.append(Data(bytes: &n, count: 8)); bytes.append(data) }
+        var hasher = SHA256()
+        hasher.update(data: Data((requestDigestDomain + "\0").utf8))
+        func appendData(_ data: Data) {
+            var n = UInt64(data.count).bigEndian
+            withUnsafeBytes(of: &n) { hasher.update(bufferPointer: $0) }
+            hasher.update(data: data)
+        }
+        func appendBytes(_ bytes: [UInt8]) {
+            var n = UInt64(bytes.count).bigEndian
+            withUnsafeBytes(of: &n) { hasher.update(bufferPointer: $0) }
+            hasher.update(data: bytes)
+        }
         let normalizedDID = (try? DID(didString: envelope.did)).map { String(describing: $0) } ?? envelope.did
-        append(Data(normalizedDID.utf8)); append(Data(envelope.rootCID.bytes)); append(envelope.signature)
-        if let expected = envelope.expectedExistingRootCID { append(Data([1])); append(Data(expected.bytes)) } else { append(Data([0])) }
-        for block in envelope.blocks.sorted(by: { $0.cid.description < $1.cid.description }) { append(Data(block.cid.bytes)); append(block.bytes) }
-        for cid in envelope.referencedBlobs.sorted(by: { $0.description < $1.description }) { append(Data(cid.bytes)) }
-        for block in envelope.blobPayloads.sorted(by: { $0.cid.description < $1.cid.description }) { append(Data(block.cid.bytes)); append(block.bytes) }
-        return Data(SHA256.hash(data: bytes))
+        appendData(Data(normalizedDID.utf8))
+        appendData(envelope.rootCID.bytes)
+        appendData(envelope.signature)
+        if let expected = envelope.expectedExistingRootCID {
+            appendBytes([1])
+            appendData(expected.bytes)
+        } else {
+            appendBytes([0])
+        }
+        for idx in envelope.blocks.indices.sorted(by: {
+            envelope.blocks[$0].cid.description < envelope.blocks[$1].cid.description
+        }) {
+            let block = envelope.blocks[idx]
+            appendData(block.cid.bytes)
+            appendData(block.bytes)
+        }
+        for idx in envelope.referencedBlobs.indices.sorted(by: {
+            envelope.referencedBlobs[$0].description < envelope.referencedBlobs[$1].description
+        }) {
+            appendData(envelope.referencedBlobs[idx].bytes)
+        }
+        for idx in envelope.blobPayloads.indices.sorted(by: {
+            envelope.blobPayloads[$0].cid.description < envelope.blobPayloads[$1].cid.description
+        }) {
+            let block = envelope.blobPayloads[idx]
+            appendData(block.cid.bytes)
+            appendData(block.bytes)
+        }
+        return Data(hasher.finalize())
     }
 
     public protocol FullRepositoryImportVerifier: Sendable {
@@ -129,12 +165,15 @@ public struct PublicRepositoryReferenceImportVerifier: Sendable {
         existingBlobResolver: (any PublicRepositoryBlobResolver)? = nil,
         verifySignature: @escaping @Sendable (String, CID, Data) throws -> Bool
     ) async throws -> PublicRepositoryImportedState {
-        guard committer.isDurableTransactional else { throw PublicRepositoryReferenceImportError.unassembled }
-        guard fullVerifier.isAssembled else { throw PublicRepositoryReferenceImportError.unassembled }
-        guard envelope.requestDigest == Self.canonicalRequestDigest(for: envelope) else { throw PublicRepositoryReferenceImportError.requestDigestMismatch }
+        guard committer.isDurableTransactional, fullVerifier.isAssembled else { throw PublicRepositoryReferenceImportError.unassembled }
+        guard envelope.signature.count <= 4096 else { throw PublicRepositoryReferenceImportError.invalidSignature }
         guard (try? DID(didString: envelope.did)) != nil else { throw PublicRepositoryReferenceImportError.invalidDID }
         try PublicRepositoryCID.validate(envelope.rootCID)
         guard envelope.referencedBlobs.count <= maximumReferencedBlobs else {
+            throw PublicRepositoryReferenceImportError.blockLimitExceeded
+        }
+        let (combinedBlockCount, countOverflow) = envelope.blocks.count.addingReportingOverflow(envelope.blobPayloads.count)
+        guard !countOverflow, combinedBlockCount <= maximumBlocks else {
             throw PublicRepositoryReferenceImportError.blockLimitExceeded
         }
         var referenceBytes = 0
@@ -146,12 +185,6 @@ public struct PublicRepositoryReferenceImportVerifier: Sendable {
             }
             referenceBytes = next
         }
-        let referencedBlobSet = Set(envelope.referencedBlobs)
-        guard referencedBlobSet.count == envelope.referencedBlobs.count else {
-            throw PublicRepositoryReferenceImportError.duplicateBlockConflict
-        }
-        guard envelope.blobPayloads.allSatisfy({ referencedBlobSet.contains($0.cid) }) else { throw PublicRepositoryReferenceImportError.invalidBinding }
-        guard envelope.blocks.count + envelope.blobPayloads.count <= maximumBlocks else { throw PublicRepositoryReferenceImportError.blockLimitExceeded }
         var totalBytes = 0
         for block in envelope.blocks {
             let (next, overflow) = totalBytes.addingReportingOverflow(block.bytes.count)
@@ -163,17 +196,31 @@ public struct PublicRepositoryReferenceImportVerifier: Sendable {
             guard !overflow, next <= maximumBytes else { throw PublicRepositoryReferenceImportError.byteLimitExceeded }
             totalBytes = next
         }
+        let referencedBlobSet = Set(envelope.referencedBlobs)
+        guard referencedBlobSet.count == envelope.referencedBlobs.count else {
+            throw PublicRepositoryReferenceImportError.duplicateBlockConflict
+        }
+        guard envelope.blobPayloads.allSatisfy({ referencedBlobSet.contains($0.cid) }) else {
+            throw PublicRepositoryReferenceImportError.invalidBinding
+        }
+        guard envelope.requestDigest == Self.canonicalRequestDigest(for: envelope) else {
+            throw PublicRepositoryReferenceImportError.requestDigestMismatch
+        }
         guard try verifySignature(envelope.did, envelope.rootCID, envelope.signature) else { throw PublicRepositoryReferenceImportError.invalidSignature }
 
         var byCID: [CID: Data] = [:]
         for block in envelope.blocks {
             try PublicRepositoryCID.validate(block.cid, blockBytes: block.bytes)
-            if let existing = byCID[block.cid], existing != block.bytes { throw PublicRepositoryReferenceImportError.duplicateBlockConflict }
+            if let existing = byCID[block.cid], existing != block.bytes {
+                throw PublicRepositoryReferenceImportError.duplicateBlockConflict
+            }
             byCID[block.cid] = block.bytes
         }
         for block in envelope.blobPayloads {
             try PublicRepositoryCID.validate(block.cid, blockBytes: block.bytes)
-            if let existing = byCID[block.cid], existing != block.bytes { throw PublicRepositoryReferenceImportError.duplicateBlockConflict }
+            if let existing = byCID[block.cid], existing != block.bytes {
+                throw PublicRepositoryReferenceImportError.duplicateBlockConflict
+            }
             byCID[block.cid] = block.bytes
         }
         guard byCID[envelope.rootCID] != nil else { throw PublicRepositoryReferenceImportError.invalidRoot }
@@ -205,19 +252,25 @@ actor InMemoryPublicRepositoryImportCommitter: PublicRepositoryImportCommitter {
     private var currentRootCID: CID?
     private var requests: [String: (digest: Data, state: PublicRepositoryImportedState)] = [:]
 
-    public init(currentRootCID: CID? = nil) { self.currentRootCID = currentRootCID }
+    init(currentRootCID: CID? = nil) {
+        self.currentRootCID = currentRootCID
+    }
 
-    public func commit(_ state: PublicRepositoryImportedState, requestID: String, requestDigest: Data, expectedRootCID: CID?) async throws -> PublicRepositoryImportedState {
+    func commit(_ state: PublicRepositoryImportedState, requestID: String, requestDigest: Data, expectedRootCID: CID?) async throws -> PublicRepositoryImportedState {
         guard requestDigest.count == 32 else { throw PublicRepositoryReferenceImportError.invalidBinding }
         if let prior = requests[requestID] {
             guard prior.digest == requestDigest else { throw PublicRepositoryReferenceImportError.conflictingRequestReuse }
             return prior.state
         }
-        if let expectedRootCID, currentRootCID != expectedRootCID { throw PublicRepositoryReferenceImportError.commitCASConflict }
+        if let expectedRootCID, currentRootCID != expectedRootCID {
+            throw PublicRepositoryReferenceImportError.commitCASConflict
+        }
         requests[requestID] = (requestDigest, state)
         currentRootCID = state.rootCID
         return state
     }
 
-    public func rootCID() -> CID? { currentRootCID }
+    func rootCID() -> CID? {
+        currentRootCID
+    }
 }

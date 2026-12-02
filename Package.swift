@@ -226,6 +226,7 @@ let package = Package(
                 "PetrelCore",
                 "PetrelFirehose",
                 "SwiftCBOR",
+                .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "libzstd", package: "zstd"),
             ],
             swiftSettings: [

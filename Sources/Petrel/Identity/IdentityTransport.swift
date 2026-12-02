@@ -7,10 +7,10 @@
     import AsyncDNSResolver
 #endif
 import Foundation
+import Synchronization
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
-import Synchronization
 
 // MARK: - HTTP
 
@@ -100,11 +100,20 @@ public final class HardenedIdentityHTTPTransport: IdentityHTTPTransport {
     private let directDelegate: HardenedURLSessionDelegate
 
     /// Creates the transport.
-    /// - Parameter userAgent: An optional `User-Agent` header value.
-    public init(userAgent: String? = nil) {
+    /// - Parameters:
+    ///   - userAgent: An optional `User-Agent` header value.
+    ///   - requirePinnedPeerVerification: When `true`, refuses remote HTTPS connections unless
+    ///     the final connected peer IP address is verified against preflight DNS answers.
+    public init(userAgent: String? = nil, requirePinnedPeerVerification: Bool = false) {
         self.userAgent = userAgent
-        (redirectingSession, redirectingDelegate) = Self.makeSession(allowsRedirects: true)
-        (directSession, directDelegate) = Self.makeSession(allowsRedirects: false)
+        (redirectingSession, redirectingDelegate) = Self.makeSession(
+            allowsRedirects: true,
+            requirePinnedPeerVerification: requirePinnedPeerVerification
+        )
+        (directSession, directDelegate) = Self.makeSession(
+            allowsRedirects: false,
+            requirePinnedPeerVerification: requirePinnedPeerVerification
+        )
     }
 
     #if DEBUG
@@ -122,7 +131,10 @@ public final class HardenedIdentityHTTPTransport: IdentityHTTPTransport {
         #endif
     }
 
-    private static func makeSession(allowsRedirects: Bool) -> (URLSession, HardenedURLSessionDelegate) {
+    private static func makeSession(
+        allowsRedirects: Bool,
+        requirePinnedPeerVerification: Bool = false
+    ) -> (URLSession, HardenedURLSessionDelegate) {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.httpShouldSetCookies = false
@@ -134,7 +146,11 @@ public final class HardenedIdentityHTTPTransport: IdentityHTTPTransport {
                 configuration.protocolClasses = testClasses
             }
         #endif
-        let delegate = HardenedURLSessionDelegate(allowsRedirects: allowsRedirects, limits: .default)
+        let delegate = HardenedURLSessionDelegate(
+            allowsRedirects: allowsRedirects,
+            limits: .default,
+            requirePinnedPeerVerification: requirePinnedPeerVerification
+        )
         #if DEBUG && canImport(Network) && canImport(Security)
             if let fixture = delegate.fixtureTransport {
                 // A debug fixture transport that cannot configure a session leaves it unable to
@@ -205,7 +221,9 @@ public final class HardenedIdentityHTTPTransport: IdentityHTTPTransport {
         } catch let error as URLError where error.code == .cancelled {
             // URLSession reports a task cancelled by the hardened delegate (a refused redirect
             // or an oversized body) and one cancelled by the caller the same way.
-            if Task.isCancelled { throw CancellationError() }
+            if Task.isCancelled {
+                throw CancellationError()
+            }
             throw IdentityError.transport(url: urlString, reason: "The request was cancelled by the network policy.")
         } catch let error as URLError where error.code == .timedOut {
             throw IdentityError.timedOut("GET \(urlString)")

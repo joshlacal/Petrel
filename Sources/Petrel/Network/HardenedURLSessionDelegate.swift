@@ -16,27 +16,30 @@ import Foundation
     import FoundationNetworking
 #endif
 
-// @unchecked Sendable: stored properties are immutable; per-task state lives in the lock-guarded `TaskContextManager`. NSObject subclasses cannot be checked Sendable.
+/// @unchecked Sendable: stored properties are immutable; per-task state lives in the lock-guarded `TaskContextManager`. NSObject subclasses cannot be checked Sendable.
 package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate, URLSessionDataDelegate, @unchecked Sendable {
     #if DEBUG && canImport(Network) && canImport(Security)
-    let fixtureTransport = DebugFixtureTransport.current
+        let fixtureTransport = DebugFixtureTransport.current
     #endif
     private let maxRedirects = 5
     package let limits: NetworkResponseLimits
     package let allowsRedirects: Bool
+    package let requirePinnedPeerVerification: Bool
     private let resolver: @Sendable (String) async throws -> [String]
 
     package init(
         allowsRedirects: Bool = true,
         limits: NetworkResponseLimits = .default,
+        requirePinnedPeerVerification: Bool = false,
         resolver: @escaping @Sendable (String) async throws -> [String] = { try await NetworkService.resolveHostIPsOffActor(host: $0) }
     ) {
         #if DEBUG && canImport(Network) && canImport(Security)
-        self.allowsRedirects = fixtureTransport == nil && allowsRedirects
+            self.allowsRedirects = fixtureTransport == nil && allowsRedirects
         #else
-        self.allowsRedirects = allowsRedirects
+            self.allowsRedirects = allowsRedirects
         #endif
         self.limits = limits
+        self.requirePinnedPeerVerification = requirePinnedPeerVerification
         self.resolver = resolver
         super.init()
     }
@@ -68,7 +71,8 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             }
         #endif
     }
-    // @unchecked Sendable: all mutable state is read and written only under `lock`.
+
+    /// @unchecked Sendable: all mutable state is read and written only under `lock`.
     package final class TaskContextManager: @unchecked Sendable {
         private let lock = NSLock()
         private var taskContexts = [Int: TaskContext]()
@@ -91,12 +95,18 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             _ task: URLSessionTask,
             limits: NetworkResponseLimits? = nil,
             unsuccessfulBodyIsBestEffort: Bool = false,
+            fileSinkURL: URL? = nil,
+            maxErrorBytes: Int = 8 * 1024,
             completion: @escaping @Sendable (Result<(Data, URLResponse), Error>) -> Void
         ) {
             lock.lock()
             defer { lock.unlock() }
             taskContexts[task.taskIdentifier] = TaskContext(
-                limits: limits, unsuccessfulBodyIsBestEffort: unsuccessfulBodyIsBestEffort, completion: completion
+                limits: limits,
+                unsuccessfulBodyIsBestEffort: unsuccessfulBodyIsBestEffort,
+                fileSinkURL: fileSinkURL,
+                maxErrorBytes: maxErrorBytes,
+                completion: completion
             )
         }
 
@@ -209,8 +219,36 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         package func setResponse(_ response: URLResponse, for task: URLSessionTask) {
             updateContext(for: task) { $0.response = response }
         }
-        package func append(_ data: Data, for task: URLSessionTask) {
-            updateContext(for: task) { $0.data.append(data) }
+
+        package func append(_ data: Data, for task: URLSessionTask) -> Error? {
+            lock.lock()
+            defer { lock.unlock() }
+            var context = taskContexts[task.taskIdentifier] ?? TaskContext()
+            if let sinkURL = context.fileSinkURL,
+               let http = context.response as? HTTPURLResponse,
+               (200 ..< 300).contains(http.statusCode)
+            {
+                do {
+                    if context.fileSinkHandle == nil {
+                        _ = FileManager.default.createFile(atPath: sinkURL.path, contents: nil)
+                        context.fileSinkHandle = try FileHandle(forWritingTo: sinkURL)
+                    }
+                    try context.fileSinkHandle?.write(contentsOf: data)
+                } catch {
+                    context.fileSinkError = error
+                    taskContexts[task.taskIdentifier] = context
+                    return error
+                }
+            } else if context.fileSinkURL != nil {
+                let remaining = max(0, context.maxErrorBytes - context.data.count)
+                if remaining > 0 {
+                    context.data.append(data.prefix(remaining))
+                }
+            } else {
+                context.data.append(data)
+            }
+            taskContexts[task.taskIdentifier] = context
+            return nil
         }
 
         package func finish(_ task: URLSessionTask, error: Error?) {
@@ -221,26 +259,55 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
                 lock.unlock()
                 return
             }
+            try? context.fileSinkHandle?.close()
             let completion = context.completion
             let result: Result<(Data, URLResponse), Error>
             if context.securityViolation || wasViolated {
+                if let sinkURL = context.fileSinkURL {
+                    try? FileManager.default.removeItem(at: sinkURL)
+                }
                 result = .failure(NetworkError.securityViolation)
+            } else if let sinkErr = context.fileSinkError {
+                if let sinkURL = context.fileSinkURL {
+                    try? FileManager.default.removeItem(at: sinkURL)
+                }
+                result = .failure(sinkErr)
             } else if context.limitExceeded || wasLimitExceeded {
+                if let sinkURL = context.fileSinkURL {
+                    try? FileManager.default.removeItem(at: sinkURL)
+                }
                 if context.unsuccessfulBodyIsBestEffort,
                    let response = context.response as? HTTPURLResponse,
                    !(200 ..< 300).contains(response.statusCode)
                 {
                     // An error page that is too large is still an answer: the caller gets the
                     // status without the body, not a failed request.
-                    result = .success((Data(), response))
+                    result = .success((context.data, response))
                 } else {
                     result = .failure(NetworkError.responseLimitExceeded("Response limit exceeded"))
                 }
             } else if let error {
+                if let sinkURL = context.fileSinkURL {
+                    try? FileManager.default.removeItem(at: sinkURL)
+                }
                 result = .failure(error)
             } else if let response = context.response {
+                if let sinkURL = context.fileSinkURL,
+                   let http = response as? HTTPURLResponse
+                {
+                    if (200 ..< 300).contains(http.statusCode) {
+                        if !FileManager.default.fileExists(atPath: sinkURL.path) {
+                            _ = FileManager.default.createFile(atPath: sinkURL.path, contents: nil)
+                        }
+                    } else {
+                        try? FileManager.default.removeItem(at: sinkURL)
+                    }
+                }
                 result = .success((context.data, response))
             } else {
+                if let sinkURL = context.fileSinkURL {
+                    try? FileManager.default.removeItem(at: sinkURL)
+                }
                 result = .failure(NetworkError.invalidResponse(description: "Received no response"))
             }
             lock.unlock()
@@ -279,16 +346,22 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         let normalized = IPAddress.normalizeIPv4MappedIPv6(cleaned)
         return IPAddress.isPrivateOrReservedAddress(normalized) && !isLocalTarget
     }
+
     package struct TaskContext {
         var redirectCount = 0
         var wireBytesReceived = 0
         var limitExceeded = false
         var securityViolation = false
+        var peerAddressVerified = false
         var approvedAddresses: Set<String> = []
         var data = Data()
         var response: URLResponse?
         var limits: NetworkResponseLimits? = nil
         var unsuccessfulBodyIsBestEffort = false
+        var fileSinkURL: URL? = nil
+        var fileSinkHandle: FileHandle? = nil
+        var fileSinkError: Error? = nil
+        var maxErrorBytes: Int = 8 * 1024
         var completion: (@Sendable (Result<(Data, URLResponse), Error>) -> Void)? = nil
     }
 
@@ -351,7 +424,7 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             // Strip authentication and sensitive headers before cross-origin redirect
             let sensitiveHeaders = [
                 "authorization", "dpop", "x-dpop", "dpop-nonce", "cookie", "atproto-proxy",
-                "x-api-key", "x-auth-token", "proxy-authorization"
+                "x-api-key", "x-auth-token", "proxy-authorization",
             ]
             for header in sensitiveHeaders {
                 redirectedRequest.setValue(nil, forHTTPHeaderField: header)
@@ -398,6 +471,20 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         // Recorded before the size check, so the status of an unsuccessful response is known
         // even when its body is refused.
         contextManager.setResponse(response, for: dataTask)
+        #if !canImport(Darwin)
+            if requirePinnedPeerVerification {
+                let isLocalTarget: Bool = {
+                    guard let host = dataTask.originalRequest?.url?.host?.lowercased() else { return false }
+                    return host == "localhost" || host == "127.0.0.1" || host == "::1"
+                }()
+                if !isLocalTarget {
+                    LogManager.logError("Security violation: pinned peer-address verification is required but unavailable on FoundationNetworking")
+                    contextManager.recordSecurityViolation(for: dataTask)
+                    completionHandler(.cancel)
+                    return
+                }
+            }
+        #endif
         // Check Content-Length to enforce wire size limits before downloading
         let maximumWireBytes = contextManager.responseLimits(for: dataTask)?.maximumWireBytes ?? limits.maximumWireBytes
         if let httpResponse = response as? HTTPURLResponse,
@@ -422,8 +509,8 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         if exceeded {
             LogManager.logError("Wire bytes exceeded maximum limit of \(maximumWireBytes) bytes")
             dataTask.cancel()
-        } else {
-            contextManager.append(data, for: dataTask)
+        } else if contextManager.append(data, for: dataTask) != nil {
+            dataTask.cancel()
         }
     }
 
@@ -443,43 +530,45 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
     // pre-flight check in `NetworkService.resolveApprovedAddresses`; libcurl then
     // resolves the host again. LINUX_SUPPORT.md states this limit.
     #if canImport(Darwin)
-    package nonisolated func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        didReceive challenge: URLAuthenticationChallenge,
-        completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
-    ) {
-        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-              challenge.protectionSpace.serverTrust != nil,
-              let host = task.currentRequest?.url?.host?.lowercased()
-        else {
-            completionHandler(.performDefaultHandling, nil)
-            return
-        }
-        #if DEBUG && canImport(Network) && canImport(Security)
-        if let fixture = fixtureTransport {
-            guard let url = task.originalRequest?.url, fixture.permits(url),
-                  url.host == challenge.protectionSpace.host,
-                  let trust = challenge.protectionSpace.serverTrust,
-                  fixture.evaluate(trust, hostname: challenge.protectionSpace.host) else {
-                contextManager.recordSecurityViolation(for: task)
-                completionHandler(.cancelAuthenticationChallenge, nil)
+        package nonisolated func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            didReceive challenge: URLAuthenticationChallenge,
+            completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+        ) {
+            guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+                  challenge.protectionSpace.serverTrust != nil,
+                  let host = task.currentRequest?.url?.host?.lowercased()
+            else {
+                completionHandler(.performDefaultHandling, nil)
                 return
             }
-            completionHandler(.useCredential, URLCredential(trust: trust))
-            return
-        }
-        #endif
-        Task {
-            guard await self.serverTrustIsApproved(for: task, host: host) else {
-                self.contextManager.recordSecurityViolation(for: task)
-                task.cancel()
-                completionHandler(.cancelAuthenticationChallenge, nil)
-                return
+            #if DEBUG && canImport(Network) && canImport(Security)
+                if let fixture = fixtureTransport {
+                    guard let url = task.originalRequest?.url, fixture.permits(url),
+                          url.host == challenge.protectionSpace.host,
+                          let trust = challenge.protectionSpace.serverTrust,
+                          fixture.evaluate(trust, hostname: challenge.protectionSpace.host)
+                    else {
+                        contextManager.recordSecurityViolation(for: task)
+                        completionHandler(.cancelAuthenticationChallenge, nil)
+                        return
+                    }
+                    completionHandler(.useCredential, URLCredential(trust: trust))
+                    return
+                }
+            #endif
+            Task {
+                guard await self.serverTrustIsApproved(for: task, host: host) else {
+                    self.contextManager.recordSecurityViolation(for: task)
+                    task.cancel()
+                    completionHandler(.cancelAuthenticationChallenge, nil)
+                    return
+                }
+                self.contextManager.updateContext(for: task) { $0.peerAddressVerified = true }
+                completionHandler(.performDefaultHandling, nil)
             }
-            completionHandler(.performDefaultHandling, nil)
         }
-    }
     #endif
 
     package nonisolated func urlSession(
@@ -488,19 +577,19 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
         #if DEBUG && canImport(Network) && canImport(Security)
-        // Server trust arrives here, not at the task-level handler, whenever this session-level
-        // method exists. A fixture session must evaluate against the fixture CA or it fails -1202.
-        if let fixture = fixtureTransport {
-            guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-                  let trust = challenge.protectionSpace.serverTrust,
-                  fixture.evaluate(trust, hostname: challenge.protectionSpace.host)
-            else {
-                completionHandler(.cancelAuthenticationChallenge, nil)
+            // Server trust arrives here, not at the task-level handler, whenever this session-level
+            // method exists. A fixture session must evaluate against the fixture CA or it fails -1202.
+            if let fixture = fixtureTransport {
+                guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+                      let trust = challenge.protectionSpace.serverTrust,
+                      fixture.evaluate(trust, hostname: challenge.protectionSpace.host)
+                else {
+                    completionHandler(.cancelAuthenticationChallenge, nil)
+                    return
+                }
+                completionHandler(.useCredential, URLCredential(trust: trust))
                 return
             }
-            completionHandler(.useCredential, URLCredential(trust: trust))
-            return
-        }
         #endif
         completionHandler(.performDefaultHandling, nil)
     }
@@ -513,17 +602,18 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         didFinishCollecting metrics: URLSessionTaskMetrics
     ) {
         #if DEBUG && canImport(Network) && canImport(Security)
-        if let fixture = fixtureTransport {
-            guard let url = task.originalRequest?.url, fixture.permits(url),
-                  metrics.transactionMetrics.allSatisfy({ metric in
-                      metric.remoteAddress.map { IPAddress.normalizeIPv4MappedIPv6($0) == "127.0.0.1" } ?? true
-                  }) else {
-                contextManager.recordSecurityViolation(for: task)
-                task.cancel()
+            if let fixture = fixtureTransport {
+                guard let url = task.originalRequest?.url, fixture.permits(url),
+                      metrics.transactionMetrics.allSatisfy({ metric in
+                          metric.remoteAddress.map { IPAddress.normalizeIPv4MappedIPv6($0) == "127.0.0.1" } ?? true
+                      })
+                else {
+                    contextManager.recordSecurityViolation(for: task)
+                    task.cancel()
+                    return
+                }
                 return
             }
-            return
-        }
         #endif
         // Inspect the actual remote address connected to by the transport (DNS rebinding
         // defense). Apple platforms deliver metrics; swift-corelibs-foundation does not.
@@ -532,19 +622,52 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             return host == "localhost" || host == "127.0.0.1" || host == "::1"
         }()
 
+        let approvedAddresses = contextManager.getContext(for: task).approvedAddresses
+        var verifiedAnyMetric = isLocalTarget
         for transactionMetric in metrics.transactionMetrics {
             if let remoteAddress = transactionMetric.remoteAddress {
                 if Self.isDisallowedRemoteAddress(remoteAddress, isLocalTarget: isLocalTarget) {
                     LogManager.logError("Security violation: transport connected to private/reserved address: \(remoteAddress)")
-                    self.contextManager.recordSecurityViolation(for: task)
+                    contextManager.recordSecurityViolation(for: task)
                     task.cancel()
-                    break
+                    return
+                }
+                let cleaned = IPAddress.normalizeIPv4MappedIPv6(Self.extractRemoteIPAddress(from: remoteAddress))
+                if isLocalTarget || approvedAddresses.isEmpty || approvedAddresses.contains(cleaned) {
+                    verifiedAnyMetric = true
+                } else if requirePinnedPeerVerification {
+                    LogManager.logError("Security violation: transport connected to unapproved peer address: \(remoteAddress)")
+                    contextManager.recordSecurityViolation(for: task)
+                    task.cancel()
+                    return
                 }
             }
+        }
+        if verifiedAnyMetric {
+            contextManager.updateContext(for: task) { $0.peerAddressVerified = true }
         }
     }
 
     package nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if requirePinnedPeerVerification {
+            let isLocalTarget: Bool = {
+                guard let host = task.originalRequest?.url?.host?.lowercased() else { return false }
+                return host == "localhost" || host == "127.0.0.1" || host == "::1"
+            }()
+            #if DEBUG
+                let usesMockProtocol = NetworkService.getNetworkTestProtocolClasses()?.isEmpty == false
+            #else
+                let usesMockProtocol = false
+            #endif
+            #if DEBUG && canImport(Network) && canImport(Security)
+                let usesFixture = fixtureTransport != nil
+            #else
+                let usesFixture = false
+            #endif
+            if !isLocalTarget, !usesMockProtocol, !usesFixture, !contextManager.getContext(for: task).peerAddressVerified {
+                contextManager.recordSecurityViolation(for: task)
+            }
+        }
         if let error {
             LogManager.logError("Task completed with error: \(error.localizedDescription)")
         }

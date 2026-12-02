@@ -52,7 +52,9 @@ struct OAuthPermissionSetTests {
 
     static func basicSet(extraCollection: String? = nil) -> LexiconPermissionSet {
         var collections: [LexiconValue] = [.string("app.example.post")]
-        if let extraCollection { collections.append(.string(extraCollection)) }
+        if let extraCollection {
+            collections.append(.string(extraCollection))
+        }
         return LexiconPermissionSet(
             permissions: [
                 LexiconPermission(type: "permission", resource: "repo", fields: ["collection": .list(collections)]),
@@ -286,7 +288,9 @@ struct OAuthPermissionSetTests {
         let harness = try scenario == "no resolver" ? harness(nil) : harness(resolver)
         let client = try TestClient(harness)
         var scope = "atproto \(Self.includeScope)"
-        if scenario == "not a permission set" { scope = "atproto include:app.example.other" }
+        if scenario == "not a permission set" {
+            scope = "atproto include:app.example.other"
+        }
         if scenario == "too many sets" {
             let many = (1 ... 5).map { "include:app.example.set\($0)" }
             try harness.clients.register(.init(
@@ -313,16 +317,25 @@ struct OAuthPermissionSetTests {
         #expect(response.oauthError == "invalid_scope", "\(scenario): \(response.text)")
     }
 
-    @Test("refresh re-derives the grant from the published set, and keeps the old grant if resolution fails")
+    @Test("refresh re-derives the grant, survives transient outages via cache, and fails past hard expiry")
     func refreshRederivation() async throws {
-        let resolver = MutableLexiconResolver([Self.setNSID: .permissionSet(Self.basicSet())])
-        let harness = try harness(resolver)
+        let upstream = MutableLexiconResolver([Self.setNSID: .permissionSet(Self.basicSet())])
+        let clock = TestClock()
+        let cache = InMemoryOAuthStore()
+        let cachingResolver = CachingOAuthLexiconResolver(upstream: upstream, cache: cache, clock: clock)
+        let harness = try TestServer(
+            store: cache,
+            lexiconResolver: cachingResolver,
+            clock: clock,
+            webClientScopes: ["atproto", Self.includeScope]
+        )
         let client = try TestClient(harness)
         var tokens = try await client.signIn(scope: "atproto \(Self.includeScope)")
         let verifier = OAuthResourceServerVerifier(authorizationServer: harness.server)
 
-        // The publisher adds a record type to the set.
-        resolver.set(Self.setNSID, .permissionSet(Self.basicSet(extraCollection: "app.example.reply")))
+        // The publisher adds a record type to the set; advance past the 5m refresh threshold.
+        upstream.set(Self.setNSID, .permissionSet(Self.basicSet(extraCollection: "app.example.reply")))
+        clock.advance(OAuthLexiconResolutionBudget.refreshThresholdSeconds + 1)
         // The existing access token keeps its fixed permissions.
         var grant = try await authenticate(verifier, client, token: tokens.accessToken)
         #expect(throws: OAuthResourceAuthorizationFailure.self) {
@@ -334,34 +347,49 @@ struct OAuthPermissionSetTests {
         try grant.requireRepo(collection: "app.example.reply", action: .create)
         #expect(tokens.scope == "atproto \(Self.includeScope)")
 
-        // Resolution starts failing: the session is not broken and keeps its grant.
-        resolver.setFailing(true)
-        let response = try await client.refresh(#require(tokens.refreshToken))
-        #expect(response.status == 200)
-        grant = try await authenticate(verifier, client, token: response.decode(OAuthTokenResponse.self).accessToken)
+        // Transient outage within the 24-hour hard expiry: cached set keeps refresh working.
+        upstream.setFailing(true)
+        clock.advance(OAuthLexiconResolutionBudget.refreshThresholdSeconds + 1)
+        let duringOutage = try await client.refresh(#require(tokens.refreshToken))
+        #expect(duringOutage.status == 200)
+        let outageTokens = try duringOutage.decode(OAuthTokenResponse.self)
+        grant = try await authenticate(verifier, client, token: outageTokens.accessToken)
         try grant.requireRepo(collection: "app.example.reply", action: .create)
+
+        // Past the 24-hour hard expiry without a successful re-resolution, refresh fails closed.
+        clock.advance(OAuthLexiconResolutionBudget.hardExpirySeconds)
+        let expiredRefresh = try await client.refresh(#require(outageTokens.refreshToken))
+        #expect(expiredRefresh.status == 400)
+        #expect(expiredRefresh.oauthError == "invalid_request")
     }
 
-    @Test("the cache serves fresh sets, refreshes stale ones, survives outages until expiry, and bounds failures")
+    @Test("the cache serves fresh sets, refreshes stale ones, survives outages until 24h hard expiry, and bounds failures")
     func caching() async throws {
         let upstream = MutableLexiconResolver([Self.setNSID: .permissionSet(Self.basicSet())])
         let clock = TestClock()
-        let resolver = CachingOAuthLexiconResolver(upstream: upstream, cache: InMemoryOAuthStore(), clock: clock)
+        let resolver = CachingOAuthLexiconResolver(
+            upstream: upstream,
+            cache: InMemoryOAuthStore(),
+            clock: clock,
+            expiresAfter: 90 * 24 * 60 * 60 // Clamped to hardExpirySeconds (24h).
+        )
         func isResolved() async throws -> Bool {
-            if case .resolved = try await resolver.resolve(Self.setNSID) { return true }
+            if case .resolved = try await resolver.resolve(Self.setNSID) {
+                return true
+            }
             return false
         }
         #expect(try await isResolved())
         #expect(try await isResolved())
         #expect(upstream.lookupCount == 1, "fresh entries are served from cache")
 
-        clock.advance(24 * 60 * 60 + 1)
+        clock.advance(OAuthLexiconResolutionBudget.refreshThresholdSeconds + 1)
         #expect(try await isResolved())
         #expect(upstream.lookupCount == 2, "a stale entry is re-resolved")
 
-        // An outage: the stale value keeps being used, and the upstream is not hammered.
+        // An outage within the 24-hour hard expiry: the stale value keeps being used, and upstream is backed off.
         upstream.setFailing(true)
-        clock.advance(24 * 60 * 60 + 1)
+        clock.advance(OAuthLexiconResolutionBudget.refreshThresholdSeconds + 1)
         #expect(try await isResolved())
         #expect(try await isResolved())
         #expect(upstream.lookupCount == 3)
@@ -369,19 +397,25 @@ struct OAuthPermissionSetTests {
         #expect(try await isResolved())
         #expect(upstream.lookupCount == 4)
 
-        // Past 90 days without a successful resolution the set is no longer usable.
-        clock.advance(91 * 24 * 60 * 60)
+        // Past 24 hours without a successful resolution the set is no longer usable, even if expiresAfter asked for 90 days.
+        clock.advance(OAuthLexiconResolutionBudget.hardExpirySeconds)
         #expect(try await !isResolved())
 
         // A set that never resolved is negative-cached briefly.
         let before = upstream.lookupCount
-        if case .resolved = try await resolver.resolve("app.example.missing") { Issue.record("resolved") }
-        if case .resolved = try await resolver.resolve("app.example.missing") { Issue.record("resolved") }
+        if case .resolved = try await resolver.resolve("app.example.missing") {
+            Issue.record("resolved")
+        }
+        if case .resolved = try await resolver.resolve("app.example.missing") {
+            Issue.record("resolved")
+        }
         #expect(upstream.lookupCount == before + 1)
         // Recovery is picked up after the negative lifetime.
         upstream.setFailing(false)
         upstream.set("app.example.missing", .permissionSet(Self.basicSet()))
         clock.advance(5 * 60 + 1)
-        if case .unresolvable = try await resolver.resolve("app.example.missing") { Issue.record("still unresolvable") }
+        if case .unresolvable = try await resolver.resolve("app.example.missing") {
+            Issue.record("still unresolvable")
+        }
     }
 }

@@ -91,4 +91,60 @@ class CommitDiffEdgeCasesTest {
         assertEquals(Mst.emptyRootCid, again.dataCid)
         verify(again)
     }
+
+    @Test
+    fun `rejects commits exceeding 200 ops and deduplicates record hash verification`() {
+        val writer = RepositoryWriter(did)
+        val sharedRecord = post("shared payload " + "x".repeat(4096))
+        for (i in 0 until 201) {
+            writer.put(posts, key("rk-$i"), sharedRecord)
+        }
+        val oversized = writer.commitWithDiff(revisions[0], signer)
+        assertEquals(201, oversized.ops.size)
+        assertEquals(
+            Reason.INVALID_OPS,
+            assertFailsWith<CommitDiffVerifier.CommitVerificationException> { verify(oversized) }.reason,
+        )
+
+        val boundedWriter = RepositoryWriter(did)
+        var sharedCid: blue.catbird.petrel.core.cbor.CidV1? = null
+        for (i in 0 until 200) {
+            sharedCid = boundedWriter.put(posts, key("rk-$i"), sharedRecord)
+        }
+        val maxValid = boundedWriter.commitWithDiff(revisions[1], signer)
+        assertEquals(200, maxValid.ops.size)
+        verify(maxValid)
+
+        val archive = CarRepo.readCar(maxValid.firehoseCar, verifyBlockHashes = true)
+        assertEquals(
+            200,
+            CommitDiffVerifier.verify(
+                archive.blocks,
+                archive.rootCid,
+                maxValid.ops,
+                maxValid.prevData,
+                did,
+                signer.toDidKey(),
+            ).ops.size,
+        )
+
+        // Direct verify(blocksPreverified = false) still catches a corrupted record block.
+        val corruptedBlocks = archive.blocks.toMutableMap()
+        val targetCid = sharedCid!!
+        val badBytes = corruptedBlocks[targetCid]!!.copyOf().also { it[it.lastIndex] = (it.last().toInt() xor 0xFF).toByte() }
+        corruptedBlocks[targetCid] = badBytes
+        assertEquals(
+            Reason.INVALID_CAR,
+            assertFailsWith<CommitDiffVerifier.CommitVerificationException> {
+                CommitDiffVerifier.verify(
+                    corruptedBlocks,
+                    archive.rootCid,
+                    maxValid.ops,
+                    maxValid.prevData,
+                    did,
+                    signer.toDidKey(),
+                )
+            }.reason,
+        )
+    }
 }

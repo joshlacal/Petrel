@@ -11,7 +11,9 @@ struct InMemoryOAuthStoreTests {
         redirectURI: "https://app.example.test/cb", requestedScopes: ["atproto"], dpopJKT: "jkt"
     )
 
-    private func digest(_ text: String) -> Data { Data(text.utf8) }
+    private func digest(_ text: String) -> Data {
+        Data(text.utf8)
+    }
 
     private func seedSession(
         _ store: any OAuthServerStore,
@@ -182,5 +184,57 @@ struct InMemoryOAuthStoreTests {
         #expect(try await store.deviceAccounts(deviceDigest: device, maximumAge: 3600, now: now.addingTimeInterval(3605)).map(\.subject) == ["did:plc:b"])
         try await store.forgetDeviceAccount(subject: "did:plc:b", deviceDigest: device, now: now)
         #expect(try await store.deviceAccounts(deviceDigest: device, maximumAge: 3600, now: now).map(\.subject) == ["did:plc:a"])
+    }
+
+    @Test("lexicon cache evicts negative entries before positive ones and purges expired entries")
+    func lexiconCacheEvictionAndPurge() async throws {
+        let store = InMemoryOAuthStore(lexiconCapacity: 3, maxRetiredRefreshTokensPerSession: 2)
+        let resolvedDoc = OAuthLexiconDocument.other
+        await store.cacheLexicon(
+            OAuthCachedLexicon(
+                resolution: .resolved(resolvedDoc, sourceURI: "at://did:plc:a/com.atproto.lexicon.schema/a.b.good1", verifiedCID: "cid1"),
+                fetchedAt: now,
+                lastSucceededAt: now
+            ),
+            nsid: "a.b.good1"
+        )
+        await store.cacheLexicon(
+            OAuthCachedLexicon(
+                resolution: .resolved(resolvedDoc, sourceURI: "at://did:plc:a/com.atproto.lexicon.schema/a.b.good2", verifiedCID: "cid2"),
+                fetchedAt: now,
+                lastSucceededAt: now
+            ),
+            nsid: "a.b.good2"
+        )
+        await store.cacheLexicon(
+            OAuthCachedLexicon(resolution: .unresolvable, fetchedAt: now, lastSucceededAt: nil),
+            nsid: "a.b.bad1"
+        )
+        // Touch bad1 so good1 is older overall, yet bad1 (negative) is still evicted first!
+        _ = await store.cachedLexicon(nsid: "a.b.bad1")
+        await store.cacheLexicon(
+            OAuthCachedLexicon(resolution: .unresolvable, fetchedAt: now, lastSucceededAt: nil),
+            nsid: "a.b.bad2"
+        )
+        #expect(await store.cachedLexicon(nsid: "a.b.good1") != nil)
+        #expect(await store.cachedLexicon(nsid: "a.b.good2") != nil)
+        #expect(await store.cachedLexicon(nsid: "a.b.bad1") == nil)
+        #expect(await store.cachedLexicon(nsid: "a.b.bad2") != nil)
+
+        // Revoked sessions drop retired refresh tombstones immediately and are purged on purgeExpired.
+        let id = try await seedSession(store)
+        _ = try await store.redeemAuthorizationCode(codeDigest: digest("code"), verifying: { _ in }, issuing: tokens(1), now: now)
+        _ = try await store.rotateRefreshToken(refreshTokenDigest: digest("refresh-1"), replacement: tokens(2), grantedScopes: nil, now: now)
+        _ = try await store.rotateRefreshToken(refreshTokenDigest: digest("refresh-2"), replacement: tokens(3), grantedScopes: nil, now: now)
+        _ = try await store.rotateRefreshToken(refreshTokenDigest: digest("refresh-3"), replacement: tokens(4), grantedScopes: nil, now: now)
+        // Only the 2 most recent retired refresh digests are kept on the store.
+        #expect(await store.session(refreshTokenDigest: digest("refresh-1"), now: now) == nil)
+        #expect(await store.session(refreshTokenDigest: digest("refresh-3"), now: now)?.sessionID == id)
+        await store.revokeSession(id: id, now: now)
+        #expect(await store.session(refreshTokenDigest: digest("refresh-3"), now: now) == nil)
+        await store.purgeExpired(now: now)
+        #expect(await store.session(id: id, now: now) == nil)
+        await store.purgeExpired(now: now.addingTimeInterval(25 * 60 * 60))
+        #expect(await store.storedRecordCount == 0)
     }
 }

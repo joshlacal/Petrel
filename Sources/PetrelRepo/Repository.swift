@@ -137,9 +137,14 @@ public struct RepositoryRecord: Sendable, Equatable {
     }
 
     /// The collection NSID.
-    public var collection: String { path.collection }
+    public var collection: String {
+        path.collection
+    }
+
     /// The record key.
-    public var recordKey: String { path.recordKey }
+    public var recordKey: String {
+        path.recordKey
+    }
 
     /// The record as Petrel's generic data-model container, the same type
     /// generated XRPC outputs use for unknown values.
@@ -296,9 +301,14 @@ public struct Repository: Sendable {
     let footprint: RepositoryFootprint?
 
     /// The account DID.
-    public var did: String { commit.did }
+    public var did: String {
+        commit.did
+    }
+
     /// The current revision.
-    public var revision: PublicRepositoryTID { commit.revision }
+    public var revision: PublicRepositoryTID {
+        commit.revision
+    }
 
     init(
         commit: RepositoryCommit,
@@ -343,8 +353,7 @@ public struct Repository: Sendable {
             } catch let error as PublicRepositoryCARError {
                 throw RepositoryError.car(error)
             }
-            try await memStore.putVerified(parsed.blocks)
-            let snapshot = await memStore.snapshotStorage()
+            let snapshot = try await memStore.buildStagedSnapshot(for: parsed.blocks)
             guard let commitBytes = snapshot[parsed.rootCID] else {
                 throw RepositoryError.missingCommit
             }
@@ -359,6 +368,7 @@ public struct Repository: Sendable {
                 storage: snapshot,
                 options: options
             )
+            try await memStore.putVerified(parsed.blocks)
             return Repository(
                 commit: commit,
                 store: store,
@@ -415,23 +425,76 @@ public struct Repository: Sendable {
         store: any RepositoryBlockStore = InMemoryRepositoryBlockStore(),
         options: RepositoryOptions = .default
     ) async throws -> Repository {
+        if let fileStore = store as? FileRepositoryBlockStore {
+            let checkpoint = try await fileStore.beginImportCheckpoint()
+            do {
+                let parsed: PublicRepositoryCARParseResult
+                do {
+                    parsed = try await PublicRepositoryCAR.parseIncrementally(
+                        from: source,
+                        to: RepositoryStoreFrameSink(store: fileStore),
+                        limits: options.limits,
+                        policy: options.policy
+                    )
+                } catch let error as PublicRepositoryCARError {
+                    throw RepositoryError.car(error)
+                }
+                let repo = try await open(
+                    commitCID: parsed.rootCID,
+                    store: fileStore,
+                    verification: verification,
+                    expectedDID: expectedDID,
+                    options: options
+                )
+                try await fileStore.flush()
+                return repo
+            } catch {
+                try? await fileStore.rollback(to: checkpoint)
+                throw error
+            }
+        }
+
+        let stagingStore = InMemoryRepositoryBlockStore(maximumBytes: options.limits.maximumCARBytes)
         let parsed: PublicRepositoryCARParseResult
         do {
             parsed = try await PublicRepositoryCAR.parseIncrementally(
                 from: source,
-                to: RepositoryStoreFrameSink(store: store),
+                to: RepositoryStoreFrameSink(store: stagingStore),
                 limits: options.limits,
                 policy: options.policy
             )
         } catch let error as PublicRepositoryCARError {
             throw RepositoryError.car(error)
         }
-        return try await open(
+        let overlay = OverlayRepositoryBlockStore(staged: stagingStore, base: store)
+        let verified = try await open(
             commitCID: parsed.rootCID,
-            store: store,
+            store: overlay,
             verification: verification,
             expectedDID: expectedDID,
             options: options
+        )
+        let stagedOrder = try await stagingStore.storedCIDs()
+        let stagedMap = await stagingStore.snapshotStorage()
+        if let memStore = store as? InMemoryRepositoryBlockStore {
+            let stagedBlocks = stagedOrder.compactMap { cid in
+                stagedMap[cid].map { PublicRepositoryBlock(cid: cid, bytes: $0) }
+            }
+            try await memStore.putVerified(stagedBlocks)
+        } else {
+            for cid in stagedOrder {
+                if let bytes = stagedMap[cid] {
+                    try await store.put(PublicRepositoryBlock(cid: cid, bytes: bytes))
+                }
+            }
+        }
+        try await store.flush()
+        return Repository(
+            commit: verified.commit,
+            store: store,
+            options: options,
+            statistics: verified.statistics,
+            footprint: verified.footprint
         )
     }
 
@@ -562,7 +625,8 @@ public struct Repository: Sendable {
         // controls that decodes to a key.
         guard let document = try? JSONDecoder().decode(DIDDocument.self, from: json),
               document.id == did,
-              let key = try? document.atprotoSigningKey().publicKey() else {
+              let key = try? document.atprotoSigningKey().publicKey()
+        else {
             throw RepositoryError.signingKeyNotFound
         }
         return key
@@ -665,14 +729,16 @@ public struct Repository: Sendable {
             if let first = leaves.first {
                 layer = first.path.keyDepth
                 guard (0 ... 128).contains(layer),
-                      expectedLayer == nil || expectedLayer == layer else {
+                      expectedLayer == nil || expectedLayer == layer
+                else {
                     throw RepositoryError.tree(.invalidLayer)
                 }
                 guard leaves.allSatisfy({ $0.path.keyDepth == layer }) else {
                     throw RepositoryError.tree(.leafLayerMismatch)
                 }
                 guard layer > 0 || (node.leftTreeCID == nil
-                    && leaves.allSatisfy { $0.rightTreeCID == nil }) else {
+                    && leaves.allSatisfy { $0.rightTreeCID == nil })
+                else {
                     throw RepositoryError.tree(.invalidLayer)
                 }
             } else if isRoot {
@@ -716,15 +782,18 @@ public struct Repository: Sendable {
                 let leaf = frame.leaves[(step - 1) / 2]
                 let key = leaf.path.mstKeyBytes
                 if let lower = frame.lower,
-                   !RepositoryMSTCodec.lexicographicallyPrecedes(lower, key) {
+                   !RepositoryMSTCodec.lexicographicallyPrecedes(lower, key)
+                {
                     throw RepositoryError.tree(.subtreeOutOfRange)
                 }
                 if let upper = frame.upper,
-                   !RepositoryMSTCodec.lexicographicallyPrecedes(key, upper) {
+                   !RepositoryMSTCodec.lexicographicallyPrecedes(key, upper)
+                {
                     throw RepositoryError.tree(.subtreeOutOfRange)
                 }
                 if let previousKey,
-                   !RepositoryMSTCodec.lexicographicallyPrecedes(previousKey, key) {
+                   !RepositoryMSTCodec.lexicographicallyPrecedes(previousKey, key)
+                {
                     throw RepositoryError.tree(.keysNotStrictlyIncreasing)
                 }
                 previousKey = key
@@ -757,7 +826,7 @@ public struct Repository: Sendable {
             }
 
             guard let childCID else { continue }
-            stack.append(try loadNode(
+            try stack.append(loadNode(
                 childCID, expectedLayer: frame.layer - 1, isRoot: false,
                 lower: childLower, upper: childUpper
             ))
@@ -793,11 +862,14 @@ public struct Repository: Sendable {
         let limits = options.limits
         let maximum = limits.maximumRecordBlockBytes
         guard mutation.commitByteCount <= maximum,
-              mutation.newNodes.orderedBlocks.allSatisfy({ $0.bytes.count <= maximum }) else {
+              mutation.newNodes.orderedBlocks.allSatisfy({ $0.bytes.count <= maximum })
+        else {
             throw RepositoryError.limitExceeded(.blockBytes, limit: maximum)
         }
         var recordBytes: [CID: Data] = [:]
-        for block in mutation.recordBlocks { recordBytes[block.cid] = block.bytes }
+        for block in mutation.recordBlocks {
+            recordBytes[block.cid] = block.bytes
+        }
         for change in mutation.recordResults {
             guard let cid = change.recordCID else { continue }
             guard let bytes = recordBytes[cid] else {
@@ -859,11 +931,13 @@ public struct Repository: Sendable {
             }
             result.mstNodes -= 1
             result.framedBlockBytes -= RepositoryFootprint.framedSize(cid: cid, byteCount: bytes.count)
-            removed.append(contentsOf: try children(of: bytes))
+            try removed.append(contentsOf: children(of: bytes))
         }
 
         var recordSizes: [CID: Int] = [:]
-        for block in mutation.recordBlocks { recordSizes[block.cid] = block.bytes.count }
+        for block in mutation.recordBlocks {
+            recordSizes[block.cid] = block.bytes.count
+        }
         for change in mutation.recordResults {
             switch change.action {
             case .create: result.records += 1
@@ -931,7 +1005,7 @@ public struct Repository: Sendable {
         collection: String? = nil,
         _ body: (RepositoryRecord) async throws -> Void
     ) async throws {
-        try await walk(range: try Self.range(collection: collection)) { leaf in
+        try await walk(range: Self.range(collection: collection)) { leaf in
             guard leaf.recordCID.blessedKind == .dagCBOR else { return }
             try await body(self.loadRecord(at: leaf.path, cid: leaf.recordCID))
         }
@@ -943,7 +1017,7 @@ public struct Repository: Sendable {
         collection: String? = nil,
         _ body: (PublicRepositoryPath, CID) async throws -> Void
     ) async throws {
-        try await walk(range: try Self.range(collection: collection)) { leaf in
+        try await walk(range: Self.range(collection: collection)) { leaf in
             try await body(leaf.path, leaf.recordCID)
         }
     }
@@ -962,7 +1036,9 @@ public struct Repository: Sendable {
     public func collections() async throws -> [String] {
         var result: [String] = []
         try await forEachRecordReference { path, _ in
-            if result.last != path.collection { result.append(path.collection) }
+            if result.last != path.collection {
+                result.append(path.collection)
+            }
         }
         return result
     }
