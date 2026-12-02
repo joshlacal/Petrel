@@ -709,7 +709,14 @@ public actor KeychainStorage {
         do {
             try await credentialBackend.deleteAsync(key: key, namespace: namespace, accessGroup: accessGroup)
             try await removeFromAccountsList(did)
-            gatewaySessionCache.removeValue(forKey: did)
+            do {
+                try await deleteGatewaySession(for: did)
+            } catch {
+                if !KeychainManager.isItemNotFound(error) {
+                    throw error
+                }
+            }
+            try await deletePendingGatewayUpgradeData(for: did)
             AccountMutationHub.shared.bumpGeneration(for: scopeDID)
             await AccountMutationHub.shared.notifyMutation(for: scopeDID)
         } catch {
@@ -796,6 +803,31 @@ public actor KeychainStorage {
         } catch {
             await endAuthContinuityMutation(continuityTicket)
             if KeychainManager.isItemNotFound(error) { return }
+            throw error
+        }
+    }
+
+    /// Clears the stored current DID only if the exact persisted selector still matches `expectedDID`.
+    /// Serialized under `gatewayMutationCoordinator` alongside `saveCurrentDID`.
+    @discardableResult
+    func clearCurrentDID(ifMatches expectedDID: String) async throws -> Bool {
+        let gate = Self.gatewayMutationCoordinator.gate(for: gatewayMutationScopeKey)
+        await gate.acquire()
+        defer { gate.release() }
+
+        guard try await readExactCurrentDID() == expectedDID else {
+            return false
+        }
+
+        let key = makeKey("currentDID")
+        let data = Data()
+        let continuityTicket = await beginAuthContinuityMutation()
+        do {
+            try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
+            await endAuthContinuityMutation(continuityTicket)
+            return true
+        } catch {
+            await endAuthContinuityMutation(continuityTicket)
             throw error
         }
     }
