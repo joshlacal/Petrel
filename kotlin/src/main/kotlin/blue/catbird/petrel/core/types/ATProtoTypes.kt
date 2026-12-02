@@ -188,9 +188,9 @@ private class PreOpenedUnionObjectEncoder(
         NoCloseCompositeEncoder(openComposite)
 }
 
+/** Encodes a generated Lexicon union variant with its wire type across SDK and extension modules. */
 @OptIn(InternalSerializationApi::class)
-@PublishedApi
-internal fun <T> encodeTypedUnionVariant(
+fun <T> encodeTypedUnionVariant(
     jsonEncoder: JsonEncoder,
     typeDiscriminator: String,
     serializer: KSerializer<T>,
