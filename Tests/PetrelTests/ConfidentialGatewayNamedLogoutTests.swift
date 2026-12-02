@@ -431,6 +431,29 @@ struct ConfidentialGatewayNamedLogoutTests {
         }
     }
 
+    @Test func accountManagerKeepsSelectionWhenPersistedSelectorDoesNotMatch() async throws {
+        try await withSerializedStorageOverrideTest {
+            let backend = InMemorySecureStorage()
+            KeychainManager._setStorageOverride(backend)
+            defer { KeychainManager._setStorageOverride(nil) }
+
+            let storage = KeychainStorage(namespace: "test.selector.mismatch.\(UUID().uuidString)")
+            let accountManager = await AccountManager(storage: storage)
+            let pdsURL = URL(string: "https://pds.example.test")!
+            try await storage.saveAccount(
+                Account(did: Self.aliceDID, handle: "alice.test", pdsURL: pdsURL),
+                for: Self.aliceDID
+            )
+            try await accountManager.setCurrentAccount(did: Self.aliceDID)
+            try await storage.saveCurrentDID(Self.bobDID)
+
+            await accountManager.clearCurrentAccount(ifMatches: Self.aliceDID)
+
+            #expect(await accountManager.getCurrentAccount()?.did == Self.aliceDID)
+            #expect(try await storage.getCurrentDID() == Self.bobDID)
+        }
+    }
+
     @Test func legacyNamedLogoutPreservesTargetDIDAcrossConcurrentSwitch() async throws {
         try await withSerializedStorageOverrideTest {
             let backend = InMemorySecureStorage()

@@ -670,10 +670,10 @@ actor AccountManager: AccountManaging {
 
     func clearCurrentAccount(ifMatches did: String) async {
         guard currentDID == did else { return }
-        currentDID = nil
         do {
             let cleared = try await storage.clearCurrentDID(ifMatches: did)
-            if cleared {
+            if cleared, currentDID == did {
+                currentDID = nil
                 LogManager.logWarning(
                     "🚪 CAT_AUTH_LOGOUT: Cleared current active account (was=\(LogManager.logDID(did))) without switching",
                     category: .authentication
