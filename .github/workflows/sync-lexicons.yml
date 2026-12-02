@@ -92,13 +92,13 @@ jobs:
           Scripts/sync-standard-lexicons.sh \
             /tmp/atproto/lexicons "$ATPROTO_COMMIT" \
             /tmp/bsky/lexicons "$BSKY_COMMIT"
-      - name: Regenerate the Swift and Kotlin projections
+      - name: Regenerate the Swift, Kotlin, and Rust projections
         shell: bash
         run: |
           set -euo pipefail
           "$PETREL_PYTHON" run.py \
             --manifest generator/manifests/petrel-core.json \
-            --language both
+            --language all
           "$PETREL_PYTHON" run.py \
             --manifest generator/manifests/petrel-ozone.json \
             --language swift
@@ -122,13 +122,17 @@ jobs:
             Sources/PetrelOzone/Generated/**
             Tests/LexiconFixture/Generated/**
             kotlin/src/main/kotlin/blue/catbird/petrel/generated/**
+            rust/petrel-api/src/generated/**
+            rust/petrel-lexicon/src/generated/**
           body: |
             Automated weekly sync of the standard lexicon namespaces from their canonical
-            repositories, followed by regeneration of the closed Swift and Kotlin projections
-            and SwiftFormat:
+            repositories, followed by regeneration of the closed Swift, Kotlin, and Rust
+            projections and SwiftFormat:
 
             - `com.atproto`, `tools.ozone` from [bluesky-social/atproto](https://github.com/bluesky-social/atproto)
             - `app.bsky`, `chat.bsky`, `network.bsky` from [bluesky-social/bsky](https://github.com/bluesky-social/bsky)
 
             The synced commits are recorded in `generator/provenance/standard-lexicons.json`.
             Review the lexicon and generated-code diff before merging.
+
+            Release impact: minor version bump for the regenerated public API.
