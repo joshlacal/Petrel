@@ -5,6 +5,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-02
+
+Petrel 2.1.0 adds the native Petrel Rust SDK workspace (`rust/`, supporting native and `wasm32`
+targets), brings the Kotlin SDK to full feature parity with Swift, moves Spaces URIs to the
+November 24 `at:space/` alpha form, syncs the standard AT Protocol / Bluesky / Ozone lexicons
+across Swift, Kotlin, and Rust, and delivers wire-compatibility, streaming, and multi-account
+reliability fixes across all three SDKs.
+
+### Added
+
+- **Petrel Rust SDK** (`rust/`): multi-crate Rust workspace (`petrel-core`, `petrel-crypto`,
+  `petrel-api`, `petrel-ozone`, `petrel-lexicon`, `petrel-oauth-scopes`, `petrel-win-acl`,
+  `petrel`, `petrel-atproto`, `petrel-bsky`, `petrel-load`, `petrel-repo`, `petrel-server`,
+  `petrel-plc`, `petrel-spaces`, `petrel-firehose`, `petrel-jetstream`) for native and browser (`wasm32`)
+  targets, with Rust Lexicon code generation, canonical JSON and DAG-CBOR, identity and PLC
+  resolution, OAuth 2.1 client and server (DPoP, CAB, service auth, Axum XRPC and WebSocket
+  subscription routes), MST/CAR repositories, Spaces, firehose/Jetstream streaming, Lexicon
+  runtime validation, Bluesky helpers, and Swift ↔ Rust interoperability tests. (#89, #92, #93,
+  #94, #95, #96, #97, #98, #99, #101, #103, #106, #107, #110, #112, #113, #115, #116)
+- **Petrel Kotlin SDK**: streaming reconnect, cursor persistence, and Jetstream support;
+  constant-time secp256k1/P-256 signing; repository diff and MST proof verification; OAuth client
+  and server coverage; account-targeted gateway logout, named requests, and direct-OAuth logout;
+  and Maven Central publishing metadata. (#116, #119, #126)
+- **Swift multi-account gateway logout**: account-targeted gateway logout and gateway session
+  revocation on account removal without disturbing another active account's session. (#127, #130)
+- **Standard lexicon sync**: synced `com.atproto`, `tools.ozone`, `app.bsky`, `chat.bsky`, and
+  `network.bsky` lexicons from `bluesky-social/atproto` and `bluesky-social/bsky` across Swift,
+  Kotlin, and Rust (including `petrel-ozone`), and extended the scheduled `sync-lexicons` workflow
+  to regenerate all Rust projections alongside Swift and Kotlin. (#129, #131)
+
 ### Changed
 
 - The Kotlin 2.1.0 SDK uses `Long` for Lexicon integers whose allowed values can exceed a
@@ -12,8 +42,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   bounds inside that range still generates `Int`. Recompile Kotlin and Java callers of
   affected models. Pass an existing `Int` value with `.toLong()` and retain `Long` for
   received values. An array index needs a range check against its actual backing array
-  before conversion to `Int`.
-
+  before conversion to `Int`. (#116)
 - Spaces URIs follow the November 24 alpha (`bluesky-social/atproto` `permissioned-data-alpha`
   at `1f510f8e`): a space is `at:space/{spaceDid}/{spaceType}/{skey}` and a record in it
   `at:space/{spaceDid}/{spaceType}/{skey}/{authorDid}/{collection}/{rkey}`. `SpaceRef` and
@@ -22,28 +51,48 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   for records written during the alpha, and keeps the string as written; `normalized()` returns
   the new form. Added `ATProtocolURI.spaceURIPrefix` and `ATProtocolURI.fromLegacySpaceURI(_:)`
   (Kotlin: `SpaceRef.SPACE_URI_PREFIX`, `SpaceRef.fromLegacySpaceUri`); the old form will be
-  dropped before the beta.
+  dropped before the beta. (#90)
 - **Source-breaking.** Lexicon string enums are open in Swift and Kotlin: a value the lexicon does
   not list decodes to `.unknown` (Kotlin: `Unknown`) and re-encodes as written, instead of
   failing the decode. An exhaustive `switch` over a lexicon enum needs a `.unknown` arm or a
   `default`, and `init?(rawValue:)` no longer returns nil for an unlisted value. In Kotlin the
-  affected types change from `enum class` to `sealed class`.
+  affected types change from `enum class` to `sealed class`. (#109)
 - **Source-breaking.** `ATProtocolValueContainer` gains a `.float` case, so a number with a
   fraction in an unknown record no longer fails the decode. An exhaustive `switch` over the
-  container needs a `.float` arm. Recorded in `api-breakage-allowlist.txt`.
-- A nested object's `$type` is kept through decode and re-encode.
+  container needs a `.float` arm. Recorded in `api-breakage-allowlist.txt`. (#109)
+- A nested object's `$type` is kept through decode and re-encode. (#109)
+- **Petrel Rust hot-path performance**: removed intermediate value-tree decoding and redundant
+  copying on JSON/DAG-CBOR hot paths, boxed large generated structs, and stored `Value` objects in
+  a flat map. (#121, #123)
+- **Documentation**: consolidated DocC catalogs and top-level guides, added the README banner, and
+  verified documentation examples against 2.0+ behavior. (#87, #100, #120)
 
 ### Fixed
 
 - Resolving a handle on a domain that has no account now throws `IdentityError.handleNotFound`
   when the domain answers `/.well-known/atproto-did` with a large or Brotli-compressed
   "not found" page (`example.com`, for instance). It used to throw
-  `IdentityError.handleLookupFailed`, which tells the caller to retry.
+  `IdentityError.handleLookupFailed`, which tells the caller to retry. (#102)
 - A response with `Content-Encoding: br` or `deflate` whose body `URLSession` had already
   decoded is no longer rejected as an invalid stream when it is text that is not JSON.
-  This affected a `/.well-known/atproto-did` answer served with Brotli.
+  This affected a `/.well-known/atproto-did` answer served with Brotli. (#102)
 - `HardenedIdentityHTTPTransport` returns a non-2xx response whose body is over
-  `maximumResponseBytes` or cannot be decoded, with an empty body, instead of throwing.
+  `maximumResponseBytes` or cannot be decoded, with an empty body, instead of throwing. (#102)
+- **Swift multi-account gateway handling**: resolved the current account over a leftover
+  just-signed-in account (#114), reported a busy gateway session check as retryable instead of
+  `invalidSession` (#118), and exempted single-use auth token XRPC queries
+  (`com.atproto.space.getDelegationToken`, `com.atproto.server.getServiceAuth`) from
+  `RequestDeduplicator` coalescing (#124).
+- **Firehose replay seam handling (Swift & Rust)**: skipped exact byte-identical repeated frames
+  at the backlog-to-live handover seam in both `petrel-firehose` and Swift `PetrelFirehose`
+  `EventStreamPump` instead of ending the stream, and hardened Rust firehose reconnects across
+  malformed frames. (#104, #122, #128, #130)
+- **Rust OAuth, wire compatibility, and security**: accepted OAuth success responses without a
+  DPoP nonce header in `petrel-atproto` (#117), made token refresh safe against cancellation and
+  transient failures (#105), fixed wire compatibility with deployed peers (#108), preserved Space
+  response MAC negotiation, STAR archive constraints, and RFC 9421 `created` parameter
+  verification in `petrel-spaces` (#111, #125), and completed the Rust SDK security review
+  remediation including RustCrypto 0.14 and Win32 ACL secret-store hardening (#115).
 
 ## [2.0.0] - 2026-11-24
 

@@ -210,6 +210,10 @@ pub struct ReportAction {
     pub all: Option<bool>,
     /// Target all eligible reports on the account and its owned subjects, including records, messages, and conversations. Only valid for account subjects and events that close reports. Excludes assigned, escalated, and actively assigned reports unless explicitly targeted by ID.
     pub all_owned: Option<bool>,
+    /// Expands report targeting to include additional subjects. Requires event subject to be an account. Mutually exclusive with `subjectTypes`.
+    pub subjects: Option<Vec<ReportActionSubjects>>,
+    /// Expands report targeting to include owned subjects of these types. Requires event subject to be an account. Mutually exclusive with `subjects`.
+    pub subject_types: Option<Vec<ReportActionSubjectTypes>>,
     /// Note to send to reporter(s) when actioning their report
     pub note: Option<String>,
     /// Set true when the report activities are created by an automated process.
@@ -219,7 +223,7 @@ pub struct ReportAction {
 
 impl ReportAction {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.moderation.emitEvent#reportAction";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["ids", "types", "all", "allOwned", "note", "isAutomated"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["ids", "types", "all", "allOwned", "subjects", "subjectTypes", "note", "isAutomated"];
 
     pub fn new() -> Self {
         Self {
@@ -227,6 +231,8 @@ impl ReportAction {
             types: None,
             all: None,
             all_owned: None,
+            subjects: None,
+            subject_types: None,
             note: None,
             is_automated: None,
             extra_data: None,
@@ -270,6 +276,20 @@ impl ReportAction {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "allOwned");
     }
 
+    /// Clears `subjects` and removes any degraded raw `"subjects"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subjects(&mut self) {
+        self.subjects = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjects");
+    }
+
+    /// Clears `subject_types` and removes any degraded raw `"subjectTypes"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subject_types(&mut self) {
+        self.subject_types = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subjectTypes");
+    }
+
     /// Clears `note` and removes any degraded raw `"note"`
     /// entry from `extra_data` so re-encoding will not resurrect it.
     pub fn clear_note(&mut self) {
@@ -292,6 +312,8 @@ impl ReportAction {
         writer.optional("types", &self.types)?;
         writer.optional("all", &self.all)?;
         writer.optional("allOwned", &self.all_owned)?;
+        writer.optional("subjects", &self.subjects)?;
+        writer.optional("subjectTypes", &self.subject_types)?;
         writer.optional("note", &self.note)?;
         writer.optional("isAutomated", &self.is_automated)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
@@ -312,6 +334,8 @@ impl petrel_core::ToValue for ReportAction {
         writer.optional("types", &self.types)?;
         writer.optional("all", &self.all)?;
         writer.optional("allOwned", &self.all_owned)?;
+        writer.optional("subjects", &self.subjects)?;
+        writer.optional("subjectTypes", &self.subject_types)?;
         writer.optional("note", &self.note)?;
         writer.optional("isAutomated", &self.is_automated)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
@@ -325,7 +349,7 @@ impl petrel_core::ToValue for ReportAction {
                 serializer,
             );
         }
-        let len = usize::from(self.ids.is_some()) + usize::from(self.types.is_some()) + usize::from(self.all.is_some()) + usize::from(self.all_owned.is_some()) + usize::from(self.note.is_some()) + usize::from(self.is_automated.is_some());
+        let len = usize::from(self.ids.is_some()) + usize::from(self.types.is_some()) + usize::from(self.all.is_some()) + usize::from(self.all_owned.is_some()) + usize::from(self.subjects.is_some()) + usize::from(self.subject_types.is_some()) + usize::from(self.note.is_some()) + usize::from(self.is_automated.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -346,7 +370,7 @@ impl petrel_core::ToValue for ReportAction {
                 serializer,
             );
         }
-        let len = 1 + usize::from(self.ids.is_some()) + usize::from(self.types.is_some()) + usize::from(self.all.is_some()) + usize::from(self.all_owned.is_some()) + usize::from(self.note.is_some()) + usize::from(self.is_automated.is_some());
+        let len = 1 + usize::from(self.ids.is_some()) + usize::from(self.types.is_some()) + usize::from(self.all.is_some()) + usize::from(self.all_owned.is_some()) + usize::from(self.subjects.is_some()) + usize::from(self.subject_types.is_some()) + usize::from(self.note.is_some()) + usize::from(self.is_automated.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -367,6 +391,8 @@ impl ReportAction {
         petrel_core::serde_bridge::ser_optional(map, "ids", &self.ids)?;
         petrel_core::serde_bridge::ser_optional(map, "isAutomated", &self.is_automated)?;
         petrel_core::serde_bridge::ser_optional(map, "note", &self.note)?;
+        petrel_core::serde_bridge::ser_optional(map, "subjectTypes", &self.subject_types)?;
+        petrel_core::serde_bridge::ser_optional(map, "subjects", &self.subjects)?;
         petrel_core::serde_bridge::ser_optional(map, "types", &self.types)?;
         Ok(())
     }
@@ -379,6 +405,8 @@ impl ReportAction {
             types: reader.optional("types")?,
             all: reader.optional("all")?,
             all_owned: reader.optional("allOwned")?,
+            subjects: reader.optional("subjects")?,
+            subject_types: reader.optional("subjectTypes")?,
             note: reader.optional("note")?,
             is_automated: reader.optional("isAutomated")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
@@ -402,6 +430,8 @@ impl petrel_core::serde_bridge::StreamLenientMap for ReportAction {
         let mut f_3 = None;
         let mut f_4 = None;
         let mut f_5 = None;
+        let mut f_6 = None;
+        let mut f_7 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -434,19 +464,33 @@ impl petrel_core::serde_bridge::StreamLenientMap for ReportAction {
                     seen_mask |= 1_u64 << 3;
                     f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "allOwned", 3, &mut state)?;
                 }
-                "note" => {
+                "subjects" => {
                     if (seen_mask & (1_u64 << 4)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 4;
-                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "note", 4, &mut state)?;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "subjects", 4, &mut state)?;
                 }
-                "isAutomated" => {
+                "subjectTypes" => {
                     if (seen_mask & (1_u64 << 5)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 5;
-                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "isAutomated", 5, &mut state)?;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "subjectTypes", 5, &mut state)?;
+                }
+                "note" => {
+                    if (seen_mask & (1_u64 << 6)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 6;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "note", 6, &mut state)?;
+                }
+                "isAutomated" => {
+                    if (seen_mask & (1_u64 << 7)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 7;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "isAutomated", 7, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -459,8 +503,10 @@ impl petrel_core::serde_bridge::StreamLenientMap for ReportAction {
             types: f_1,
             all: f_2,
             all_owned: f_3,
-            note: f_4,
-            is_automated: f_5,
+            subjects: f_4,
+            subject_types: f_5,
+            note: f_6,
+            is_automated: f_7,
             extra_data: state.finish_extra(),
         }))
     }
@@ -1187,6 +1233,297 @@ impl serde::Serialize for InputSubject {
 }
 
 impl<'de> serde::Deserialize<'de> for InputSubject {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize(deserializer)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ReportActionSubjects {
+    RepoRef(Box<petrel_api::generated::com::atproto::admin::defs::RepoRef>),
+    StrongRef(Box<petrel_api::generated::com::atproto::repo::strong_ref::StrongRef>),
+    Unknown(petrel_core::Value),
+}
+
+impl petrel_core::ToValue for ReportActionSubjects {
+    fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        match self {
+            Self::RepoRef(member) => petrel_core::unknown::tagged(member.to_value()?, "com.atproto.admin.defs#repoRef"),
+            Self::StrongRef(member) => petrel_core::unknown::tagged(member.to_value()?, "com.atproto.repo.strongRef"),
+            Self::Unknown(raw) => Ok(raw.clone()),
+        }
+    }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::RepoRef(member) => petrel_core::ToValue::serialize_tagged_value(member, "com.atproto.admin.defs#repoRef", serializer),
+            Self::StrongRef(member) => petrel_core::ToValue::serialize_tagged_value(member, "com.atproto.repo.strongRef", serializer),
+            Self::Unknown(raw) => serde::Serialize::serialize(raw, serializer),
+        }
+    }
+}
+
+impl ReportActionSubjects {
+    fn decode_member(value: petrel_core::Value, strict: bool) -> Result<Self, petrel_core::DecodeError> {
+        match petrel_core::unknown::type_of(&value)? {
+            "com.atproto.admin.defs#repoRef" => petrel_core::decode_value(petrel_core::unknown::untagged(value), strict).map(Self::RepoRef),
+            "com.atproto.repo.strongRef" => petrel_core::decode_value(petrel_core::unknown::untagged(value), strict).map(Self::StrongRef),
+            _ => Ok(Self::Unknown(value)),
+        }
+    }
+}
+
+impl petrel_core::serde_bridge::StreamLenientUnion for ReportActionSubjects {
+    fn decode_stream_variant<'de, A: serde::de::MapAccess<'de>>(
+        tag: std::borrow::Cow<'de, str>,
+        access: A,
+    ) -> Result<Self, A::Error> {
+        match &*tag {
+            "com.atproto.admin.defs#repoRef" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::RepoRef),
+            "com.atproto.repo.strongRef" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::StrongRef),
+            _ => petrel_core::serde_bridge::finish_union_unknown_map(access, tag.into_owned()).map(Self::Unknown),
+        }
+    }
+
+    fn decode_stream_variant_opt<'de, A: serde::de::MapAccess<'de>>(
+        tag: std::borrow::Cow<'de, str>,
+        access: A,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, A::Error> {
+        match &*tag {
+            "com.atproto.admin.defs#repoRef" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::RepoRef(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "com.atproto.repo.strongRef" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::StrongRef(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            _ => petrel_core::serde_bridge::finish_union_unknown_map(access, tag.into_owned()).map(|raw| petrel_core::serde_bridge::LenientOpt::Some(Self::Unknown(raw))),
+        }
+    }
+}
+
+impl petrel_core::FromValue for ReportActionSubjects {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
+    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_member(value, false)
+    }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_member(value, true)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn try_from_value(value: petrel_core::Value) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {
+        let tag = match petrel_core::unknown::type_of(&value) {
+            Ok(tag) => tag,
+            Err(err) => return Err((err, value)),
+        };
+        match tag {
+            "com.atproto.admin.defs#repoRef" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::RepoRef(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "com.atproto.repo.strongRef" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::StrongRef(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            _ => Ok(Self::Unknown(value)),
+        }
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_union::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_union_opt::<Self, D>(deserializer)
+    }
+}
+
+impl petrel_core::XrpcInput for ReportActionSubjects {
+    fn into_body(self) -> Result<Option<Vec<u8>>, petrel_core::EncodeError> {
+        petrel_core::xrpc::json_body(&self)
+    }
+
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json_strict(body)
+    }
+}
+
+impl petrel_core::XrpcOutput for ReportActionSubjects {
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json(body)
+    }
+}
+
+impl serde::Serialize for ReportActionSubjects {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        petrel_core::serde_bridge::serialize(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ReportActionSubjects {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize(deserializer)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ReportActionSubjectTypes {
+    Account,
+    Record,
+    Message,
+    Conversation,
+    /// A value this build does not know (a newer peer added it), kept
+    /// verbatim so it is written back unchanged.
+    Unknown(String),
+}
+
+impl ReportActionSubjectTypes {
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Account => "account",
+            Self::Record => "record",
+            Self::Message => "message",
+            Self::Conversation => "conversation",
+            Self::Unknown(value) => value.as_str(),
+        }
+    }
+}
+
+impl core::fmt::Display for ReportActionSubjectTypes {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl core::str::FromStr for ReportActionSubjectTypes {
+    type Err = core::convert::Infallible;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
+            "account" => Self::Account,
+            "record" => Self::Record,
+            "message" => Self::Message,
+            "conversation" => Self::Conversation,
+            other => Self::Unknown(other.to_owned()),
+        })
+    }
+}
+
+impl petrel_core::ToValue for ReportActionSubjectTypes {
+    fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        Ok(petrel_core::Value::String(self.as_str().to_owned()))
+    }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl petrel_core::FromValue for ReportActionSubjectTypes {
+    const IS_LOSSLESS_FROM_VALUE: bool = true;
+
+    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        Ok(match raw.as_str() {
+            "account" => Self::Account,
+            "record" => Self::Record,
+            "message" => Self::Message,
+            "conversation" => Self::Conversation,
+            _ => Self::Unknown(raw),
+        })
+    }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        let raw = String::from_value(value)?;
+        match raw.as_str() {
+            "account" => Ok(Self::Account),
+            "record" => Ok(Self::Record),
+            "message" => Ok(Self::Message),
+            "conversation" => Ok(Self::Conversation),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{raw}` for ReportActionSubjectTypes"))),
+        }
+    }
+
+    fn try_from_value(value: petrel_core::Value) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {
+        let raw = String::try_from_value(value)?;
+        Ok(match raw.as_str() {
+            "account" => Self::Account,
+            "record" => Self::Record,
+            "message" => Self::Message,
+            "conversation" => Self::Conversation,
+            _ => Self::Unknown(raw),
+        })
+    }
+
+    fn into_lossless_value(self) -> Option<petrel_core::Value> {
+        Some(match self {
+            Self::Unknown(s) => petrel_core::Value::String(s),
+            other => petrel_core::Value::String(other.as_str().to_owned()),
+        })
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_infallible_str(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_infallible_str_opt(deserializer)
+    }
+}
+
+impl petrel_core::xrpc::QueryValue for ReportActionSubjectTypes {
+    fn to_query_value(&self) -> String {
+        self.as_str().to_owned()
+    }
+}
+
+impl petrel_core::xrpc::FromQueryValue for ReportActionSubjectTypes {
+    fn from_query_value(value: &str) -> Result<Self, petrel_core::DecodeError> {
+        match value {
+            "account" => Ok(Self::Account),
+            "record" => Ok(Self::Record),
+            "message" => Ok(Self::Message),
+            "conversation" => Ok(Self::Conversation),
+            _ => Err(petrel_core::DecodeError::Custom(format!("unknown enum value `{value}` for ReportActionSubjectTypes"))),
+        }
+    }
+}
+
+impl petrel_core::XrpcInput for ReportActionSubjectTypes {
+    fn into_body(self) -> Result<Option<Vec<u8>>, petrel_core::EncodeError> {
+        petrel_core::xrpc::json_body(&self)
+    }
+
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json_strict(body)
+    }
+}
+
+impl petrel_core::XrpcOutput for ReportActionSubjectTypes {
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json(body)
+    }
+}
+
+impl serde::Serialize for ReportActionSubjectTypes {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        petrel_core::serde_bridge::serialize(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ReportActionSubjectTypes {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         petrel_core::serde_bridge::deserialize(deserializer)
     }
