@@ -2090,7 +2090,7 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
         self.assertNotIn("simplespace", sync_script)
         self.assertIn("generator/provenance/standard-lexicons.json", sync_script)
         for manifest_path, language in (
-            ("generator/manifests/petrel-core.json", "both"),
+            ("generator/manifests/petrel-core.json", "all"),
             ("generator/manifests/petrel-ozone.json", "swift"),
             ("Tests/LexiconFixture/lexgen.json", "swift"),
         ):
@@ -2124,6 +2124,8 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
                 "Sources/PetrelOzone/Generated/**",
                 "Tests/LexiconFixture/Generated/**",
                 "kotlin/src/main/kotlin/blue/catbird/petrel/generated/**",
+                "rust/petrel-api/src/generated/**",
+                "rust/petrel-lexicon/src/generated/**",
             ],
         )
 
