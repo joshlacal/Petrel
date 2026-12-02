@@ -515,16 +515,19 @@ impl<'de> serde::Deserialize<'de> for ExternalDef {
 #[derive(Debug, Clone, PartialEq)]
 pub struct View {
     pub external: Box<ViewExternal>,
+    /// Hydrated modality-specific data for the external embed, when available.
+    pub data: Option<ViewData>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
 impl View {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#view";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["external"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["external", "data"];
 
     pub fn new(external: Box<ViewExternal>) -> Self {
         Self {
             external,
+            data: None,
             extra_data: None,
         }
     }
@@ -538,11 +541,19 @@ impl View {
         );
     }
 
+    /// Clears `data` and removes any degraded raw `"data"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_data(&mut self) {
+        self.data = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "data");
+    }
+
     /// Encodes this value while omitting any degraded declared fields from
     /// `extra_data` (only genuinely unknown wire fields are written back).
     pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("external", &self.external)?;
+        writer.optional("data", &self.data)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
@@ -552,6 +563,7 @@ impl petrel_core::ToValue for View {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("external", &self.external)?;
+        writer.optional("data", &self.data)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
@@ -563,7 +575,7 @@ impl petrel_core::ToValue for View {
                 serializer,
             );
         }
-        let len = 1usize;
+        let len = 1usize + usize::from(self.data.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -584,7 +596,7 @@ impl petrel_core::ToValue for View {
                 serializer,
             );
         }
-        let len = 2;
+        let len = 2 + usize::from(self.data.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -600,6 +612,7 @@ impl View {
         if let Some(tag) = type_tag {
             map.serialize_entry("$type", tag)?;
         }
+        petrel_core::serde_bridge::ser_optional(map, "data", &self.data)?;
         petrel_core::serde_bridge::ser_field(map, "external", &self.external)?;
         Ok(())
     }
@@ -609,6 +622,7 @@ impl View {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             external: reader.required("external")?,
+            data: reader.optional("data")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
@@ -625,6 +639,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for View {
         let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
         let mut seen_mask: u64 = 0;
         let mut f_0 = None;
+        let mut f_1 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -635,6 +650,13 @@ impl petrel_core::serde_bridge::StreamLenientMap for View {
                     }
                     seen_mask |= 1_u64 << 0;
                     f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "external", &mut state)?;
+                }
+                "data" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "data", 1, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -648,10 +670,12 @@ impl petrel_core::serde_bridge::StreamLenientMap for View {
         {
             let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
             petrel_core::serde_bridge::recover_field(&mut map, "external", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "data", f_1.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
             external: f_0.ok_or_else(|| serde::de::Error::missing_field("external"))?,
+            data: f_1,
             extra_data: state.finish_extra(),
         }))
     }
@@ -2005,6 +2029,8 @@ impl<'de> serde::Deserialize<'de> for ColorRGB {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ViewArticle {
+    /// Best-effort provider domain for cosmetic attribution, such as pckt.blog. Not verified provenance.
+    pub provider_id: Option<String>,
     pub uri: petrel_core::Uri,
     pub title: String,
     pub description: String,
@@ -2016,18 +2042,20 @@ pub struct ViewArticle {
     pub image: Option<petrel_core::Uri>,
     pub publisher: Option<Box<ViewArticlePublication>>,
     pub reading_time: Option<i64>,
+    pub viewer: Option<Box<ViewArticleViewerState>>,
     pub like_count: Option<i64>,
-    /// Available profile previews. Selected deterministically by DID; not a ranking.
+    /// Available profile previews. Selected deterministically by DID; not a ranking. Deprecated: use viewer.knownLikers instead.
     pub likers: Option<Vec<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
 impl ViewArticle {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewArticle";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "image", "publisher", "readingTime", "likeCount", "likers"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["providerId", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "image", "publisher", "readingTime", "viewer", "likeCount", "likers"];
 
     pub fn new(uri: petrel_core::Uri, title: String, description: String) -> Self {
         Self {
+            provider_id: None,
             uri,
             title,
             description,
@@ -2039,6 +2067,7 @@ impl ViewArticle {
             image: None,
             publisher: None,
             reading_time: None,
+            viewer: None,
             like_count: None,
             likers: None,
             extra_data: None,
@@ -2052,6 +2081,13 @@ impl ViewArticle {
             &mut self.extra_data,
             Self::DECLARED_FIELDS,
         );
+    }
+
+    /// Clears `provider_id` and removes any degraded raw `"providerId"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_provider_id(&mut self) {
+        self.provider_id = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "providerId");
     }
 
     /// Clears `created_at` and removes any degraded raw `"createdAt"`
@@ -2110,6 +2146,13 @@ impl ViewArticle {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "readingTime");
     }
 
+    /// Clears `viewer` and removes any degraded raw `"viewer"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_viewer(&mut self) {
+        self.viewer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewer");
+    }
+
     /// Clears `like_count` and removes any degraded raw `"likeCount"`
     /// entry from `extra_data` so re-encoding will not resurrect it.
     pub fn clear_like_count(&mut self) {
@@ -2128,6 +2171,7 @@ impl ViewArticle {
     /// `extra_data` (only genuinely unknown wire fields are written back).
     pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("providerId", &self.provider_id)?;
         writer.field("uri", &self.uri)?;
         writer.field("title", &self.title)?;
         writer.field("description", &self.description)?;
@@ -2139,6 +2183,7 @@ impl ViewArticle {
         writer.optional("image", &self.image)?;
         writer.optional("publisher", &self.publisher)?;
         writer.optional("readingTime", &self.reading_time)?;
+        writer.optional("viewer", &self.viewer)?;
         writer.optional("likeCount", &self.like_count)?;
         writer.optional("likers", &self.likers)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
@@ -2149,6 +2194,7 @@ impl ViewArticle {
 impl petrel_core::ToValue for ViewArticle {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("providerId", &self.provider_id)?;
         writer.field("uri", &self.uri)?;
         writer.field("title", &self.title)?;
         writer.field("description", &self.description)?;
@@ -2160,6 +2206,7 @@ impl petrel_core::ToValue for ViewArticle {
         writer.optional("image", &self.image)?;
         writer.optional("publisher", &self.publisher)?;
         writer.optional("readingTime", &self.reading_time)?;
+        writer.optional("viewer", &self.viewer)?;
         writer.optional("likeCount", &self.like_count)?;
         writer.optional("likers", &self.likers)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
@@ -2173,7 +2220,7 @@ impl petrel_core::ToValue for ViewArticle {
                 serializer,
             );
         }
-        let len = 3usize + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.image.is_some()) + usize::from(self.publisher.is_some()) + usize::from(self.reading_time.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.likers.is_some());
+        let len = 3usize + usize::from(self.provider_id.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.image.is_some()) + usize::from(self.publisher.is_some()) + usize::from(self.reading_time.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.likers.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -2194,7 +2241,7 @@ impl petrel_core::ToValue for ViewArticle {
                 serializer,
             );
         }
-        let len = 4 + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.image.is_some()) + usize::from(self.publisher.is_some()) + usize::from(self.reading_time.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.likers.is_some());
+        let len = 4 + usize::from(self.provider_id.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.image.is_some()) + usize::from(self.publisher.is_some()) + usize::from(self.reading_time.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.likers.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -2218,11 +2265,13 @@ impl ViewArticle {
         petrel_core::serde_bridge::ser_optional(map, "labels", &self.labels)?;
         petrel_core::serde_bridge::ser_optional(map, "likeCount", &self.like_count)?;
         petrel_core::serde_bridge::ser_optional(map, "likers", &self.likers)?;
+        petrel_core::serde_bridge::ser_optional(map, "providerId", &self.provider_id)?;
         petrel_core::serde_bridge::ser_optional(map, "publisher", &self.publisher)?;
         petrel_core::serde_bridge::ser_optional(map, "readingTime", &self.reading_time)?;
         petrel_core::serde_bridge::ser_field(map, "title", &self.title)?;
         petrel_core::serde_bridge::ser_optional(map, "updatedAt", &self.updated_at)?;
         petrel_core::serde_bridge::ser_field(map, "uri", &self.uri)?;
+        petrel_core::serde_bridge::ser_optional(map, "viewer", &self.viewer)?;
         Ok(())
     }
 
@@ -2230,6 +2279,7 @@ impl ViewArticle {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
+            provider_id: reader.optional("providerId")?,
             uri: reader.required("uri")?,
             title: reader.required("title")?,
             description: reader.required("description")?,
@@ -2241,6 +2291,7 @@ impl ViewArticle {
             image: reader.optional("image")?,
             publisher: reader.optional("publisher")?,
             reading_time: reader.optional("readingTime")?,
+            viewer: reader.optional("viewer")?,
             like_count: reader.optional("likeCount")?,
             likers: reader.optional("likers")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
@@ -2271,100 +2322,116 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewArticle {
         let mut f_10 = None;
         let mut f_11 = None;
         let mut f_12 = None;
+        let mut f_13 = None;
+        let mut f_14 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
                 "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
-                "uri" => {
+                "providerId" => {
                     if (seen_mask & (1_u64 << 0)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 0;
-                    f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "uri", &mut state)?;
+                    f_0 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "providerId", 0, &mut state)?;
                 }
-                "title" => {
+                "uri" => {
                     if (seen_mask & (1_u64 << 1)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 1;
-                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "title", &mut state)?;
+                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "uri", &mut state)?;
                 }
-                "description" => {
+                "title" => {
                     if (seen_mask & (1_u64 << 2)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 2;
-                    f_2 = petrel_core::serde_bridge::de_required_field(&mut access, "description", &mut state)?;
+                    f_2 = petrel_core::serde_bridge::de_required_field(&mut access, "title", &mut state)?;
                 }
-                "createdAt" => {
+                "description" => {
                     if (seen_mask & (1_u64 << 3)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 3;
-                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 3, &mut state)?;
+                    f_3 = petrel_core::serde_bridge::de_required_field(&mut access, "description", &mut state)?;
                 }
-                "updatedAt" => {
+                "createdAt" => {
                     if (seen_mask & (1_u64 << 4)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 4;
-                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "updatedAt", 4, &mut state)?;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 4, &mut state)?;
                 }
-                "labels" => {
+                "updatedAt" => {
                     if (seen_mask & (1_u64 << 5)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 5;
-                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 5, &mut state)?;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "updatedAt", 5, &mut state)?;
                 }
-                "associatedRefs" => {
+                "labels" => {
                     if (seen_mask & (1_u64 << 6)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 6;
-                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedRefs", 6, &mut state)?;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 6, &mut state)?;
                 }
-                "associatedProfiles" => {
+                "associatedRefs" => {
                     if (seen_mask & (1_u64 << 7)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 7;
-                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedProfiles", 7, &mut state)?;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedRefs", 7, &mut state)?;
                 }
-                "image" => {
+                "associatedProfiles" => {
                     if (seen_mask & (1_u64 << 8)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 8;
-                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "image", 8, &mut state)?;
+                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedProfiles", 8, &mut state)?;
                 }
-                "publisher" => {
+                "image" => {
                     if (seen_mask & (1_u64 << 9)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 9;
-                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "publisher", 9, &mut state)?;
+                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "image", 9, &mut state)?;
                 }
-                "readingTime" => {
+                "publisher" => {
                     if (seen_mask & (1_u64 << 10)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 10;
-                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "readingTime", 10, &mut state)?;
+                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "publisher", 10, &mut state)?;
                 }
-                "likeCount" => {
+                "readingTime" => {
                     if (seen_mask & (1_u64 << 11)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 11;
-                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "likeCount", 11, &mut state)?;
+                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "readingTime", 11, &mut state)?;
                 }
-                "likers" => {
+                "viewer" => {
                     if (seen_mask & (1_u64 << 12)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 12;
-                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "likers", 12, &mut state)?;
+                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewer", 12, &mut state)?;
+                }
+                "likeCount" => {
+                    if (seen_mask & (1_u64 << 13)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 13;
+                    f_13 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "likeCount", 13, &mut state)?;
+                }
+                "likers" => {
+                    if (seen_mask & (1_u64 << 14)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 14;
+                    f_14 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "likers", 14, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -2373,39 +2440,43 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewArticle {
             return Ok(Err(wrapper));
         }
         if state.is_recovering()
-            && ((seen_mask & 7_u64) != 7_u64
+            && ((seen_mask & 14_u64) != 14_u64
                 || state.has_failed_required())
         {
             let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
-            petrel_core::serde_bridge::recover_field(&mut map, "uri", f_0.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "title", f_1.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "description", f_2.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_3.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "updatedAt", f_4.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_5.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "associatedRefs", f_6.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "associatedProfiles", f_7.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "image", f_8.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "publisher", f_9.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "readingTime", f_10.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "likeCount", f_11.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "likers", f_12.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "providerId", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "uri", f_1.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "title", f_2.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "description", f_3.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_4.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "updatedAt", f_5.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "associatedRefs", f_7.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "associatedProfiles", f_8.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "image", f_9.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "publisher", f_10.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "readingTime", f_11.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "viewer", f_12.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "likeCount", f_13.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "likers", f_14.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
-            uri: f_0.ok_or_else(|| serde::de::Error::missing_field("uri"))?,
-            title: f_1.ok_or_else(|| serde::de::Error::missing_field("title"))?,
-            description: f_2.ok_or_else(|| serde::de::Error::missing_field("description"))?,
-            created_at: f_3,
-            updated_at: f_4,
-            labels: f_5,
-            associated_refs: f_6,
-            associated_profiles: f_7,
-            image: f_8,
-            publisher: f_9,
-            reading_time: f_10,
-            like_count: f_11,
-            likers: f_12,
+            provider_id: f_0,
+            uri: f_1.ok_or_else(|| serde::de::Error::missing_field("uri"))?,
+            title: f_2.ok_or_else(|| serde::de::Error::missing_field("title"))?,
+            description: f_3.ok_or_else(|| serde::de::Error::missing_field("description"))?,
+            created_at: f_4,
+            updated_at: f_5,
+            labels: f_6,
+            associated_refs: f_7,
+            associated_profiles: f_8,
+            image: f_9,
+            publisher: f_10,
+            reading_time: f_11,
+            viewer: f_12,
+            like_count: f_13,
+            likers: f_14,
             extra_data: state.finish_extra(),
         }))
     }
@@ -2480,8 +2551,284 @@ impl<'de> serde::Deserialize<'de> for ViewArticle {
     }
 }
 
+/// Metadata about the requesting account's relationship with the subject article. Only has meaningful content for authed requests.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ViewArticleViewerState {
+    /// The requesting account's site.standard.graph.recommend record for this article, if recommended.
+    pub like: Option<petrel_core::AtUri>,
+    /// Up to 3 accounts the requesting account follows that recommended the subject, newest first. Never includes the requesting account.
+    pub known_likers: Option<Vec<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,
+    /// Total number of accounts the requesting account follows that recommended the subject, including those in knownLikers.
+    pub known_liker_count: Option<i64>,
+    pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
+}
+
+impl ViewArticleViewerState {
+    pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewArticleViewerState";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["like", "knownLikers", "knownLikerCount"];
+
+    pub fn new() -> Self {
+        Self {
+            like: None,
+            known_likers: None,
+            known_liker_count: None,
+            extra_data: None,
+        }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `like` and removes any degraded raw `"like"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_like(&mut self) {
+        self.like = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "like");
+    }
+
+    /// Clears `known_likers` and removes any degraded raw `"knownLikers"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_known_likers(&mut self) {
+        self.known_likers = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "knownLikers");
+    }
+
+    /// Clears `known_liker_count` and removes any degraded raw `"knownLikerCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_known_liker_count(&mut self) {
+        self.known_liker_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "knownLikerCount");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("like", &self.like)?;
+        writer.optional("knownLikers", &self.known_likers)?;
+        writer.optional("knownLikerCount", &self.known_liker_count)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
+}
+
+impl Default for ViewArticleViewerState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl petrel_core::ToValue for ViewArticleViewerState {
+    fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("like", &self.like)?;
+        writer.optional("knownLikers", &self.known_likers)?;
+        writer.optional("knownLikerCount", &self.known_liker_count)?;
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &self.to_value().map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = usize::from(self.like.is_some()) + usize::from(self.known_likers.is_some()) + usize::from(self.known_liker_count.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() || self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 1 + usize::from(self.like.is_some()) + usize::from(self.known_likers.is_some()) + usize::from(self.known_liker_count.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
+}
+
+impl ViewArticleViewerState {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_optional(map, "knownLikerCount", &self.known_liker_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "knownLikers", &self.known_likers)?;
+        petrel_core::serde_bridge::ser_optional(map, "like", &self.like)?;
+        Ok(())
+    }
+
+    /// Reads the fields. The reader decides whether a malformed optional
+    /// field is an error (an XRPC input) or is kept as raw data.
+    fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
+        Ok(Self {
+            like: reader.optional("like")?,
+            known_likers: reader.optional("knownLikers")?,
+            known_liker_count: reader.optional("knownLikerCount")?,
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
+        })
+    }
+}
+
+impl petrel_core::serde_bridge::StreamLenientMap for ViewArticleViewerState {
+    const HAS_EXTRA: bool = true;
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+        let mut seen_mask: u64 = 0;
+        let mut f_0 = None;
+        let mut f_1 = None;
+        let mut f_2 = None;
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
+                "like" => {
+                    if (seen_mask & (1_u64 << 0)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 0;
+                    f_0 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "like", 0, &mut state)?;
+                }
+                "knownLikers" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "knownLikers", 1, &mut state)?;
+                }
+                "knownLikerCount" => {
+                    if (seen_mask & (1_u64 << 2)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 2;
+                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "knownLikerCount", 2, &mut state)?;
+                }
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+        Ok(Ok(Self {
+            like: f_0,
+            known_likers: f_1,
+            known_liker_count: f_2,
+            extra_data: state.finish_extra(),
+        }))
+    }
+}
+
+impl petrel_core::FromValue for ViewArticleViewerState {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
+    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_fields(petrel_core::ObjectReader::new(value)?)
+    }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn try_from_value(
+        value: petrel_core::Value,
+    ) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {
+        let reader = petrel_core::ObjectReader::try_new(value)?;
+        Ok(Self::decode_fields(reader).expect("lenient all-optional struct cannot fail"))
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
+    }
+}
+
+impl petrel_core::XrpcInput for ViewArticleViewerState {
+    fn into_body(self) -> Result<Option<Vec<u8>>, petrel_core::EncodeError> {
+        petrel_core::xrpc::json_body(&self)
+    }
+
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json_strict(body)
+    }
+}
+
+impl petrel_core::XrpcOutput for ViewArticleViewerState {
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json(body)
+    }
+}
+
+impl serde::Serialize for ViewArticleViewerState {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        petrel_core::serde_bridge::serialize(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ViewArticleViewerState {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize(deserializer)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ViewArticlePublication {
+    /// Best-effort provider domain for cosmetic attribution, such as pckt.blog. Not verified provenance.
+    pub provider_id: Option<String>,
     pub uri: petrel_core::Uri,
     pub title: String,
     pub description: String,
@@ -2493,6 +2840,7 @@ pub struct ViewArticlePublication {
     pub logo: Option<petrel_core::Uri>,
     pub image: Option<petrel_core::Uri>,
     pub theme: Option<Box<ViewArticlePublicationTheme>>,
+    pub viewer: Option<Box<ViewArticlePublicationViewerState>>,
     pub subscription_count: Option<i64>,
     /// Available profile previews. Selected deterministically by DID; not a ranking.
     pub subscribers: Option<Vec<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,
@@ -2501,10 +2849,11 @@ pub struct ViewArticlePublication {
 
 impl ViewArticlePublication {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewArticlePublication";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "logo", "image", "theme", "subscriptionCount", "subscribers"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["providerId", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "logo", "image", "theme", "viewer", "subscriptionCount", "subscribers"];
 
     pub fn new(uri: petrel_core::Uri, title: String, description: String) -> Self {
         Self {
+            provider_id: None,
             uri,
             title,
             description,
@@ -2516,6 +2865,7 @@ impl ViewArticlePublication {
             logo: None,
             image: None,
             theme: None,
+            viewer: None,
             subscription_count: None,
             subscribers: None,
             extra_data: None,
@@ -2529,6 +2879,13 @@ impl ViewArticlePublication {
             &mut self.extra_data,
             Self::DECLARED_FIELDS,
         );
+    }
+
+    /// Clears `provider_id` and removes any degraded raw `"providerId"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_provider_id(&mut self) {
+        self.provider_id = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "providerId");
     }
 
     /// Clears `created_at` and removes any degraded raw `"createdAt"`
@@ -2587,6 +2944,13 @@ impl ViewArticlePublication {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "theme");
     }
 
+    /// Clears `viewer` and removes any degraded raw `"viewer"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_viewer(&mut self) {
+        self.viewer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewer");
+    }
+
     /// Clears `subscription_count` and removes any degraded raw `"subscriptionCount"`
     /// entry from `extra_data` so re-encoding will not resurrect it.
     pub fn clear_subscription_count(&mut self) {
@@ -2605,6 +2969,7 @@ impl ViewArticlePublication {
     /// `extra_data` (only genuinely unknown wire fields are written back).
     pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("providerId", &self.provider_id)?;
         writer.field("uri", &self.uri)?;
         writer.field("title", &self.title)?;
         writer.field("description", &self.description)?;
@@ -2616,6 +2981,7 @@ impl ViewArticlePublication {
         writer.optional("logo", &self.logo)?;
         writer.optional("image", &self.image)?;
         writer.optional("theme", &self.theme)?;
+        writer.optional("viewer", &self.viewer)?;
         writer.optional("subscriptionCount", &self.subscription_count)?;
         writer.optional("subscribers", &self.subscribers)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
@@ -2626,6 +2992,7 @@ impl ViewArticlePublication {
 impl petrel_core::ToValue for ViewArticlePublication {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("providerId", &self.provider_id)?;
         writer.field("uri", &self.uri)?;
         writer.field("title", &self.title)?;
         writer.field("description", &self.description)?;
@@ -2637,6 +3004,7 @@ impl petrel_core::ToValue for ViewArticlePublication {
         writer.optional("logo", &self.logo)?;
         writer.optional("image", &self.image)?;
         writer.optional("theme", &self.theme)?;
+        writer.optional("viewer", &self.viewer)?;
         writer.optional("subscriptionCount", &self.subscription_count)?;
         writer.optional("subscribers", &self.subscribers)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
@@ -2650,7 +3018,7 @@ impl petrel_core::ToValue for ViewArticlePublication {
                 serializer,
             );
         }
-        let len = 3usize + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.logo.is_some()) + usize::from(self.image.is_some()) + usize::from(self.theme.is_some()) + usize::from(self.subscription_count.is_some()) + usize::from(self.subscribers.is_some());
+        let len = 3usize + usize::from(self.provider_id.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.logo.is_some()) + usize::from(self.image.is_some()) + usize::from(self.theme.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.subscription_count.is_some()) + usize::from(self.subscribers.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -2671,7 +3039,7 @@ impl petrel_core::ToValue for ViewArticlePublication {
                 serializer,
             );
         }
-        let len = 4 + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.logo.is_some()) + usize::from(self.image.is_some()) + usize::from(self.theme.is_some()) + usize::from(self.subscription_count.is_some()) + usize::from(self.subscribers.is_some());
+        let len = 4 + usize::from(self.provider_id.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.logo.is_some()) + usize::from(self.image.is_some()) + usize::from(self.theme.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.subscription_count.is_some()) + usize::from(self.subscribers.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -2694,12 +3062,14 @@ impl ViewArticlePublication {
         petrel_core::serde_bridge::ser_optional(map, "image", &self.image)?;
         petrel_core::serde_bridge::ser_optional(map, "labels", &self.labels)?;
         petrel_core::serde_bridge::ser_optional(map, "logo", &self.logo)?;
+        petrel_core::serde_bridge::ser_optional(map, "providerId", &self.provider_id)?;
         petrel_core::serde_bridge::ser_optional(map, "subscribers", &self.subscribers)?;
         petrel_core::serde_bridge::ser_optional(map, "subscriptionCount", &self.subscription_count)?;
         petrel_core::serde_bridge::ser_optional(map, "theme", &self.theme)?;
         petrel_core::serde_bridge::ser_field(map, "title", &self.title)?;
         petrel_core::serde_bridge::ser_optional(map, "updatedAt", &self.updated_at)?;
         petrel_core::serde_bridge::ser_field(map, "uri", &self.uri)?;
+        petrel_core::serde_bridge::ser_optional(map, "viewer", &self.viewer)?;
         Ok(())
     }
 
@@ -2707,6 +3077,7 @@ impl ViewArticlePublication {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
+            provider_id: reader.optional("providerId")?,
             uri: reader.required("uri")?,
             title: reader.required("title")?,
             description: reader.required("description")?,
@@ -2718,6 +3089,7 @@ impl ViewArticlePublication {
             logo: reader.optional("logo")?,
             image: reader.optional("image")?,
             theme: reader.optional("theme")?,
+            viewer: reader.optional("viewer")?,
             subscription_count: reader.optional("subscriptionCount")?,
             subscribers: reader.optional("subscribers")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
@@ -2748,100 +3120,116 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewArticlePublication {
         let mut f_10 = None;
         let mut f_11 = None;
         let mut f_12 = None;
+        let mut f_13 = None;
+        let mut f_14 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
                 "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
-                "uri" => {
+                "providerId" => {
                     if (seen_mask & (1_u64 << 0)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 0;
-                    f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "uri", &mut state)?;
+                    f_0 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "providerId", 0, &mut state)?;
                 }
-                "title" => {
+                "uri" => {
                     if (seen_mask & (1_u64 << 1)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 1;
-                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "title", &mut state)?;
+                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "uri", &mut state)?;
                 }
-                "description" => {
+                "title" => {
                     if (seen_mask & (1_u64 << 2)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 2;
-                    f_2 = petrel_core::serde_bridge::de_required_field(&mut access, "description", &mut state)?;
+                    f_2 = petrel_core::serde_bridge::de_required_field(&mut access, "title", &mut state)?;
                 }
-                "createdAt" => {
+                "description" => {
                     if (seen_mask & (1_u64 << 3)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 3;
-                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 3, &mut state)?;
+                    f_3 = petrel_core::serde_bridge::de_required_field(&mut access, "description", &mut state)?;
                 }
-                "updatedAt" => {
+                "createdAt" => {
                     if (seen_mask & (1_u64 << 4)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 4;
-                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "updatedAt", 4, &mut state)?;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 4, &mut state)?;
                 }
-                "labels" => {
+                "updatedAt" => {
                     if (seen_mask & (1_u64 << 5)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 5;
-                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 5, &mut state)?;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "updatedAt", 5, &mut state)?;
                 }
-                "associatedRefs" => {
+                "labels" => {
                     if (seen_mask & (1_u64 << 6)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 6;
-                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedRefs", 6, &mut state)?;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 6, &mut state)?;
                 }
-                "associatedProfiles" => {
+                "associatedRefs" => {
                     if (seen_mask & (1_u64 << 7)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 7;
-                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedProfiles", 7, &mut state)?;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedRefs", 7, &mut state)?;
                 }
-                "logo" => {
+                "associatedProfiles" => {
                     if (seen_mask & (1_u64 << 8)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 8;
-                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "logo", 8, &mut state)?;
+                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedProfiles", 8, &mut state)?;
                 }
-                "image" => {
+                "logo" => {
                     if (seen_mask & (1_u64 << 9)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 9;
-                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "image", 9, &mut state)?;
+                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "logo", 9, &mut state)?;
                 }
-                "theme" => {
+                "image" => {
                     if (seen_mask & (1_u64 << 10)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 10;
-                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "theme", 10, &mut state)?;
+                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "image", 10, &mut state)?;
                 }
-                "subscriptionCount" => {
+                "theme" => {
                     if (seen_mask & (1_u64 << 11)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 11;
-                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "subscriptionCount", 11, &mut state)?;
+                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "theme", 11, &mut state)?;
                 }
-                "subscribers" => {
+                "viewer" => {
                     if (seen_mask & (1_u64 << 12)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 12;
-                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "subscribers", 12, &mut state)?;
+                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewer", 12, &mut state)?;
+                }
+                "subscriptionCount" => {
+                    if (seen_mask & (1_u64 << 13)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 13;
+                    f_13 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "subscriptionCount", 13, &mut state)?;
+                }
+                "subscribers" => {
+                    if (seen_mask & (1_u64 << 14)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 14;
+                    f_14 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "subscribers", 14, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -2850,39 +3238,43 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewArticlePublication {
             return Ok(Err(wrapper));
         }
         if state.is_recovering()
-            && ((seen_mask & 7_u64) != 7_u64
+            && ((seen_mask & 14_u64) != 14_u64
                 || state.has_failed_required())
         {
             let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
-            petrel_core::serde_bridge::recover_field(&mut map, "uri", f_0.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "title", f_1.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "description", f_2.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_3.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "updatedAt", f_4.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_5.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "associatedRefs", f_6.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "associatedProfiles", f_7.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "logo", f_8.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "image", f_9.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "theme", f_10.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "subscriptionCount", f_11.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "subscribers", f_12.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "providerId", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "uri", f_1.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "title", f_2.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "description", f_3.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_4.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "updatedAt", f_5.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "associatedRefs", f_7.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "associatedProfiles", f_8.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "logo", f_9.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "image", f_10.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "theme", f_11.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "viewer", f_12.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "subscriptionCount", f_13.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "subscribers", f_14.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
-            uri: f_0.ok_or_else(|| serde::de::Error::missing_field("uri"))?,
-            title: f_1.ok_or_else(|| serde::de::Error::missing_field("title"))?,
-            description: f_2.ok_or_else(|| serde::de::Error::missing_field("description"))?,
-            created_at: f_3,
-            updated_at: f_4,
-            labels: f_5,
-            associated_refs: f_6,
-            associated_profiles: f_7,
-            logo: f_8,
-            image: f_9,
-            theme: f_10,
-            subscription_count: f_11,
-            subscribers: f_12,
+            provider_id: f_0,
+            uri: f_1.ok_or_else(|| serde::de::Error::missing_field("uri"))?,
+            title: f_2.ok_or_else(|| serde::de::Error::missing_field("title"))?,
+            description: f_3.ok_or_else(|| serde::de::Error::missing_field("description"))?,
+            created_at: f_4,
+            updated_at: f_5,
+            labels: f_6,
+            associated_refs: f_7,
+            associated_profiles: f_8,
+            logo: f_9,
+            image: f_10,
+            theme: f_11,
+            viewer: f_12,
+            subscription_count: f_13,
+            subscribers: f_14,
             extra_data: state.finish_extra(),
         }))
     }
@@ -2952,6 +3344,280 @@ impl serde::Serialize for ViewArticlePublication {
 }
 
 impl<'de> serde::Deserialize<'de> for ViewArticlePublication {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize(deserializer)
+    }
+}
+
+/// Metadata about the requesting account's relationship with the subject publication. Only has meaningful content for authed requests.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ViewArticlePublicationViewerState {
+    /// The requesting account's site.standard.graph.subscription record for this publication, if subscribed.
+    pub subscription: Option<petrel_core::AtUri>,
+    /// Up to 3 accounts the requesting account follows that subscribed to the subject, newest first. Never includes the requesting account.
+    pub known_subscribers: Option<Vec<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,
+    /// Total number of accounts the requesting account follows that subscribed to the subject, including those in knownSubscribers.
+    pub known_subscriber_count: Option<i64>,
+    pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
+}
+
+impl ViewArticlePublicationViewerState {
+    pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewArticlePublicationViewerState";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["subscription", "knownSubscribers", "knownSubscriberCount"];
+
+    pub fn new() -> Self {
+        Self {
+            subscription: None,
+            known_subscribers: None,
+            known_subscriber_count: None,
+            extra_data: None,
+        }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `subscription` and removes any degraded raw `"subscription"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_subscription(&mut self) {
+        self.subscription = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "subscription");
+    }
+
+    /// Clears `known_subscribers` and removes any degraded raw `"knownSubscribers"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_known_subscribers(&mut self) {
+        self.known_subscribers = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "knownSubscribers");
+    }
+
+    /// Clears `known_subscriber_count` and removes any degraded raw `"knownSubscriberCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_known_subscriber_count(&mut self) {
+        self.known_subscriber_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "knownSubscriberCount");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("subscription", &self.subscription)?;
+        writer.optional("knownSubscribers", &self.known_subscribers)?;
+        writer.optional("knownSubscriberCount", &self.known_subscriber_count)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
+}
+
+impl Default for ViewArticlePublicationViewerState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl petrel_core::ToValue for ViewArticlePublicationViewerState {
+    fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("subscription", &self.subscription)?;
+        writer.optional("knownSubscribers", &self.known_subscribers)?;
+        writer.optional("knownSubscriberCount", &self.known_subscriber_count)?;
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &self.to_value().map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = usize::from(self.subscription.is_some()) + usize::from(self.known_subscribers.is_some()) + usize::from(self.known_subscriber_count.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() || self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 1 + usize::from(self.subscription.is_some()) + usize::from(self.known_subscribers.is_some()) + usize::from(self.known_subscriber_count.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
+}
+
+impl ViewArticlePublicationViewerState {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_optional(map, "knownSubscriberCount", &self.known_subscriber_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "knownSubscribers", &self.known_subscribers)?;
+        petrel_core::serde_bridge::ser_optional(map, "subscription", &self.subscription)?;
+        Ok(())
+    }
+
+    /// Reads the fields. The reader decides whether a malformed optional
+    /// field is an error (an XRPC input) or is kept as raw data.
+    fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
+        Ok(Self {
+            subscription: reader.optional("subscription")?,
+            known_subscribers: reader.optional("knownSubscribers")?,
+            known_subscriber_count: reader.optional("knownSubscriberCount")?,
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
+        })
+    }
+}
+
+impl petrel_core::serde_bridge::StreamLenientMap for ViewArticlePublicationViewerState {
+    const HAS_EXTRA: bool = true;
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+        let mut seen_mask: u64 = 0;
+        let mut f_0 = None;
+        let mut f_1 = None;
+        let mut f_2 = None;
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
+                "subscription" => {
+                    if (seen_mask & (1_u64 << 0)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 0;
+                    f_0 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "subscription", 0, &mut state)?;
+                }
+                "knownSubscribers" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "knownSubscribers", 1, &mut state)?;
+                }
+                "knownSubscriberCount" => {
+                    if (seen_mask & (1_u64 << 2)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 2;
+                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "knownSubscriberCount", 2, &mut state)?;
+                }
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+        Ok(Ok(Self {
+            subscription: f_0,
+            known_subscribers: f_1,
+            known_subscriber_count: f_2,
+            extra_data: state.finish_extra(),
+        }))
+    }
+}
+
+impl petrel_core::FromValue for ViewArticlePublicationViewerState {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
+    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_fields(petrel_core::ObjectReader::new(value)?)
+    }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn try_from_value(
+        value: petrel_core::Value,
+    ) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {
+        let reader = petrel_core::ObjectReader::try_new(value)?;
+        Ok(Self::decode_fields(reader).expect("lenient all-optional struct cannot fail"))
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
+    }
+}
+
+impl petrel_core::XrpcInput for ViewArticlePublicationViewerState {
+    fn into_body(self) -> Result<Option<Vec<u8>>, petrel_core::EncodeError> {
+        petrel_core::xrpc::json_body(&self)
+    }
+
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json_strict(body)
+    }
+}
+
+impl petrel_core::XrpcOutput for ViewArticlePublicationViewerState {
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json(body)
+    }
+}
+
+impl serde::Serialize for ViewArticlePublicationViewerState {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        petrel_core::serde_bridge::serialize(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ViewArticlePublicationViewerState {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         petrel_core::serde_bridge::deserialize(deserializer)
     }
@@ -3255,6 +3921,8 @@ impl<'de> serde::Deserialize<'de> for ViewArticlePublicationTheme {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ViewGallery {
+    /// Best-effort provider domain for cosmetic attribution, such as grain.social. Not verified provenance.
+    pub provider_id: Option<String>,
     pub uri: petrel_core::Uri,
     pub title: String,
     pub description: String,
@@ -3265,18 +3933,22 @@ pub struct ViewGallery {
     pub associated_profiles: Option<Vec<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,
     /// The media items in the gallery. Each item may be of a different type, but all types must be supported by the client.
     pub items: Vec<ViewGalleryItems>,
+    /// Total number of gallery item backlinks, independent of the items included in this view.
+    pub photo_count: Option<i64>,
+    pub viewer: Option<Box<ViewGalleryViewerState>>,
     pub like_count: Option<i64>,
-    /// Available profile previews. Selected deterministically by DID; not a ranking.
+    /// Available profile previews. Selected deterministically by DID; not a ranking. Deprecated: use viewer.knownLikers instead.
     pub likers: Option<Vec<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
 impl ViewGallery {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewGallery";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "items", "likeCount", "likers"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["providerId", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "items", "photoCount", "viewer", "likeCount", "likers"];
 
     pub fn new(uri: petrel_core::Uri, title: String, description: String, items: Vec<ViewGalleryItems>) -> Self {
         Self {
+            provider_id: None,
             uri,
             title,
             description,
@@ -3286,6 +3958,8 @@ impl ViewGallery {
             associated_refs: None,
             associated_profiles: None,
             items,
+            photo_count: None,
+            viewer: None,
             like_count: None,
             likers: None,
             extra_data: None,
@@ -3299,6 +3973,13 @@ impl ViewGallery {
             &mut self.extra_data,
             Self::DECLARED_FIELDS,
         );
+    }
+
+    /// Clears `provider_id` and removes any degraded raw `"providerId"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_provider_id(&mut self) {
+        self.provider_id = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "providerId");
     }
 
     /// Clears `created_at` and removes any degraded raw `"createdAt"`
@@ -3336,6 +4017,20 @@ impl ViewGallery {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "associatedProfiles");
     }
 
+    /// Clears `photo_count` and removes any degraded raw `"photoCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_photo_count(&mut self) {
+        self.photo_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "photoCount");
+    }
+
+    /// Clears `viewer` and removes any degraded raw `"viewer"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_viewer(&mut self) {
+        self.viewer = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewer");
+    }
+
     /// Clears `like_count` and removes any degraded raw `"likeCount"`
     /// entry from `extra_data` so re-encoding will not resurrect it.
     pub fn clear_like_count(&mut self) {
@@ -3354,6 +4049,7 @@ impl ViewGallery {
     /// `extra_data` (only genuinely unknown wire fields are written back).
     pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("providerId", &self.provider_id)?;
         writer.field("uri", &self.uri)?;
         writer.field("title", &self.title)?;
         writer.field("description", &self.description)?;
@@ -3363,6 +4059,8 @@ impl ViewGallery {
         writer.optional("associatedRefs", &self.associated_refs)?;
         writer.optional("associatedProfiles", &self.associated_profiles)?;
         writer.field("items", &self.items)?;
+        writer.optional("photoCount", &self.photo_count)?;
+        writer.optional("viewer", &self.viewer)?;
         writer.optional("likeCount", &self.like_count)?;
         writer.optional("likers", &self.likers)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
@@ -3373,6 +4071,7 @@ impl ViewGallery {
 impl petrel_core::ToValue for ViewGallery {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("providerId", &self.provider_id)?;
         writer.field("uri", &self.uri)?;
         writer.field("title", &self.title)?;
         writer.field("description", &self.description)?;
@@ -3382,6 +4081,8 @@ impl petrel_core::ToValue for ViewGallery {
         writer.optional("associatedRefs", &self.associated_refs)?;
         writer.optional("associatedProfiles", &self.associated_profiles)?;
         writer.field("items", &self.items)?;
+        writer.optional("photoCount", &self.photo_count)?;
+        writer.optional("viewer", &self.viewer)?;
         writer.optional("likeCount", &self.like_count)?;
         writer.optional("likers", &self.likers)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
@@ -3395,7 +4096,7 @@ impl petrel_core::ToValue for ViewGallery {
                 serializer,
             );
         }
-        let len = 4usize + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.likers.is_some());
+        let len = 4usize + usize::from(self.provider_id.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.photo_count.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.likers.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -3416,7 +4117,7 @@ impl petrel_core::ToValue for ViewGallery {
                 serializer,
             );
         }
-        let len = 5 + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.likers.is_some());
+        let len = 5 + usize::from(self.provider_id.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.photo_count.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.likers.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -3440,9 +4141,12 @@ impl ViewGallery {
         petrel_core::serde_bridge::ser_optional(map, "labels", &self.labels)?;
         petrel_core::serde_bridge::ser_optional(map, "likeCount", &self.like_count)?;
         petrel_core::serde_bridge::ser_optional(map, "likers", &self.likers)?;
+        petrel_core::serde_bridge::ser_optional(map, "photoCount", &self.photo_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "providerId", &self.provider_id)?;
         petrel_core::serde_bridge::ser_field(map, "title", &self.title)?;
         petrel_core::serde_bridge::ser_optional(map, "updatedAt", &self.updated_at)?;
         petrel_core::serde_bridge::ser_field(map, "uri", &self.uri)?;
+        petrel_core::serde_bridge::ser_optional(map, "viewer", &self.viewer)?;
         Ok(())
     }
 
@@ -3450,6 +4154,7 @@ impl ViewGallery {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
+            provider_id: reader.optional("providerId")?,
             uri: reader.required("uri")?,
             title: reader.required("title")?,
             description: reader.required("description")?,
@@ -3459,6 +4164,8 @@ impl ViewGallery {
             associated_refs: reader.optional("associatedRefs")?,
             associated_profiles: reader.optional("associatedProfiles")?,
             items: reader.required("items")?,
+            photo_count: reader.optional("photoCount")?,
+            viewer: reader.optional("viewer")?,
             like_count: reader.optional("likeCount")?,
             likers: reader.optional("likers")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
@@ -3487,86 +4194,110 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewGallery {
         let mut f_8 = None;
         let mut f_9 = None;
         let mut f_10 = None;
+        let mut f_11 = None;
+        let mut f_12 = None;
+        let mut f_13 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
                 "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
-                "uri" => {
+                "providerId" => {
                     if (seen_mask & (1_u64 << 0)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 0;
-                    f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "uri", &mut state)?;
+                    f_0 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "providerId", 0, &mut state)?;
                 }
-                "title" => {
+                "uri" => {
                     if (seen_mask & (1_u64 << 1)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 1;
-                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "title", &mut state)?;
+                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "uri", &mut state)?;
                 }
-                "description" => {
+                "title" => {
                     if (seen_mask & (1_u64 << 2)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 2;
-                    f_2 = petrel_core::serde_bridge::de_required_field(&mut access, "description", &mut state)?;
+                    f_2 = petrel_core::serde_bridge::de_required_field(&mut access, "title", &mut state)?;
                 }
-                "createdAt" => {
+                "description" => {
                     if (seen_mask & (1_u64 << 3)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 3;
-                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 3, &mut state)?;
+                    f_3 = petrel_core::serde_bridge::de_required_field(&mut access, "description", &mut state)?;
                 }
-                "updatedAt" => {
+                "createdAt" => {
                     if (seen_mask & (1_u64 << 4)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 4;
-                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "updatedAt", 4, &mut state)?;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 4, &mut state)?;
                 }
-                "labels" => {
+                "updatedAt" => {
                     if (seen_mask & (1_u64 << 5)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 5;
-                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 5, &mut state)?;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "updatedAt", 5, &mut state)?;
                 }
-                "associatedRefs" => {
+                "labels" => {
                     if (seen_mask & (1_u64 << 6)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 6;
-                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedRefs", 6, &mut state)?;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 6, &mut state)?;
                 }
-                "associatedProfiles" => {
+                "associatedRefs" => {
                     if (seen_mask & (1_u64 << 7)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 7;
-                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedProfiles", 7, &mut state)?;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedRefs", 7, &mut state)?;
                 }
-                "items" => {
+                "associatedProfiles" => {
                     if (seen_mask & (1_u64 << 8)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 8;
-                    f_8 = petrel_core::serde_bridge::de_required_field(&mut access, "items", &mut state)?;
+                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedProfiles", 8, &mut state)?;
                 }
-                "likeCount" => {
+                "items" => {
                     if (seen_mask & (1_u64 << 9)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 9;
-                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "likeCount", 9, &mut state)?;
+                    f_9 = petrel_core::serde_bridge::de_required_field(&mut access, "items", &mut state)?;
                 }
-                "likers" => {
+                "photoCount" => {
                     if (seen_mask & (1_u64 << 10)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 10;
-                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "likers", 10, &mut state)?;
+                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "photoCount", 10, &mut state)?;
+                }
+                "viewer" => {
+                    if (seen_mask & (1_u64 << 11)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 11;
+                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewer", 11, &mut state)?;
+                }
+                "likeCount" => {
+                    if (seen_mask & (1_u64 << 12)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 12;
+                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "likeCount", 12, &mut state)?;
+                }
+                "likers" => {
+                    if (seen_mask & (1_u64 << 13)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 13;
+                    f_13 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "likers", 13, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -3575,35 +4306,41 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewGallery {
             return Ok(Err(wrapper));
         }
         if state.is_recovering()
-            && ((seen_mask & 263_u64) != 263_u64
+            && ((seen_mask & 526_u64) != 526_u64
                 || state.has_failed_required())
         {
             let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
-            petrel_core::serde_bridge::recover_field(&mut map, "uri", f_0.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "title", f_1.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "description", f_2.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_3.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "updatedAt", f_4.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_5.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "associatedRefs", f_6.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "associatedProfiles", f_7.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "items", f_8.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "likeCount", f_9.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "likers", f_10.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "providerId", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "uri", f_1.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "title", f_2.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "description", f_3.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_4.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "updatedAt", f_5.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "associatedRefs", f_7.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "associatedProfiles", f_8.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "items", f_9.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "photoCount", f_10.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "viewer", f_11.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "likeCount", f_12.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "likers", f_13.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
-            uri: f_0.ok_or_else(|| serde::de::Error::missing_field("uri"))?,
-            title: f_1.ok_or_else(|| serde::de::Error::missing_field("title"))?,
-            description: f_2.ok_or_else(|| serde::de::Error::missing_field("description"))?,
-            created_at: f_3,
-            updated_at: f_4,
-            labels: f_5,
-            associated_refs: f_6,
-            associated_profiles: f_7,
-            items: f_8.ok_or_else(|| serde::de::Error::missing_field("items"))?,
-            like_count: f_9,
-            likers: f_10,
+            provider_id: f_0,
+            uri: f_1.ok_or_else(|| serde::de::Error::missing_field("uri"))?,
+            title: f_2.ok_or_else(|| serde::de::Error::missing_field("title"))?,
+            description: f_3.ok_or_else(|| serde::de::Error::missing_field("description"))?,
+            created_at: f_4,
+            updated_at: f_5,
+            labels: f_6,
+            associated_refs: f_7,
+            associated_profiles: f_8,
+            items: f_9.ok_or_else(|| serde::de::Error::missing_field("items"))?,
+            photo_count: f_10,
+            viewer: f_11,
+            like_count: f_12,
+            likers: f_13,
             extra_data: state.finish_extra(),
         }))
     }
@@ -3673,6 +4410,280 @@ impl serde::Serialize for ViewGallery {
 }
 
 impl<'de> serde::Deserialize<'de> for ViewGallery {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize(deserializer)
+    }
+}
+
+/// Metadata about the requesting account's relationship with the subject gallery. Only has meaningful content for authed requests.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ViewGalleryViewerState {
+    /// The requesting account's social.grain.favorite record for this gallery, if favorited.
+    pub like: Option<petrel_core::AtUri>,
+    /// Up to 3 accounts the requesting account follows that favorited the subject, newest first. Never includes the requesting account.
+    pub known_likers: Option<Vec<crate::generated::app::bsky::actor::defs::ProfileViewBasic>>,
+    /// Total number of accounts the requesting account follows that favorited the subject, including those in knownLikers.
+    pub known_liker_count: Option<i64>,
+    pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
+}
+
+impl ViewGalleryViewerState {
+    pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewGalleryViewerState";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["like", "knownLikers", "knownLikerCount"];
+
+    pub fn new() -> Self {
+        Self {
+            like: None,
+            known_likers: None,
+            known_liker_count: None,
+            extra_data: None,
+        }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Clears `like` and removes any degraded raw `"like"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_like(&mut self) {
+        self.like = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "like");
+    }
+
+    /// Clears `known_likers` and removes any degraded raw `"knownLikers"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_known_likers(&mut self) {
+        self.known_likers = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "knownLikers");
+    }
+
+    /// Clears `known_liker_count` and removes any degraded raw `"knownLikerCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_known_liker_count(&mut self) {
+        self.known_liker_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "knownLikerCount");
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("like", &self.like)?;
+        writer.optional("knownLikers", &self.known_likers)?;
+        writer.optional("knownLikerCount", &self.known_liker_count)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
+}
+
+impl Default for ViewGalleryViewerState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl petrel_core::ToValue for ViewGalleryViewerState {
+    fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("like", &self.like)?;
+        writer.optional("knownLikers", &self.known_likers)?;
+        writer.optional("knownLikerCount", &self.known_liker_count)?;
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &self.to_value().map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = usize::from(self.like.is_some()) + usize::from(self.known_likers.is_some()) + usize::from(self.known_liker_count.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() || self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 1 + usize::from(self.like.is_some()) + usize::from(self.known_likers.is_some()) + usize::from(self.known_liker_count.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
+}
+
+impl ViewGalleryViewerState {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_optional(map, "knownLikerCount", &self.known_liker_count)?;
+        petrel_core::serde_bridge::ser_optional(map, "knownLikers", &self.known_likers)?;
+        petrel_core::serde_bridge::ser_optional(map, "like", &self.like)?;
+        Ok(())
+    }
+
+    /// Reads the fields. The reader decides whether a malformed optional
+    /// field is an error (an XRPC input) or is kept as raw data.
+    fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
+        Ok(Self {
+            like: reader.optional("like")?,
+            known_likers: reader.optional("knownLikers")?,
+            known_liker_count: reader.optional("knownLikerCount")?,
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
+        })
+    }
+}
+
+impl petrel_core::serde_bridge::StreamLenientMap for ViewGalleryViewerState {
+    const HAS_EXTRA: bool = true;
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+        let mut seen_mask: u64 = 0;
+        let mut f_0 = None;
+        let mut f_1 = None;
+        let mut f_2 = None;
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
+                "like" => {
+                    if (seen_mask & (1_u64 << 0)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 0;
+                    f_0 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "like", 0, &mut state)?;
+                }
+                "knownLikers" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "knownLikers", 1, &mut state)?;
+                }
+                "knownLikerCount" => {
+                    if (seen_mask & (1_u64 << 2)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 2;
+                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "knownLikerCount", 2, &mut state)?;
+                }
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+        Ok(Ok(Self {
+            like: f_0,
+            known_likers: f_1,
+            known_liker_count: f_2,
+            extra_data: state.finish_extra(),
+        }))
+    }
+}
+
+impl petrel_core::FromValue for ViewGalleryViewerState {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
+    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_fields(petrel_core::ObjectReader::new(value)?)
+    }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn try_from_value(
+        value: petrel_core::Value,
+    ) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {
+        let reader = petrel_core::ObjectReader::try_new(value)?;
+        Ok(Self::decode_fields(reader).expect("lenient all-optional struct cannot fail"))
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
+    }
+}
+
+impl petrel_core::XrpcInput for ViewGalleryViewerState {
+    fn into_body(self) -> Result<Option<Vec<u8>>, petrel_core::EncodeError> {
+        petrel_core::xrpc::json_body(&self)
+    }
+
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json_strict(body)
+    }
+}
+
+impl petrel_core::XrpcOutput for ViewGalleryViewerState {
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json(body)
+    }
+}
+
+impl serde::Serialize for ViewGalleryViewerState {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        petrel_core::serde_bridge::serialize(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ViewGalleryViewerState {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         petrel_core::serde_bridge::deserialize(deserializer)
     }
@@ -3959,6 +4970,8 @@ impl<'de> serde::Deserialize<'de> for ViewGalleryImage {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ViewLivestream {
+    /// Best-effort provider domain for cosmetic attribution, such as stream.place. Not verified provenance.
+    pub provider_id: Option<String>,
     pub uri: petrel_core::Uri,
     pub title: String,
     pub description: String,
@@ -3972,15 +4985,18 @@ pub struct ViewLivestream {
     pub active: bool,
     pub started_at: Option<petrel_core::Datetime>,
     pub ended_at: Option<petrel_core::Datetime>,
+    /// When the livestream last reported that it was live. A livestream without endedAt is considered active until two minutes after its last heartbeat; clients can apply the same window to tell whether a cached view is still live.
+    pub last_seen_at: Option<petrel_core::Datetime>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
 impl ViewLivestream {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.embed.external#viewLivestream";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "image", "active", "startedAt", "endedAt"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["providerId", "uri", "title", "description", "createdAt", "updatedAt", "labels", "associatedRefs", "associatedProfiles", "image", "active", "startedAt", "endedAt", "lastSeenAt"];
 
     pub fn new(uri: petrel_core::Uri, title: String, description: String, active: bool) -> Self {
         Self {
+            provider_id: None,
             uri,
             title,
             description,
@@ -3993,6 +5009,7 @@ impl ViewLivestream {
             active,
             started_at: None,
             ended_at: None,
+            last_seen_at: None,
             extra_data: None,
         }
     }
@@ -4004,6 +5021,13 @@ impl ViewLivestream {
             &mut self.extra_data,
             Self::DECLARED_FIELDS,
         );
+    }
+
+    /// Clears `provider_id` and removes any degraded raw `"providerId"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_provider_id(&mut self) {
+        self.provider_id = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "providerId");
     }
 
     /// Clears `created_at` and removes any degraded raw `"createdAt"`
@@ -4062,10 +5086,18 @@ impl ViewLivestream {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "endedAt");
     }
 
+    /// Clears `last_seen_at` and removes any degraded raw `"lastSeenAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_last_seen_at(&mut self) {
+        self.last_seen_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "lastSeenAt");
+    }
+
     /// Encodes this value while omitting any degraded declared fields from
     /// `extra_data` (only genuinely unknown wire fields are written back).
     pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("providerId", &self.provider_id)?;
         writer.field("uri", &self.uri)?;
         writer.field("title", &self.title)?;
         writer.field("description", &self.description)?;
@@ -4078,6 +5110,7 @@ impl ViewLivestream {
         writer.field("active", &self.active)?;
         writer.optional("startedAt", &self.started_at)?;
         writer.optional("endedAt", &self.ended_at)?;
+        writer.optional("lastSeenAt", &self.last_seen_at)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
@@ -4086,6 +5119,7 @@ impl ViewLivestream {
 impl petrel_core::ToValue for ViewLivestream {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
+        writer.optional("providerId", &self.provider_id)?;
         writer.field("uri", &self.uri)?;
         writer.field("title", &self.title)?;
         writer.field("description", &self.description)?;
@@ -4098,6 +5132,7 @@ impl petrel_core::ToValue for ViewLivestream {
         writer.field("active", &self.active)?;
         writer.optional("startedAt", &self.started_at)?;
         writer.optional("endedAt", &self.ended_at)?;
+        writer.optional("lastSeenAt", &self.last_seen_at)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
@@ -4109,7 +5144,7 @@ impl petrel_core::ToValue for ViewLivestream {
                 serializer,
             );
         }
-        let len = 4usize + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.image.is_some()) + usize::from(self.started_at.is_some()) + usize::from(self.ended_at.is_some());
+        let len = 4usize + usize::from(self.provider_id.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.image.is_some()) + usize::from(self.started_at.is_some()) + usize::from(self.ended_at.is_some()) + usize::from(self.last_seen_at.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -4130,7 +5165,7 @@ impl petrel_core::ToValue for ViewLivestream {
                 serializer,
             );
         }
-        let len = 5 + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.image.is_some()) + usize::from(self.started_at.is_some()) + usize::from(self.ended_at.is_some());
+        let len = 5 + usize::from(self.provider_id.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.updated_at.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.associated_refs.is_some()) + usize::from(self.associated_profiles.is_some()) + usize::from(self.image.is_some()) + usize::from(self.started_at.is_some()) + usize::from(self.ended_at.is_some()) + usize::from(self.last_seen_at.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -4154,6 +5189,8 @@ impl ViewLivestream {
         petrel_core::serde_bridge::ser_optional(map, "endedAt", &self.ended_at)?;
         petrel_core::serde_bridge::ser_optional(map, "image", &self.image)?;
         petrel_core::serde_bridge::ser_optional(map, "labels", &self.labels)?;
+        petrel_core::serde_bridge::ser_optional(map, "lastSeenAt", &self.last_seen_at)?;
+        petrel_core::serde_bridge::ser_optional(map, "providerId", &self.provider_id)?;
         petrel_core::serde_bridge::ser_optional(map, "startedAt", &self.started_at)?;
         petrel_core::serde_bridge::ser_field(map, "title", &self.title)?;
         petrel_core::serde_bridge::ser_optional(map, "updatedAt", &self.updated_at)?;
@@ -4165,6 +5202,7 @@ impl ViewLivestream {
     /// field is an error (an XRPC input) or is kept as raw data.
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
+            provider_id: reader.optional("providerId")?,
             uri: reader.required("uri")?,
             title: reader.required("title")?,
             description: reader.required("description")?,
@@ -4177,6 +5215,7 @@ impl ViewLivestream {
             active: reader.required("active")?,
             started_at: reader.optional("startedAt")?,
             ended_at: reader.optional("endedAt")?,
+            last_seen_at: reader.optional("lastSeenAt")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
@@ -4204,93 +5243,109 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewLivestream {
         let mut f_9 = None;
         let mut f_10 = None;
         let mut f_11 = None;
+        let mut f_12 = None;
+        let mut f_13 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
                 "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
-                "uri" => {
+                "providerId" => {
                     if (seen_mask & (1_u64 << 0)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 0;
-                    f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "uri", &mut state)?;
+                    f_0 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "providerId", 0, &mut state)?;
                 }
-                "title" => {
+                "uri" => {
                     if (seen_mask & (1_u64 << 1)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 1;
-                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "title", &mut state)?;
+                    f_1 = petrel_core::serde_bridge::de_required_field(&mut access, "uri", &mut state)?;
                 }
-                "description" => {
+                "title" => {
                     if (seen_mask & (1_u64 << 2)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 2;
-                    f_2 = petrel_core::serde_bridge::de_required_field(&mut access, "description", &mut state)?;
+                    f_2 = petrel_core::serde_bridge::de_required_field(&mut access, "title", &mut state)?;
                 }
-                "createdAt" => {
+                "description" => {
                     if (seen_mask & (1_u64 << 3)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 3;
-                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 3, &mut state)?;
+                    f_3 = petrel_core::serde_bridge::de_required_field(&mut access, "description", &mut state)?;
                 }
-                "updatedAt" => {
+                "createdAt" => {
                     if (seen_mask & (1_u64 << 4)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 4;
-                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "updatedAt", 4, &mut state)?;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 4, &mut state)?;
                 }
-                "labels" => {
+                "updatedAt" => {
                     if (seen_mask & (1_u64 << 5)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 5;
-                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 5, &mut state)?;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "updatedAt", 5, &mut state)?;
                 }
-                "associatedRefs" => {
+                "labels" => {
                     if (seen_mask & (1_u64 << 6)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 6;
-                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedRefs", 6, &mut state)?;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 6, &mut state)?;
                 }
-                "associatedProfiles" => {
+                "associatedRefs" => {
                     if (seen_mask & (1_u64 << 7)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 7;
-                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedProfiles", 7, &mut state)?;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedRefs", 7, &mut state)?;
                 }
-                "image" => {
+                "associatedProfiles" => {
                     if (seen_mask & (1_u64 << 8)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 8;
-                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "image", 8, &mut state)?;
+                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associatedProfiles", 8, &mut state)?;
                 }
-                "active" => {
+                "image" => {
                     if (seen_mask & (1_u64 << 9)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 9;
-                    f_9 = petrel_core::serde_bridge::de_required_field(&mut access, "active", &mut state)?;
+                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "image", 9, &mut state)?;
                 }
-                "startedAt" => {
+                "active" => {
                     if (seen_mask & (1_u64 << 10)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 10;
-                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "startedAt", 10, &mut state)?;
+                    f_10 = petrel_core::serde_bridge::de_required_field(&mut access, "active", &mut state)?;
                 }
-                "endedAt" => {
+                "startedAt" => {
                     if (seen_mask & (1_u64 << 11)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 11;
-                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "endedAt", 11, &mut state)?;
+                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "startedAt", 11, &mut state)?;
+                }
+                "endedAt" => {
+                    if (seen_mask & (1_u64 << 12)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 12;
+                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "endedAt", 12, &mut state)?;
+                }
+                "lastSeenAt" => {
+                    if (seen_mask & (1_u64 << 13)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 13;
+                    f_13 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "lastSeenAt", 13, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -4299,37 +5354,41 @@ impl petrel_core::serde_bridge::StreamLenientMap for ViewLivestream {
             return Ok(Err(wrapper));
         }
         if state.is_recovering()
-            && ((seen_mask & 519_u64) != 519_u64
+            && ((seen_mask & 1038_u64) != 1038_u64
                 || state.has_failed_required())
         {
             let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
-            petrel_core::serde_bridge::recover_field(&mut map, "uri", f_0.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "title", f_1.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "description", f_2.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_3.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "updatedAt", f_4.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_5.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "associatedRefs", f_6.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "associatedProfiles", f_7.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "image", f_8.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "active", f_9.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "startedAt", f_10.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "endedAt", f_11.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "providerId", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "uri", f_1.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "title", f_2.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "description", f_3.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_4.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "updatedAt", f_5.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "associatedRefs", f_7.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "associatedProfiles", f_8.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "image", f_9.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "active", f_10.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "startedAt", f_11.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "endedAt", f_12.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "lastSeenAt", f_13.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
-            uri: f_0.ok_or_else(|| serde::de::Error::missing_field("uri"))?,
-            title: f_1.ok_or_else(|| serde::de::Error::missing_field("title"))?,
-            description: f_2.ok_or_else(|| serde::de::Error::missing_field("description"))?,
-            created_at: f_3,
-            updated_at: f_4,
-            labels: f_5,
-            associated_refs: f_6,
-            associated_profiles: f_7,
-            image: f_8,
-            active: f_9.ok_or_else(|| serde::de::Error::missing_field("active"))?,
-            started_at: f_10,
-            ended_at: f_11,
+            provider_id: f_0,
+            uri: f_1.ok_or_else(|| serde::de::Error::missing_field("uri"))?,
+            title: f_2.ok_or_else(|| serde::de::Error::missing_field("title"))?,
+            description: f_3.ok_or_else(|| serde::de::Error::missing_field("description"))?,
+            created_at: f_4,
+            updated_at: f_5,
+            labels: f_6,
+            associated_refs: f_7,
+            associated_profiles: f_8,
+            image: f_9,
+            active: f_10.ok_or_else(|| serde::de::Error::missing_field("active"))?,
+            started_at: f_11,
+            ended_at: f_12,
+            last_seen_at: f_13,
             extra_data: state.finish_extra(),
         }))
     }
@@ -4399,6 +5458,179 @@ impl serde::Serialize for ViewLivestream {
 }
 
 impl<'de> serde::Deserialize<'de> for ViewLivestream {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize(deserializer)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ViewData {
+    ViewArticle(Box<ViewArticle>),
+    ViewArticlePublication(Box<ViewArticlePublication>),
+    ViewGallery(Box<ViewGallery>),
+    ViewLivestream(Box<ViewLivestream>),
+    Unknown(petrel_core::Value),
+}
+
+impl petrel_core::ToValue for ViewData {
+    fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        match self {
+            Self::ViewArticle(member) => petrel_core::unknown::tagged(member.to_value()?, "app.bsky.embed.external#viewArticle"),
+            Self::ViewArticlePublication(member) => petrel_core::unknown::tagged(member.to_value()?, "app.bsky.embed.external#viewArticlePublication"),
+            Self::ViewGallery(member) => petrel_core::unknown::tagged(member.to_value()?, "app.bsky.embed.external#viewGallery"),
+            Self::ViewLivestream(member) => petrel_core::unknown::tagged(member.to_value()?, "app.bsky.embed.external#viewLivestream"),
+            Self::Unknown(raw) => Ok(raw.clone()),
+        }
+    }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::ViewArticle(member) => petrel_core::ToValue::serialize_tagged_value(member, "app.bsky.embed.external#viewArticle", serializer),
+            Self::ViewArticlePublication(member) => petrel_core::ToValue::serialize_tagged_value(member, "app.bsky.embed.external#viewArticlePublication", serializer),
+            Self::ViewGallery(member) => petrel_core::ToValue::serialize_tagged_value(member, "app.bsky.embed.external#viewGallery", serializer),
+            Self::ViewLivestream(member) => petrel_core::ToValue::serialize_tagged_value(member, "app.bsky.embed.external#viewLivestream", serializer),
+            Self::Unknown(raw) => serde::Serialize::serialize(raw, serializer),
+        }
+    }
+}
+
+impl ViewData {
+    fn decode_member(value: petrel_core::Value, strict: bool) -> Result<Self, petrel_core::DecodeError> {
+        match petrel_core::unknown::type_of(&value)? {
+            "app.bsky.embed.external#viewArticle" => petrel_core::decode_value(petrel_core::unknown::untagged(value), strict).map(Self::ViewArticle),
+            "app.bsky.embed.external#viewArticlePublication" => petrel_core::decode_value(petrel_core::unknown::untagged(value), strict).map(Self::ViewArticlePublication),
+            "app.bsky.embed.external#viewGallery" => petrel_core::decode_value(petrel_core::unknown::untagged(value), strict).map(Self::ViewGallery),
+            "app.bsky.embed.external#viewLivestream" => petrel_core::decode_value(petrel_core::unknown::untagged(value), strict).map(Self::ViewLivestream),
+            _ => Ok(Self::Unknown(value)),
+        }
+    }
+}
+
+impl petrel_core::serde_bridge::StreamLenientUnion for ViewData {
+    fn decode_stream_variant<'de, A: serde::de::MapAccess<'de>>(
+        tag: std::borrow::Cow<'de, str>,
+        access: A,
+    ) -> Result<Self, A::Error> {
+        match &*tag {
+            "app.bsky.embed.external#viewArticle" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::ViewArticle),
+            "app.bsky.embed.external#viewArticlePublication" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::ViewArticlePublication),
+            "app.bsky.embed.external#viewGallery" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::ViewGallery),
+            "app.bsky.embed.external#viewLivestream" => petrel_core::FromValue::deserialize_untagged_after_type(access).map(Self::ViewLivestream),
+            _ => petrel_core::serde_bridge::finish_union_unknown_map(access, tag.into_owned()).map(Self::Unknown),
+        }
+    }
+
+    fn decode_stream_variant_opt<'de, A: serde::de::MapAccess<'de>>(
+        tag: std::borrow::Cow<'de, str>,
+        access: A,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, A::Error> {
+        match &*tag {
+            "app.bsky.embed.external#viewArticle" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::ViewArticle(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "app.bsky.embed.external#viewArticlePublication" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::ViewArticlePublication(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "app.bsky.embed.external#viewGallery" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::ViewGallery(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            "app.bsky.embed.external#viewLivestream" => Ok(match petrel_core::FromValue::deserialize_untagged_after_type_opt(&tag, access)? {
+                Ok(member) => petrel_core::serde_bridge::LenientOpt::Some(Self::ViewLivestream(member)),
+                Err(raw) => petrel_core::serde_bridge::LenientOpt::Degraded(raw),
+            }),
+            _ => petrel_core::serde_bridge::finish_union_unknown_map(access, tag.into_owned()).map(|raw| petrel_core::serde_bridge::LenientOpt::Some(Self::Unknown(raw))),
+        }
+    }
+}
+
+impl petrel_core::FromValue for ViewData {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
+    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_member(value, false)
+    }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_member(value, true)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn try_from_value(value: petrel_core::Value) -> Result<Self, (petrel_core::DecodeError, petrel_core::Value)> {
+        let tag = match petrel_core::unknown::type_of(&value) {
+            Ok(tag) => tag,
+            Err(err) => return Err((err, value)),
+        };
+        match tag {
+            "app.bsky.embed.external#viewArticle" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::ViewArticle(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "app.bsky.embed.external#viewArticlePublication" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::ViewArticlePublication(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "app.bsky.embed.external#viewGallery" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::ViewGallery(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            "app.bsky.embed.external#viewLivestream" => {
+                let (saved, untagged) = petrel_core::unknown::take_type_tag(value);
+                match petrel_core::FromValue::try_from_value(untagged) {
+                    Ok(member) => Ok(Self::ViewLivestream(member)),
+                    Err((err, raw)) => Err((err, petrel_core::unknown::restore_type_tag(raw, saved))),
+                }
+            }
+            _ => Ok(Self::Unknown(value)),
+        }
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_union::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_union_opt::<Self, D>(deserializer)
+    }
+}
+
+impl petrel_core::XrpcInput for ViewData {
+    fn into_body(self) -> Result<Option<Vec<u8>>, petrel_core::EncodeError> {
+        petrel_core::xrpc::json_body(&self)
+    }
+
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json_strict(body)
+    }
+}
+
+impl petrel_core::XrpcOutput for ViewData {
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json(body)
+    }
+}
+
+impl serde::Serialize for ViewData {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        petrel_core::serde_bridge::serialize(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ViewData {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         petrel_core::serde_bridge::deserialize(deserializer)
     }

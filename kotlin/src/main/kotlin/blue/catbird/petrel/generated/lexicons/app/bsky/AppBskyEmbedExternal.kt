@@ -16,6 +16,94 @@ object AppBskyEmbedExternalDefs {
     const val TYPE_IDENTIFIER = "app.bsky.embed.external"
 }
 
+@Serializable(with = AppBskyEmbedExternalViewDataUnionSerializer::class)
+sealed interface AppBskyEmbedExternalViewDataUnion {
+    @Serializable
+    data class ViewArticle(val value: blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticle) : AppBskyEmbedExternalViewDataUnion
+
+    @Serializable
+    data class ViewArticlePublication(val value: blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticlePublication) : AppBskyEmbedExternalViewDataUnion
+
+    @Serializable
+    data class ViewGallery(val value: blue.catbird.petrel.generated.AppBskyEmbedExternalViewGallery) : AppBskyEmbedExternalViewDataUnion
+
+    @Serializable
+    data class ViewLivestream(val value: blue.catbird.petrel.generated.AppBskyEmbedExternalViewLivestream) : AppBskyEmbedExternalViewDataUnion
+
+    @Serializable
+    data class Unexpected(val value: JsonElement) : AppBskyEmbedExternalViewDataUnion
+}
+
+object AppBskyEmbedExternalViewDataUnionSerializer : kotlinx.serialization.KSerializer<AppBskyEmbedExternalViewDataUnion> {
+    override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
+        kotlinx.serialization.descriptors.buildClassSerialDescriptor("AppBskyEmbedExternalViewDataUnion")
+
+    override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: AppBskyEmbedExternalViewDataUnion) {
+        val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyEmbedExternalViewDataUnion can only be serialized to JSON")
+        when (value) {
+            is AppBskyEmbedExternalViewDataUnion.ViewArticle ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#viewArticle",
+                    blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticle.serializer(),
+                    value.value
+                )
+            is AppBskyEmbedExternalViewDataUnion.ViewArticlePublication ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#viewArticlePublication",
+                    blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticlePublication.serializer(),
+                    value.value
+                )
+            is AppBskyEmbedExternalViewDataUnion.ViewGallery ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#viewGallery",
+                    blue.catbird.petrel.generated.AppBskyEmbedExternalViewGallery.serializer(),
+                    value.value
+                )
+            is AppBskyEmbedExternalViewDataUnion.ViewLivestream ->
+                blue.catbird.petrel.core.types.encodeTypedUnionVariant(
+                    jsonEncoder,
+                    "app.bsky.embed.external#viewLivestream",
+                    blue.catbird.petrel.generated.AppBskyEmbedExternalViewLivestream.serializer(),
+                    value.value
+                )
+            is AppBskyEmbedExternalViewDataUnion.Unexpected -> jsonEncoder.encodeJsonElement(value.value)
+        }
+    }
+
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): AppBskyEmbedExternalViewDataUnion {
+        val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
+            ?: throw kotlinx.serialization.SerializationException("AppBskyEmbedExternalViewDataUnion can only be deserialized from JSON")
+        val element = jsonDecoder.decodeJsonElement()
+        val jsonObject = element as? kotlinx.serialization.json.JsonObject
+            ?: return AppBskyEmbedExternalViewDataUnion.Unexpected(element)
+        val primitive = jsonObject["\$type"] as? kotlinx.serialization.json.JsonPrimitive
+        val type = if (primitive != null && primitive.isString) primitive.content else null
+            ?: return AppBskyEmbedExternalViewDataUnion.Unexpected(element)
+
+        // The discriminator selects the union member; its fields remain subject to the caller's JSON policy.
+        val payload = if (jsonDecoder.json.configuration.ignoreUnknownKeys) jsonObject else JsonObject(jsonObject - "\$type")
+        return when (type) {
+            "app.bsky.embed.external#viewArticle" -> AppBskyEmbedExternalViewDataUnion.ViewArticle(
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticle.serializer(), payload)
+            )
+            "app.bsky.embed.external#viewArticlePublication" -> AppBskyEmbedExternalViewDataUnion.ViewArticlePublication(
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewArticlePublication.serializer(), payload)
+            )
+            "app.bsky.embed.external#viewGallery" -> AppBskyEmbedExternalViewDataUnion.ViewGallery(
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewGallery.serializer(), payload)
+            )
+            "app.bsky.embed.external#viewLivestream" -> AppBskyEmbedExternalViewDataUnion.ViewLivestream(
+                jsonDecoder.json.decodeFromJsonElement(blue.catbird.petrel.generated.AppBskyEmbedExternalViewLivestream.serializer(), payload)
+            )
+            else -> AppBskyEmbedExternalViewDataUnion.Unexpected(element)
+        }
+    }
+}
+
 @Serializable(with = AppBskyEmbedExternalViewGalleryItemsUnionSerializer::class)
 sealed interface AppBskyEmbedExternalViewGalleryItemsUnion {
     @Serializable
@@ -81,7 +169,8 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
     @Serializable
     data class AppBskyEmbedExternalView(
         @SerialName("external")
-        val external: AppBskyEmbedExternalViewExternal    ) {
+        val external: AppBskyEmbedExternalViewExternal,/** Hydrated modality-specific data for the external embed, when available. */        @SerialName("data")
+        val `data`: AppBskyEmbedExternalViewDataUnion? = null    ) {
         companion object {
             const val TYPE_IDENTIFIER = "app.bsky.embed.external#view"
         }
@@ -153,7 +242,8 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
 
     @Serializable
     data class AppBskyEmbedExternalViewArticle(
-        @SerialName("uri")
+/** Best-effort provider domain for cosmetic attribution, such as pckt.blog. Not verified provenance. */        @SerialName("providerId")
+        val providerId: String? = null,        @SerialName("uri")
         val uri: URI,        @SerialName("title")
         val title: String,        @SerialName("description")
         val description: String,        @SerialName("createdAt")
@@ -164,17 +254,33 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val associatedProfiles: List<AppBskyActorDefsProfileViewBasic>? = null,        @SerialName("image")
         val image: URI? = null,        @SerialName("publisher")
         val publisher: AppBskyEmbedExternalViewArticlePublication? = null,        @SerialName("readingTime")
-        val readingTime: Long? = null,        @SerialName("likeCount")
-        val likeCount: Long? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. */        @SerialName("likers")
+        val readingTime: Long? = null,        @SerialName("viewer")
+        val viewer: AppBskyEmbedExternalViewArticleViewerState? = null,        @SerialName("likeCount")
+        val likeCount: Long? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. Deprecated: use viewer.knownLikers instead. */        @SerialName("likers")
         val likers: List<AppBskyActorDefsProfileViewBasic>? = null    ) {
         companion object {
             const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewArticle"
         }
     }
 
+    /**
+     * Metadata about the requesting account's relationship with the subject article. Only has meaningful content for authed requests.
+     */
+    @Serializable
+    data class AppBskyEmbedExternalViewArticleViewerState(
+/** The requesting account's site.standard.graph.recommend record for this article, if recommended. */        @SerialName("like")
+        val like: ATProtocolURI? = null,/** Up to 3 accounts the requesting account follows that recommended the subject, newest first. Never includes the requesting account. */        @SerialName("knownLikers")
+        val knownLikers: List<AppBskyActorDefsProfileViewBasic>? = null,/** Total number of accounts the requesting account follows that recommended the subject, including those in knownLikers. */        @SerialName("knownLikerCount")
+        val knownLikerCount: Long? = null    ) {
+        companion object {
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewArticleViewerState"
+        }
+    }
+
     @Serializable
     data class AppBskyEmbedExternalViewArticlePublication(
-        @SerialName("uri")
+/** Best-effort provider domain for cosmetic attribution, such as pckt.blog. Not verified provenance. */        @SerialName("providerId")
+        val providerId: String? = null,        @SerialName("uri")
         val uri: URI,        @SerialName("title")
         val title: String,        @SerialName("description")
         val description: String,        @SerialName("createdAt")
@@ -185,11 +291,26 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val associatedProfiles: List<AppBskyActorDefsProfileViewBasic>? = null,        @SerialName("logo")
         val logo: URI? = null,        @SerialName("image")
         val image: URI? = null,        @SerialName("theme")
-        val theme: AppBskyEmbedExternalViewArticlePublicationTheme? = null,        @SerialName("subscriptionCount")
+        val theme: AppBskyEmbedExternalViewArticlePublicationTheme? = null,        @SerialName("viewer")
+        val viewer: AppBskyEmbedExternalViewArticlePublicationViewerState? = null,        @SerialName("subscriptionCount")
         val subscriptionCount: Long? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. */        @SerialName("subscribers")
         val subscribers: List<AppBskyActorDefsProfileViewBasic>? = null    ) {
         companion object {
             const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewArticlePublication"
+        }
+    }
+
+    /**
+     * Metadata about the requesting account's relationship with the subject publication. Only has meaningful content for authed requests.
+     */
+    @Serializable
+    data class AppBskyEmbedExternalViewArticlePublicationViewerState(
+/** The requesting account's site.standard.graph.subscription record for this publication, if subscribed. */        @SerialName("subscription")
+        val subscription: ATProtocolURI? = null,/** Up to 3 accounts the requesting account follows that subscribed to the subject, newest first. Never includes the requesting account. */        @SerialName("knownSubscribers")
+        val knownSubscribers: List<AppBskyActorDefsProfileViewBasic>? = null,/** Total number of accounts the requesting account follows that subscribed to the subject, including those in knownSubscribers. */        @SerialName("knownSubscriberCount")
+        val knownSubscriberCount: Long? = null    ) {
+        companion object {
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewArticlePublicationViewerState"
         }
     }
 
@@ -207,7 +328,8 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
 
     @Serializable
     data class AppBskyEmbedExternalViewGallery(
-        @SerialName("uri")
+/** Best-effort provider domain for cosmetic attribution, such as grain.social. Not verified provenance. */        @SerialName("providerId")
+        val providerId: String? = null,        @SerialName("uri")
         val uri: URI,        @SerialName("title")
         val title: String,        @SerialName("description")
         val description: String,        @SerialName("createdAt")
@@ -216,11 +338,27 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val labels: List<ComAtprotoLabelDefsLabel>? = null,        @SerialName("associatedRefs")
         val associatedRefs: List<ComAtprotoRepoStrongRef>? = null,        @SerialName("associatedProfiles")
         val associatedProfiles: List<AppBskyActorDefsProfileViewBasic>? = null,/** The media items in the gallery. Each item may be of a different type, but all types must be supported by the client. */        @SerialName("items")
-        val items: List<AppBskyEmbedExternalViewGalleryItemsUnion>,        @SerialName("likeCount")
-        val likeCount: Long? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. */        @SerialName("likers")
+        val items: List<AppBskyEmbedExternalViewGalleryItemsUnion>,/** Total number of gallery item backlinks, independent of the items included in this view. */        @SerialName("photoCount")
+        val photoCount: Long? = null,        @SerialName("viewer")
+        val viewer: AppBskyEmbedExternalViewGalleryViewerState? = null,        @SerialName("likeCount")
+        val likeCount: Long? = null,/** Available profile previews. Selected deterministically by DID; not a ranking. Deprecated: use viewer.knownLikers instead. */        @SerialName("likers")
         val likers: List<AppBskyActorDefsProfileViewBasic>? = null    ) {
         companion object {
             const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewGallery"
+        }
+    }
+
+    /**
+     * Metadata about the requesting account's relationship with the subject gallery. Only has meaningful content for authed requests.
+     */
+    @Serializable
+    data class AppBskyEmbedExternalViewGalleryViewerState(
+/** The requesting account's social.grain.favorite record for this gallery, if favorited. */        @SerialName("like")
+        val like: ATProtocolURI? = null,/** Up to 3 accounts the requesting account follows that favorited the subject, newest first. Never includes the requesting account. */        @SerialName("knownLikers")
+        val knownLikers: List<AppBskyActorDefsProfileViewBasic>? = null,/** Total number of accounts the requesting account follows that favorited the subject, including those in knownLikers. */        @SerialName("knownLikerCount")
+        val knownLikerCount: Long? = null    ) {
+        companion object {
+            const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewGalleryViewerState"
         }
     }
 
@@ -238,7 +376,8 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
 
     @Serializable
     data class AppBskyEmbedExternalViewLivestream(
-        @SerialName("uri")
+/** Best-effort provider domain for cosmetic attribution, such as stream.place. Not verified provenance. */        @SerialName("providerId")
+        val providerId: String? = null,        @SerialName("uri")
         val uri: URI,        @SerialName("title")
         val title: String,        @SerialName("description")
         val description: String,        @SerialName("createdAt")
@@ -250,7 +389,8 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         val image: URI? = null,/** True if the livestream is currently active at the time this view is served, false if it has ended. */        @SerialName("active")
         val active: Boolean,        @SerialName("startedAt")
         val startedAt: ATProtocolDate? = null,        @SerialName("endedAt")
-        val endedAt: ATProtocolDate? = null    ) {
+        val endedAt: ATProtocolDate? = null,/** When the livestream last reported that it was live. A livestream without endedAt is considered active until two minutes after its last heartbeat; clients can apply the same window to tell whether a cached view is still live. */        @SerialName("lastSeenAt")
+        val lastSeenAt: ATProtocolDate? = null    ) {
         companion object {
             const val TYPE_IDENTIFIER = "app.bsky.embed.external#viewLivestream"
         }

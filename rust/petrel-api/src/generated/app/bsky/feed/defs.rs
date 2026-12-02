@@ -15,7 +15,11 @@ pub struct PostView {
     pub repost_count: Option<i64>,
     pub like_count: Option<i64>,
     pub quote_count: Option<i64>,
+    /// Approximate number of times the post has been viewed. Only included in authenticated responses to the post's author when eligible to see the count. Counts less than 100 are omitted.
+    pub view_count: Option<i64>,
     pub indexed_at: petrel_core::Datetime,
+    /// Present if the post has been edited. Timestamp when the version of the post in this view was indexed. indexedAt is unchanged by edits.
+    pub edited_at: Option<petrel_core::Datetime>,
     pub viewer: Option<Box<ViewerState>>,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
     pub threadgate: Option<Box<ThreadgateView>>,
@@ -26,7 +30,7 @@ pub struct PostView {
 
 impl PostView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.defs#postView";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "author", "record", "embed", "bookmarkCount", "replyCount", "repostCount", "likeCount", "quoteCount", "indexedAt", "viewer", "labels", "threadgate", "debug"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["uri", "cid", "author", "record", "embed", "bookmarkCount", "replyCount", "repostCount", "likeCount", "quoteCount", "viewCount", "indexedAt", "editedAt", "viewer", "labels", "threadgate", "debug"];
 
     pub fn new(uri: petrel_core::AtUri, cid: petrel_core::CidString, author: Box<crate::generated::app::bsky::actor::defs::ProfileViewBasic>, record: petrel_core::Value, indexed_at: petrel_core::Datetime) -> Self {
         Self {
@@ -40,7 +44,9 @@ impl PostView {
             repost_count: None,
             like_count: None,
             quote_count: None,
+            view_count: None,
             indexed_at,
+            edited_at: None,
             viewer: None,
             labels: None,
             threadgate: None,
@@ -100,6 +106,20 @@ impl PostView {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "quoteCount");
     }
 
+    /// Clears `view_count` and removes any degraded raw `"viewCount"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_view_count(&mut self) {
+        self.view_count = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewCount");
+    }
+
+    /// Clears `edited_at` and removes any degraded raw `"editedAt"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_edited_at(&mut self) {
+        self.edited_at = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "editedAt");
+    }
+
     /// Clears `viewer` and removes any degraded raw `"viewer"`
     /// entry from `extra_data` so re-encoding will not resurrect it.
     pub fn clear_viewer(&mut self) {
@@ -142,7 +162,9 @@ impl PostView {
         writer.optional("repostCount", &self.repost_count)?;
         writer.optional("likeCount", &self.like_count)?;
         writer.optional("quoteCount", &self.quote_count)?;
+        writer.optional("viewCount", &self.view_count)?;
         writer.field("indexedAt", &self.indexed_at)?;
+        writer.optional("editedAt", &self.edited_at)?;
         writer.optional("viewer", &self.viewer)?;
         writer.optional("labels", &self.labels)?;
         writer.optional("threadgate", &self.threadgate)?;
@@ -165,7 +187,9 @@ impl petrel_core::ToValue for PostView {
         writer.optional("repostCount", &self.repost_count)?;
         writer.optional("likeCount", &self.like_count)?;
         writer.optional("quoteCount", &self.quote_count)?;
+        writer.optional("viewCount", &self.view_count)?;
         writer.field("indexedAt", &self.indexed_at)?;
+        writer.optional("editedAt", &self.edited_at)?;
         writer.optional("viewer", &self.viewer)?;
         writer.optional("labels", &self.labels)?;
         writer.optional("threadgate", &self.threadgate)?;
@@ -181,7 +205,7 @@ impl petrel_core::ToValue for PostView {
                 serializer,
             );
         }
-        let len = 5usize + usize::from(self.embed.is_some()) + usize::from(self.bookmark_count.is_some()) + usize::from(self.reply_count.is_some()) + usize::from(self.repost_count.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.quote_count.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.threadgate.is_some()) + usize::from(self.debug.is_some());
+        let len = 5usize + usize::from(self.embed.is_some()) + usize::from(self.bookmark_count.is_some()) + usize::from(self.reply_count.is_some()) + usize::from(self.repost_count.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.quote_count.is_some()) + usize::from(self.view_count.is_some()) + usize::from(self.edited_at.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.threadgate.is_some()) + usize::from(self.debug.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -202,7 +226,7 @@ impl petrel_core::ToValue for PostView {
                 serializer,
             );
         }
-        let len = 6 + usize::from(self.embed.is_some()) + usize::from(self.bookmark_count.is_some()) + usize::from(self.reply_count.is_some()) + usize::from(self.repost_count.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.quote_count.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.threadgate.is_some()) + usize::from(self.debug.is_some());
+        let len = 6 + usize::from(self.embed.is_some()) + usize::from(self.bookmark_count.is_some()) + usize::from(self.reply_count.is_some()) + usize::from(self.repost_count.is_some()) + usize::from(self.like_count.is_some()) + usize::from(self.quote_count.is_some()) + usize::from(self.view_count.is_some()) + usize::from(self.edited_at.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.threadgate.is_some()) + usize::from(self.debug.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -222,6 +246,7 @@ impl PostView {
         petrel_core::serde_bridge::ser_optional(map, "bookmarkCount", &self.bookmark_count)?;
         petrel_core::serde_bridge::ser_field(map, "cid", &self.cid)?;
         petrel_core::serde_bridge::ser_optional(map, "debug", &self.debug)?;
+        petrel_core::serde_bridge::ser_optional(map, "editedAt", &self.edited_at)?;
         petrel_core::serde_bridge::ser_optional(map, "embed", &self.embed)?;
         petrel_core::serde_bridge::ser_field(map, "indexedAt", &self.indexed_at)?;
         petrel_core::serde_bridge::ser_optional(map, "labels", &self.labels)?;
@@ -232,6 +257,7 @@ impl PostView {
         petrel_core::serde_bridge::ser_optional(map, "repostCount", &self.repost_count)?;
         petrel_core::serde_bridge::ser_optional(map, "threadgate", &self.threadgate)?;
         petrel_core::serde_bridge::ser_field(map, "uri", &self.uri)?;
+        petrel_core::serde_bridge::ser_optional(map, "viewCount", &self.view_count)?;
         petrel_core::serde_bridge::ser_optional(map, "viewer", &self.viewer)?;
         Ok(())
     }
@@ -250,7 +276,9 @@ impl PostView {
             repost_count: reader.optional("repostCount")?,
             like_count: reader.optional("likeCount")?,
             quote_count: reader.optional("quoteCount")?,
+            view_count: reader.optional("viewCount")?,
             indexed_at: reader.required("indexedAt")?,
+            edited_at: reader.optional("editedAt")?,
             viewer: reader.optional("viewer")?,
             labels: reader.optional("labels")?,
             threadgate: reader.optional("threadgate")?,
@@ -285,6 +313,8 @@ impl petrel_core::serde_bridge::StreamLenientMap for PostView {
         let mut f_12 = None;
         let mut f_13 = None;
         let mut f_14 = None;
+        let mut f_15 = None;
+        let mut f_16 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -359,40 +389,54 @@ impl petrel_core::serde_bridge::StreamLenientMap for PostView {
                     seen_mask |= 1_u64 << 9;
                     f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "quoteCount", 9, &mut state)?;
                 }
-                "indexedAt" => {
+                "viewCount" => {
                     if (seen_mask & (1_u64 << 10)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 10;
-                    f_10 = petrel_core::serde_bridge::de_required_field(&mut access, "indexedAt", &mut state)?;
+                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewCount", 10, &mut state)?;
                 }
-                "viewer" => {
+                "indexedAt" => {
                     if (seen_mask & (1_u64 << 11)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 11;
-                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewer", 11, &mut state)?;
+                    f_11 = petrel_core::serde_bridge::de_required_field(&mut access, "indexedAt", &mut state)?;
                 }
-                "labels" => {
+                "editedAt" => {
                     if (seen_mask & (1_u64 << 12)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 12;
-                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 12, &mut state)?;
+                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "editedAt", 12, &mut state)?;
                 }
-                "threadgate" => {
+                "viewer" => {
                     if (seen_mask & (1_u64 << 13)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 13;
-                    f_13 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "threadgate", 13, &mut state)?;
+                    f_13 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewer", 13, &mut state)?;
                 }
-                "debug" => {
+                "labels" => {
                     if (seen_mask & (1_u64 << 14)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 14;
-                    f_14 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "debug", 14, &mut state)?;
+                    f_14 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 14, &mut state)?;
+                }
+                "threadgate" => {
+                    if (seen_mask & (1_u64 << 15)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 15;
+                    f_15 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "threadgate", 15, &mut state)?;
+                }
+                "debug" => {
+                    if (seen_mask & (1_u64 << 16)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 16;
+                    f_16 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "debug", 16, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -401,7 +445,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for PostView {
             return Ok(Err(wrapper));
         }
         if state.is_recovering()
-            && ((seen_mask & 1039_u64) != 1039_u64
+            && ((seen_mask & 2063_u64) != 2063_u64
                 || state.has_failed_required())
         {
             let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
@@ -415,11 +459,13 @@ impl petrel_core::serde_bridge::StreamLenientMap for PostView {
             petrel_core::serde_bridge::recover_field(&mut map, "repostCount", f_7.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "likeCount", f_8.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "quoteCount", f_9.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "indexedAt", f_10.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "viewer", f_11.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_12.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "threadgate", f_13.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "debug", f_14.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "viewCount", f_10.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "indexedAt", f_11.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "editedAt", f_12.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "viewer", f_13.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_14.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "threadgate", f_15.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "debug", f_16.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
@@ -433,11 +479,13 @@ impl petrel_core::serde_bridge::StreamLenientMap for PostView {
             repost_count: f_7,
             like_count: f_8,
             quote_count: f_9,
-            indexed_at: f_10.ok_or_else(|| serde::de::Error::missing_field("indexedAt"))?,
-            viewer: f_11,
-            labels: f_12,
-            threadgate: f_13,
-            debug: f_14,
+            view_count: f_10,
+            indexed_at: f_11.ok_or_else(|| serde::de::Error::missing_field("indexedAt"))?,
+            edited_at: f_12,
+            viewer: f_13,
+            labels: f_14,
+            threadgate: f_15,
+            debug: f_16,
             extra_data: state.finish_extra(),
         }))
     }
@@ -5115,6 +5163,10 @@ impl<'de> serde::Deserialize<'de> for ThreadgateView {
 pub struct Interaction {
     pub item: Option<petrel_core::AtUri>,
     pub event: Option<String>,
+    /// The view in which the interaction occurred.
+    pub view_context: Option<String>,
+    /// Additional data for the interaction, with an application-defined structure.
+    pub payload: Option<petrel_core::Value>,
     /// Context on a feed item that was originally supplied by the feed generator on getFeedSkeleton.
     pub feed_context: Option<String>,
     /// Unique identifier per request that may be passed back alongside interactions.
@@ -5124,12 +5176,14 @@ pub struct Interaction {
 
 impl Interaction {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.defs#interaction";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["item", "event", "feedContext", "reqId"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["item", "event", "viewContext", "payload", "feedContext", "reqId"];
 
     pub fn new() -> Self {
         Self {
             item: None,
             event: None,
+            view_context: None,
+            payload: None,
             feed_context: None,
             req_id: None,
             extra_data: None,
@@ -5159,6 +5213,20 @@ impl Interaction {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "event");
     }
 
+    /// Clears `view_context` and removes any degraded raw `"viewContext"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_view_context(&mut self) {
+        self.view_context = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "viewContext");
+    }
+
+    /// Clears `payload` and removes any degraded raw `"payload"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_payload(&mut self) {
+        self.payload = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "payload");
+    }
+
     /// Clears `feed_context` and removes any degraded raw `"feedContext"`
     /// entry from `extra_data` so re-encoding will not resurrect it.
     pub fn clear_feed_context(&mut self) {
@@ -5179,6 +5247,8 @@ impl Interaction {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("item", &self.item)?;
         writer.optional("event", &self.event)?;
+        writer.optional("viewContext", &self.view_context)?;
+        writer.optional("payload", &self.payload)?;
         writer.optional("feedContext", &self.feed_context)?;
         writer.optional("reqId", &self.req_id)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
@@ -5197,6 +5267,8 @@ impl petrel_core::ToValue for Interaction {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("item", &self.item)?;
         writer.optional("event", &self.event)?;
+        writer.optional("viewContext", &self.view_context)?;
+        writer.optional("payload", &self.payload)?;
         writer.optional("feedContext", &self.feed_context)?;
         writer.optional("reqId", &self.req_id)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
@@ -5210,7 +5282,7 @@ impl petrel_core::ToValue for Interaction {
                 serializer,
             );
         }
-        let len = usize::from(self.item.is_some()) + usize::from(self.event.is_some()) + usize::from(self.feed_context.is_some()) + usize::from(self.req_id.is_some());
+        let len = usize::from(self.item.is_some()) + usize::from(self.event.is_some()) + usize::from(self.view_context.is_some()) + usize::from(self.payload.is_some()) + usize::from(self.feed_context.is_some()) + usize::from(self.req_id.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -5231,7 +5303,7 @@ impl petrel_core::ToValue for Interaction {
                 serializer,
             );
         }
-        let len = 1 + usize::from(self.item.is_some()) + usize::from(self.event.is_some()) + usize::from(self.feed_context.is_some()) + usize::from(self.req_id.is_some());
+        let len = 1 + usize::from(self.item.is_some()) + usize::from(self.event.is_some()) + usize::from(self.view_context.is_some()) + usize::from(self.payload.is_some()) + usize::from(self.feed_context.is_some()) + usize::from(self.req_id.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -5250,7 +5322,9 @@ impl Interaction {
         petrel_core::serde_bridge::ser_optional(map, "event", &self.event)?;
         petrel_core::serde_bridge::ser_optional(map, "feedContext", &self.feed_context)?;
         petrel_core::serde_bridge::ser_optional(map, "item", &self.item)?;
+        petrel_core::serde_bridge::ser_optional(map, "payload", &self.payload)?;
         petrel_core::serde_bridge::ser_optional(map, "reqId", &self.req_id)?;
+        petrel_core::serde_bridge::ser_optional(map, "viewContext", &self.view_context)?;
         Ok(())
     }
 
@@ -5260,6 +5334,8 @@ impl Interaction {
         Ok(Self {
             item: reader.optional("item")?,
             event: reader.optional("event")?,
+            view_context: reader.optional("viewContext")?,
+            payload: reader.optional("payload")?,
             feed_context: reader.optional("feedContext")?,
             req_id: reader.optional("reqId")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
@@ -5281,6 +5357,8 @@ impl petrel_core::serde_bridge::StreamLenientMap for Interaction {
         let mut f_1 = None;
         let mut f_2 = None;
         let mut f_3 = None;
+        let mut f_4 = None;
+        let mut f_5 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -5299,19 +5377,33 @@ impl petrel_core::serde_bridge::StreamLenientMap for Interaction {
                     seen_mask |= 1_u64 << 1;
                     f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "event", 1, &mut state)?;
                 }
-                "feedContext" => {
+                "viewContext" => {
                     if (seen_mask & (1_u64 << 2)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 2;
-                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "feedContext", 2, &mut state)?;
+                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewContext", 2, &mut state)?;
                 }
-                "reqId" => {
+                "payload" => {
                     if (seen_mask & (1_u64 << 3)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 3;
-                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "reqId", 3, &mut state)?;
+                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "payload", 3, &mut state)?;
+                }
+                "feedContext" => {
+                    if (seen_mask & (1_u64 << 4)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 4;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "feedContext", 4, &mut state)?;
+                }
+                "reqId" => {
+                    if (seen_mask & (1_u64 << 5)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 5;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "reqId", 5, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -5322,8 +5414,10 @@ impl petrel_core::serde_bridge::StreamLenientMap for Interaction {
         Ok(Ok(Self {
             item: f_0,
             event: f_1,
-            feed_context: f_2,
-            req_id: f_3,
+            view_context: f_2,
+            payload: f_3,
+            feed_context: f_4,
+            req_id: f_5,
             extra_data: state.finish_extra(),
         }))
     }
@@ -5446,6 +5540,12 @@ pub const TOKEN_INTERACTION_QUOTE: &str = "app.bsky.feed.defs#interactionQuote";
 
 /// User shared the feed item
 pub const TOKEN_INTERACTION_SHARE: &str = "app.bsky.feed.defs#interactionShare";
+
+/// User followed the author of the feed item
+pub const TOKEN_INTERACTION_FOLLOW: &str = "app.bsky.feed.defs#interactionFollow";
+
+/// Application-defined interaction with the feed item
+pub const TOKEN_INTERACTION_UNSPECCED: &str = "app.bsky.feed.defs#interactionUnspecced";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PostViewEmbed {

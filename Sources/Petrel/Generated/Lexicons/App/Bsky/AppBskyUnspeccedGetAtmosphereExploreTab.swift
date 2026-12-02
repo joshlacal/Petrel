@@ -3,7 +3,7 @@ import Foundation
 
 // lexicon: 1, id: app.bsky.unspecced.getAtmosphereExploreTab
 
-/// Get Atmosphere Explore content. Articles are recommended when algorithmic recommendations are enabled for the request, and curated otherwise; other sections are curated. Authentication is optional; authenticated requests include viewer-specific profile state.
+/// Get Atmosphere Explore content. Articles and photo galleries are recommended when their algorithmic recommendations are enabled for the request, and curated otherwise; other sections are curated. Curated content is selected using the x-atproto-bsky-geo-country, x-atproto-bsky-geo-region, and x-atproto-bsky-topics request headers. Authentication is optional; authenticated requests include viewer-specific profile state.
 public enum AppBskyUnspeccedGetAtmosphereExploreTab {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab"
 
@@ -546,7 +546,12 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
     public struct ArticleItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#articleItem"
 
+        /// Deprecated. Retained for compatibility; always false.
         public let featured: Bool
+        /// The Bluesky post associated with the article, as declared by its author. The referenced post may not be available.
+        public let bskyPostRef: ComAtprotoRepoStrongRef?
+        /// The hydrated Bluesky post associated with the article, as declared by its author. Omitted when the post is unavailable to the viewer.
+        public let viewBskyPost: AppBskyFeedDefs.PostView?
         public let view: AppBskyEmbedExternal.ViewArticle
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
@@ -555,10 +560,14 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public init(
             featured: Bool,
+            bskyPostRef: ComAtprotoRepoStrongRef? = nil,
+            viewBskyPost: AppBskyFeedDefs.PostView? = nil,
             view: AppBskyEmbedExternal.ViewArticle,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
             self.featured = featured
+            self.bskyPostRef = bskyPostRef
+            self.viewBskyPost = viewBskyPost
             self.view = view
             self.extraFields = extraFields
             wireTypeTag = nil
@@ -583,12 +592,29 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
-            strict _: Bool,
+            strict: Bool,
             hidingTypeTag: Bool
         ) throws {
+            var malformedFields: Swift.Set<String> = []
             featured = try container.decode(Bool.self, forKey: "featured")
+            do {
+                bskyPostRef = try container.decodeIfPresent(ComAtprotoRepoStrongRef.self, forKey: "bskyPostRef", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("bskyPostRef", error)
+                bskyPostRef = nil
+                malformedFields.insert("bskyPostRef")
+            }
+            do {
+                viewBskyPost = try container.decodeIfPresent(AppBskyFeedDefs.PostView.self, forKey: "viewBskyPost", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewBskyPost", error)
+                viewBskyPost = nil
+                malformedFields.insert("viewBskyPost")
+            }
             view = try container.decode(AppBskyEmbedExternal.ViewArticle.self, forKey: "view")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -599,9 +625,15 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(featured, forKey: .featured)
+            if let value = bskyPostRef {
+                try container.encode(value, forKey: .bskyPostRef)
+            }
+            if let value = viewBskyPost {
+                try container.encode(value, forKey: .viewBskyPost)
+            }
             try container.encode(view, forKey: .view)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -610,6 +642,16 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func hash(into hasher: inout Hasher) {
             hasher.combine(featured)
+            if let value = bskyPostRef {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = viewBskyPost {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(view)
             hasher.combine(extraFields)
         }
@@ -623,6 +665,12 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
             if lhs.featured != rhs.featured {
                 return false
             }
+            if lhs.bskyPostRef != rhs.bskyPostRef {
+                return false
+            }
+            if lhs.viewBskyPost != rhs.viewBskyPost {
+                return false
+            }
             if lhs.view != rhs.view {
                 return false
             }
@@ -630,22 +678,44 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 2)
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let featuredValue = try featured.toCBORValue()
             map.append(key: "featured", value: featuredValue)
+            if let value = bskyPostRef {
+                let bskyPostRefValue = try value.toCBORValue()
+                map.append(key: "bskyPostRef", value: bskyPostRefValue)
+            }
+            if let value = viewBskyPost {
+                let viewBskyPostValue = try value.toCBORValue()
+                map.append(key: "viewBskyPost", value: viewBskyPostValue)
+            }
             let viewValue = try view.toCBORValue()
             map.append(key: "view", value: viewValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "featured", "view"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "featured", "bskyPostRef", "viewBskyPost", "view"]
+
+        /// Whether this value writes the wire field `name` itself. An extra field of the
+        /// same name (a malformed value kept from decoding) is written only when it is not.
+        private func hasValue(forField name: String) -> Bool {
+            switch name {
+            case "featured": return true
+            case "bskyPostRef": return bskyPostRef != nil
+            case "viewBskyPost": return viewBskyPost != nil
+            case "view": return true
+            default: return false
+            }
+        }
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
             case featured
+            case bskyPostRef
+            case viewBskyPost
             case view
         }
     }
@@ -653,6 +723,7 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
     public struct PublicationItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#publicationItem"
 
+        /// Deprecated. Retained for compatibility; always false.
         public let featured: Bool
         public let view: AppBskyEmbedExternal.ViewArticlePublication
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
@@ -760,6 +831,7 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
     public struct GalleryItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#galleryItem"
 
+        /// Deprecated. Retained for compatibility; always false.
         public let featured: Bool
         public let view: AppBskyEmbedExternal.ViewGallery
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
@@ -867,7 +939,12 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
     public struct LivestreamItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem"
 
+        /// Deprecated. Retained for compatibility; always false.
         public let featured: Bool
+        /// The Bluesky post that announced the livestream, as declared by its author. The referenced post may not be available.
+        public let bskyPostRef: ComAtprotoRepoStrongRef?
+        /// The hydrated Bluesky post that announced the livestream, as declared by its author. Omitted when the post is unavailable to the viewer.
+        public let viewBskyPost: AppBskyFeedDefs.PostView?
         public let view: AppBskyEmbedExternal.ViewLivestream
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
@@ -876,10 +953,14 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public init(
             featured: Bool,
+            bskyPostRef: ComAtprotoRepoStrongRef? = nil,
+            viewBskyPost: AppBskyFeedDefs.PostView? = nil,
             view: AppBskyEmbedExternal.ViewLivestream,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
             self.featured = featured
+            self.bskyPostRef = bskyPostRef
+            self.viewBskyPost = viewBskyPost
             self.view = view
             self.extraFields = extraFields
             wireTypeTag = nil
@@ -904,12 +985,29 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
-            strict _: Bool,
+            strict: Bool,
             hidingTypeTag: Bool
         ) throws {
+            var malformedFields: Swift.Set<String> = []
             featured = try container.decode(Bool.self, forKey: "featured")
+            do {
+                bskyPostRef = try container.decodeIfPresent(ComAtprotoRepoStrongRef.self, forKey: "bskyPostRef", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("bskyPostRef", error)
+                bskyPostRef = nil
+                malformedFields.insert("bskyPostRef")
+            }
+            do {
+                viewBskyPost = try container.decodeIfPresent(AppBskyFeedDefs.PostView.self, forKey: "viewBskyPost", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewBskyPost", error)
+                viewBskyPost = nil
+                malformedFields.insert("viewBskyPost")
+            }
             view = try container.decode(AppBskyEmbedExternal.ViewLivestream.self, forKey: "view")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -920,9 +1018,15 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(featured, forKey: .featured)
+            if let value = bskyPostRef {
+                try container.encode(value, forKey: .bskyPostRef)
+            }
+            if let value = viewBskyPost {
+                try container.encode(value, forKey: .viewBskyPost)
+            }
             try container.encode(view, forKey: .view)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -931,6 +1035,16 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 
         public func hash(into hasher: inout Hasher) {
             hasher.combine(featured)
+            if let value = bskyPostRef {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = viewBskyPost {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(view)
             hasher.combine(extraFields)
         }
@@ -944,6 +1058,12 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
             if lhs.featured != rhs.featured {
                 return false
             }
+            if lhs.bskyPostRef != rhs.bskyPostRef {
+                return false
+            }
+            if lhs.viewBskyPost != rhs.viewBskyPost {
+                return false
+            }
             if lhs.view != rhs.view {
                 return false
             }
@@ -951,22 +1071,44 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 2)
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let featuredValue = try featured.toCBORValue()
             map.append(key: "featured", value: featuredValue)
+            if let value = bskyPostRef {
+                let bskyPostRefValue = try value.toCBORValue()
+                map.append(key: "bskyPostRef", value: bskyPostRefValue)
+            }
+            if let value = viewBskyPost {
+                let viewBskyPostValue = try value.toCBORValue()
+                map.append(key: "viewBskyPost", value: viewBskyPostValue)
+            }
             let viewValue = try view.toCBORValue()
             map.append(key: "view", value: viewValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "featured", "view"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "featured", "bskyPostRef", "viewBskyPost", "view"]
+
+        /// Whether this value writes the wire field `name` itself. An extra field of the
+        /// same name (a malformed value kept from decoding) is written only when it is not.
+        private func hasValue(forField name: String) -> Bool {
+            switch name {
+            case "featured": return true
+            case "bskyPostRef": return bskyPostRef != nil
+            case "viewBskyPost": return viewBskyPost != nil
+            case "view": return true
+            default: return false
+            }
+        }
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
             case featured
+            case bskyPostRef
+            case viewBskyPost
             case view
         }
     }
@@ -1265,12 +1407,18 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
         public let id: String?
         public let title: String?
         public let description: String?
+        /// The profile avatar when available, otherwise the editorial logo.
         public let logo: URI?
+        /// The profile banner when available, otherwise the editorial background image.
         public let backgroundImage: URI?
+        /// Deprecated. Retained for compatibility.
         public let overlayColor: String?
+        /// Deprecated. Retained for compatibility.
         public let textColor: String?
         public let url: URI?
         public let category: String?
+        /// The app's optional Bluesky account profile. Omitted when no profile is configured or the profile is unavailable.
+        public let profile: AppBskyActorDefs.ProfileViewDetailed?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
@@ -1286,6 +1434,7 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
             textColor: String? = nil,
             url: URI? = nil,
             category: String? = nil,
+            profile: AppBskyActorDefs.ProfileViewDetailed? = nil,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
             self.id = id
@@ -1297,6 +1446,7 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
             self.textColor = textColor
             self.url = url
             self.category = category
+            self.profile = profile
             self.extraFields = extraFields
             wireTypeTag = nil
         }
@@ -1396,6 +1546,14 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
                 category = nil
                 malformedFields.insert("category")
             }
+            do {
+                profile = try container.decodeIfPresent(AppBskyActorDefs.ProfileViewDetailed.self, forKey: "profile", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("profile", error)
+                profile = nil
+                malformedFields.insert("profile")
+            }
             extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
@@ -1432,6 +1590,9 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
             }
             if let value = category {
                 try container.encode(value, forKey: .category)
+            }
+            if let value = profile {
+                try container.encode(value, forKey: .profile)
             }
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
@@ -1487,6 +1648,11 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
             } else {
                 hasher.combine(nil as Int?)
             }
+            if let value = profile {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(extraFields)
         }
 
@@ -1523,11 +1689,14 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
             if lhs.category != rhs.category {
                 return false
             }
+            if lhs.profile != rhs.profile {
+                return false
+            }
             return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 9)
+            var map = OrderedCBORMap(minimumCapacity: 10)
             if let value = id {
                 let idValue = try value.toCBORValue()
                 map.append(key: "id", value: idValue)
@@ -1564,13 +1733,17 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
                 let categoryValue = try value.toCBORValue()
                 map.append(key: "category", value: categoryValue)
             }
+            if let value = profile {
+                let profileValue = try value.toCBORValue()
+                map.append(key: "profile", value: profileValue)
+            }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "title", "description", "logo", "backgroundImage", "overlayColor", "textColor", "url", "category"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "title", "description", "logo", "backgroundImage", "overlayColor", "textColor", "url", "category", "profile"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
@@ -1585,6 +1758,7 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
             case "textColor": return textColor != nil
             case "url": return url != nil
             case "category": return category != nil
+            case "profile": return profile != nil
             default: return false
             }
         }
@@ -1600,22 +1774,17 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
             case textColor
             case url
             case category
+            case profile
         }
     }
 
     public struct Parameters: Parametrizable {
         public let langs: [LanguageCodeContainer]?
-        public let countryCode: String?
-        public let regionCode: String?
 
         public init(
-            langs: [LanguageCodeContainer]? = nil,
-            countryCode: String? = nil,
-            regionCode: String? = nil
+            langs: [LanguageCodeContainer]? = nil
         ) {
             self.langs = langs
-            self.countryCode = countryCode
-            self.regionCode = regionCode
         }
     }
 
@@ -1728,7 +1897,7 @@ public enum AppBskyUnspeccedGetAtmosphereExploreTab {
 public extension ATProtoClient.App.Bsky.Unspecced {
     // MARK: - getAtmosphereExploreTab
 
-    /// Get Atmosphere Explore content. Articles are recommended when algorithmic recommendations are enabled for the request, and curated otherwise; other sections are curated. Authentication is optional; authenticated requests include viewer-specific profile state.
+    /// Get Atmosphere Explore content. Articles and photo galleries are recommended when their algorithmic recommendations are enabled for the request, and curated otherwise; other sections are curated. Curated content is selected using the x-atproto-bsky-geo-country, x-atproto-bsky-geo-region, and x-atproto-bsky-topics request headers. Authentication is optional; authenticated requests include viewer-specific profile state.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
