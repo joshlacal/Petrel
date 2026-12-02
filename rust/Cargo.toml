@@ -93,6 +93,8 @@ tokio = { version = "1", default-features = false }
 tower-layer = "0.3"
 tower-service = "0.3"
 tokio-tungstenite = { version = "0.30", default-features = false }
+rustls = { version = "0.23", default-features = false }
+webpki-roots = "1"
 hickory-resolver = { version = "0.26", default-features = false, features = ["tokio", "system-config"] }
 brotli = "8"
 flate2 = "1"

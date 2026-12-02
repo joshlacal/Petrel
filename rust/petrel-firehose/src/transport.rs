@@ -180,8 +180,8 @@ pub(crate) fn is_loopback_host_str(host: &str) -> bool {
 #[cfg(all(not(target_arch = "wasm32"), feature = "native"))]
 mod native {
     use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::{Arc, LazyLock};
     use std::time::Duration;
 
     use async_lock::Mutex;
@@ -198,7 +198,9 @@ mod native {
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
     use tokio_tungstenite::tungstenite::http::{HeaderName, HeaderValue};
     use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
-    use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, client_async_tls_with_config};
+    use tokio_tungstenite::{
+        Connector, MaybeTlsStream, WebSocketStream, client_async_tls_with_config,
+    };
     use url::{Host, Url};
 
     use super::{
@@ -209,6 +211,11 @@ mod native {
     type WsStream = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
     /// Native WebSocket session factory backed by `tokio-tungstenite` and `rustls` (webpki roots).
+    ///
+    /// Configures `rustls` explicitly via `tokio_tungstenite::Connector::Rustls`: honors any
+    /// process-level `CryptoProvider` installed by the host application and otherwise falls back to
+    /// `aws-lc-rs` without mutating global state, so binaries linking multiple `rustls` providers
+    /// do not panic on the first `wss://` connection.
     #[derive(Debug, Clone)]
     pub struct TungsteniteWebSocketFactory {
         /// Transport settings applied to every opened connection.
@@ -304,10 +311,20 @@ mod native {
                         .max_message_size(Some(options.maximum_message_size))
                         .max_frame_size(Some(options.maximum_message_size));
 
-                    let (ws_stream, _) =
-                        client_async_tls_with_config(request, tcp, Some(ws_config), None)
-                            .await
-                            .map_err(classify_ws_error)?;
+                    let connector = if origin.scheme() == "wss" {
+                        Connector::Rustls(tls_client_config()?)
+                    } else {
+                        Connector::Plain
+                    };
+
+                    let (ws_stream, _) = client_async_tls_with_config(
+                        request,
+                        tcp,
+                        Some(ws_config),
+                        Some(connector),
+                    )
+                    .await
+                    .map_err(classify_ws_error)?;
                     Ok::<WsStream, FirehoseSubscriptionError>(ws_stream)
                 };
 
@@ -327,6 +344,36 @@ mod native {
                 Ok(Box::new(session) as Box<dyn FirehoseWebSocketSession>)
             })
         }
+    }
+
+    /// Builds a `rustls` client configuration backed by Mozilla `webpki-roots` without relying on
+    /// `rustls::ClientConfig::builder()`'s process-default panic path.
+    ///
+    /// Honors any `CryptoProvider` the host application installed via
+    /// `CryptoProvider::install_default()`, and otherwise falls back to `aws-lc-rs` without
+    /// mutating process-global state.
+    fn tls_client_config() -> Result<Arc<rustls::ClientConfig>, FirehoseSubscriptionError> {
+        static ROOT_STORE: LazyLock<Arc<rustls::RootCertStore>> = LazyLock::new(|| {
+            Arc::new(rustls::RootCertStore {
+                roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+            })
+        });
+
+        let provider = rustls::crypto::CryptoProvider::get_default()
+            .cloned()
+            .unwrap_or_else(|| Arc::new(rustls::crypto::aws_lc_rs::default_provider()));
+
+        let config = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .map_err(|e| {
+                FirehoseSubscriptionError::WebSocketTransportUnavailable(format!(
+                    "failed to configure TLS client: {e}"
+                ))
+            })?
+            .with_root_certificates(Arc::clone(&ROOT_STORE))
+            .with_no_client_auth();
+
+        Ok(Arc::new(config))
     }
 
     async fn resolve_and_validate_ips(

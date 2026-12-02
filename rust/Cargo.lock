@@ -1862,6 +1862,7 @@ dependencies = [
  "petrel-core",
  "petrel-crypto",
  "petrel-repo",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -1876,6 +1877,7 @@ dependencies = [
  "wasm-bindgen-test",
  "web-sys",
  "web-time",
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]
@@ -2484,6 +2486,7 @@ checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
 dependencies = [
  "aws-lc-rs",
  "once_cell",
+ "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
