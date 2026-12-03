@@ -165,3 +165,7 @@ integrations. Use an app password, not the account password, and prefer OAuth.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Multi-Language Projections
+
+Alongside the primary Swift SDK (`Sources/Petrel`), Petrel generates typed Kotlin (`kotlin/`, see [KOTLIN_GENERATOR.md](KOTLIN_GENERATOR.md)) and Rust (`petrel-rs`, see [RUST_GENERATOR.md](RUST_GENERATOR.md)) AT Protocol bindings from the same canonical Lexicon corpus.
