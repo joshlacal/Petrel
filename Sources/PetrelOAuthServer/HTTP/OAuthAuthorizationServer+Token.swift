@@ -183,15 +183,23 @@ extension OAuthAuthorizationServer {
 
         // The effective grant is re-derived from what the client originally
         // requested, so a changed permission set takes effect on refresh.
-        // An existing session is never broken by a permission set that has
-        // stopped resolving: it keeps the grant it already has.
+        // Once a permission set exceeds its 24-hour hard expiry or fails
+        // resolution without a valid cached document, refresh fails closed
+        // instead of preserving an expired wider grant.
         let granted: Set<String>
         do {
             let derived = try await effectiveGrant(for: binding.requestedScopes, stage: .tokenMint).scopes
-            // Likewise for a grant that has grown too large to sign.
-            granted = configuration.accessTokenFormat.admits(grant: derived) ? derived : binding.grantedScopes
-        } catch is OAuthScopeResolutionError {
-            granted = binding.grantedScopes
+            guard configuration.accessTokenFormat.admits(grant: derived) else {
+                throw EndpointError(
+                    status: 400, code: "invalid_scope",
+                    description: "the granted permissions are too large for this server's access tokens"
+                )
+            }
+            granted = derived
+        } catch let error as OAuthScopeResolutionError {
+            throw EndpointError(status: 400, code: error.oauthErrorCode, description: error.description)
+        } catch let error as EndpointError {
+            throw error
         } catch {
             throw .unavailable
         }
