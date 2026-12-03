@@ -38,34 +38,25 @@ public struct CachingOAuthLexiconResolver: OAuthLexiconResolving {
         upstream: any OAuthLexiconResolving,
         cache: any OAuthLexiconCacheStore,
         clock: any OAuthClock = SystemOAuthClock(),
-        staleAfter: TimeInterval = OAuthLexiconResolutionBudget.refreshThresholdSeconds,
-        expiresAfter: TimeInterval = OAuthLexiconResolutionBudget.hardExpirySeconds,
+        staleAfter: TimeInterval = 24 * 60 * 60,
+        expiresAfter: TimeInterval = 90 * 24 * 60 * 60,
         negativeLifetime: TimeInterval = 5 * 60
     ) {
         self.upstream = upstream
         self.cache = cache
         self.clock = clock
-        self.staleAfter = min(
-            max(staleAfter, 60),
-            OAuthLexiconResolutionBudget.hardExpirySeconds
-        )
-        self.expiresAfter = min(
-            max(expiresAfter, self.staleAfter),
-            OAuthLexiconResolutionBudget.hardExpirySeconds
-        )
+        self.staleAfter = min(max(staleAfter, 15 * 60), 24 * 60 * 60)
+        self.expiresAfter = max(expiresAfter, self.staleAfter)
         self.negativeLifetime = min(max(negativeLifetime, 0), 60 * 60)
     }
 
     public func resolve(_ nsid: String) async throws -> OAuthLexiconResolution {
         let now = clock.now()
-        let hardLimit = min(expiresAfter, OAuthLexiconResolutionBudget.hardExpirySeconds)
         let cached = try? await cache.cachedLexicon(nsid: nsid)
         if let cached {
             let age = now.timeIntervalSince(cached.fetchedAt)
             switch cached.resolution {
-            case .resolved
-                where age < staleAfter
-                && now.timeIntervalSince(cached.lastSucceededAt ?? cached.fetchedAt) < hardLimit:
+            case .resolved where age < staleAfter:
                 return cached.resolution
             case .unresolvable where age < negativeLifetime:
                 return cached.resolution
@@ -79,9 +70,7 @@ public struct CachingOAuthLexiconResolver: OAuthLexiconResolving {
             fresh = try await upstream.resolve(nsid)
         } catch {
             try Task.checkCancellation()
-            if error is CancellationError {
-                throw error
-            }
+            if error is CancellationError { throw error }
             // Any other resolver failure is treated like "could not resolve"
             // for the purpose of falling back to a stale value below.
         }
@@ -92,11 +81,10 @@ public struct CachingOAuthLexiconResolver: OAuthLexiconResolving {
             return fresh
         }
 
-        // Resolution failed. A previously resolved set remains usable until the
-        // 24-hour hard expiry from lastSucceededAt; the next attempt is deferred
-        // by the negative lifetime.
+        // Resolution failed. A previously resolved set remains usable until it
+        // expires; the next attempt is deferred by the negative lifetime.
         if let cached, case .resolved = cached.resolution, let lastSucceededAt = cached.lastSucceededAt,
-           now.timeIntervalSince(lastSucceededAt) < hardLimit
+           now.timeIntervalSince(lastSucceededAt) < expiresAfter
         {
             try? await cache.cacheLexicon(
                 OAuthCachedLexicon(

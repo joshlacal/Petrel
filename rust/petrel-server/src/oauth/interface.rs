@@ -127,6 +127,33 @@ impl DefaultOAuthHtmlRenderer {
         }
         out
     }
+
+    /// Names the redirect host when it differs from the client's own host, so
+    /// the user can see where the authorization response will be sent.
+    fn redirect_notice_html(client_id: &str, redirect_uri: &str) -> String {
+        let (Ok(client), Ok(redirect)) =
+            (url::Url::parse(client_id), url::Url::parse(redirect_uri))
+        else {
+            return String::new();
+        };
+        let Some(redirect_host) = redirect.host_str() else {
+            return String::new();
+        };
+        let client_host = client.host_str().unwrap_or("");
+        let host_differs = !redirect_host.eq_ignore_ascii_case(client_host)
+            || redirect.port_or_known_default() != client.port_or_known_default();
+        if !host_differs {
+            return String::new();
+        }
+        let display_host = match redirect.port() {
+            Some(port) => format!("{redirect_host}:{port}"),
+            None => redirect_host.to_owned(),
+        };
+        format!(
+            "<p>Redirect host: <code>{}</code></p>",
+            Self::escape_html(&display_host)
+        )
+    }
 }
 
 impl OAuthInterfaceRendering for DefaultOAuthHtmlRenderer {
@@ -187,34 +214,10 @@ impl OAuthInterfaceRendering for DefaultOAuthHtmlRenderer {
                 let _ = write!(scopes_html, "<li><strong>{title}</strong>{detail}</li>");
             }
 
-            let redirect_notice_html = match (
-                url::Url::parse(&request.client.metadata.client_id).ok(),
-                url::Url::parse(&request.redirect_uri).ok(),
-            ) {
-                (Some(client_url), Some(redirect_url)) => {
-                    if let Some(redirect_host) = redirect_url.host_str() {
-                        let client_host = client_url.host_str().unwrap_or("");
-                        let host_differs = !redirect_host.eq_ignore_ascii_case(client_host)
-                            || redirect_url.port_or_known_default()
-                                != client_url.port_or_known_default();
-                        if host_differs {
-                            let display_host = match redirect_url.port() {
-                                Some(port) => format!("{redirect_host}:{port}"),
-                                None => redirect_host.to_owned(),
-                            };
-                            format!(
-                                "<p>Redirect host: <code>{}</code></p>",
-                                Self::escape_html(&display_host)
-                            )
-                        } else {
-                            String::new()
-                        }
-                    } else {
-                        String::new()
-                    }
-                }
-                _ => String::new(),
-            };
+            let redirect_notice_html = Self::redirect_notice_html(
+                &request.client.metadata.client_id,
+                &request.redirect_uri,
+            );
 
             let html = format!(
                 "<!doctype html><html><head><meta charset=\"utf-8\"><title>Authorize {primary_client_html}</title></head>\
@@ -297,7 +300,7 @@ fn form_action_source(redirect_uri: &str) -> Option<String> {
     is_safe_csp_source_token(&candidate).then_some(candidate)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
     use crate::clients::{OAuthApplicationType, OAuthClientMetadata, OAuthTokenEndpointAuthMethod};
