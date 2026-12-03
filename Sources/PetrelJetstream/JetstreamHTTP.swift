@@ -70,11 +70,9 @@ private final class ManagedHardenedJetstreamSession: Sendable {
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
         configuration.urlCache = nil
-        #if DEBUG
-            if let testClasses = NetworkService.getNetworkTestProtocolClasses() {
-                configuration.protocolClasses = testClasses
-            }
-        #endif
+        // No process-wide test URL protocol here: tests that need a stub pass their own
+        // session to `init(session:)`. Adopting the global hook let another suite's stub
+        // answer this transport's requests when suites ran in parallel.
         let limits = NetworkResponseLimits(
             maximumWireBytes: JetstreamHTTPLimits.maxDefaultDataBytes,
             maximumDecodedBytes: JetstreamHTTPLimits.maxDefaultDataBytes
