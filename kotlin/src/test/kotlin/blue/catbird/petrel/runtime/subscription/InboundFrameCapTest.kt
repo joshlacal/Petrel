@@ -27,8 +27,15 @@ class InboundFrameCapTest {
     private val announcedBytes = 1L shl 30
     private val sentBodyBytes = 1024
 
-    /** Completes the WebSocket handshake by hand, announces a 1 GiB binary frame and sends 1 KiB of it. */
-    private fun serveAnnouncedHugeFrame(server: ServerSocket, bodyBytesWritten: AtomicLong) = thread(isDaemon = true) {
+    /**
+     * Completes the WebSocket handshake by hand, announces a 1 GiB binary frame and sends 1 KiB of it.
+     * With [afterClientFrame] it first waits for one small frame from the client.
+     */
+    private fun serveAnnouncedHugeFrame(
+        server: ServerSocket,
+        bodyBytesWritten: AtomicLong,
+        afterClientFrame: Boolean = false,
+    ) = thread(isDaemon = true) {
         server.accept().use { socket ->
             val reader = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
             var key = ""
@@ -48,6 +55,14 @@ class InboundFrameCapTest {
                         "Sec-WebSocket-Accept: $accept\r\n\r\n"
                     ).toByteArray(Charsets.ISO_8859_1),
             )
+            out.flush()
+            if (afterClientFrame) {
+                // A masked client frame under 126 bytes: 2 header bytes, a 4-byte mask, then the payload.
+                val input = socket.getInputStream()
+                val header = input.readNBytes(2)
+                if (header.size < 2) return@thread
+                input.readNBytes(4 + (header[1].toInt() and 0x7F))
+            }
             // FIN + binary opcode, 64-bit length form, unmasked (server to client).
             out.write(byteArrayOf(0x82.toByte(), 127) + ByteBuffer.allocate(8).putLong(announcedBytes).array())
             out.write(ByteArray(sentBodyBytes))
@@ -84,16 +99,21 @@ class InboundFrameCapTest {
 
     @Test
     fun callerProvidedKtorClientAlsoRefusesOversizedFrameBeforeItsBodyArrives(): Unit = runBlocking {
-        // Without maxFrameSize = maxMessageBytes.toLong(), Ktor CIO's default 2 GiB frame cap
-        // would block waiting for all 1 GiB from serveAnnouncedHugeFrame and time out. With the
-        // cap installed on the derived Ktor client/session, Ktor immediately aborts from the
-        // 10-byte header (sending Close 1009 TOO_BIG and ending incoming without buffering).
+        // With maxFrameSize = maxMessageBytes.toLong() installed on the derived Ktor session, Ktor
+        // aborts from the 10-byte header (Close 1009 TOO_BIG) and the socket throws the stream's
+        // typed error. Without the cap the session just ends with no error, which fails here.
+        //
+        // Ktor's engine starts reading frames before its WebSockets plugin applies the cap, so a
+        // frame sent together with the handshake can beat it (the best effort that withStreamSocket
+        // documents for a caller's client). The client therefore sends one frame from inside the
+        // session, which runs only after the cap is applied, and the server announces the huge
+        // frame only once that frame has arrived.
         HttpClient(CIO) { install(WebSockets) }.use { provided ->
             ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
                 val written = AtomicLong()
-                serveAnnouncedHugeFrame(server, written)
-                withTimeout(5_000) {
-                    val result = runCatching {
+                serveAnnouncedHugeFrame(server, written, afterClientFrame = true)
+                val error = withTimeout(5_000) {
+                    assertFailsWith<CborLimitExceeded> {
                         withStreamSocket(
                             "ws://127.0.0.1:${server.localPort}/xrpc/com.atproto.sync.subscribeRepos",
                             provided = provided,
@@ -101,16 +121,13 @@ class InboundFrameCapTest {
                             maxMessageBytes = 1_000,
                             tooBig = ::subscriptionFrameTooBig,
                         ) { socket ->
-                            val delivered = socket.receive()
-                            if (delivered != null) {
-                                fail("an oversized frame must never be delivered")
-                            }
+                            socket.sendText("ready")
+                            socket.receive()
+                            fail("an oversized frame must end the session with the stream's typed error")
                         }
                     }
-                    result.exceptionOrNull()?.let { ex ->
-                        assertTrue(ex is CborLimitExceeded && ex.reason == CborLimitExceeded.Reason.FRAME_SIZE, "unexpected error: $ex")
-                    }
                 }
+                assertEquals(CborLimitExceeded.Reason.FRAME_SIZE, error.reason)
                 assertTrue(written.get() < announcedBytes, "the server never sent the announced body")
             }
         }
