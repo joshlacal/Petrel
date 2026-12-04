@@ -108,29 +108,33 @@ struct RetryAccountDriftAndPeerPinningTests {
             return (200, Data(#"{"ok":true}"#.utf8))
         }
 
-        DriftRetryURLProtocol.install(transport, forHost: host)
-        NetworkService.setNetworkTestProtocolClasses([DriftRetryURLProtocol.self])
-        defer {
-            NetworkService.setNetworkTestProtocolClasses(nil)
-            DriftRetryURLProtocol.uninstall(forHost: host)
+        // The protocol hook is process-wide: hold the lock the other stubbed suites hold,
+        // or clearing it below pulls the stub out from under a test running in parallel.
+        try await withSerializedStorageOverrideTest {
+            DriftRetryURLProtocol.install(transport, forHost: host)
+            NetworkService.setNetworkTestProtocolClasses([DriftRetryURLProtocol.self])
+            defer {
+                NetworkService.setNetworkTestProtocolClasses(nil)
+                DriftRetryURLProtocol.uninstall(forHost: host)
+            }
+
+            let service = NetworkService(baseURL: baseURL)
+            await service.setAuthenticationProvider(provider)
+
+            let req = try URLRequest(url: #require(URL(string: "https://\(host):8443/xrpc/app.bsky.actor.getPreferences")))
+            do {
+                _ = try await service.request(req, skipTokenRefresh: false)
+                Issue.record("Expected 401 retry after account switch to fail with NetworkError.authenticationRequired")
+            } catch NetworkError.authenticationRequired {
+                // Expected
+            }
+
+            let recorded = await transport.requests
+            #expect(recorded.count == 1)
+            #expect(recorded[0].value(forHTTPHeaderField: "Authorization") == "Bearer token-alice")
+            let unauthorizedCalls = await provider.unauthorizedCount
+            #expect(unauthorizedCalls == 0)
         }
-
-        let service = NetworkService(baseURL: baseURL)
-        await service.setAuthenticationProvider(provider)
-
-        let req = try URLRequest(url: #require(URL(string: "https://\(host):8443/xrpc/app.bsky.actor.getPreferences")))
-        do {
-            _ = try await service.request(req, skipTokenRefresh: false)
-            Issue.record("Expected 401 retry after account switch to fail with NetworkError.authenticationRequired")
-        } catch NetworkError.authenticationRequired {
-            // Expected
-        }
-
-        let recorded = await transport.requests
-        #expect(recorded.count == 1)
-        #expect(recorded[0].value(forHTTPHeaderField: "Authorization") == "Bearer token-alice")
-        let unauthorizedCalls = await provider.unauthorizedCount
-        #expect(unauthorizedCalls == 0)
     }
 
     @Test("requirePinnedPeerVerification wires through HardenedURLSessionDelegate, NetworkService, and IdentityResolver.Options")
