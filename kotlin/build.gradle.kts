@@ -57,6 +57,11 @@ dependencies {
     implementation("io.ktor:ktor-client-okhttp:3.6.1") // Bind public-network requests to vetted DNS answers.
     // JetstreamClient takes a caller OkHttpClient; 5.x provides Response.socket for the upgrade.
     api("com.squareup.okhttp3:okhttp:5.5.1")
+    constraints {
+        // ktor-client-okhttp (runtime only) needs okio 3.18.2; okhttp alone asks for 3.18.1.
+        // Publishing the constraint keeps a consumer's compile and runtime classpaths on one okio.
+        api("com.squareup.okio:okio:3.18.2")
+    }
     implementation("io.ktor:ktor-client-content-negotiation:3.6.1")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.1")
     implementation("io.ktor:ktor-client-logging:3.6.1")
