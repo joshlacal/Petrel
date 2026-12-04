@@ -55,6 +55,13 @@ dependencies {
     api("io.ktor:ktor-client-core:3.6.1")
     implementation("io.ktor:ktor-client-cio:3.6.1") // CIO engine
     implementation("io.ktor:ktor-client-okhttp:3.6.1") // Bind public-network requests to vetted DNS answers.
+    // JetstreamClient takes a caller OkHttpClient; 5.x provides Response.socket for the upgrade.
+    api("com.squareup.okhttp3:okhttp:5.5.1")
+    constraints {
+        // ktor-client-okhttp (runtime only) needs okio 3.18.2; okhttp alone asks for 3.18.1.
+        // Publishing the constraint keeps a consumer's compile and runtime classpaths on one okio.
+        api("com.squareup.okio:okio:3.18.2")
+    }
     implementation("io.ktor:ktor-client-content-negotiation:3.6.1")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.1")
     implementation("io.ktor:ktor-client-logging:3.6.1")
@@ -80,6 +87,8 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation("io.ktor:ktor-client-mock:3.6.1")
+    // A third engine for the caller-supplied socket tests: it ignores maxFrameSize instead of rejecting it.
+    testImplementation("io.ktor:ktor-client-java:3.6.1")
     // Loopback WebSocket server for subscription/Jetstream transport tests.
     testImplementation("io.ktor:ktor-server-cio:3.6.1")
     testImplementation("io.ktor:ktor-server-websockets:3.6.1")
