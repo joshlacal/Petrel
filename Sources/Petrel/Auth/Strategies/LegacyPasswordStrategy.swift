@@ -324,6 +324,10 @@ actor LegacyPasswordStrategy: AuthStrategy {
 
     // MARK: - AuthenticationProvider
 
+    func currentAuthenticatedAccountDID() async -> String? {
+        await accountManager.getCurrentAccount()?.did
+    }
+
     func prepareAuthenticatedRequest(_ request: URLRequest) async throws -> URLRequest {
         return try await prepareAuthenticatedRequestWithContext(request).0
     }
@@ -333,6 +337,17 @@ actor LegacyPasswordStrategy: AuthStrategy {
               let session = try? await storage.getSession(for: account.did)
         else {
             throw AuthError.noActiveAccount
+        }
+
+        guard let requestURL = request.url,
+              let requestOrigin = OAuthOrigin.canonical(of: requestURL),
+              requestOrigin == OAuthOrigin.canonical(of: account.pdsURL)
+        else {
+            LogManager.logError(
+                "LegacyPasswordStrategy - Refused to attach Bearer token: request origin does not match account PDS",
+                category: .authentication
+            )
+            throw NetworkError.securityViolation
         }
 
         var req = request
@@ -440,15 +455,28 @@ actor LegacyPasswordStrategy: AuthStrategy {
         data: Data,
         for request: URLRequest
     ) async throws -> (Data, HTTPURLResponse) {
+        try await handleUnauthorizedResponse(response, data: data, for: request, context: nil)
+    }
+
+    func handleUnauthorizedResponse(
+        _ response: HTTPURLResponse,
+        data: Data,
+        for request: URLRequest,
+        context: AuthContext?
+    ) async throws -> (Data, HTTPURLResponse) {
         guard response.statusCode == 401 else { return (data, response) }
 
         // Only the account's own PDS can say anything about its session. A 401
         // from any other origin is handed back untouched: no refresh, and no
         // replay of the request with this account's Bearer token attached.
-        guard let pdsURL = await accountManager.getCurrentAccount()?.pdsURL else {
+        guard let account = await accountManager.getCurrentAccount() else {
             // Nobody is signed in, so there is nothing to refresh.
             throw AuthError.noActiveAccount
         }
+        if let expectedDID = context?.did, account.did != expectedDID {
+            throw NetworkError.authenticationRequired
+        }
+        let pdsURL = account.pdsURL
         guard let url = request.url,
               let origin = OAuthOrigin.canonical(of: url),
               origin == OAuthOrigin.canonical(of: pdsURL)
@@ -458,13 +486,16 @@ actor LegacyPasswordStrategy: AuthStrategy {
 
         // A takedown, suspension or deactivation is not an expired token.
         if let statusError = AccountStatusError(xrpcErrorBody: data) {
-            if let did = await accountManager.getCurrentAccount()?.did {
+            if let did = await accountManager.getCurrentAccount()?.did, did == account.did {
                 accountStatuses[did] = statusError.status
             }
             throw statusError
         }
 
         let result = try await refreshTokenIfNeeded(forceRefresh: true)
+        guard await accountManager.getCurrentAccount()?.did == account.did else {
+            throw NetworkError.authenticationRequired
+        }
 
         switch result {
         case .refreshedSuccessfully:

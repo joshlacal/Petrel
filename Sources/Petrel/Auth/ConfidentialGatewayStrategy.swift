@@ -6,10 +6,10 @@
 //
 
 import Foundation
+import Logging
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
-import Logging
 
 private let logger = Logger(label: "Petrel.ConfidentialGatewayStrategy")
 
@@ -39,11 +39,11 @@ private struct StrictAnyCodingKey: CodingKey {
 
     init?(stringValue: String) {
         self.stringValue = stringValue
-        self.intValue = nil
+        intValue = nil
     }
 
     init?(intValue: Int) {
-        self.stringValue = "\(intValue)"
+        stringValue = "\(intValue)"
         self.intValue = intValue
     }
 }
@@ -187,8 +187,7 @@ private struct PendingGatewayUpgradeState: Codable, Sendable {
     }
 
     var isPreCandidateExpired: Bool {
-        guard !hasCandidate else { return false }
-        guard let createdAt else { return false }
+        guard !hasCandidate, let createdAt else { return false }
         // Matches the gateway protocol upgrade-flow TTL (600s / 10 minutes)
         return Date().timeIntervalSince(createdAt) > 600
     }
@@ -345,7 +344,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
     /// Coordinates stateful lifecycle operations serially to prevent actor reentrancy races
     /// and grants authenticated request leases while requests are launched.
-    // @unchecked Sendable: all mutable state is read and written only under `lock`. The test hook is lock-protected too.
+    /// @unchecked Sendable: all mutable state is read and written only under `lock`. The test hook is lock-protected too.
     final class SerialOperationCoordinator: @unchecked Sendable {
         private struct Waiter {
             let id: UUID
@@ -493,7 +492,10 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     let coordinator = SerialOperationCoordinator()
 
     private let configuration: GatewayConfiguration
-    private nonisolated var gatewayURL: URL { configuration.gatewayURL }
+    private nonisolated var gatewayURL: URL {
+        configuration.gatewayURL
+    }
+
     private let storage: KeychainStorage
     private let accountManager: AccountManaging
     private let urlSession: URLSession
@@ -523,6 +525,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
         return true
     }
+
     private static let sessionKey = "gatewaySession"
 
     init(
@@ -536,20 +539,20 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         self.accountManager = accountManager
         if let urlSession {
             self.urlSession = urlSession
-            self.sessionDelegate = urlSession.delegate as? HardenedURLSessionDelegate
+            sessionDelegate = urlSession.delegate as? HardenedURLSessionDelegate
         } else {
             let config = URLSessionConfiguration.ephemeral
             #if DEBUG
-            if let testClasses = NetworkService.getNetworkTestProtocolClasses() {
-                config.protocolClasses = testClasses
-            }
+                if let testClasses = NetworkService.getNetworkTestProtocolClasses() {
+                    config.protocolClasses = testClasses
+                }
             #endif
             let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: .default)
-            self.sessionDelegate = delegate
+            sessionDelegate = delegate
             #if DEBUG && canImport(Network) && canImport(Security)
-            if let fixture = delegate.fixtureTransport {
-                do { try fixture.configure(config) } catch { preconditionFailure("Invalid debug fixture session") }
-            }
+                if let fixture = delegate.fixtureTransport {
+                    do { try fixture.configure(config) } catch { preconditionFailure("Invalid debug fixture session") }
+                }
             #endif
             self.urlSession = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         }
@@ -561,10 +564,13 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
         let approved: Bool
         #if DEBUG && canImport(Network) && canImport(Security)
-        if let fixture = sessionDelegate?.fixtureTransport { approved = fixture.permits(url) }
-        else { approved = try await NetworkService.validateURL(url) }
+            if let fixture = sessionDelegate?.fixtureTransport {
+                approved = fixture.permits(url)
+            } else {
+                approved = try await NetworkService.validateURL(url)
+            }
         #else
-        approved = try await NetworkService.validateURL(url)
+            approved = try await NetworkService.validateURL(url)
         #endif
         guard approved else { throw GatewayError.networkError(NetworkError.securityViolation) }
         guard let delegate = sessionDelegate else {
@@ -591,11 +597,9 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         let port = gatewayURL.port.map { ":\($0)" } ?? ""
         return "\(scheme)://\(host)\(port)"
     }
+
     private static func validateGatewayBaseURL(_ url: URL) throws {
-        guard let scheme = url.scheme?.lowercased() else {
-            throw GatewayError.invalidGatewayURL
-        }
-        guard let host = url.host?.lowercased(), !host.isEmpty else {
+        guard let scheme = url.scheme?.lowercased(), let host = url.host?.lowercased(), !host.isEmpty else {
             throw GatewayError.invalidGatewayURL
         }
         let isLocal = host == "localhost" || host == "127.0.0.1" || host == "::1"
@@ -645,7 +649,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
         var rng = SystemRandomNumberGenerator()
         var nonceBytes = [UInt8](repeating: 0, count: 32)
-        for i in 0..<32 {
+        for i in 0 ..< 32 {
             nonceBytes[i] = rng.next()
         }
         let browserNonce = JWTBase64URL.encode(Data(nonceBytes))
@@ -686,7 +690,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         components.path = "/auth/login"
         var queryItems: [URLQueryItem] = [
             URLQueryItem(name: "browser_nonce", value: browserNonce),
-            URLQueryItem(name: "redirect_to", value: configuration.callbackURL.absoluteString)
+            URLQueryItem(name: "redirect_to", value: configuration.callbackURL.absoluteString),
         ]
         if let identifier {
             queryItems.append(URLQueryItem(name: "identifier", value: identifier))
@@ -721,7 +725,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
         var rng = SystemRandomNumberGenerator()
         var nonceBytes = [UInt8](repeating: 0, count: 32)
-        for i in 0..<32 {
+        for i in 0 ..< 32 {
             nonceBytes[i] = rng.next()
         }
         let browserNonce = JWTBase64URL.encode(Data(nonceBytes))
@@ -761,7 +765,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         components.path = "/auth/login"
         var queryItems: [URLQueryItem] = [
             URLQueryItem(name: "browser_nonce", value: browserNonce),
-            URLQueryItem(name: "redirect_to", value: configuration.callbackURL.absoluteString)
+            URLQueryItem(name: "redirect_to", value: configuration.callbackURL.absoluteString),
         ]
         if let pdsURL {
             queryItems.append(URLQueryItem(name: "pds", value: pdsURL.absoluteString))
@@ -789,38 +793,30 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     }
 
     #if DEBUG && canImport(Network) && canImport(Security)
-    /// DEBUG qualification only: adopts an opaque session issued by the local client runtime
-    /// gateway, which has no OAuth login. Refused unless a `DebugFixtureTransport` is installed
-    /// and this strategy targets exactly that fixture's origin, so it can never touch a production gateway.
-    func adoptFixtureGatewaySession(_ sessionId: String) async throws -> (did: String, handle: String?, pdsURL: URL) {
-        try await coordinator.run { [self] in
-            guard let fixture = DebugFixtureTransport.current, fixture.origin == gatewayURL,
-                  !sessionId.isEmpty, sessionId.count <= 256
-            else { throw GatewayError.invalidSession }
-            let info = try await fetchSessionFromGateway(sessionId: sessionId)
-            guard info.active != false,
-                  fixture.accounts.contains(where: { $0.did == info.did })
-            else { throw GatewayError.invalidSession }
-            try await saveGatewaySession(sessionId, for: info.did)
-            try await storage.saveAccount(Account(did: info.did, handle: info.handle, pdsURL: gatewayURL), for: info.did)
-            try await accountManager.updateAccountFromStorage(did: info.did)
-            try await accountManager.setCurrentAccount(did: info.did)
-            return (did: info.did, handle: info.handle, pdsURL: gatewayURL)
+        /// DEBUG qualification only: adopts an opaque session issued by the local client runtime
+        /// gateway, which has no OAuth login. Refused unless a `DebugFixtureTransport` is installed
+        /// and this strategy targets exactly that fixture's origin, so it can never touch a production gateway.
+        func adoptFixtureGatewaySession(_ sessionId: String) async throws -> (did: String, handle: String?, pdsURL: URL) {
+            try await coordinator.run { [self] in
+                guard let fixture = DebugFixtureTransport.current, fixture.origin == gatewayURL,
+                      !sessionId.isEmpty, sessionId.count <= 256
+                else { throw GatewayError.invalidSession }
+                let info = try await fetchSessionFromGateway(sessionId: sessionId)
+                guard info.active != false,
+                      fixture.accounts.contains(where: { $0.did == info.did })
+                else { throw GatewayError.invalidSession }
+                try await saveGatewaySession(sessionId, for: info.did)
+                try await storage.saveAccount(Account(did: info.did, handle: info.handle, pdsURL: gatewayURL), for: info.did)
+                try await accountManager.updateAccountFromStorage(did: info.did)
+                try await accountManager.setCurrentAccount(did: info.did)
+                return (did: info.did, handle: info.handle, pdsURL: gatewayURL)
+            }
         }
-    }
     #endif
 
     private func handleOAuthCallbackLocked(url: URL) async throws -> (did: String, handle: String?, pdsURL: URL) {
         // Legacy fragment session path is strictly rejected
-        guard url.fragment == nil else {
-            throw GatewayError.invalidCallbackURL
-        }
-
-        guard configuration.isSignInCallback(url) else {
-            throw GatewayError.invalidCallbackURL
-        }
-
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+        guard url.fragment == nil, configuration.isSignInCallback(url), let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let queryItems = components.queryItems
         else {
             throw GatewayError.invalidCallbackURL
@@ -1018,7 +1014,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
            let pendingState = try? JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData),
            pendingState.expectedDID == did,
            let candidateSession = pendingState.candidateSession,
-           let uuid = UUID(uuidString: candidateSession) {
+           let uuid = UUID(uuidString: candidateSession)
+        {
             candidateSessionToRetire = uuid.uuidString.lowercased()
         }
 
@@ -1028,7 +1025,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
         if let localSession = try? await storage.getGatewaySession(for: did),
            !localSession.isEmpty,
-           !tokensToLogout.contains(localSession) {
+           !tokensToLogout.contains(localSession)
+        {
             tokensToLogout.append(localSession)
         }
 
@@ -1080,7 +1078,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             let pendingState = try JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData)
             if pendingState.expectedDID == did,
                let candidateSession = pendingState.candidateSession,
-               let uuid = UUID(uuidString: candidateSession) {
+               let uuid = UUID(uuidString: candidateSession)
+            {
                 candidateSessionToRetire = uuid.uuidString.lowercased()
             }
         }
@@ -1098,7 +1097,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
         if let localSession = try? await storage.getGatewaySession(for: did),
            !localSession.isEmpty,
-           !tokensToLogout.contains(localSession) {
+           !tokensToLogout.contains(localSession)
+        {
             tokensToLogout.append(localSession)
         }
 
@@ -1309,10 +1309,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             throw AuthError.invalidOAuthConfiguration
         }
         for scope in requesting {
-            guard !scope.isEmpty, scope.count <= Self.maxUpgradeScopeLength else {
-                throw AuthError.invalidOAuthConfiguration
-            }
-            guard !scope.contains(where: \.isWhitespace) else {
+            guard !scope.isEmpty, scope.count <= Self.maxUpgradeScopeLength, !scope.contains(where: \.isWhitespace) else {
                 throw AuthError.invalidOAuthConfiguration
             }
         }
@@ -1322,13 +1319,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         try Self.validateGatewayBaseURL(gatewayURL)
 
         // Validate active identity strictly
-        guard !expectedDID.isEmpty else {
-            throw AuthError.invalidCredentials
-        }
-        guard let currentAccount = await accountManager.getCurrentAccount(), currentAccount.did == expectedDID else {
-            throw AuthError.invalidCredentials
-        }
-        guard let keychainCurrentDID = try await storage.getCurrentDID(), keychainCurrentDID == expectedDID else {
+        guard !expectedDID.isEmpty, let currentAccount = await accountManager.getCurrentAccount(), currentAccount.did == expectedDID, let keychainCurrentDID = try await storage.getCurrentDID(), keychainCurrentDID == expectedDID else {
             throw AuthError.invalidCredentials
         }
         // Validate exact callback URL
@@ -1347,7 +1338,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             if let candidateSession = pendingState.candidateSession,
                let candidateGrants = pendingState.candidateGrantedScopes,
                !candidateSession.isEmpty,
-               !candidateGrants.isEmpty {
+               !candidateGrants.isEmpty
+            {
                 // Mandatory recovery of candidate; never authorize or bypass the old anchor
                 try await attemptRecoveryFromServerFailuresLocked(for: expectedDID)
                 guard let localSession = try await storage.getGatewaySession(for: expectedDID),
@@ -1366,22 +1358,13 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             }
         }
 
-        guard let oldSession = try await storage.getGatewaySession(for: expectedDID), !oldSession.isEmpty else {
-            throw AuthError.invalidCredentials
-        }
-        guard UUID(uuidString: oldSession) != nil else {
+        guard let oldSession = try await storage.getGatewaySession(for: expectedDID), !oldSession.isEmpty, UUID(uuidString: oldSession) != nil else {
             throw AuthError.invalidCredentials
         }
 
         // Authoritatively fetch prior session info (throwing, no try?)
         let currentSessionInfo = try await fetchSessionFromGateway(sessionId: oldSession)
-        guard currentSessionInfo.active != false else {
-            throw GatewayError.invalidSession
-        }
-        guard currentSessionInfo.did == expectedDID else {
-            throw GatewayError.invalidSession
-        }
-        guard let granted = currentSessionInfo.granted_scopes, !granted.isEmpty else {
+        guard currentSessionInfo.active != false, currentSessionInfo.did == expectedDID, let granted = currentSessionInfo.granted_scopes, !granted.isEmpty else {
             throw GatewayError.invalidSession
         }
         let priorScopeSet = Set(granted)
@@ -1393,7 +1376,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         // Generate 32 cryptographically random bytes -> 43-char base64url unpadded nonce
         var rng = SystemRandomNumberGenerator()
         var nonceBytes = [UInt8](repeating: 0, count: 32)
-        for i in 0..<32 {
+        for i in 0 ..< 32 {
             nonceBytes[i] = rng.next()
         }
         let browserNonce = JWTBase64URL.encode(Data(nonceBytes))
@@ -1425,7 +1408,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             if httpResponse.statusCode == 401 {
                 throw GatewayError.sessionExpired
             }
-            if httpResponse.statusCode == 429 || (500...599).contains(httpResponse.statusCode) {
+            if httpResponse.statusCode == 429 || (500 ... 599).contains(httpResponse.statusCode) {
                 throw GatewayError.upgradeTemporarilyUnavailable
             }
             let serverMessage: String? = {
@@ -1438,7 +1421,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                     }
                 }
                 if let stringBody = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !stringBody.isEmpty, !stringBody.hasPrefix("<") {
+                   !stringBody.isEmpty, !stringBody.hasPrefix("<")
+                {
                     return stringBody
                 }
                 return nil
@@ -1446,7 +1430,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             if let serverMessage {
                 throw GatewayError.upgradeFailed(serverMessage)
             }
-            if (400...499).contains(httpResponse.statusCode) {
+            if (400 ... 499).contains(httpResponse.statusCode) {
                 throw GatewayError.upgradeFailed("Upgrade request failed (HTTP \(httpResponse.statusCode)).")
             }
             throw GatewayError.invalidSession
@@ -1513,7 +1497,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             if httpCommitResp.statusCode == 401 {
                 throw GatewayError.sessionExpired
             }
-            if httpCommitResp.statusCode == 429 || (500...599).contains(httpCommitResp.statusCode) {
+            if httpCommitResp.statusCode == 429 || (500 ... 599).contains(httpCommitResp.statusCode) {
                 throw GatewayError.upgradeTemporarilyUnavailable
             }
             let serverMessage: String? = {
@@ -1526,7 +1510,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                     }
                 }
                 if let stringBody = String(data: commitData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !stringBody.isEmpty, !stringBody.hasPrefix("<") {
+                   !stringBody.isEmpty, !stringBody.hasPrefix("<")
+                {
                     return stringBody
                 }
                 return nil
@@ -1534,16 +1519,12 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             if let serverMessage {
                 throw GatewayError.upgradeFailed(serverMessage)
             }
-            if (400...499).contains(httpCommitResp.statusCode) {
+            if (400 ... 499).contains(httpCommitResp.statusCode) {
                 throw GatewayError.upgradeFailed("Upgrade commit failed (HTTP \(httpCommitResp.statusCode)).")
             }
             throw GatewayError.invalidSession
         }
-        guard let commitResp = try? JSONCoders.decode(UpgradeCommitResponse.self, from: commitData) else {
-            throw GatewayError.invalidSession
-        }
-
-        guard commitResp.status == .committed,
+        guard let commitResp = try? JSONCoders.decode(UpgradeCommitResponse.self, from: commitData), commitResp.status == .committed,
               commitResp.session_id == candidateSession,
               commitResp.did == expectedDID
         else {
@@ -1589,13 +1570,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         for expectedDID: String
     ) async throws -> Set<String> {
         // Validate active identity strictly
-        guard !expectedDID.isEmpty else {
-            throw AuthError.invalidCredentials
-        }
-        guard let currentAccount = await accountManager.getCurrentAccount(), currentAccount.did == expectedDID else {
-            throw AuthError.invalidCredentials
-        }
-        guard let keychainCurrentDID = try await storage.getCurrentDID(), keychainCurrentDID == expectedDID else {
+        guard !expectedDID.isEmpty, let currentAccount = await accountManager.getCurrentAccount(), currentAccount.did == expectedDID, let keychainCurrentDID = try await storage.getCurrentDID(), keychainCurrentDID == expectedDID else {
             throw AuthError.invalidCredentials
         }
         guard let pendingData = try await storage.getPendingGatewayUpgradeData(for: expectedDID) else {
@@ -1615,7 +1590,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
 
         if let candidateSession = pendingState.candidateSession,
-           currentSession == candidateSession {
+           currentSession == candidateSession
+        {
             try await storage.deletePendingGatewayUpgradeData(for: expectedDID)
             return Set(pendingState.candidateGrantedScopes ?? [])
         }
@@ -1627,7 +1603,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
         // If candidate already persisted, skip callback/code parsing and commit/promote directly
         if let candidateSession = pendingState.candidateSession,
-           let candidateGrants = pendingState.candidateGrantedScopes {
+           let candidateGrants = pendingState.candidateGrantedScopes
+        {
             return try await commitAndPromoteCandidate(
                 pendingState: pendingState,
                 candidateSession: candidateSession,
@@ -1701,7 +1678,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             if httpResponse.statusCode == 401 {
                 throw GatewayError.sessionExpired
             }
-            if httpResponse.statusCode == 429 || (500...599).contains(httpResponse.statusCode) {
+            if httpResponse.statusCode == 429 || (500 ... 599).contains(httpResponse.statusCode) {
                 throw GatewayError.upgradeTemporarilyUnavailable
             }
             let serverMessage: String? = {
@@ -1714,7 +1691,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                     }
                 }
                 if let stringBody = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !stringBody.isEmpty, !stringBody.hasPrefix("<") {
+                   !stringBody.isEmpty, !stringBody.hasPrefix("<")
+                {
                     return stringBody
                 }
                 return nil
@@ -1722,7 +1700,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             if let serverMessage {
                 throw GatewayError.upgradeFailed(serverMessage)
             }
-            if (400...499).contains(httpResponse.statusCode) {
+            if (400 ... 499).contains(httpResponse.statusCode) {
                 throw GatewayError.upgradeFailed("Upgrade exchange failed (HTTP \(httpResponse.statusCode)).")
             }
             throw GatewayError.invalidSession
@@ -1795,13 +1773,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
         let sessionInfo = try await fetchSessionFromGateway(sessionId: session)
 
-        guard sessionInfo.did == targetDID else {
-            throw GatewayError.invalidSession
-        }
-        guard sessionInfo.active != false else {
-            throw GatewayError.invalidSession
-        }
-        guard let grantedScopes = sessionInfo.granted_scopes, !grantedScopes.isEmpty else {
+        guard sessionInfo.did == targetDID, sessionInfo.active != false, let grantedScopes = sessionInfo.granted_scopes, !grantedScopes.isEmpty else {
             throw GatewayError.invalidSession
         }
         let scopeSet = Set(grantedScopes)
@@ -1813,6 +1785,10 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     }
 
     // MARK: - AuthenticationProvider
+
+    func currentAuthenticatedAccountDID() async -> String? {
+        await accountManager.getCurrentAccount()?.did
+    }
 
     /// Prepares an authenticated request using the gateway session.
     /// Note: NetworkService protected paths use `prepareAuthenticatedRequestWithContext` to hold the authentication
@@ -1896,6 +1872,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
         return .stillValid
     }
+
     private func isRetryableCandidateRecoveryError(_ error: Error) -> Bool {
         switch error {
         case GatewayError.networkError,
@@ -1922,7 +1899,6 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
     }
 
-
     func handleUnauthorizedResponse(
         _ response: HTTPURLResponse, data: Data, for request: URLRequest
     ) async throws -> (Data, HTTPURLResponse) {
@@ -1937,8 +1913,13 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         // Network responses without a principal cannot authorize account mutation.
         guard let did = context?.did, !did.isEmpty else { throw GatewayError.authenticationRequired }
         return try await coordinator.run { [self] in
-            try await self.handleUnauthorizedResponseLocked(response, data: data, for: request,
-                                                             requestDID: did, scopedFailure: true)
+            try await self.handleUnauthorizedResponseLocked(
+                response,
+                data: data,
+                for: request,
+                requestDID: did,
+                scopedFailure: true
+            )
         }
     }
 
@@ -1953,7 +1934,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             case let .terminal(reason):
                 guard let selectedAccount = await accountManager.getCurrentAccount(),
                       requestDID == nil || requestDID == selectedAccount.did,
-                      let presentedToken = extractPresentedBearerToken(from: request) else {
+                      let presentedToken = extractPresentedBearerToken(from: request)
+                else {
                     throw GatewayError.authenticationRequired
                 }
                 guard try await storage.recordGatewaySessionFailure(
@@ -1966,8 +1948,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                     throw GatewayError.authenticationRequired
                 }
                 let account = selectedAccount
-                if let recovery = try await recoverablePendingCandidate(for: account.did)
-                {
+                if let recovery = try await recoverablePendingCandidate(for: account.did) {
                     // A recoverable candidate owns the old anchor until CAS succeeds.
                     do {
                         try await attemptRecoveryFromServerFailuresLocked(for: account.did)
@@ -1992,7 +1973,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                                let proof = try await storage.recordGatewaySessionFailure(
                                    ifMatches: presentedToken, for: selectedAccount.did,
                                    deleteMatchingSession: false
-                               ) {
+                               )
+                            {
                                 throw ScopedGatewaySessionRejection(context: proof, reason: reason)
                             }
                             throw error
@@ -2000,7 +1982,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                     }
                 }
                 guard let currentAccount = await accountManager.getCurrentAccount(),
-                      currentAccount.did == selectedAccount.did else {
+                      currentAccount.did == selectedAccount.did
+                else {
                     logger.warning(
                         "Gateway returned terminal auth error (reason: \(reason)) with no active account - preserving state"
                     )
@@ -2082,13 +2065,13 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         let components = authHeader.components(separatedBy: .whitespacesAndNewlines)
             .filter { !$0.isEmpty }
         guard components.count == 2,
-              components[0].caseInsensitiveCompare("Bearer") == .orderedSame else {
+              components[0].caseInsensitiveCompare("Bearer") == .orderedSame
+        else {
             return nil
         }
         let token = components[1]
         return token.isEmpty ? nil : token
     }
-
 
     /// Gets the gateway session for the current account
     private func gatewaySessionLocked() async throws -> (did: String, session: String) {
@@ -2097,7 +2080,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             LogManager.logError("ConfidentialGatewayStrategy - No current account set!")
             throw GatewayError.missingSession
         }
-        if (try await recoverablePendingCandidate(for: currentAccount.did)) != nil {
+        if try (await recoverablePendingCandidate(for: currentAccount.did)) != nil {
             try await attemptRecoveryFromServerFailuresLocked(for: currentAccount.did)
         }
         guard let session = try await storage.getGatewaySession(for: currentAccount.did) else {
@@ -2115,7 +2098,6 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     private func saveGatewaySession(_ session: String, for did: String) async throws {
         try await storage.saveGatewaySession(session, for: did)
     }
-
 
     /// Fetch session details from gateway's /auth/session endpoint
     private func fetchSessionFromGateway(sessionId: String) async throws -> GatewaySessionInfo {

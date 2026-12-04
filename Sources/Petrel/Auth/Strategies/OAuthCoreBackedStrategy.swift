@@ -134,6 +134,10 @@ extension OAuthCoreBackedStrategy {
 
     // MARK: AuthenticationProvider
 
+    func currentAuthenticatedAccountDID() async -> String? {
+        await core.currentAuthenticatedAccountDID()
+    }
+
     func prepareAuthenticatedRequest(_ request: URLRequest) async throws -> URLRequest {
         try await core.prepareAuthenticatedRequest(request)
     }
@@ -156,6 +160,15 @@ extension OAuthCoreBackedStrategy {
         for request: URLRequest
     ) async throws -> (Data, HTTPURLResponse) {
         try await core.handleUnauthorizedResponse(response, data: data, for: request)
+    }
+
+    func handleUnauthorizedResponse(
+        _ response: HTTPURLResponse,
+        data: Data,
+        for request: URLRequest,
+        context: AuthContext?
+    ) async throws -> (Data, HTTPURLResponse) {
+        try await core.handleUnauthorizedResponse(response, data: data, for: request, context: context)
     }
 
     func updateDPoPNonce(for url: URL, from headers: [String: String], did: String?, jkt: String?) async {

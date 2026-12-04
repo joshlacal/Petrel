@@ -377,10 +377,7 @@ extension OAuthCore {
         expectedIssuer: String,
         expectedPDSOriginURL: URL
     ) async throws -> (did: String, handle: String, pdsURL: URL) {
-        guard let did = tokenResponse.sub, did.hasPrefix("did:") else {
-            throw AuthError.invalidResponse
-        }
-        guard tokenResponse.tokenType.lowercased() == "dpop" else {
+        guard let did = tokenResponse.sub, did.hasPrefix("did:"), tokenResponse.tokenType.lowercased() == "dpop" else {
             throw AuthError.invalidResponse
         }
         if let expectedDID = oauthState.expectedDID, did != expectedDID {
@@ -647,7 +644,8 @@ extension OAuthCore {
     func handleUnauthorizedResponse(
         _ response: HTTPURLResponse,
         data: Data,
-        for request: URLRequest
+        for request: URLRequest,
+        context: AuthContext? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         guard response.statusCode == 401 else { return (data, response) }
 
@@ -658,6 +656,9 @@ extension OAuthCore {
         guard let account = await accountManager.getCurrentAccount() else {
             // Nobody is signed in, so there is nothing to refresh.
             throw AuthError.noActiveAccount
+        }
+        if let expectedDID = context?.did, account.did != expectedDID {
+            throw NetworkError.authenticationRequired
         }
         guard let url = request.url,
               Self.sessionOrigins(for: account).contains(where: { $0 == OAuthOrigin.canonical(of: url) })
@@ -673,6 +674,9 @@ extension OAuthCore {
 
         switch try await refreshTokenIfNeeded(forceRefresh: true) {
         case .refreshedSuccessfully:
+            guard await accountManager.getCurrentAccount()?.did == account.did else {
+                throw NetworkError.authenticationRequired
+            }
             let (newRequest, _) = try await prepareAuthenticatedRequestWithContext(request)
             let result = try await networkService.request(newRequest)
             guard let http = result.1 as? HTTPURLResponse else { throw AuthError.invalidResponse }

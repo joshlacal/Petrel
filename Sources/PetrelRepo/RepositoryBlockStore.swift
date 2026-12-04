@@ -91,14 +91,18 @@ public actor InMemoryRepositoryBlockStore: RepositoryBlockStore {
     }
 
     /// The total size of the block bodies held.
-    public var storedByteCount: Int { byteCount }
+    public var storedByteCount: Int {
+        byteCount
+    }
 
     public func block(for cid: CID) async throws -> Data? {
         storage[cid]
     }
 
     public func put(_ block: PublicRepositoryBlock) async throws {
-        if storage[block.cid] != nil { return }
+        if storage[block.cid] != nil {
+            return
+        }
         try RepositoryBlockStoreValidation.check(block)
         let (next, overflow) = byteCount.addingReportingOverflow(block.bytes.count)
         guard !overflow, maximumBytes.map({ next <= $0 }) ?? true else {
@@ -125,13 +129,35 @@ public actor InMemoryRepositoryBlockStore: RepositoryBlockStore {
         storage.isEmpty
     }
 
+    func buildStagedSnapshot(for blocks: [PublicRepositoryBlock]) throws -> [CID: Data] {
+        var staged = storage
+        var projectedBytes = byteCount
+        if staged.isEmpty {
+            staged.reserveCapacity(blocks.count)
+        }
+        for block in blocks {
+            if staged[block.cid] != nil {
+                continue
+            }
+            let (next, overflow) = projectedBytes.addingReportingOverflow(block.bytes.count)
+            guard !overflow, maximumBytes.map({ next <= $0 }) ?? true else {
+                throw RepositoryBlockStoreError.capacityExceeded
+            }
+            staged[block.cid] = block.bytes
+            projectedBytes = next
+        }
+        return staged
+    }
+
     func putVerified(_ blocks: [PublicRepositoryBlock]) throws {
         if storage.isEmpty {
             storage.reserveCapacity(blocks.count)
             order.reserveCapacity(blocks.count)
         }
         for block in blocks {
-            if storage[block.cid] != nil { continue }
+            if storage[block.cid] != nil {
+                continue
+            }
             let (next, overflow) = byteCount.addingReportingOverflow(block.bytes.count)
             guard !overflow, maximumBytes.map({ next <= $0 }) ?? true else {
                 throw RepositoryBlockStoreError.capacityExceeded
@@ -228,7 +254,8 @@ public actor FileRepositoryBlockStore: RepositoryBlockStore {
         do {
             try handle.seek(toOffset: location.offset)
             guard let bytes = try handle.read(upToCount: location.length),
-                  bytes.count == location.length else {
+                  bytes.count == location.length
+            else {
                 throw RepositoryBlockStoreError.corruptStore
             }
             return bytes
@@ -240,7 +267,9 @@ public actor FileRepositoryBlockStore: RepositoryBlockStore {
     }
 
     public func put(_ block: PublicRepositoryBlock) async throws {
-        if index[block.cid] != nil { return }
+        if index[block.cid] != nil {
+            return
+        }
         try RepositoryBlockStoreValidation.check(block)
         let cidBytes = block.cid.bytes
         let prefix = PublicRepositoryCAR.canonicalUnsignedVarint(
@@ -278,6 +307,35 @@ public actor FileRepositoryBlockStore: RepositoryBlockStore {
             try handle.synchronize()
         } catch {
             throw RepositoryBlockStoreError.io("sync failed")
+        }
+    }
+
+    struct ImportCheckpoint: Sendable {
+        let orderCount: Int
+        let committedByteLength: UInt64
+    }
+
+    func beginImportCheckpoint() throws -> ImportCheckpoint {
+        try writePending()
+        return ImportCheckpoint(orderCount: order.count, committedByteLength: flushedLength)
+    }
+
+    func rollback(to checkpoint: ImportCheckpoint) throws {
+        pending.removeAll(keepingCapacity: false)
+        if order.count > checkpoint.orderCount {
+            for cid in order[checkpoint.orderCount...] {
+                index.removeValue(forKey: cid)
+            }
+            order.removeSubrange(checkpoint.orderCount...)
+        }
+        if flushedLength > checkpoint.committedByteLength {
+            do {
+                try handle.truncate(atOffset: checkpoint.committedByteLength)
+                try handle.seek(toOffset: checkpoint.committedByteLength)
+            } catch {
+                throw RepositoryBlockStoreError.io("rollback truncate failed")
+            }
+            flushedLength = checkpoint.committedByteLength
         }
     }
 
@@ -346,13 +404,16 @@ public actor FileRepositoryBlockStore: RepositoryBlockStore {
                     throw RepositoryBlockStoreError.corruptStore
                 }
                 let byte = take(1)[0]
-                frameLength |= UInt64(byte & 0x7f) << shift
-                if byte & 0x80 == 0 { break }
+                frameLength |= UInt64(byte & 0x7F) << shift
+                if byte & 0x80 == 0 {
+                    break
+                }
                 shift += 7
             }
             guard frameLength > 36, frameLength <= UInt64(Int.max),
                   position + frameLength <= total,
-                  try ensure(Int(frameLength)) else {
+                  try ensure(Int(frameLength))
+            else {
                 throw RepositoryBlockStoreError.corruptStore
             }
             let cidBytes = take(36)
@@ -511,5 +572,43 @@ actor RepositoryStoreFrameSink: PublicRepositoryCARFrameSink {
 
     func flush() async throws {
         try await store.flush()
+    }
+}
+
+/// Read-through view combining staged CAR blocks with an existing base store
+/// so verification runs before any block is written into the caller's store.
+struct OverlayRepositoryBlockStore: RepositoryBlockStore {
+    let staged: InMemoryRepositoryBlockStore
+    let base: any RepositoryBlockStore
+
+    func block(for cid: CID) async throws -> Data? {
+        if let block = try await staged.block(for: cid) {
+            return block
+        }
+        return try await base.block(for: cid)
+    }
+
+    func put(_ block: PublicRepositoryBlock) async throws {
+        try await staged.put(block)
+    }
+
+    func contains(_ cid: CID) async throws -> Bool {
+        if try await staged.contains(cid) {
+            return true
+        }
+        return try await base.contains(cid)
+    }
+
+    func blockCount() async throws -> Int {
+        var cids = try Set(await base.storedCIDs())
+        try cids.formUnion(await staged.storedCIDs())
+        return cids.count
+    }
+
+    func storedCIDs() async throws -> [CID] {
+        let baseCIDs = try await base.storedCIDs()
+        let baseSet = Set(baseCIDs)
+        let extra = try await staged.storedCIDs().filter { !baseSet.contains($0) }
+        return baseCIDs + extra
     }
 }

@@ -1,5 +1,8 @@
 package blue.catbird.petrel.jetstream
 
+import blue.catbird.petrel.core.types.validateDidRange
+import blue.catbird.petrel.core.types.validateNsidRange
+import blue.catbird.petrel.core.types.validateRecordKeyRange
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposAccount
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposIdentity
 import blue.catbird.petrel.network.DEFAULT_JSON
@@ -93,6 +96,9 @@ class JetstreamFrameTooLargeException(val size: Int, val limit: Int) :
     StreamTerminalException("Jetstream frame of $size bytes exceeds the $limit-byte limit")
 
 internal object JetstreamWire {
+    private const val MAX_KIND_LENGTH = 64
+    private const val MAX_REV_LENGTH = 64
+    private const val MAX_CID_LENGTH = 512
     private val lenient = Json(DEFAULT_JSON) { ignoreUnknownKeys = true }
 
     fun decode(text: String): JetstreamEvent {
@@ -104,8 +110,8 @@ internal object JetstreamWire {
         val did = root.string("did")
         val timeUs = (root["time_us"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it > 0 }
         val kind = root.string("kind")
-        if (did == null || timeUs == null || kind == null) {
-            throw JetstreamProtocolException("Jetstream event without did, time_us or kind")
+        if (did == null || validateDidRange(did) < 0 || timeUs == null || kind == null || !isBoundedAsciiToken(kind, MAX_KIND_LENGTH)) {
+            throw JetstreamProtocolException("Jetstream event without valid did, time_us or kind")
         }
         return when (kind) {
             "commit" -> decodeCommit(root, did, timeUs)
@@ -125,10 +131,15 @@ internal object JetstreamWire {
         fun unrecognized(reason: String) = JetstreamEvent.Unrecognized(did, timeUs, "commit", reason, root)
         val commit = root["commit"] as? JsonObject ?: return unrecognized("commit event without a commit object")
         val rev = commit.string("rev") ?: return unrecognized("commit without rev")
+        if (!isBoundedAsciiToken(rev, MAX_REV_LENGTH)) return unrecognized("commit with invalid rev")
         val operation = commit.string("operation")?.let(JetstreamOperation::fromWire)
             ?: return unrecognized("commit without a valid operation")
         val collection = commit.string("collection") ?: return unrecognized("commit without collection")
+        if (validateNsidRange(collection) < 0) return unrecognized("commit with invalid collection")
         val rkey = commit.string("rkey") ?: return unrecognized("commit without rkey")
+        if (!validateRecordKeyRange(rkey)) return unrecognized("commit with invalid rkey")
+        val cid = commit.string("cid")
+        if (cid != null && !isBoundedAsciiToken(cid, MAX_CID_LENGTH)) return unrecognized("commit with invalid cid")
         return JetstreamEvent.Commit(
             did = did,
             timeUs = timeUs,
@@ -137,9 +148,12 @@ internal object JetstreamWire {
             collection = collection,
             rkey = rkey,
             record = commit["record"] as? JsonObject,
-            cid = commit.string("cid"),
+            cid = cid,
         )
     }
+
+    private fun isBoundedAsciiToken(value: String, maxLength: Int): Boolean =
+        value.length in 1..maxLength && value.all { it.code in 0x21..0x7E }
 
     private fun <T> decodeOrNull(serializer: kotlinx.serialization.KSerializer<T>, value: JsonObject): T? =
         try {

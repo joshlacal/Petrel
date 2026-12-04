@@ -1,6 +1,6 @@
 import Foundation
-@testable import PetrelOAuthServer
 import PetrelCrypto
+@testable import PetrelOAuthServer
 import Testing
 
 /// A clock tests can move.
@@ -129,7 +129,9 @@ final class MutableClientResolver: OAuthClientResolving, @unchecked Sendable {
     private func lookup(_ key: String, revalidate: Bool) throws -> OAuthResolvedClientMetadata {
         lock.lock()
         defer { lock.unlock() }
-        if revalidate { revalidations += 1 }
+        if revalidate {
+            revalidations += 1
+        }
         guard let client = clients[key] else {
             throw OAuthServerError.unauthorized("OAuth client is not registered")
         }
@@ -151,8 +153,13 @@ extension OAuthHTTPResponse {
         try JSONDecoder().decode(type, from: body)
     }
 
-    var oauthError: String? { (try? decode(ErrorPayload.self))?.error }
-    var text: String { String(decoding: body, as: UTF8.self) }
+    var oauthError: String? {
+        (try? decode(ErrorPayload.self))?.error
+    }
+
+    var text: String {
+        String(decoding: body, as: UTF8.self)
+    }
 }
 
 func formBody(_ fields: [(String, String)]) -> Data {
@@ -222,16 +229,18 @@ struct TestServer {
     let confidentialKey: OAuthSigningKey
 
     init(
+        store: InMemoryOAuthStore = InMemoryOAuthStore(),
         accessTokenFormat: OAuthAccessTokenFormat = .opaque,
         lexiconResolver: (any OAuthLexiconResolving)? = nil,
+        clock: TestClock = TestClock(),
         webClientScopes: Set<String> = ["atproto", "transition:generic", "repo:app.bsky.feed.post?action=create"],
         webClientGrants: Set<String> = ["authorization_code", "refresh_token"],
         trustedClientIDs: Set<String> = [],
         unknownScopePolicy: OAuthUnknownScopePolicy = .reject,
         retiringAccessTokenKeys: [OAuthJSONWebKey] = []
     ) throws {
-        store = InMemoryOAuthStore()
-        clock = TestClock()
+        self.store = store
+        self.clock = clock
         accounts = TestAccounts()
         clients = MutableClientResolver()
         confidentialKey = try OAuthSigningKey.generate(keyID: "key-1")
@@ -342,7 +351,9 @@ final class TestClient: @unchecked Sendable {
         try TestClient(harness, clientID: TestServer.loopbackClientID, redirectURI: TestServer.loopbackRedirect)
     }
 
-    var challenge: String { OAuthPKCE.s256Challenge(for: verifier) }
+    var challenge: String {
+        OAuthPKCE.s256Challenge(for: verifier)
+    }
 
     func assertion(
         key: OAuthSigningKey? = nil,
@@ -381,8 +392,12 @@ final class TestClient: @unchecked Sendable {
                 nonce: nonce, issuedAt: harness.clock.now()
             )
             let response = await harness.post(path, fields, headers: [("DPoP", proof)])
-            if let fresh = response.headers["DPoP-Nonce"] { nonce = fresh }
-            if response.oauthError == "use_dpop_nonce" { continue }
+            if let fresh = response.headers["DPoP-Nonce"] {
+                nonce = fresh
+            }
+            if response.oauthError == "use_dpop_nonce" {
+                continue
+            }
             return response
         }
         throw TestHTTPError(description: "server kept asking for a nonce")
@@ -399,7 +414,9 @@ final class TestClient: @unchecked Sendable {
         ]
         for (name, value) in overrides {
             fields.removeAll { $0.0 == name }
-            if let value { fields.append((name, value)) }
+            if let value {
+                fields.append((name, value))
+            }
         }
         return fields
     }
@@ -421,7 +438,9 @@ final class TestClient: @unchecked Sendable {
         ]
         for (name, value) in overrides {
             fields.removeAll { $0.0 == name }
-            if let value { fields.append((name, value)) }
+            if let value {
+                fields.append((name, value))
+            }
         }
         return try await send(OAuthAuthorizationServer.Path.token, fields)
     }

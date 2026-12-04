@@ -69,11 +69,19 @@ public struct ResolvedIdentity: Sendable, Equatable {
     public let document: DIDDocument
 
     /// Whether ``handle`` was confirmed in both directions.
-    public var isHandleVerified: Bool { handleVerification == .verified }
+    public var isHandleVerified: Bool {
+        handleVerification == .verified
+    }
+
     /// The handle the document claims, whether or not it was confirmed.
-    public var claimedHandle: Handle? { document.claimedHandle }
+    public var claimedHandle: Handle? {
+        document.claimedHandle
+    }
+
     /// The account's PDS endpoint, or `nil` when the document has no valid one.
-    public var pdsEndpoint: URL? { document.pdsEndpoint }
+    public var pdsEndpoint: URL? {
+        document.pdsEndpoint
+    }
 
     /// The account's `#atproto` signing key.
     /// - Throws: ``IdentityError/missingSigningKey(did:)``.
@@ -136,6 +144,11 @@ public actor IdentityResolver: DIDResolving {
         /// an optional port, over `http`) and `.test` `did:web` hosts. The specifications allow
         /// these in testing and development only, so the default is `false`.
         public var allowsDevelopmentIdentifiers: Bool
+        /// When `true`, the default HTTP transport fails closed if the platform cannot verify the
+        /// final connected peer IP address after DNS resolution (for example on Linux
+        /// `FoundationNetworking`, where `libcurl` resolves again without delivering task metrics).
+        /// Defaults to `false` so `IdentityResolver` works out of the box on Linux.
+        public var requirePinnedPeerVerification: Bool
 
         /// Creates options.
         public init(
@@ -145,7 +158,8 @@ public actor IdentityResolver: DIDResolving {
             timeout: TimeInterval = 5,
             cachePolicy: IdentityCachePolicy = .default,
             maximumDocumentBytes: Int = 256 * 1024,
-            allowsDevelopmentIdentifiers: Bool = false
+            allowsDevelopmentIdentifiers: Bool = false,
+            requirePinnedPeerVerification: Bool = false
         ) {
             self.plcDirectoryURL = plcDirectoryURL
             self.handleStrategy = handleStrategy
@@ -154,6 +168,7 @@ public actor IdentityResolver: DIDResolving {
             self.cachePolicy = cachePolicy
             self.maximumDocumentBytes = maximumDocumentBytes
             self.allowsDevelopmentIdentifiers = allowsDevelopmentIdentifiers
+            self.requirePinnedPeerVerification = requirePinnedPeerVerification
         }
     }
 
@@ -198,7 +213,9 @@ public actor IdentityResolver: DIDResolving {
     ) {
         self.options = options
         self.cache = cache ?? InMemoryIdentityCache()
-        http = httpTransport ?? HardenedIdentityHTTPTransport()
+        http = httpTransport ?? HardenedIdentityHTTPTransport(
+            requirePinnedPeerVerification: options.requirePinnedPeerVerification
+        )
         dns = dnsResolver ?? SystemIdentityDNSResolver()
         self.now = now
     }
@@ -446,7 +463,9 @@ public actor IdentityResolver: DIDResolving {
         } catch let error as IdentityError {
             delegatedFailure = error
         } catch {
-            if Task.isCancelled { throw CancellationError() }
+            if Task.isCancelled {
+                throw CancellationError()
+            }
             delegatedFailure = .handleLookupFailed(handle: handle.value, reason: String(describing: error))
         }
         if fallsBack {
@@ -634,7 +653,7 @@ public actor IdentityResolver: DIDResolving {
         }
         switch parsed.method {
         case "plc":
-            return .plc(try plcDocumentURL(for: did))
+            return try .plc(plcDocumentURL(for: did))
         case "web":
             do {
                 let web = try DIDWebIdentifier(did, allowingDevelopmentHosts: options.allowsDevelopmentIdentifiers)
@@ -691,7 +710,9 @@ public actor IdentityResolver: DIDResolving {
         } catch let error as IdentityError {
             throw error
         } catch {
-            if Task.isCancelled { throw CancellationError() }
+            if Task.isCancelled {
+                throw CancellationError()
+            }
             throw IdentityError.transport(url: url.absoluteString, reason: String(describing: error))
         }
         switch response.statusCode {
@@ -741,8 +762,7 @@ public actor IdentityResolver: DIDResolving {
         let bytes = Array(did.utf8)
         guard bytes.count <= 2048, did.hasPrefix("did:") else { return false }
         let rest = bytes.dropFirst(4)
-        guard let methodEnd = rest.firstIndex(of: 58), methodEnd > rest.startIndex else { return false }
-        guard rest[..<methodEnd].allSatisfy({ $0 >= 97 && $0 <= 122 }) else { return false }
+        guard let methodEnd = rest.firstIndex(of: 58), methodEnd > rest.startIndex, rest[..<methodEnd].allSatisfy({ $0 >= 97 && $0 <= 122 }) else { return false }
         let identifier = rest[(methodEnd + 1)...]
         guard let last = identifier.last, last != 58, last != 37 else { return false }
         return identifier.allSatisfy { byte in

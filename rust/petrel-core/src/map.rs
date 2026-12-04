@@ -321,13 +321,29 @@ impl PartialEq for Map {
         if self.len() != other.len() {
             return false;
         }
-        if self.entries.iter().zip(&other.entries).all(|(a, b)| a == b) {
-            return true;
+        if self
+            .entries
+            .iter()
+            .zip(&other.entries)
+            .all(|((ka, _), (kb, _))| ka == kb)
+        {
+            return self
+                .entries
+                .iter()
+                .zip(&other.entries)
+                .all(|((_, va), (_, vb))| va == vb);
         }
         if self.len() <= INDEX_THRESHOLD {
-            return self.iter().all(|(k, v)| other.get(k) == Some(v));
+            return self.keys().all(|k| other.contains_key(k))
+                && self.iter().all(|(k, v)| other.get(k) == Some(v));
         }
-        self.sorted_entries() == other.sorted_entries()
+        let left = self.sorted_entries();
+        let right = other.sorted_entries();
+        left.iter().zip(&right).all(|((ka, _), (kb, _))| ka == kb)
+            && left
+                .into_iter()
+                .zip(right)
+                .all(|((_, va), (_, vb))| va == vb)
     }
 }
 
@@ -483,6 +499,50 @@ mod tests {
         assert_eq!(
             format!("{map:?}"),
             r#"{"a": String("1"), "b": String("2")}"#
+        );
+    }
+
+    #[test]
+    fn deep_nested_maps_with_leaf_difference_compare_in_linear_time() {
+        fn nested_single_key(depth: usize, leaf: i64) -> Value {
+            let mut current = Value::Integer(leaf);
+            for _ in 0..depth {
+                let mut map = Map::new();
+                map.insert("a".to_owned(), current);
+                current = Value::Object(map);
+            }
+            current
+        }
+
+        fn nested_reordered_two_key(depth: usize, leaf: i64, reverse: bool) -> Value {
+            let mut current = Value::Integer(leaf);
+            for _ in 0..depth {
+                let entries = if reverse {
+                    [("z".to_owned(), Value::Null), ("a".to_owned(), current)]
+                } else {
+                    [("a".to_owned(), current), ("z".to_owned(), Value::Null)]
+                };
+                current = Value::Object(entries.into());
+            }
+            current
+        }
+
+        let start = std::time::Instant::now();
+        let left = nested_single_key(64, 1);
+        let right_diff = nested_single_key(64, 2);
+        let right_same = nested_single_key(64, 1);
+        assert_ne!(left, right_diff);
+        assert_eq!(left, right_same);
+
+        let reordered_left = nested_reordered_two_key(64, 1, false);
+        let reordered_diff = nested_reordered_two_key(64, 2, true);
+        let reordered_same = nested_reordered_two_key(64, 1, true);
+        assert_ne!(reordered_left, reordered_diff);
+        assert_eq!(reordered_left, reordered_same);
+        assert!(
+            start.elapsed() < std::time::Duration::from_secs(1),
+            "depth-64 map comparison took {:?}",
+            start.elapsed()
         );
     }
 }

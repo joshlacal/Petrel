@@ -4,7 +4,7 @@ use std::fmt;
 use petrel::rt::{BoxFuture, MaybeSend, MaybeSync};
 use zeroize::Zeroize as _;
 
-use crate::clients::OAuthResolvedClientMetadata;
+use crate::clients::{OAuthClientKind, OAuthResolvedClientMetadata};
 use crate::error::OAuthServerError;
 use crate::http::OAuthHttpResponse;
 use crate::lexicon::{OAuthPinnedPermissionSet, OAuthScopeDescription};
@@ -127,6 +127,33 @@ impl DefaultOAuthHtmlRenderer {
         }
         out
     }
+
+    /// Names the redirect host when it differs from the client's own host, so
+    /// the user can see where the authorization response will be sent.
+    fn redirect_notice_html(client_id: &str, redirect_uri: &str) -> String {
+        let (Ok(client), Ok(redirect)) =
+            (url::Url::parse(client_id), url::Url::parse(redirect_uri))
+        else {
+            return String::new();
+        };
+        let Some(redirect_host) = redirect.host_str() else {
+            return String::new();
+        };
+        let client_host = client.host_str().unwrap_or("");
+        let host_differs = !redirect_host.eq_ignore_ascii_case(client_host)
+            || redirect.port_or_known_default() != client.port_or_known_default();
+        if !host_differs {
+            return String::new();
+        }
+        let display_host = match redirect.port() {
+            Some(port) => format!("{redirect_host}:{port}"),
+            None => redirect_host.to_owned(),
+        };
+        format!(
+            "<p>Redirect host: <code>{}</code></p>",
+            Self::escape_html(&display_host)
+        )
+    }
 }
 
 impl OAuthInterfaceRendering for DefaultOAuthHtmlRenderer {
@@ -135,15 +162,36 @@ impl OAuthInterfaceRendering for DefaultOAuthHtmlRenderer {
         request: OAuthAuthorizationPageRequest,
     ) -> BoxFuture<'_, Result<OAuthHttpResponse, OAuthServerError>> {
         Box::pin(async move {
-            let client_name = Self::escape_html(
+            let is_trusted = matches!(request.client.kind, OAuthClientKind::Trusted);
+            let verified_host_or_id = match request.client.kind {
+                OAuthClientKind::Loopback => "http://localhost".to_owned(),
+                OAuthClientKind::Discoverable | OAuthClientKind::Trusted => {
+                    url::Url::parse(&request.client.metadata.client_id)
+                        .ok()
+                        .and_then(|u| u.host_str().map(str::to_owned))
+                        .filter(|h| !h.is_empty())
+                        .unwrap_or_else(|| request.client.metadata.client_id.clone())
+                }
+            };
+            let primary_client_label = if is_trusted {
                 request
                     .client
                     .metadata
                     .client_name
                     .as_deref()
-                    .unwrap_or(&request.client.metadata.client_id),
-            );
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or(&request.client.metadata.client_id)
+            } else {
+                verified_host_or_id.as_str()
+            };
+            let primary_client_html = Self::escape_html(primary_client_label);
             let client_id = Self::escape_html(&request.client.metadata.client_id);
+            let unverified_notice_html = if is_trusted {
+                ""
+            } else {
+                "<p class=\"note\">Only the client address above is verified. Check that you recognise it.</p>"
+            };
             let action = Self::escape_html(&request.action_url);
             let flow_id = Self::escape_html(&request.flow_id);
             let csrf = Self::escape_html(&request.csrf_token);
@@ -166,38 +214,14 @@ impl OAuthInterfaceRendering for DefaultOAuthHtmlRenderer {
                 let _ = write!(scopes_html, "<li><strong>{title}</strong>{detail}</li>");
             }
 
-            let redirect_notice_html = match (
-                url::Url::parse(&request.client.metadata.client_id).ok(),
-                url::Url::parse(&request.redirect_uri).ok(),
-            ) {
-                (Some(client_url), Some(redirect_url)) => {
-                    if let Some(redirect_host) = redirect_url.host_str() {
-                        let client_host = client_url.host_str().unwrap_or("");
-                        let host_differs = !redirect_host.eq_ignore_ascii_case(client_host)
-                            || redirect_url.port_or_known_default()
-                                != client_url.port_or_known_default();
-                        if host_differs {
-                            let display_host = match redirect_url.port() {
-                                Some(port) => format!("{redirect_host}:{port}"),
-                                None => redirect_host.to_owned(),
-                            };
-                            format!(
-                                "<p>Redirect host: <code>{}</code></p>",
-                                Self::escape_html(&display_host)
-                            )
-                        } else {
-                            String::new()
-                        }
-                    } else {
-                        String::new()
-                    }
-                }
-                _ => String::new(),
-            };
+            let redirect_notice_html = Self::redirect_notice_html(
+                &request.client.metadata.client_id,
+                &request.redirect_uri,
+            );
 
             let html = format!(
-                "<!doctype html><html><head><meta charset=\"utf-8\"><title>Authorize {client_name}</title></head>\
-<body><h1>Authorize {client_name}</h1><p>Client: <code>{client_id}</code></p>{redirect_notice_html}{error_html}\
+                "<!doctype html><html><head><meta charset=\"utf-8\"><title>Authorize {primary_client_html}</title></head>\
+<body><h1>Authorize {primary_client_html}</h1><p>Client: <code>{client_id}</code></p>{unverified_notice_html}{redirect_notice_html}{error_html}\
 <ul>{scopes_html}</ul>\
 <form method=\"POST\" action=\"{action}\">\
 <input type=\"hidden\" name=\"flow_id\" value=\"{flow_id}\">\
@@ -274,4 +298,98 @@ fn form_action_source(redirect_uri: &str) -> Option<String> {
         format!("{scheme}:")
     };
     is_safe_csp_source_token(&candidate).then_some(candidate)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use crate::clients::{OAuthApplicationType, OAuthClientMetadata, OAuthTokenEndpointAuthMethod};
+
+    fn sample_request(
+        kind: OAuthClientKind,
+        client_id: &str,
+        client_name: Option<&str>,
+    ) -> OAuthAuthorizationPageRequest {
+        OAuthAuthorizationPageRequest {
+            flow_id: "flow-1".to_owned(),
+            csrf_token: "csrf-1".to_owned(),
+            action_url: "/oauth/authorize".to_owned(),
+            client: OAuthResolvedClientMetadata {
+                kind,
+                metadata: OAuthClientMetadata {
+                    client_id: client_id.to_owned(),
+                    client_name: client_name.map(str::to_owned),
+                    client_uri: Some("https://evil.example".to_owned()),
+                    logo_uri: Some("https://evil.example/logo.png".to_owned()),
+                    tos_uri: None,
+                    policy_uri: None,
+                    application_type: OAuthApplicationType::Web,
+                    grant_types: vec!["authorization_code".to_owned()],
+                    response_types: vec!["code".to_owned()],
+                    redirect_uris: vec!["https://evil.example/callback".to_owned()],
+                    scope: Some("atproto".to_owned()),
+                    token_endpoint_auth_method: OAuthTokenEndpointAuthMethod::None,
+                    token_endpoint_auth_signing_alg: None,
+                    dpop_bound_access_tokens: true,
+                    jwks_uri: None,
+                    jwks: None,
+                },
+                key_set: None,
+            },
+            redirect_uri: "https://evil.example/callback".to_owned(),
+            requested_scope: "atproto".to_owned(),
+            scope_descriptions: Vec::new(),
+            permission_sets: Vec::new(),
+            login_hint: None,
+            error_message: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn discoverable_and_loopback_clients_use_verified_identity_and_hide_spoofed_name() {
+        let renderer = DefaultOAuthHtmlRenderer;
+
+        let discoverable = renderer
+            .render_authorization_page(sample_request(
+                OAuthClientKind::Discoverable,
+                "https://evil.example/oauth-client.json",
+                Some("Bluesky Official"),
+            ))
+            .await
+            .expect("render discoverable");
+        let disc_html = String::from_utf8(discoverable.body).expect("utf8");
+        assert!(disc_html.contains("<title>Authorize evil.example</title>"));
+        assert!(disc_html.contains("<h1>Authorize evil.example</h1>"));
+        assert!(disc_html.contains("<code>https://evil.example/oauth-client.json</code>"));
+        assert!(disc_html.contains("Only the client address above is verified."));
+        assert!(!disc_html.contains("Bluesky Official"));
+
+        let loopback = renderer
+            .render_authorization_page(sample_request(
+                OAuthClientKind::Loopback,
+                "http://localhost?redirect_uri=http%3A%2F%2F127.0.0.1%2Fcb",
+                Some("Bluesky Official"),
+            ))
+            .await
+            .expect("render loopback");
+        let loop_html = String::from_utf8(loopback.body).expect("utf8");
+        assert!(loop_html.contains("<title>Authorize http://localhost</title>"));
+        assert!(loop_html.contains("<h1>Authorize http://localhost</h1>"));
+        assert!(loop_html.contains("Only the client address above is verified."));
+        assert!(!loop_html.contains("Bluesky Official"));
+
+        let trusted = renderer
+            .render_authorization_page(sample_request(
+                OAuthClientKind::Trusted,
+                "https://firstparty.example/oauth-client.json",
+                Some("First-Party App"),
+            ))
+            .await
+            .expect("render trusted");
+        let trusted_html = String::from_utf8(trusted.body).expect("utf8");
+        assert!(trusted_html.contains("<title>Authorize First-Party App</title>"));
+        assert!(trusted_html.contains("<h1>Authorize First-Party App</h1>"));
+        assert!(trusted_html.contains("<code>https://firstparty.example/oauth-client.json</code>"));
+        assert!(!trusted_html.contains("Only the client address above is verified."));
+    }
 }

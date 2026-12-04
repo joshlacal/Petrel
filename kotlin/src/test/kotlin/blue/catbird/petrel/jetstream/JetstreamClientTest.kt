@@ -352,4 +352,33 @@ class JetstreamClientTest {
         assertFailsWith<IllegalArgumentException> { JetstreamFilter(wantedCollections = listOf("not a nsid")) }
         assertFailsWith<IllegalArgumentException> { JetstreamFilter(wantedDids = listOf("alice.test")) }
     }
+
+    @Test
+    fun enforcesAtprotoIdentifierBoundsAndDigestBoundedReplayCache() {
+        val overlongDid = "did:plc:" + "a".repeat(2050)
+        assertFailsWith<JetstreamProtocolException> {
+            JetstreamWire.decode("""{"did":"$overlongDid","time_us":10,"kind":"commit"}""")
+        }
+
+        val overlongRkey = "r".repeat(513)
+        val badRkeyEvent = JetstreamWire.decode(commit(10, rkey = overlongRkey))
+        val unrecRkey = assertIs<JetstreamEvent.Unrecognized>(badRkeyEvent)
+        assertEquals("commit with invalid rkey", unrecRkey.reason)
+
+        val overlongCollection = "com.example." + "a".repeat(320)
+        val badCollEvent = JetstreamWire.decode(commit(10, collection = overlongCollection))
+        assertEquals("commit with invalid collection", assertIs<JetstreamEvent.Unrecognized>(badCollEvent).reason)
+
+        val badRevFrame = """{"did":"did:plc:abc","time_us":10,"kind":"commit","commit":{"rev":"${"z".repeat(65)}","operation":"create","collection":"app.bsky.feed.post","rkey":"3k1"}}"""
+        assertEquals("commit with invalid rev", assertIs<JetstreamEvent.Unrecognized>(JetstreamWire.decode(badRevFrame)).reason)
+
+        val cursorCache = blue.catbird.petrel.runtime.subscription.DeliveredAtCursor()
+        val bigKey1 = "k1-" + "x".repeat(200_000)
+        val bigKey2 = "k2-" + "y".repeat(200_000)
+        val undo = cursorCache.record(42L, bigKey1)
+        kotlin.test.assertTrue(cursorCache.isReplay(42L, bigKey1))
+        kotlin.test.assertFalse(cursorCache.isReplay(42L, bigKey2))
+        undo()
+        kotlin.test.assertFalse(cursorCache.isReplay(42L, bigKey1))
+    }
 }

@@ -16,7 +16,7 @@ struct RepositoryFacadeTests {
     }
 
     private func create(_ collection: String, _ key: String, _ text: String) throws -> PublicRepositoryWrite {
-        .create(path: try path(collection, key), record: .sample(collection, text: text))
+        try .create(path: path(collection, key), record: .sample(collection, text: text))
     }
 
     /// A repository with `count` posts and a few likes, committed in batches.
@@ -26,10 +26,10 @@ struct RepositoryFacadeTests {
         var repository = try await Repository.create(did: did, signer: signer, store: store)
         var writes: [PublicRepositoryWrite] = []
         for index in 0 ..< count {
-            writes.append(try create(posts, String(format: "post%05d", index), "post \(index)"))
+            try writes.append(create(posts, String(format: "post%05d", index), "post \(index)"))
         }
         for index in 0 ..< 5 {
-            writes.append(try create(likes, "like\(index)", "like \(index)"))
+            try writes.append(create(likes, "like\(index)", "like \(index)"))
         }
         for batch in stride(from: 0, to: writes.count, by: 150) {
             repository = try await repository.commit(
@@ -99,7 +99,9 @@ struct RepositoryFacadeTests {
         // never need a block that has not been seen yet: that is what makes
         // the order streamable.
         var position: [CID: Int] = [:]
-        for (index, cid) in order.enumerated() where position[cid] == nil { position[cid] = index }
+        for (index, cid) in order.enumerated() where position[cid] == nil {
+            position[cid] = index
+        }
         var cursor = 1
         try await RepositoryMSTWalker.walk(
             rootCID: repository.commit.dataCID,
@@ -124,7 +126,7 @@ struct RepositoryFacadeTests {
         var previous = repository.revision
         for index in 0 ..< 50 {
             repository = try await repository.commit(
-                [try create(posts, "rev\(index)", "x")], signer: signer
+                [create(posts, "rev\(index)", "x")], signer: signer
             ).repository
             #expect(previous < repository.revision)
             previous = repository.revision
@@ -132,7 +134,7 @@ struct RepositoryFacadeTests {
         // A revision that does not increase is refused.
         await #expect(throws: RepositoryError.write(.revisionNotIncreasing)) {
             try await repository.commit(
-                [try create(posts, "late", "x")], signer: signer, revision: previous
+                [create(posts, "late", "x")], signer: signer, revision: previous
             )
         }
     }
@@ -148,9 +150,11 @@ struct RepositoryFacadeTests {
         var violations = 0
         for step in 0 ..< 100_000 {
             // The clock is frozen for most calls and steps backwards on some.
-            let now = step % 7 == 0 ? frozen.addingTimeInterval(-3_600) : frozen
+            let now = step % 7 == 0 ? frozen.addingTimeInterval(-3600) : frozen
             let next = try PublicRepositoryTID.next(after: previous, now: now)
-            if !(previous < next) || !seen.insert(next.value).inserted { violations += 1 }
+            if !(previous < next) || !seen.insert(next.value).inserted {
+                violations += 1
+            }
             previous = next
         }
         #expect(violations == 0)
@@ -167,19 +171,19 @@ struct RepositoryFacadeTests {
         )
         #expect(rebuilt == parsed)
         #expect(try PublicRepositoryTID("bzzzzzzzzzzzz").microsecondsSinceEpoch == (1 << 53) - 1)
-        #expect(try PublicRepositoryTID("bzzzzzzzzzzzz").clockID == 1_023)
+        #expect(try PublicRepositoryTID("bzzzzzzzzzzzz").clockID == 1023)
         #expect(throws: PublicRepositoryDomainError.invalidRevision) {
             try PublicRepositoryTID(microsecondsSinceEpoch: 1 << 53, clockID: 0)
         }
         #expect(throws: PublicRepositoryDomainError.invalidRevision) {
-            try PublicRepositoryTID(microsecondsSinceEpoch: 0, clockID: 1_024)
+            try PublicRepositoryTID(microsecondsSinceEpoch: 0, clockID: 1024)
         }
 
         // Revisions from the future are flagged, with a drift allowance.
         let now = Date(timeIntervalSince1970: 1_700_000_000)
-        let ahead = try PublicRepositoryTID.next(after: nil, now: now.addingTimeInterval(3_600))
+        let ahead = try PublicRepositoryTID.next(after: nil, now: now.addingTimeInterval(3600))
         #expect(ahead.isInFuture(comparedTo: now))
-        #expect(!ahead.isInFuture(comparedTo: now, tolerance: 7_200))
+        #expect(!ahead.isInFuture(comparedTo: now, tolerance: 7200))
         #expect(!previous.isInFuture(comparedTo: now))
     }
 
@@ -206,31 +210,31 @@ struct RepositoryFacadeTests {
     func compareAndSwap() async throws {
         let signer = K256Keypair.generate()
         let first = try await populated(signer: signer, count: 3)
-        let second = try await first.commit([try create(posts, "extra", "x")], signer: signer).repository
+        let second = try await first.commit([create(posts, "extra", "x")], signer: signer).repository
 
         // `first` is stale: writing against it with a swap check fails.
         await #expect(throws: RepositoryError.write(.commitCIDMismatch)) {
             try await second.commit(
-                [try create(posts, "other", "x")], signer: signer, expectedCommitCID: first.commit.cid
+                [create(posts, "other", "x")], signer: signer, expectedCommitCID: first.commit.cid
             )
         }
         let stale = CID.fromDAGCBOR(Data("stale".utf8))
         await #expect(throws: RepositoryError.write(.recordCIDMismatch)) {
             try await second.commit(
-                [.delete(path: try path(posts, "extra"), expectedRecordCID: stale)], signer: signer
+                [.delete(path: path(posts, "extra"), expectedRecordCID: stale)], signer: signer
             )
         }
         await #expect(throws: RepositoryError.write(.recordAlreadyExists)) {
-            try await second.commit([try create(posts, "extra", "again")], signer: signer)
+            try await second.commit([create(posts, "extra", "again")], signer: signer)
         }
         await #expect(throws: RepositoryError.write(.recordNotFound)) {
             try await second.commit(
-                [.delete(path: try path(posts, "nope"), expectedRecordCID: nil)], signer: signer
+                [.delete(path: path(posts, "nope"), expectedRecordCID: nil)], signer: signer
             )
         }
         await #expect(throws: RepositoryError.invalidWrites(.duplicateWritePath)) {
             try await second.commit(
-                [try create(posts, "dup", "a"), try create(posts, "dup", "b")], signer: signer
+                [create(posts, "dup", "a"), create(posts, "dup", "b")], signer: signer
             )
         }
         // A failed write leaves the head where it was.
@@ -240,23 +244,23 @@ struct RepositoryFacadeTests {
     @Test("a commit that would exceed maximumRepositoryRecords is refused before anything is signed or stored")
     func commitRespectsRecordLimit() async throws {
         let signer = K256Keypair.generate()
-        let options = RepositoryOptions(limits: try PublicRepositoryLimits(
+        let options = try RepositoryOptions(limits: PublicRepositoryLimits(
             maximumRecordBlockBytes: 1_000_000,
             maximumCARBytes: PublicRepositoryLimits.requiredStreamingCARBytes,
-            maximumCARBlocks: 1_000,
-            maximumMSTNodes: 1_000,
+            maximumCARBlocks: 1000,
+            maximumMSTNodes: 1000,
             maximumMSTEntriesPerNode: 64,
             maximumCBORNestingDepth: 64,
             maximumRepositoryRecords: 2
         ))
         let store = InMemoryRepositoryBlockStore()
         let empty = try await Repository.create(did: did, signer: signer, store: store, options: options)
-        let one = try await empty.commit([try create(posts, "a", "a")], signer: signer).repository
+        let one = try await empty.commit([create(posts, "a", "a")], signer: signer).repository
 
         // Known count (statistics carried from create).
         await #expect(throws: RepositoryError.limitExceeded(.records, limit: 2)) {
             try await one.commit(
-                [try self.create(self.posts, "b", "b"), try self.create(self.posts, "c", "c")], signer: signer
+                [self.create(self.posts, "b", "b"), self.create(self.posts, "c", "c")], signer: signer
             )
         }
         // Unknown count: reopened without walking the tree.
@@ -267,14 +271,14 @@ struct RepositoryFacadeTests {
         #expect(reopened.statistics == nil)
         await #expect(throws: RepositoryError.limitExceeded(.records, limit: 2)) {
             try await reopened.commit(
-                [try self.create(self.posts, "b", "b"), try self.create(self.posts, "c", "c")], signer: signer
+                [self.create(self.posts, "b", "b"), self.create(self.posts, "c", "c")], signer: signer
             )
         }
         // Reaching the limit exactly is fine, and a delete makes room again.
-        let full = try await reopened.commit([try create(posts, "b", "b")], signer: signer).repository
+        let full = try await reopened.commit([create(posts, "b", "b")], signer: signer).repository
         #expect(try await full.verify().recordCount == 2)
         let swapped = try await full.commit(
-            [.delete(path: try path(posts, "a"), expectedRecordCID: nil), try create(posts, "c", "c")],
+            [.delete(path: path(posts, "a"), expectedRecordCID: nil), create(posts, "c", "c")],
             signer: signer
         ).repository
         #expect(try await swapped.verify().recordCount == 2)
@@ -287,12 +291,12 @@ struct RepositoryFacadeTests {
         var repository = try await Repository.create(did: did, signer: signer)
         let large: PublicRecord = ["$type": .string(posts), "text": .string(String(repeating: "x", count: 1_500_000))]
         repository = try await repository.commit(
-            [.create(path: try path(posts, "large"), record: large)], signer: signer
+            [.create(path: path(posts, "large"), record: large)], signer: signer
         ).repository
 
         let proof = try await repository.recordProof(collection: posts, recordKey: "large")
         let proven = try await Repository.verifyRecordProof(
-            car: try await proof.car(), did: did, collection: posts, recordKey: "large",
+            car: await proof.car(), did: did, collection: posts, recordKey: "large",
             verification: .signingKey(signer.publicKey)
         )
         #expect(try proven.record?.record() == large)
@@ -314,7 +318,7 @@ struct RepositoryFacadeTests {
         // A proof is a small fraction of the repository.
         #expect(inclusion.blocks.count < 12)
         let proven = try await Repository.verifyRecordProof(
-            car: try await inclusion.car(), did: did,
+            car: await inclusion.car(), did: did,
             collection: posts, recordKey: "post00123", verification: verification
         )
         #expect(try proven.record?.record() == PublicRecord.sample(posts, text: "post 123"))
@@ -322,7 +326,7 @@ struct RepositoryFacadeTests {
         let exclusion = try await repository.recordProof(collection: posts, recordKey: "post00123x")
         #expect(exclusion.recordCID == nil)
         let absent = try await Repository.verifyRecordProof(
-            car: try await exclusion.car(), did: did,
+            car: await exclusion.car(), did: did,
             collection: posts, recordKey: "post00123x", verification: verification
         )
         #expect(absent.record == nil)
@@ -371,7 +375,7 @@ struct RepositoryFacadeTests {
         )
         #expect(repository.statistics?.recordCount == 305)
         // And it keeps accepting writes.
-        let next = try await repository.commit([try create(posts, "after-restart", "x")], signer: signer)
+        let next = try await repository.commit([create(posts, "after-restart", "x")], signer: signer)
         #expect(try await next.repository.verify().recordCount == 306)
     }
 
@@ -387,11 +391,87 @@ struct RepositoryFacadeTests {
         let fromFile = try await Repository.open(
             carFile: scratch.file("repo.car"),
             verification: .keyResolver(FixedRepositorySigningKey(signer.publicKey)),
-            store: try FileRepositoryBlockStore(url: scratch.file("blocks"))
+            store: FileRepositoryBlockStore(url: scratch.file("blocks"))
         )
         #expect(fromFile.commit.cid == repository.commit.cid)
         let expected = try await repository.verify()
         #expect(fromFile.statistics == expected)
+    }
+
+    @Test("failed archive import never leaves unverified blocks in memory or file-backed stores")
+    func failedImportRollsBackMemoryAndFileStores() async throws {
+        let scratch = try ScratchDirectory()
+        let validSigner = K256Keypair.generate()
+        let wrongSigner = K256Keypair.generate()
+
+        let validRepo = try await populated(signer: validSigner, count: 10)
+        let badCar = try await validRepo.exportCAR()
+
+        // 1. Empty InMemoryRepositoryBlockStore stays empty when signature verification fails.
+        let memStore = InMemoryRepositoryBlockStore()
+        await #expect(throws: RepositoryError.commit(.invalidSignature)) {
+            _ = try await Repository.open(
+                car: badCar,
+                verification: .signingKey(wrongSigner.publicKey),
+                expectedDID: self.did,
+                store: memStore
+            )
+        }
+        #expect(try await memStore.blockCount() == 0)
+
+        // 2. Empty FileRepositoryBlockStore rolls back index and file size on failed import.
+        let emptyFileURL = scratch.file("empty-rollback.blocks")
+        let emptyFileStore = try FileRepositoryBlockStore(url: emptyFileURL)
+        let emptySizeBefore = try (FileManager.default.attributesOfItem(atPath: emptyFileURL.path)[.size] as? NSNumber)?.intValue
+        let badCarURL = scratch.file("bad.car")
+        try badCar.write(to: badCarURL)
+        await #expect(throws: RepositoryError.commit(.invalidSignature)) {
+            _ = try await Repository.open(
+                carFile: badCarURL,
+                verification: .signingKey(wrongSigner.publicKey),
+                expectedDID: self.did,
+                store: emptyFileStore
+            )
+        }
+        #expect(try await emptyFileStore.blockCount() == 0)
+        let emptySize = try (FileManager.default.attributesOfItem(atPath: emptyFileURL.path)[.size] as? NSNumber)?.intValue
+        #expect(emptySize == emptySizeBefore)
+
+        // 3. Pre-populated FileRepositoryBlockStore preserves prior verified blocks and truncates failed tail.
+        let seededFileURL = scratch.file("seeded-rollback.blocks")
+        let seededStore = try FileRepositoryBlockStore(url: seededFileURL)
+        let baselineRepo = try await Repository.create(did: did, signer: validSigner, store: seededStore)
+        let countBefore = try await seededStore.blockCount()
+        let cidsBefore = try await seededStore.storedCIDs()
+        let sizeBefore = try (FileManager.default.attributesOfItem(atPath: seededFileURL.path)[.size] as? NSNumber)?.intValue
+
+        let attackerSigner = P256Keypair.generate()
+        let attackerRepo = try await populated(signer: attackerSigner, count: 15)
+        let attackerCarURL = scratch.file("attacker.car")
+        try await attackerRepo.exportCAR().write(to: attackerCarURL)
+
+        await #expect(throws: RepositoryError.commit(.invalidSignature)) {
+            _ = try await Repository.open(
+                carFile: attackerCarURL,
+                verification: .signingKey(validSigner.publicKey),
+                expectedDID: self.did,
+                store: seededStore
+            )
+        }
+        #expect(try await seededStore.blockCount() == countBefore)
+        #expect(try await seededStore.storedCIDs() == cidsBefore)
+        let sizeAfter = try (FileManager.default.attributesOfItem(atPath: seededFileURL.path)[.size] as? NSNumber)?.intValue
+        #expect(sizeAfter == sizeBefore)
+
+        // Reopening the file store from disk still succeeds cleanly without corruption.
+        let reopenedStore = try FileRepositoryBlockStore(url: seededFileURL)
+        let reopened = try await Repository.open(
+            commitCID: baselineRepo.commit.cid,
+            store: reopenedStore,
+            verification: .signingKey(validSigner.publicKey),
+            expectedDID: did
+        )
+        #expect(reopened.commit.cid == baselineRepo.commit.cid)
     }
 }
 

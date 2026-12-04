@@ -417,14 +417,99 @@ val DEFAULT_JSON: Json = Json {
     ignoreUnknownKeys = true
 }
 
+private val SENSITIVE_LOG_HEADERS = setOf(
+    "authorization",
+    "proxy-authorization",
+    "dpop",
+    "cookie",
+    "set-cookie",
+    "x-api-key",
+    "api-key",
+    "x-auth-token",
+)
+
+private val SENSITIVE_AUTH_XRPC_ENDPOINTS = setOf(
+    "com.atproto.server.createSession",
+    "com.atproto.server.refreshSession",
+    "com.atproto.server.deleteSession",
+    "com.atproto.server.createAccount",
+    "com.atproto.server.createAppPassword",
+    "com.atproto.server.revokeAppPassword",
+    "com.atproto.server.resetPassword",
+    "com.atproto.server.requestPasswordReset",
+    "com.atproto.server.confirmEmail",
+    "com.atproto.server.updateEmail",
+    "com.atproto.server.requestEmailUpdate",
+    "com.atproto.server.requestAccountDelete",
+    "com.atproto.server.deleteAccount",
+    "com.atproto.server.deactivateAccount",
+    "com.atproto.server.getServiceAuth",
+    "com.atproto.server.createInviteCode",
+    "com.atproto.server.createInviteCodes",
+    "com.atproto.identity.signPlcOperation",
+    "com.atproto.identity.requestPlcOperationSignature",
+)
+
+private val SENSITIVE_JSON_FIELD_PATTERN = Regex(
+    """("(?:password|newPassword|appPassword|accessJwt|refreshJwt|access_token|refresh_token|id_token|client_secret|client_assertion|code_verifier|code|token|secret)"\s*:\s*")([^"]*)(")""",
+    RegexOption.IGNORE_CASE,
+)
+
+private val SENSITIVE_FORM_FIELD_PATTERN = Regex(
+    """((?:^|[?&])(?:password|access_token|refresh_token|id_token|client_secret|client_assertion|code_verifier|code|token|secret)=)([^&\s]*)""",
+    RegexOption.IGNORE_CASE,
+)
+
+internal fun isSensitiveLogHeader(header: String): Boolean =
+    header.lowercase() in SENSITIVE_LOG_HEADERS
+
+internal fun isSensitiveAuthEndpoint(encodedPath: String): Boolean {
+    val path = encodedPath.lowercase()
+    if (path.startsWith("/oauth/") || path == "/oauth" || path.startsWith("/auth/") || path == "/auth") {
+        return true
+    }
+    val xrpcPrefix = "/xrpc/"
+    val idx = encodedPath.indexOf(xrpcPrefix, ignoreCase = true)
+    if (idx >= 0) {
+        val nsid = encodedPath.substring(idx + xrpcPrefix.length).substringBefore('?').trimEnd('/')
+        if (nsid in SENSITIVE_AUTH_XRPC_ENDPOINTS || SENSITIVE_AUTH_XRPC_ENDPOINTS.any { it.equals(nsid, ignoreCase = true) }) {
+            return true
+        }
+    }
+    return false
+}
+
+internal fun redactSensitiveHttpLogMessage(message: String): String =
+    SENSITIVE_FORM_FIELD_PATTERN.replace(
+        SENSITIVE_JSON_FIELD_PATTERN.replace(message) { match -> "${match.groupValues[1]}***${match.groupValues[3]}" }
+    ) { match -> "${match.groupValues[1]}***" }
+
+internal class RedactingHttpLogger(private val delegate: Logger) : Logger {
+    override fun log(message: String) {
+        delegate.log(redactSensitiveHttpLogMessage(message))
+    }
+}
+
+internal fun configureSafeHttpLogging(
+    config: LoggingConfig,
+    logLevel: LogLevel,
+    delegateLogger: Logger = Logger.DEFAULT,
+) {
+    config.logger = RedactingHttpLogger(delegateLogger)
+    config.level = logLevel
+    config.sanitizeHeader { header -> isSensitiveLogHeader(header) }
+    if (logLevel == LogLevel.BODY || logLevel == LogLevel.ALL) {
+        config.filter { request -> !isSensitiveAuthEndpoint(request.url.encodedPath) }
+    }
+}
+
 private fun createDefaultHttpClient(logLevel: LogLevel, json: Json = DEFAULT_JSON): HttpClient = HttpClient(CIO) {
     install(ContentNegotiation) {
         json(json)
     }
     if (logLevel != LogLevel.NONE) {
         install(Logging) {
-            logger = Logger.DEFAULT
-            level = logLevel
+            configureSafeHttpLogging(this, logLevel)
         }
     }
     install(HttpRedirect) {

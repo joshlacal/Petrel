@@ -95,30 +95,39 @@ internal sealed interface StreamStep<out E> {
 }
 
 /**
- * The keys of the events already delivered at the cursor position, for a stream whose cursor is a
- * timestamp rather than a sequence number. It belongs to the subscription, so it survives both
- * reconnects and a second collection of the flow.
+ * The SHA-256 digests of the events already delivered at the cursor position, for a stream whose
+ * cursor is a timestamp rather than a sequence number. It belongs to the subscription, so it
+ * survives both reconnects and a second collection of the flow while bounding retained memory to
+ * `MAX_KEYS * 32` bytes (`128 KiB` of digest material, `<= 256 KiB` total).
  */
 internal class DeliveredAtCursor {
+    private class KeyDigest(val bytes: ByteArray) {
+        override fun equals(other: Any?): Boolean =
+            this === other || (other is KeyDigest && bytes.contentEquals(other.bytes))
+
+        override fun hashCode(): Int = bytes.contentHashCode()
+    }
+
     private var position: Long? = null
-    private var keys = HashSet<String>()
+    private var keys = HashSet<KeyDigest>()
 
     @Synchronized
-    fun isReplay(seq: Long, key: String): Boolean = seq == position && key in keys
+    fun isReplay(seq: Long, key: String): Boolean = seq == position && digestOf(key) in keys
 
     /** Records a delivery and returns the undo for a collector that failed while handling it. */
     @Synchronized
     fun record(seq: Long, key: String): () -> Unit {
+        val digest = digestOf(key)
         if (seq == position) {
             // Past the bound an event is delivered without being remembered: a replay may then
             // repeat it, which is the safe direction, and a host cannot grow the set without limit.
-            val added = keys.size < MAX_KEYS && keys.add(key)
-            return { if (added) synchronized(this) { keys.remove(key) } }
+            val added = keys.size < MAX_KEYS && keys.add(digest)
+            return { if (added) synchronized(this) { keys.remove(digest) } }
         }
         val previousPosition = position
         val previousKeys = keys
         position = seq
-        keys = hashSetOf(key)
+        keys = hashSetOf(digest)
         return {
             synchronized(this) {
                 position = previousPosition
@@ -126,6 +135,9 @@ internal class DeliveredAtCursor {
             }
         }
     }
+
+    private fun digestOf(key: String): KeyDigest =
+        KeyDigest(java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8)))
 
     private companion object {
         const val MAX_KEYS = 4096

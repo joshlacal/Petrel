@@ -1,8 +1,8 @@
 import Crypto
 import Foundation
-import XCTest
 import Petrel
 @testable import PetrelRepo
+import XCTest
 
 final class ReferenceRepositorySurfaceTests: XCTestCase {
     func testSyncEnumerationIsBoundedAndCursorStable() async throws {
@@ -12,12 +12,12 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
             revision: "3jzfc6r5bqg2a",
             blocks: blocks,
             records: [
-                .init(path: try .init(collection: "app.bsky.feed.post", recordKey: "a"), cid: blocks[0].cid),
-                .init(path: try .init(collection: "app.bsky.feed.post", recordKey: "b"), cid: blocks[1].cid)
+                .init(path: .init(collection: "app.bsky.feed.post", recordKey: "a"), cid: blocks[0].cid),
+                .init(path: .init(collection: "app.bsky.feed.post", recordKey: "b"), cid: blocks[1].cid),
             ],
             repositories: [
-                try .init(did: "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa", head: blocks[0].cid, rev: "3jzfc6r5bqg2a"),
-                try .init(did: "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb", head: blocks[1].cid, rev: "3jzfc6r5bqg2a")
+                .init(did: "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa", head: blocks[0].cid, rev: "3jzfc6r5bqg2a"),
+                .init(did: "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb", head: blocks[1].cid, rev: "3jzfc6r5bqg2a"),
             ],
             maximumPageSize: 3
         )
@@ -25,7 +25,7 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
         let first = try await surface.listRepos(limit: 1)
         XCTAssertEqual(first.repos.count, 1)
         XCTAssertNotNil(first.cursor)
-        let second = try await surface.listRepos(limit: 1, cursor: try XCTUnwrap(first.cursor))
+        let second = try await surface.listRepos(limit: 1, cursor: XCTUnwrap(first.cursor))
         XCTAssertEqual(second.repos.map(\.did), ["did:plc:bbbbbbbbbbbbbbbbbbbbbbbb"])
 
         let blockPage = try await surface.getBlocks([blocks[0].cid, blocks[1].cid, blocks[2].cid], limit: 3)
@@ -46,12 +46,12 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
         )
         let page = try await surface.listBlobs(limit: 2, since: "3jzfc6r5bqg2a")
         XCTAssertEqual(page.blobs.count, 2)
-        let next = try await surface.listBlobs(limit: 2, since: "3jzfc6r5bqg2a", cursor: try XCTUnwrap(page.cursor))
+        let next = try await surface.listBlobs(limit: 2, since: "3jzfc6r5bqg2a", cursor: XCTUnwrap(page.cursor))
         XCTAssertEqual(next.blobs.count, 1)
     }
 
     func testMissingBlobListingIsPaginatedAndDoesNotMaterializeUnboundedInput() async throws {
-        let cid = CID.fromDAGCBOR(Data([0xa0]))
+        let cid = CID.fromDAGCBOR(Data([0xA0]))
         _ = try PublicRepositoryReferenceSurface(
             did: "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa",
             revision: "3jzfc6r5bqg2a",
@@ -65,7 +65,7 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
     }
 
     func testImportVerifiesRootAndSignatureBeforeTransactionalCommit() async throws {
-        let bytes = Data([0xa0])
+        let bytes = Data([0xA0])
         let root = CID.fromDAGCBOR(bytes)
         let committer = RecordingImportCommitter()
         let verifier = try PublicRepositoryReferenceImportVerifier(maximumBlocks: 2, maximumBytes: 32)
@@ -87,7 +87,7 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
     /// on its exact bytes, so renaming it in code must never change the value.
     func testImportRequestDigestDomainIsStable() throws {
         XCTAssertEqual(PublicRepositoryReferenceImportVerifier.requestDigestDomain, "swan.repo.import.v1")
-        let bytes = Data([0xa0])
+        let bytes = Data([0xA0])
         let root = CID.fromDAGCBOR(bytes)
         let envelope = try PublicRepositoryImportEnvelope.make(
             did: "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa", rootCID: root,
@@ -112,8 +112,8 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
     }
 
     func testImportSupportsBoundedReferencedBlobPayloadAndIdempotentRetry() async throws {
-        let rootBytes = Data([0xa0])
-        let blobBytes = Data([0xa1, 0x61, 0x78, 0x01])
+        let rootBytes = Data([0xA0])
+        let blobBytes = Data([0xA1, 0x61, 0x78, 0x01])
         let root = CID.fromDAGCBOR(rootBytes)
         let blob = CID.fromDAGCBOR(blobBytes)
         let committer = RecordingImportCommitter()
@@ -126,7 +126,7 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
     }
 
     func testImportRejectsInvalidSignatureWithoutCallingCommitter() async throws {
-        let bytes = Data([0xa0])
+        let bytes = Data([0xA0])
         let root = CID.fromDAGCBOR(bytes)
         let committer = RecordingImportCommitter()
         let verifier = try PublicRepositoryReferenceImportVerifier(maximumBlocks: 2, maximumBytes: 32)
@@ -146,7 +146,7 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
     }
 
     func testImportRejectsUnassembledCommitterBeforeMutation() async throws {
-        let bytes = Data([0xa0])
+        let bytes = Data([0xA0])
         let root = CID.fromDAGCBOR(bytes)
         let committer = RecordingImportCommitter(durable: false)
         let verifier = try PublicRepositoryReferenceImportVerifier(maximumBlocks: 2, maximumBytes: 32)
@@ -160,9 +160,9 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
     }
 
     func testImportRejectsDuplicateAndOversizedReferencedBlobInventory() async throws {
-        let bytes = Data([0xa0])
+        let bytes = Data([0xA0])
         let root = CID.fromDAGCBOR(bytes)
-        let blob = CID.fromDAGCBOR(Data([0xa1, 0x61, 0x78, 0x01]))
+        let blob = CID.fromDAGCBOR(Data([0xA1, 0x61, 0x78, 0x01]))
         let committer = RecordingImportCommitter()
         let verifier = try PublicRepositoryReferenceImportVerifier(
             maximumBlocks: 3,
@@ -205,9 +205,54 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
         }
     }
 
+    func testImportPreflightEnforcesBlockAndByteLimitsBeforeDigestComputation() async throws {
+        let blocks = try makeBlocks(count: 3)
+        let root = blocks[0].cid
+        let committer = RecordingImportCommitter()
+
+        // Envelope carries a bogus requestDigest; preflight limits MUST reject before digest check!
+        let oversizedBlockCountEnvelope = try PublicRepositoryImportEnvelope(
+            did: "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa",
+            rootCID: root,
+            blocks: blocks,
+            signature: Data([1]),
+            requestID: "preflight-blocks",
+            requestDigest: Data(repeating: 0, count: 32)
+        )
+        let strictBlockVerifier = try PublicRepositoryReferenceImportVerifier(
+            maximumBlocks: 2,
+            maximumBytes: 1024
+        )
+        do {
+            _ = try await strictBlockVerifier.verifyAndCommit(
+                oversizedBlockCountEnvelope,
+                committer: committer,
+                fullVerifier: FullVerifier()
+            ) { _, _, _ in true }
+            XCTFail("oversized block count unexpectedly accepted")
+        } catch let error as PublicRepositoryReferenceImportError {
+            XCTAssertEqual(error, .blockLimitExceeded)
+        }
+
+        let strictByteVerifier = try PublicRepositoryReferenceImportVerifier(
+            maximumBlocks: 10,
+            maximumBytes: 4
+        )
+        do {
+            _ = try await strictByteVerifier.verifyAndCommit(
+                oversizedBlockCountEnvelope,
+                committer: committer,
+                fullVerifier: FullVerifier()
+            ) { _, _, _ in true }
+            XCTFail("oversized byte total unexpectedly accepted")
+        } catch let error as PublicRepositoryReferenceImportError {
+            XCTAssertEqual(error, .byteLimitExceeded)
+        }
+    }
+
     private func makeBlocks(count: Int) throws -> [PublicRepositoryBlock] {
-        (0..<count).map { index in
-            let data = Data([0xa1, 0x61, 0x69, UInt8(index)])
+        (0 ..< count).map { index in
+            let data = Data([0xA1, 0x61, 0x69, UInt8(index)])
             let cid = CID.fromDAGCBOR(data)
             return PublicRepositoryBlock(cid: cid, bytes: data)
         }
@@ -216,7 +261,7 @@ final class ReferenceRepositorySurfaceTests: XCTestCase {
 
 private actor TestMissingBlobStore: PublicRepositoryMissingBlobStore {
     func listMissingBlobs(accountDID: String, limit: Int, cursor: String?) async throws -> PublicRepositorySyncBlobPage {
-        .init(blobs: [.init(cid: CID.fromDAGCBOR(Data([0xa0])), recordURI: "at://\(accountDID)/app.bsky.feed.post/a")], cursor: nil)
+        .init(blobs: [.init(cid: CID.fromDAGCBOR(Data([0xA0])), recordURI: "at://\(accountDID)/app.bsky.feed.post/a")], cursor: nil)
     }
 }
 
@@ -229,7 +274,10 @@ private struct FullVerifier: PublicRepositoryReferenceImportVerifier.FullReposit
 
 private actor RecordingImportCommitter: PublicRepositoryImportCommitter {
     let isDurableTransactional: Bool
-    init(durable: Bool = true) { isDurableTransactional = durable }
+    init(durable: Bool = true) {
+        isDurableTransactional = durable
+    }
+
     var states: [PublicRepositoryImportedState] = []
     private var requests: [String: Data] = [:]
     func commit(_ state: PublicRepositoryImportedState, requestID: String, requestDigest: Data, expectedRootCID: CID?) async throws -> PublicRepositoryImportedState {

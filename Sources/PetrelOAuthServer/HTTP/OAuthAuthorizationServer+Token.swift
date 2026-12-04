@@ -117,7 +117,11 @@ extension OAuthAuthorizationServer {
         proof: OAuthValidatedDPoPProof,
         now: Date
     ) async throws(EndpointError) -> OAuthTokenResponse {
-        guard let refreshToken = fields["refresh_token"], refreshToken.utf8.count == 43 else {
+        guard let refreshToken = fields["refresh_token"], !refreshToken.isEmpty else {
+            throw .invalidRequest("refresh_token is required")
+        }
+        let parsedToken = parseRefreshToken(refreshToken)
+        if case .malformedSyntax = parsedToken {
             throw .invalidRequest("refresh_token is required")
         }
         guard client.metadata.grantTypes.contains("refresh_token") else {
@@ -126,10 +130,20 @@ extension OAuthAuthorizationServer {
                 description: "the client did not declare the refresh_token grant"
             )
         }
+        if case .invalidMAC = parsedToken {
+            throw .invalidGrant("refresh token is invalid")
+        }
         let refreshDigest = digest.digest(refreshToken, purpose: .refreshToken)
-        let session: OAuthSession?
+        var session: OAuthSession?
+        var evictedFamilyReplay = false
         do {
             session = try await store.session(refreshTokenDigest: refreshDigest, now: now)
+            if session == nil, case let .structured(embeddedSessionID) = parsedToken {
+                if let family = try await store.session(id: embeddedSessionID, now: now) {
+                    session = family
+                    evictedFamilyReplay = true
+                }
+            }
         } catch {
             throw .unavailable
         }
@@ -157,6 +171,10 @@ extension OAuthAuthorizationServer {
             }
         } else {
             guard clientKey == nil else { throw .invalidGrant("refresh token is invalid") }
+        }
+        if evictedFamilyReplay {
+            try? await store.revokeSession(id: session.sessionID, now: now)
+            throw .invalidGrant("refresh token was already used; the session has been revoked")
         }
         guard try await isUsable(subject: session.subject) else {
             try? await store.revokeSession(id: session.sessionID, now: now)
@@ -225,6 +243,9 @@ extension OAuthAuthorizationServer {
                         accessTokenDigest: digest.digest(token, purpose: .accessToken), now: now
                     )
                 }
+                if session == nil, case let .structured(embeddedSessionID) = parseRefreshToken(token) {
+                    session = try await store.session(id: embeddedSessionID, now: now)
+                }
                 if let session {
                     // When the caller names a client, it must be the session's.
                     if let clientID = fields["client_id"], clientID != session.binding.clientID {
@@ -253,7 +274,7 @@ extension OAuthAuthorizationServer {
     /// Creates the access token, and the refresh token when the client may
     /// have one, without persisting anything.
     func mint(
-        sessionID _: UUID,
+        sessionID: UUID,
         subject: String,
         binding: OAuthGrantBinding,
         isConfidential: Bool,
@@ -299,7 +320,7 @@ extension OAuthAuthorizationServer {
             let lifetime = isConfidential
                 ? configuration.confidentialClientRefreshLifetime
                 : configuration.publicClientRefreshLifetime
-            refreshToken = random.opaqueValue()
+            refreshToken = encodeRefreshToken(sessionID: sessionID, secret: random.opaqueValue())
             refreshExpiresAt = min(now.addingTimeInterval(lifetime), ceiling)
         }
         return MintedTokens(
@@ -339,5 +360,49 @@ extension OAuthAuthorizationServer {
         } catch {
             throw .unavailable
         }
+    }
+
+    private enum ParsedRefreshToken {
+        case legacyOpaque
+        case structured(UUID)
+        case invalidMAC
+        case malformedSyntax
+    }
+
+    private func encodeRefreshToken(sessionID: UUID, secret: String) -> String {
+        let idBytes = withUnsafeBytes(of: sessionID.uuid) { Data($0) }
+        let sessionPart = JWTBase64URLBridge.encode(idBytes)
+        let macBytes = Data(digest.digest("rt-family:\(sessionPart).\(secret)", purpose: .refreshToken).prefix(16))
+        let macPart = JWTBase64URLBridge.encode(macBytes)
+        return "\(sessionPart).\(secret).\(macPart)"
+    }
+
+    private func parseRefreshToken(_ raw: String) -> ParsedRefreshToken {
+        if !raw.contains(".") {
+            return raw.utf8.count == 43 ? .legacyOpaque : .malformedSyntax
+        }
+        let parts = raw.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3 else { return .malformedSyntax }
+        let sessionPart = String(parts[0])
+        let secretPart = String(parts[1])
+        let macPart = String(parts[2])
+        guard sessionPart.utf8.count == 22,
+              secretPart.utf8.count == 43,
+              macPart.utf8.count == 22,
+              let idBytes = JWTBase64URLBridge.decode(sessionPart, maxBytes: 16),
+              idBytes.count == 16,
+              let macBytes = JWTBase64URLBridge.decode(macPart, maxBytes: 16),
+              macBytes.count == 16
+        else {
+            return .malformedSyntax
+        }
+        let expectedMAC = Data(digest.digest("rt-family:\(sessionPart).\(secretPart)", purpose: .refreshToken).prefix(16))
+        guard ConstantTime.equal(macBytes, expectedMAC) else {
+            return .invalidMAC
+        }
+        let uuid: UUID = idBytes.withUnsafeBytes { ptr in
+            UUID(uuid: ptr.loadUnaligned(as: uuid_t.self))
+        }
+        return .structured(uuid)
     }
 }
