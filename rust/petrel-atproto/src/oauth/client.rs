@@ -203,7 +203,10 @@ impl OAuthConfig {
         let query = url::form_urlencoded::Serializer::new(String::new())
             .append_pair("redirect_uri", redirect.as_str())
             .append_pair("scope", scope)
-            .finish();
+            .finish()
+            // This is a URL query. Some authorization servers (including Swan)
+            // decode percent escapes but do not interpret form-style '+' spaces.
+            .replace('+', "%20");
         Ok(Self::new(
             format!("http://localhost?{query}"),
             redirect,
@@ -1267,4 +1270,19 @@ pub(super) fn valid_access_token(token: &str) -> bool {
         && base.bytes().all(|byte| {
             byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~' | b'+' | b'/')
         })
+}
+
+#[cfg(test)]
+mod loopback_tests {
+    use super::*;
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn loopback_client_id_percent_encodes_scope_spaces_and_preserves_plus() {
+        let config = OAuthConfig::loopback(1234, "/cb+next", "atproto transition:generic").unwrap();
+        assert_eq!(
+            config.client_id,
+            "http://localhost?redirect_uri=http%3A%2F%2F127.0.0.1%3A1234%2Fcb%2Bnext&scope=atproto%20transition%3Ageneric"
+        );
+    }
 }
