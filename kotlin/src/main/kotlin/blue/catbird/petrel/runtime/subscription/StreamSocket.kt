@@ -2,11 +2,14 @@ package blue.catbird.petrel.runtime.subscription
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import io.ktor.client.plugins.pluginOrNull
+import io.ktor.client.plugins.websocket.WebSocketException
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.FrameTooBigException
+import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.readBytes
 import io.ktor.websocket.readText
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
@@ -48,8 +51,12 @@ internal fun subscriptionFrameTooBig(size: Long): Throwable = CborLimitExceeded(
  *
  * Without [provided] the built-in RFC 6455 client is used (see [NativeWebSocket]): it refuses a
  * message over [maxMessageBytes] from its announced length, before reading or allocating the body.
- * With [provided] the caller's Ktor client is used: its engine decides how much it buffers, and
- * each delivered message is then checked against [maxMessageBytes].
+ *
+ * With [provided] the caller's Ktor client is used, with its engine, DNS, TLS, proxy and plugin
+ * configuration, and every delivered message is checked against [maxMessageBytes]. Whether the
+ * engine can also refuse an oversized frame from its header depends on the engine, so the cap is
+ * applied per session (see [capInboundFrames]): Ktor's CIO engine enforces it; OkHttp rejects the
+ * setting and the Java engine ignores it, and both buffer each whole message before delivering it.
  */
 internal suspend fun withStreamSocket(
     url: String,
@@ -61,18 +68,40 @@ internal suspend fun withStreamSocket(
 ) {
     if (provided == null) {
         NativeWebSocket.use(url, config, maxMessageBytes, tooBig, block)
-    } else {
-        val frameCap = maxMessageBytes.toLong()
-        val cappedClient = provided.config {
-            install(WebSockets) {
-                maxFrameSize = frameCap
-            }
-        }
-        cappedClient.webSocket(url) {
-            maxFrameSize = frameCap
-            block(KtorStreamSocket(this, maxMessageBytes, tooBig))
-        }
+        return
     }
+    // The frame cap is never put on the WebSockets plugin: the plugin applies a non-default
+    // maxFrameSize to every session it opens, and on OkHttp that setter throws, which failed every
+    // connection (Petrel issue #142). A client without the plugin gets a derived copy that adds it
+    // with the caller's other configuration; the copy shares the caller's engine and is closed when
+    // this connection ends, so it never holds that engine open after the caller closes their client.
+    val derived = if (provided.pluginOrNull(WebSockets) == null) provided.config { install(WebSockets) } else null
+    try {
+        (derived ?: provided).webSocket(url) {
+            val engineEnforcesCap = capInboundFrames(maxMessageBytes.toLong())
+            block(KtorStreamSocket(this, maxMessageBytes, tooBig, engineEnforcesCap))
+        }
+    } finally {
+        derived?.close()
+    }
+}
+
+/**
+ * Lowers this session's inbound frame limit to [cap] where the engine supports it, keeping a
+ * smaller limit the caller already set. Returns whether the engine now reports a limit of at most
+ * [cap], which means it refuses a larger frame itself (Ktor closes with 1009 TOO_BIG).
+ *
+ * Ktor 3.6.1: CIO enforces the setting. OkHttp throws [WebSocketException] from the setter and
+ * reports `Long.MAX_VALUE`. The Java engine ignores the setter and reports `Long.MAX_VALUE`.
+ */
+internal fun WebSocketSession.capInboundFrames(cap: Long): Boolean {
+    if (maxFrameSize <= cap) return true
+    try {
+        maxFrameSize = cap
+    } catch (_: WebSocketException) {
+        return false
+    }
+    return maxFrameSize <= cap
 }
 
 /** Adapter over a caller-supplied Ktor session. */
@@ -80,14 +109,19 @@ internal class KtorStreamSocket(
     private val session: DefaultClientWebSocketSession,
     private val maxMessageBytes: Int,
     private val tooBig: (Long) -> Throwable,
+    /** Whether the engine itself refuses frames over the cap (see [capInboundFrames]). */
+    private val engineEnforcesCap: Boolean,
 ) : StreamSocket {
     override suspend fun receive(): SocketMessage? {
         while (true) {
             val frame = try {
                 session.incoming.receive()
             } catch (_: ClosedReceiveChannelException) {
+                // 1009 TOO_BIG here is Ktor's own close for a frame over the cap. An engine that
+                // does not enforce the cap never closes with it, so there 1009 came from the peer
+                // (about a message this client sent) and is an ordinary close.
                 val reason = withTimeoutOrNull(250) { session.closeReason.await() }
-                if (reason?.code == CloseReason.Codes.TOO_BIG.code) {
+                if (engineEnforcesCap && reason?.code == CloseReason.Codes.TOO_BIG.code) {
                     val reportedSize = Regex("""(\d+)""")
                         .find(reason.message)
                         ?.groupValues

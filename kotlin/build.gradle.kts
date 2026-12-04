@@ -80,6 +80,8 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation("io.ktor:ktor-client-mock:3.6.1")
+    // A third engine for the caller-supplied socket tests: it ignores maxFrameSize instead of rejecting it.
+    testImplementation("io.ktor:ktor-client-java:3.6.1")
     // Loopback WebSocket server for subscription/Jetstream transport tests.
     testImplementation("io.ktor:ktor-server-cio:3.6.1")
     testImplementation("io.ktor:ktor-server-websockets:3.6.1")
