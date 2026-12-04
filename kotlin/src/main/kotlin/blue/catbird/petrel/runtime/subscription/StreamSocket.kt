@@ -14,6 +14,7 @@ import io.ktor.websocket.readBytes
 import io.ktor.websocket.readText
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
 import java.io.IOException
 
 /** The server refused or botched the WebSocket upgrade. [status] is its HTTP status when it sent one. */
@@ -52,11 +53,17 @@ internal fun subscriptionFrameTooBig(size: Long): Throwable = CborLimitExceeded(
  * Without [provided] the built-in RFC 6455 client is used (see [NativeWebSocket]): it refuses a
  * message over [maxMessageBytes] from its announced length, before reading or allocating the body.
  *
+ * With [okHttpClient] the caller's OkHttp client opens the connection, with its DNS, proxy, TLS,
+ * interceptors and timeouts, and the same built-in reader frames it, so the same limit applies
+ * before any body is read (see [connectOkHttpWebSocket]).
+ *
  * With [provided] the caller's Ktor client is used, with its engine, DNS, TLS, proxy and plugin
  * configuration, and every delivered message is checked against [maxMessageBytes]. Whether the
  * engine can also refuse an oversized frame from its header depends on the engine, so the cap is
  * applied per session (see [capInboundFrames]): Ktor's CIO engine enforces it; OkHttp rejects the
  * setting and the Java engine ignores it, and both buffer each whole message before delivering it.
+ * OkHttp also offers `permessage-deflate`, so there a message's size in memory is not bounded by
+ * the bytes the server sends; pass the OkHttp client itself as [okHttpClient] instead.
  */
 internal suspend fun withStreamSocket(
     url: String,
@@ -64,8 +71,16 @@ internal suspend fun withStreamSocket(
     config: NativeSocketConfig,
     maxMessageBytes: Int,
     tooBig: (Long) -> Throwable,
+    okHttpClient: OkHttpClient? = null,
     block: suspend (StreamSocket) -> Unit,
 ) {
+    require(provided == null || okHttpClient == null) { "Pass a Ktor client or an OkHttp client, not both" }
+    if (okHttpClient != null) {
+        NativeWebSocket.run(config.pingIntervalMillis, maxMessageBytes, tooBig, block) { ws ->
+            connectOkHttpWebSocket(okHttpClient, url, ws::track)
+        }
+        return
+    }
     if (provided == null) {
         NativeWebSocket.use(url, config, maxMessageBytes, tooBig, block)
         return

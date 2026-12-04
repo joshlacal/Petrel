@@ -107,7 +107,7 @@ private fun isIpLiteral(host: String): Boolean =
     host.contains(':') || host.all { it.isDigit() || it == '.' }
 
 private fun upgrade(socket: Socket, input: InputStream, uri: URI, host: String, port: Int, secure: Boolean) {
-    val key = Base64.getEncoder().encodeToString(ByteArray(16).also(SecureRandom()::nextBytes))
+    val key = newWebSocketKey()
     val path = (uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/") + (uri.rawQuery?.let { "?$it" } ?: "")
     val hostName = if (host.contains(':')) "[$host]" else host
     val hostHeader = if (port == (if (secure) 443 else 80)) hostName else "$hostName:$port"
@@ -137,9 +137,19 @@ private fun upgrade(socket: Socket, input: InputStream, uri: URI, host: String, 
         if (colon <= 0) throw WebSocketHandshakeException("Malformed upgrade response header", status)
         headers += line.substring(0, colon).trim().lowercase() to line.substring(colon + 1).trim()
     }
-    if (status != 101) throw WebSocketHandshakeException("WebSocket upgrade refused with HTTP $status", status)
+    checkUpgradeResponse(status, key) { name -> headers.filter { it.first == name }.map { it.second } }
+}
 
-    fun values(name: String) = headers.filter { it.first == name }.map { it.second }
+/** A fresh `Sec-WebSocket-Key`: 16 random bytes, base64. */
+internal fun newWebSocketKey(): String =
+    Base64.getEncoder().encodeToString(ByteArray(16).also(SecureRandom()::nextBytes))
+
+/**
+ * Checks an upgrade response for a request that offered no extension and no subprotocol.
+ * [values] returns every value of a header, by lower-case name.
+ */
+internal fun checkUpgradeResponse(status: Int, key: String, values: (String) -> List<String>) {
+    if (status != 101) throw WebSocketHandshakeException("WebSocket upgrade refused with HTTP $status", status)
     if (values("upgrade").none { it.equals("websocket", ignoreCase = true) }) {
         throw WebSocketHandshakeException("Upgrade response lacks 'Upgrade: websocket'", status)
     }

@@ -24,6 +24,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import okhttp3.OkHttpClient
 import java.net.URLEncoder
 
 /**
@@ -98,15 +99,28 @@ data class JetstreamConfig(
  * is not supported: there is no pure-JVM zstd decoder with custom-dictionary support that also
  * runs on Android, so the client always requests uncompressed JSON.
  *
- * Without [websocketClient] the SDK's own WebSocket client is used (vetted DNS, platform TLS, a
- * hard per-message cap before buffering). A supplied Ktor client replaces that transport with its
- * engine's DNS, TLS and buffering; [JetstreamConfig.maxFrameBytes] is then checked per delivered message.
+ * Transports, by the networking they use and when [JetstreamConfig.maxFrameBytes] applies:
+ * - Neither client: the SDK's own WebSocket client (vetted DNS, platform TLS). An oversized message
+ *   is refused from its announced length, before its body is read or allocated.
+ * - [okHttpClient]: the caller's OkHttp client opens the connection (its DNS, proxy, TLS, pinning,
+ *   interceptors and timeouts) and the SDK's reader frames it, with the same refusal before reading.
+ *   Use this on Android rather than a Ktor client on the OkHttp engine.
+ * - [websocketClient]: the caller's Ktor client and its engine. Each message is checked once the
+ *   engine delivers it. Ktor's CIO engine refuses an oversized frame from its header; OkHttp and the
+ *   Java engine first read the whole message into memory, and OkHttp offers `permessage-deflate`, so
+ *   its in-memory size is not bounded by what the server sends.
+ *
+ * Pass at most one of [websocketClient] and [okHttpClient]. The SDK never closes either.
  */
 class JetstreamClient(
     val config: JetstreamConfig = JetstreamConfig(),
     private val websocketClient: HttpClient? = null,
+    private val okHttpClient: OkHttpClient? = null,
 ) {
     init {
+        require(websocketClient == null || okHttpClient == null) {
+            "Pass a Ktor websocketClient or an okHttpClient, not both"
+        }
         validateWebSocketUrl(config.endpoint, config.allowLoopback, config.allowPrivateNetworks)
     }
 
@@ -136,6 +150,8 @@ class JetstreamClient(
         get() = NativeSocketConfig(allowLoopback = config.allowLoopback, allowPrivateNetworks = config.allowPrivateNetworks)
 
     internal val providedClient: HttpClient? get() = websocketClient
+
+    internal val providedOkHttpClient: OkHttpClient? get() = okHttpClient
 }
 
 /** A reconnecting Jetstream subscription. See [blue.catbird.petrel.runtime.subscription.ResilientSubscription]. */
@@ -191,7 +207,14 @@ class JetstreamSubscription internal constructor(
         val initialFilter = filterState.value
         val limit = client.config.maxFrameBytes
         val tooBig = { size: Long -> JetstreamFrameTooLargeException(size.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), limit) }
-        withStreamSocket(client.url(initialFilter, cursor), client.providedClient, client.socketConfig, limit, tooBig) { socket ->
+        withStreamSocket(
+            client.url(initialFilter, cursor),
+            client.providedClient,
+            client.socketConfig,
+            limit,
+            tooBig,
+            client.providedOkHttpClient,
+        ) { socket ->
             try {
                 optionsLock.withLock {
                     session = socket

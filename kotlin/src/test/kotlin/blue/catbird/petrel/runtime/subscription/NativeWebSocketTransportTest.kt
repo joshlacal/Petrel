@@ -26,7 +26,7 @@ import kotlin.test.assertNull
 /** Address vetting, address fallback and TLS of the built-in client, over real sockets. */
 class NativeWebSocketTransportTest {
     private fun connect(url: String, config: NativeSocketConfig, block: suspend (StreamSocket) -> Unit): Unit = runBlocking {
-        withTimeout(15_000) { withStreamSocket(url, null, config, 1_000, ::subscriptionFrameTooBig, block) }
+        withTimeout(15_000) { withStreamSocket(url, null, config, 1_000, ::subscriptionFrameTooBig, block = block) }
     }
 
     private fun recordingResolver(lookups: MutableList<String>, vararg addresses: InetAddress) =

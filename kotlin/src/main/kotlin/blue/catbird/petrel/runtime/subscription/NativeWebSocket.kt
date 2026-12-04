@@ -16,24 +16,14 @@ import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.security.SecureRandom
 
-/**
- * Minimal RFC 6455 client over a platform socket (TLS from the platform's `SSLSocketFactory`, so
- * TLS 1.3, Android's network security config and hostname verification all apply).
- *
- * - A data message whose announced length (cumulative across fragments) exceeds the cap fails
- *   with the caller's error before any of its body is read or allocated.
- * - Masked or reserved-bit server frames, bad lengths, unknown opcodes and invalid UTF-8 text fail
- *   with [WebSocketProtocolException]. No extension or subprotocol is negotiated.
- * - Pings are answered, a close frame is echoed and ends the stream, and the client pings every
- *   [NativeSocketConfig.pingIntervalMillis].
- * - Blocking I/O runs on [Dispatchers.IO]; cancelling the caller closes the socket at once.
- */
+/** The two directions of an upgraded connection. */
+internal class WebSocketStreams(val input: InputStream, val output: OutputStream)
+
 /**
  * Runs blocking socket I/O off the caller's thread. Cancellation works by closing the socket, which
  * makes the blocked call fail with an I/O error. That error is the cancellation, so it is reported
@@ -48,12 +38,25 @@ private suspend fun <T> blockingIo(block: () -> T): T = try {
     throw error
 }
 
+/**
+ * Minimal RFC 6455 client over an upgraded connection: a platform socket (TLS from the platform's
+ * `SSLSocketFactory`, so TLS 1.3, Android's network security config and hostname verification all
+ * apply) or a connection the caller's OkHttp client upgraded (see [connectOkHttpWebSocket]).
+ *
+ * - A data message whose announced length (cumulative across fragments) exceeds the cap fails
+ *   with the caller's error before any of its body is read or allocated.
+ * - Masked or reserved-bit server frames, bad lengths, unknown opcodes and invalid UTF-8 text fail
+ *   with [WebSocketProtocolException]. No extension or subprotocol is negotiated.
+ * - Pings are answered, a close frame is echoed and ends the stream, and the client pings every
+ *   [NativeSocketConfig.pingIntervalMillis].
+ * - Blocking I/O runs on [Dispatchers.IO]; cancelling the caller closes the connection at once.
+ */
 internal class NativeWebSocket private constructor(
     private val maxMessageBytes: Int,
     private val tooBig: (Long) -> Throwable,
 ) : StreamSocket {
     private val lock = Any()
-    private var socket: Socket? = null
+    private var closeConnection: (() -> Unit)? = null
     private var aborted = false
     private var input: InputStream? = null
     private var output: OutputStream? = null
@@ -62,21 +65,24 @@ internal class NativeWebSocket private constructor(
     @Volatile
     private var peerClosed = false
 
-    /** Tracks every socket created so [abort] can close whichever one is in use. */
-    private fun track(candidate: Socket) {
+    /**
+     * Records how to close the connection being set up (each socket in turn, or an OkHttp call and
+     * then its upgraded socket) so [abort] closes whichever one is in use.
+     */
+    fun track(close: () -> Unit) {
         val abortNow = synchronized(lock) {
-            socket = candidate
+            closeConnection = close
             aborted
         }
-        if (abortNow) runCatching { candidate.close() }
+        if (abortNow) runCatching { close() }
     }
 
     private fun abort() {
         val current = synchronized(lock) {
             aborted = true
-            socket
+            closeConnection
         }
-        runCatching { current?.close() }
+        runCatching { current?.invoke() }
     }
 
     override suspend fun receive(): SocketMessage? {
@@ -204,16 +210,31 @@ internal class NativeWebSocket private constructor(
         private const val OP_PING = 0x9
         private const val OP_PONG = 0xA
 
-        /** Connects to [url], runs [block] and closes the socket on every exit path. */
+        /** Connects to [url] over a platform socket, runs [block] and closes the socket on every exit path. */
         suspend fun use(
             url: String,
             config: NativeSocketConfig,
             maxMessageBytes: Int,
             tooBig: (Long) -> Throwable,
             block: suspend (StreamSocket) -> Unit,
+        ) = run(config.pingIntervalMillis, maxMessageBytes, tooBig, block) { ws ->
+            val connection = connectNativeWebSocket(url, config) { socket -> ws.track(socket::close) }
+            WebSocketStreams(connection.input, connection.socket.getOutputStream())
+        }
+
+        /**
+         * Opens a connection with [connect] (blocking; it must hand each closeable resource to
+         * [track] as soon as it exists), runs [block] over it and closes it on every exit path.
+         */
+        suspend fun run(
+            pingIntervalMillis: Long,
+            maxMessageBytes: Int,
+            tooBig: (Long) -> Throwable,
+            block: suspend (StreamSocket) -> Unit,
+            connect: (NativeWebSocket) -> WebSocketStreams,
         ) = coroutineScope {
             val ws = NativeWebSocket(maxMessageBytes, tooBig)
-            // Blocking socket calls ignore coroutine cancellation; closing the socket unblocks them.
+            // Blocking I/O ignores coroutine cancellation; closing the connection unblocks it.
             launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
                     awaitCancellation()
@@ -222,10 +243,10 @@ internal class NativeWebSocket private constructor(
                 }
             }
             try {
-                val connection = blockingIo { connectNativeWebSocket(url, config, ws::track) }
-                ws.input = connection.input
-                ws.output = connection.socket.getOutputStream()
-                launch { ws.pingLoop(config.pingIntervalMillis) }
+                val streams = blockingIo { connect(ws) }
+                ws.input = streams.input
+                ws.output = streams.output
+                launch { ws.pingLoop(pingIntervalMillis) }
                 block(ws)
             } finally {
                 coroutineContext.cancelChildren()

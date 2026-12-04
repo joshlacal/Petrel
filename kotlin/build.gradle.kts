@@ -55,6 +55,8 @@ dependencies {
     api("io.ktor:ktor-client-core:3.6.1")
     implementation("io.ktor:ktor-client-cio:3.6.1") // CIO engine
     implementation("io.ktor:ktor-client-okhttp:3.6.1") // Bind public-network requests to vetted DNS answers.
+    // JetstreamClient takes a caller OkHttpClient; 5.x provides Response.socket for the upgrade.
+    api("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("io.ktor:ktor-client-content-negotiation:3.6.1")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.1")
     implementation("io.ktor:ktor-client-logging:3.6.1")
