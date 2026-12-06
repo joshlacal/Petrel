@@ -33,6 +33,7 @@ public struct NStrongRef {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -45,6 +46,7 @@ public struct NStrongRef {
 }
 
 extension NStrongRef: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NStrongRef {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: ATProtocolURI?
@@ -57,7 +59,7 @@ extension NStrongRef: JSONDecodable {
                 switch _field! {
                 case .uri: _uri = try valueDecoder.decode(ATProtocolURI.self)
                 case .cid: _cid = try valueDecoder.decode(CIDString.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -106,6 +108,7 @@ public struct NSelfLabel {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "val": .val
@@ -117,6 +120,7 @@ public struct NSelfLabel {
 }
 
 extension NSelfLabel: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NSelfLabel {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _val: String?
@@ -127,7 +131,7 @@ extension NSelfLabel: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .val: _val = try valueDecoder.decode(String.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -174,6 +178,7 @@ public struct NSelfLabels {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "values": .values
@@ -185,6 +190,7 @@ public struct NSelfLabels {
 }
 
 extension NSelfLabels: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NSelfLabels {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _values: [NSelfLabel]?
@@ -195,7 +201,7 @@ extension NSelfLabels: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .values: _values = try valueDecoder.decode([NSelfLabel].self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -274,6 +280,7 @@ public struct NLabel {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "ver": .ver
@@ -293,6 +300,7 @@ public struct NLabel {
 }
 
 extension NLabel: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NLabel {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _ver: Int?
@@ -319,7 +327,7 @@ extension NLabel: JSONDecodable {
                 case .cts: _cts = try valueDecoder.decode(ATProtocolDate.self)
                 case .exp: _exp = try valueDecoder.decode(ATProtocolDate?.self)
                 case .sig: _sig = try valueDecoder.decode(JSONPrimitive?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -381,6 +389,7 @@ public struct NAssociatedChat {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "allowIncoming": .allowIncoming
@@ -393,6 +402,7 @@ public struct NAssociatedChat {
 }
 
 extension NAssociatedChat: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NAssociatedChat {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _allowIncoming: String?
@@ -405,7 +415,7 @@ extension NAssociatedChat: JSONDecodable {
                 switch _field! {
                 case .allowIncoming: _allowIncoming = try valueDecoder.decode(String.self)
                 case .allowGroupInvites: _allowGroupInvites = try valueDecoder.decode(String?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -453,6 +463,7 @@ public struct NAssociatedActivitySubscription {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "allowSubscriptions": .allowSubscriptions
@@ -464,6 +475,7 @@ public struct NAssociatedActivitySubscription {
 }
 
 extension NAssociatedActivitySubscription: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NAssociatedActivitySubscription {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _allowSubscriptions: String?
@@ -474,7 +486,7 @@ extension NAssociatedActivitySubscription: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .allowSubscriptions: _allowSubscriptions = try valueDecoder.decode(String.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -525,6 +537,7 @@ public struct NAssociatedGerm {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "messageMeUrl": .messageMeUrl
@@ -537,6 +550,7 @@ public struct NAssociatedGerm {
 }
 
 extension NAssociatedGerm: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NAssociatedGerm {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _messageMeUrl: URI?
@@ -549,7 +563,7 @@ extension NAssociatedGerm: JSONDecodable {
                 switch _field! {
                 case .messageMeUrl: _messageMeUrl = try valueDecoder.decode(URI.self)
                 case .showButtonTo: _showButtonTo = try valueDecoder.decode(String.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -622,6 +636,7 @@ public struct NProfileAssociated {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "lists": .lists
@@ -639,6 +654,7 @@ public struct NProfileAssociated {
 }
 
 extension NProfileAssociated: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NProfileAssociated {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _lists: Int?
@@ -661,7 +677,7 @@ extension NProfileAssociated: JSONDecodable {
                 case .chat: _chat = try valueDecoder.decode(NAssociatedChat?.self)
                 case .activitySubscription: _activitySubscription = try valueDecoder.decode(NAssociatedActivitySubscription?.self)
                 case .germ: _germ = try valueDecoder.decode(NAssociatedGerm?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -753,6 +769,7 @@ public struct NActorViewerState {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "muted": .muted
@@ -774,6 +791,7 @@ public struct NActorViewerState {
 }
 
 extension NActorViewerState: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NActorViewerState {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _muted: Bool?
@@ -804,7 +822,7 @@ extension NActorViewerState: JSONDecodable {
                 case .followedBy: _followedBy = try valueDecoder.decode(ATProtocolURI?.self)
                 case .knownFollowers: _knownFollowers = try valueDecoder.decode(JSONPrimitive?.self)
                 case .activitySubscription: _activitySubscription = try valueDecoder.decode(JSONPrimitive?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -880,6 +898,7 @@ public struct NVerificationView {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "issuer": .issuer
@@ -896,6 +915,7 @@ public struct NVerificationView {
 }
 
 extension NVerificationView: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NVerificationView {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _issuer: DID?
@@ -916,7 +936,7 @@ extension NVerificationView: JSONDecodable {
                 case .uri: _uri = try valueDecoder.decode(ATProtocolURI.self)
                 case .isValid: _isValid = try valueDecoder.decode(Bool.self)
                 case .createdAt: _createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -979,6 +999,7 @@ public struct NVerificationState {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "verifications": .verifications
@@ -992,6 +1013,7 @@ public struct NVerificationState {
 }
 
 extension NVerificationState: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NVerificationState {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _verifications: [NVerificationView]?
@@ -1006,7 +1028,7 @@ extension NVerificationState: JSONDecodable {
                 case .verifications: _verifications = try valueDecoder.decode([NVerificationView].self)
                 case .verifiedStatus: _verifiedStatus = try valueDecoder.decode(String.self)
                 case .trustedVerifierStatus: _trustedVerifierStatus = try valueDecoder.decode(String.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1061,6 +1083,7 @@ public struct NReplyRefRecord {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "root": .root
@@ -1073,6 +1096,7 @@ public struct NReplyRefRecord {
 }
 
 extension NReplyRefRecord: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NReplyRefRecord {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _root: NStrongRef?
@@ -1085,7 +1109,7 @@ extension NReplyRefRecord: JSONDecodable {
                 switch _field! {
                 case .root: _root = try valueDecoder.decode(NStrongRef.self)
                 case .parent: _parent = try valueDecoder.decode(NStrongRef.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1138,6 +1162,7 @@ public struct NByteSlice {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "byteStart": .byteStart
@@ -1150,6 +1175,7 @@ public struct NByteSlice {
 }
 
 extension NByteSlice: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NByteSlice {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _byteStart: Int?
@@ -1162,7 +1188,7 @@ extension NByteSlice: JSONDecodable {
                 switch _field! {
                 case .byteStart: _byteStart = try valueDecoder.decode(Int.self)
                 case .byteEnd: _byteEnd = try valueDecoder.decode(Int.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1211,6 +1237,7 @@ public struct NFacetMention {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "did": .did
@@ -1222,6 +1249,7 @@ public struct NFacetMention {
 }
 
 extension NFacetMention: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFacetMention {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _did: DID?
@@ -1232,7 +1260,7 @@ extension NFacetMention: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .did: _did = try valueDecoder.decode(DID.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1279,6 +1307,7 @@ public struct NFacetLink {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -1290,6 +1319,7 @@ public struct NFacetLink {
 }
 
 extension NFacetLink: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFacetLink {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: URI?
@@ -1300,7 +1330,7 @@ extension NFacetLink: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .uri: _uri = try valueDecoder.decode(URI.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1347,6 +1377,7 @@ public struct NFacetTag {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "tag": .tag
@@ -1358,6 +1389,7 @@ public struct NFacetTag {
 }
 
 extension NFacetTag: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFacetTag {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _tag: String?
@@ -1368,7 +1400,7 @@ extension NFacetTag: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .tag: _tag = try valueDecoder.decode(String.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1401,46 +1433,46 @@ public indirect enum NFacetFeature {
 }
 
 extension NFacetFeature: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFacetFeature {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case facetMention
+        case facetLink
+        case facetTag
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.richtext.facet#mention": .facetMention
+            case "app.bsky.richtext.facet#link": .facetLink
+            case "app.bsky.richtext.facet#tag": .facetTag
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NFacetFeature: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFacetFeature {
-        switch typeName {
-        case NFacetMention.typeIdentifier: return .facetMention(try NFacetMention.decode(from: &d))
-        case NFacetLink.typeIdentifier: return .facetLink(try NFacetLink.decode(from: &d))
-        case NFacetTag.typeIdentifier: return .facetTag(try NFacetTag.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFacetFeature {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NFacetFeature: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .facetMention: return .facetMention(try NFacetMention.decode(from: &d))
+                case .facetLink: return .facetLink(try NFacetLink.decode(from: &d))
+                case .facetTag: return .facetTag(try NFacetTag.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -1483,6 +1515,7 @@ public struct NFacet {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "index": .index
@@ -1495,6 +1528,7 @@ public struct NFacet {
 }
 
 extension NFacet: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFacet {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _index: NByteSlice?
@@ -1507,7 +1541,7 @@ extension NFacet: JSONDecodable {
                 switch _field! {
                 case .index: _index = try valueDecoder.decode(NByteSlice.self)
                 case .features: _features = try valueDecoder.decode([NFacetFeature].self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1560,6 +1594,7 @@ public struct NAspectRatio {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "width": .width
@@ -1572,6 +1607,7 @@ public struct NAspectRatio {
 }
 
 extension NAspectRatio: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NAspectRatio {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _width: Int?
@@ -1584,7 +1620,7 @@ extension NAspectRatio: JSONDecodable {
                 switch _field! {
                 case .width: _width = try valueDecoder.decode(Int.self)
                 case .height: _height = try valueDecoder.decode(Int.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1632,6 +1668,7 @@ public struct NCIDLink {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "$link": .dollarLink
@@ -1643,6 +1680,7 @@ public struct NCIDLink {
 }
 
 extension NCIDLink: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NCIDLink {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _dollarLink: CIDString?
@@ -1653,7 +1691,7 @@ extension NCIDLink: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .dollarLink: _dollarLink = try valueDecoder.decode(CIDString.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1707,6 +1745,7 @@ public struct NBlob {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "ref": .ref
@@ -1720,6 +1759,7 @@ public struct NBlob {
 }
 
 extension NBlob: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NBlob {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _ref: NCIDLink?
@@ -1734,7 +1774,7 @@ extension NBlob: JSONDecodable {
                 case .ref: _ref = try valueDecoder.decode(NCIDLink.self)
                 case .mimeType: _mimeType = try valueDecoder.decode(String.self)
                 case .size: _size = try valueDecoder.decode(Int.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1793,6 +1833,7 @@ public struct NImagesImage {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "image": .image
@@ -1806,6 +1847,7 @@ public struct NImagesImage {
 }
 
 extension NImagesImage: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NImagesImage {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _image: NBlob?
@@ -1820,7 +1862,7 @@ extension NImagesImage: JSONDecodable {
                 case .image: _image = try valueDecoder.decode(NBlob.self)
                 case .alt: _alt = try valueDecoder.decode(String.self)
                 case .aspectRatio: _aspectRatio = try valueDecoder.decode(NAspectRatio?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1870,6 +1912,7 @@ public struct NImages {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "images": .images
@@ -1881,6 +1924,7 @@ public struct NImages {
 }
 
 extension NImages: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NImages {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _images: [NImagesImage]?
@@ -1891,7 +1935,7 @@ extension NImages: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .images: _images = try valueDecoder.decode([NImagesImage].self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -1950,6 +1994,7 @@ public struct NExternalExternal {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -1964,6 +2009,7 @@ public struct NExternalExternal {
 }
 
 extension NExternalExternal: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NExternalExternal {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: URI?
@@ -1980,7 +2026,7 @@ extension NExternalExternal: JSONDecodable {
                 case .title: _title = try valueDecoder.decode(String.self)
                 case .description: _description = try valueDecoder.decode(String.self)
                 case .thumb: _thumb = try valueDecoder.decode(NBlob?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -2032,6 +2078,7 @@ public struct NExternal {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "external": .external
@@ -2043,6 +2090,7 @@ public struct NExternal {
 }
 
 extension NExternal: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NExternal {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _external: NExternalExternal?
@@ -2053,7 +2101,7 @@ extension NExternal: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .external: _external = try valueDecoder.decode(NExternalExternal.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -2100,6 +2148,7 @@ public struct NRecordEmbed {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "record": .record
@@ -2111,6 +2160,7 @@ public struct NRecordEmbed {
 }
 
 extension NRecordEmbed: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordEmbed {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _record: NStrongRef?
@@ -2121,7 +2171,7 @@ extension NRecordEmbed: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .record: _record = try valueDecoder.decode(NStrongRef.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -2184,6 +2234,7 @@ public struct NVideo {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "video": .video
@@ -2199,6 +2250,7 @@ public struct NVideo {
 }
 
 extension NVideo: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NVideo {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _video: NBlob?
@@ -2217,7 +2269,7 @@ extension NVideo: JSONDecodable {
                 case .alt: _alt = try valueDecoder.decode(String?.self)
                 case .aspectRatio: _aspectRatio = try valueDecoder.decode(NAspectRatio?.self)
                 case .presentation: _presentation = try valueDecoder.decode(String?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -2276,6 +2328,7 @@ public struct NGalleryImage {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "image": .image
@@ -2289,6 +2342,7 @@ public struct NGalleryImage {
 }
 
 extension NGalleryImage: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGalleryImage {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _image: NBlob?
@@ -2303,7 +2357,7 @@ extension NGalleryImage: JSONDecodable {
                 case .image: _image = try valueDecoder.decode(NBlob.self)
                 case .alt: _alt = try valueDecoder.decode(String.self)
                 case .aspectRatio: _aspectRatio = try valueDecoder.decode(NAspectRatio.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -2338,44 +2392,40 @@ public indirect enum NGalleryItem {
 }
 
 extension NGalleryItem: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGalleryItem {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case galleryImage
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.embed.gallery#image": .galleryImage
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NGalleryItem: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGalleryItem {
-        switch typeName {
-        case NGalleryImage.typeIdentifier: return .galleryImage(try NGalleryImage.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGalleryItem {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NGalleryItem: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .galleryImage: return .galleryImage(try NGalleryImage.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -2412,6 +2462,7 @@ public struct NGallery {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "items": .items
@@ -2423,6 +2474,7 @@ public struct NGallery {
 }
 
 extension NGallery: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGallery {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _items: [NGalleryItem]?
@@ -2433,7 +2485,7 @@ extension NGallery: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .items: _items = try valueDecoder.decode([NGalleryItem].self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -2467,47 +2519,49 @@ public indirect enum NRecordWithMediaMedia {
 }
 
 extension NRecordWithMediaMedia: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordWithMediaMedia {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case images
+        case video
+        case external
+        case gallery
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.embed.images": .images
+            case "app.bsky.embed.video": .video
+            case "app.bsky.embed.external": .external
+            case "app.bsky.embed.gallery": .gallery
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NRecordWithMediaMedia: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordWithMediaMedia {
-        switch typeName {
-        case NImages.typeIdentifier: return .images(try NImages.decode(from: &d))
-        case NVideo.typeIdentifier: return .video(try NVideo.decode(from: &d))
-        case NExternal.typeIdentifier: return .external(try NExternal.decode(from: &d))
-        case NGallery.typeIdentifier: return .gallery(try NGallery.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordWithMediaMedia {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NRecordWithMediaMedia: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .images: return .images(try NImages.decode(from: &d))
+                case .video: return .video(try NVideo.decode(from: &d))
+                case .external: return .external(try NExternal.decode(from: &d))
+                case .gallery: return .gallery(try NGallery.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -2551,6 +2605,7 @@ public struct NRecordWithMedia {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "record": .record
@@ -2563,6 +2618,7 @@ public struct NRecordWithMedia {
 }
 
 extension NRecordWithMedia: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordWithMedia {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _record: NRecordEmbed?
@@ -2575,7 +2631,7 @@ extension NRecordWithMedia: JSONDecodable {
                 switch _field! {
                 case .record: _record = try valueDecoder.decode(NRecordEmbed.self)
                 case .media: _media = try valueDecoder.decode(NRecordWithMediaMedia.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -2613,49 +2669,55 @@ public indirect enum NPostEmbed {
 }
 
 extension NPostEmbed: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NPostEmbed {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case images
+        case video
+        case external
+        case recordEmbed
+        case recordWithMedia
+        case gallery
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.embed.images": .images
+            case "app.bsky.embed.video": .video
+            case "app.bsky.embed.external": .external
+            case "app.bsky.embed.record": .recordEmbed
+            case "app.bsky.embed.recordWithMedia": .recordWithMedia
+            case "app.bsky.embed.gallery": .gallery
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NPostEmbed: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NPostEmbed {
-        switch typeName {
-        case NImages.typeIdentifier: return .images(try NImages.decode(from: &d))
-        case NVideo.typeIdentifier: return .video(try NVideo.decode(from: &d))
-        case NExternal.typeIdentifier: return .external(try NExternal.decode(from: &d))
-        case NRecordEmbed.typeIdentifier: return .recordEmbed(try NRecordEmbed.decode(from: &d))
-        case NRecordWithMedia.typeIdentifier: return .recordWithMedia(try NRecordWithMedia.decode(from: &d))
-        case NGallery.typeIdentifier: return .gallery(try NGallery.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NPostEmbed {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NPostEmbed: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .images: return .images(try NImages.decode(from: &d))
+                case .video: return .video(try NVideo.decode(from: &d))
+                case .external: return .external(try NExternal.decode(from: &d))
+                case .recordEmbed: return .recordEmbed(try NRecordEmbed.decode(from: &d))
+                case .recordWithMedia: return .recordWithMedia(try NRecordWithMedia.decode(from: &d))
+                case .gallery: return .gallery(try NGallery.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -2681,44 +2743,40 @@ public indirect enum NPostSelfLabels {
 }
 
 extension NPostSelfLabels: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NPostSelfLabels {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case selfLabels
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "com.atproto.label.defs#selfLabels": .selfLabels
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NPostSelfLabels: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NPostSelfLabels {
-        switch typeName {
-        case NSelfLabels.typeIdentifier: return .selfLabels(try NSelfLabels.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NPostSelfLabels {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NPostSelfLabels: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .selfLabels: return .selfLabels(try NSelfLabels.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -2787,6 +2845,7 @@ public struct NPost {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "text": .text
@@ -2806,6 +2865,7 @@ public struct NPost {
 }
 
 extension NPost: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NPost {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _text: String?
@@ -2832,7 +2892,7 @@ extension NPost: JSONDecodable {
                 case .labels: _labels = try valueDecoder.decode(NPostSelfLabels?.self)
                 case .tags: _tags = try valueDecoder.decode([String]?.self)
                 case .createdAt: _createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -2872,44 +2932,40 @@ public indirect enum NRecordValue {
 }
 
 extension NRecordValue: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordValue {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case post
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.feed.post": .post
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NRecordValue: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordValue {
-        switch typeName {
-        case NPost.typeIdentifier: return .post(try NPost.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordValue {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NRecordValue: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .post: return .post(try NPost.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -2958,6 +3014,7 @@ public struct NImagesViewImage {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "thumb": .thumb
@@ -2972,6 +3029,7 @@ public struct NImagesViewImage {
 }
 
 extension NImagesViewImage: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NImagesViewImage {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _thumb: URI?
@@ -2988,7 +3046,7 @@ extension NImagesViewImage: JSONDecodable {
                 case .fullsize: _fullsize = try valueDecoder.decode(URI.self)
                 case .alt: _alt = try valueDecoder.decode(String.self)
                 case .aspectRatio: _aspectRatio = try valueDecoder.decode(NAspectRatio?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -3040,6 +3098,7 @@ public struct NImagesView {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "images": .images
@@ -3051,6 +3110,7 @@ public struct NImagesView {
 }
 
 extension NImagesView: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NImagesView {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _images: [NImagesViewImage]?
@@ -3061,7 +3121,7 @@ extension NImagesView: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .images: _images = try valueDecoder.decode([NImagesViewImage].self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -3120,6 +3180,7 @@ public struct NExternalViewExternal {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -3134,6 +3195,7 @@ public struct NExternalViewExternal {
 }
 
 extension NExternalViewExternal: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NExternalViewExternal {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: URI?
@@ -3150,7 +3212,7 @@ extension NExternalViewExternal: JSONDecodable {
                 case .title: _title = try valueDecoder.decode(String.self)
                 case .description: _description = try valueDecoder.decode(String.self)
                 case .thumb: _thumb = try valueDecoder.decode(URI?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -3202,6 +3264,7 @@ public struct NExternalView {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "external": .external
@@ -3213,6 +3276,7 @@ public struct NExternalView {
 }
 
 extension NExternalView: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NExternalView {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _external: NExternalViewExternal?
@@ -3223,7 +3287,7 @@ extension NExternalView: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .external: _external = try valueDecoder.decode(NExternalViewExternal.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -3290,6 +3354,7 @@ public struct NVideoView {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "cid": .cid
@@ -3306,6 +3371,7 @@ public struct NVideoView {
 }
 
 extension NVideoView: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NVideoView {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _cid: CIDString?
@@ -3326,7 +3392,7 @@ extension NVideoView: JSONDecodable {
                 case .alt: _alt = try valueDecoder.decode(String?.self)
                 case .aspectRatio: _aspectRatio = try valueDecoder.decode(NAspectRatio?.self)
                 case .presentation: _presentation = try valueDecoder.decode(String?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -3391,6 +3457,7 @@ public struct NGalleryViewImage {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "thumbnail": .thumbnail
@@ -3405,6 +3472,7 @@ public struct NGalleryViewImage {
 }
 
 extension NGalleryViewImage: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGalleryViewImage {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _thumbnail: URI?
@@ -3421,7 +3489,7 @@ extension NGalleryViewImage: JSONDecodable {
                 case .fullsize: _fullsize = try valueDecoder.decode(URI.self)
                 case .alt: _alt = try valueDecoder.decode(String.self)
                 case .aspectRatio: _aspectRatio = try valueDecoder.decode(NAspectRatio.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -3458,44 +3526,40 @@ public indirect enum NGalleryViewItem {
 }
 
 extension NGalleryViewItem: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGalleryViewItem {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case galleryViewImage
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.embed.gallery#viewImage": .galleryViewImage
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NGalleryViewItem: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGalleryViewItem {
-        switch typeName {
-        case NGalleryViewImage.typeIdentifier: return .galleryViewImage(try NGalleryViewImage.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGalleryViewItem {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NGalleryViewItem: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .galleryViewImage: return .galleryViewImage(try NGalleryViewImage.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -3532,6 +3596,7 @@ public struct NGalleryView {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "items": .items
@@ -3543,6 +3608,7 @@ public struct NGalleryView {
 }
 
 extension NGalleryView: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGalleryView {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _items: [NGalleryViewItem]?
@@ -3553,7 +3619,7 @@ extension NGalleryView: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .items: _items = try valueDecoder.decode([NGalleryViewItem].self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -3632,6 +3698,7 @@ public struct NStatusView {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -3651,6 +3718,7 @@ public struct NStatusView {
 }
 
 extension NStatusView: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NStatusView {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: ATProtocolURI?
@@ -3677,7 +3745,7 @@ extension NStatusView: JSONDecodable {
                 case .expiresAt: _expiresAt = try valueDecoder.decode(ATProtocolDate?.self)
                 case .isActive: _isActive = try valueDecoder.decode(Bool?.self)
                 case .isDisabled: _isDisabled = try valueDecoder.decode(Bool?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -3777,6 +3845,7 @@ public struct NProfileViewBasic {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "did": .did
@@ -3799,6 +3868,7 @@ public struct NProfileViewBasic {
 }
 
 extension NProfileViewBasic: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NProfileViewBasic {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _did: DID?
@@ -3831,7 +3901,7 @@ extension NProfileViewBasic: JSONDecodable {
                 case .verification: _verification = try valueDecoder.decode(NVerificationState?.self)
                 case .status: _status = try valueDecoder.decode(NStatusView?.self)
                 case .debug: _debug = try valueDecoder.decode(JSONPrimitive?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -3970,6 +4040,7 @@ public struct NProfileViewDetailed {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "did": .did
@@ -4001,6 +4072,7 @@ public struct NProfileViewDetailed {
 }
 
 extension NProfileViewDetailed: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NProfileViewDetailed {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _did: DID?
@@ -4051,7 +4123,7 @@ extension NProfileViewDetailed: JSONDecodable {
                 case .verification: _verification = try valueDecoder.decode(NVerificationState?.self)
                 case .status: _status = try valueDecoder.decode(NStatusView?.self)
                 case .debug: _debug = try valueDecoder.decode(JSONPrimitive?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -4123,6 +4195,7 @@ public struct NBlockedAuthor {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "did": .did
@@ -4135,6 +4208,7 @@ public struct NBlockedAuthor {
 }
 
 extension NBlockedAuthor: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NBlockedAuthor {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _did: DID?
@@ -4147,7 +4221,7 @@ extension NBlockedAuthor: JSONDecodable {
                 switch _field! {
                 case .did: _did = try valueDecoder.decode(DID.self)
                 case .viewer: _viewer = try valueDecoder.decode(NActorViewerState?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -4235,6 +4309,7 @@ public struct NViewRecord {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -4256,6 +4331,7 @@ public struct NViewRecord {
 }
 
 extension NViewRecord: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NViewRecord {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: ATProtocolURI?
@@ -4286,7 +4362,7 @@ extension NViewRecord: JSONDecodable {
                 case .quoteCount: _quoteCount = try valueDecoder.decode(Int?.self)
                 case .embeds: _embeds = try valueDecoder.decode([NEmbedView]?.self)
                 case .indexedAt: _indexedAt = try valueDecoder.decode(ATProtocolDate.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -4351,6 +4427,7 @@ public struct NViewNotFound {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -4363,6 +4440,7 @@ public struct NViewNotFound {
 }
 
 extension NViewNotFound: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NViewNotFound {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: ATProtocolURI?
@@ -4375,7 +4453,7 @@ extension NViewNotFound: JSONDecodable {
                 switch _field! {
                 case .uri: _uri = try valueDecoder.decode(ATProtocolURI.self)
                 case .notFound: _notFound = try valueDecoder.decode(Bool.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -4432,6 +4510,7 @@ public struct NViewBlocked {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -4445,6 +4524,7 @@ public struct NViewBlocked {
 }
 
 extension NViewBlocked: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NViewBlocked {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: ATProtocolURI?
@@ -4459,7 +4539,7 @@ extension NViewBlocked: JSONDecodable {
                 case .uri: _uri = try valueDecoder.decode(ATProtocolURI.self)
                 case .blocked: _blocked = try valueDecoder.decode(Bool.self)
                 case .author: _author = try valueDecoder.decode(NBlockedAuthor.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -4514,6 +4594,7 @@ public struct NViewDetached {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -4526,6 +4607,7 @@ public struct NViewDetached {
 }
 
 extension NViewDetached: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NViewDetached {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: ATProtocolURI?
@@ -4538,7 +4620,7 @@ extension NViewDetached: JSONDecodable {
                 switch _field! {
                 case .uri: _uri = try valueDecoder.decode(ATProtocolURI.self)
                 case .detached: _detached = try valueDecoder.decode(Bool.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -4574,47 +4656,49 @@ public indirect enum NRecordViewRecord {
 }
 
 extension NRecordViewRecord: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordViewRecord {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case viewRecord
+        case viewNotFound
+        case viewBlocked
+        case viewDetached
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.embed.record#viewRecord": .viewRecord
+            case "app.bsky.embed.record#viewNotFound": .viewNotFound
+            case "app.bsky.embed.record#viewBlocked": .viewBlocked
+            case "app.bsky.embed.record#viewDetached": .viewDetached
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NRecordViewRecord: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordViewRecord {
-        switch typeName {
-        case NViewRecord.typeIdentifier: return .viewRecord(try NViewRecord.decode(from: &d))
-        case NViewNotFound.typeIdentifier: return .viewNotFound(try NViewNotFound.decode(from: &d))
-        case NViewBlocked.typeIdentifier: return .viewBlocked(try NViewBlocked.decode(from: &d))
-        case NViewDetached.typeIdentifier: return .viewDetached(try NViewDetached.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordViewRecord {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NRecordViewRecord: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .viewRecord: return .viewRecord(try NViewRecord.decode(from: &d))
+                case .viewNotFound: return .viewNotFound(try NViewNotFound.decode(from: &d))
+                case .viewBlocked: return .viewBlocked(try NViewBlocked.decode(from: &d))
+                case .viewDetached: return .viewDetached(try NViewDetached.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -4654,6 +4738,7 @@ public struct NRecordView {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "record": .record
@@ -4665,6 +4750,7 @@ public struct NRecordView {
 }
 
 extension NRecordView: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordView {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _record: NRecordViewRecord?
@@ -4675,7 +4761,7 @@ extension NRecordView: JSONDecodable {
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .record: _record = try valueDecoder.decode(NRecordViewRecord.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -4709,47 +4795,49 @@ public indirect enum NRecordWithMediaViewMedia {
 }
 
 extension NRecordWithMediaViewMedia: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordWithMediaViewMedia {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case imagesView
+        case videoView
+        case externalView
+        case galleryView
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.embed.images#view": .imagesView
+            case "app.bsky.embed.video#view": .videoView
+            case "app.bsky.embed.external#view": .externalView
+            case "app.bsky.embed.gallery#view": .galleryView
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NRecordWithMediaViewMedia: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordWithMediaViewMedia {
-        switch typeName {
-        case NImagesView.typeIdentifier: return .imagesView(try NImagesView.decode(from: &d))
-        case NVideoView.typeIdentifier: return .videoView(try NVideoView.decode(from: &d))
-        case NExternalView.typeIdentifier: return .externalView(try NExternalView.decode(from: &d))
-        case NGalleryView.typeIdentifier: return .galleryView(try NGalleryView.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordWithMediaViewMedia {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NRecordWithMediaViewMedia: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .imagesView: return .imagesView(try NImagesView.decode(from: &d))
+                case .videoView: return .videoView(try NVideoView.decode(from: &d))
+                case .externalView: return .externalView(try NExternalView.decode(from: &d))
+                case .galleryView: return .galleryView(try NGalleryView.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -4793,6 +4881,7 @@ public struct NRecordWithMediaView {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "record": .record
@@ -4805,6 +4894,7 @@ public struct NRecordWithMediaView {
 }
 
 extension NRecordWithMediaView: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NRecordWithMediaView {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _record: NRecordView?
@@ -4817,7 +4907,7 @@ extension NRecordWithMediaView: JSONDecodable {
                 switch _field! {
                 case .record: _record = try valueDecoder.decode(NRecordView.self)
                 case .media: _media = try valueDecoder.decode(NRecordWithMediaViewMedia.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -4855,49 +4945,55 @@ public indirect enum NEmbedView {
 }
 
 extension NEmbedView: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NEmbedView {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case imagesView
+        case videoView
+        case externalView
+        case recordView
+        case recordWithMediaView
+        case galleryView
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.embed.images#view": .imagesView
+            case "app.bsky.embed.video#view": .videoView
+            case "app.bsky.embed.external#view": .externalView
+            case "app.bsky.embed.record#view": .recordView
+            case "app.bsky.embed.recordWithMedia#view": .recordWithMediaView
+            case "app.bsky.embed.gallery#view": .galleryView
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NEmbedView: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NEmbedView {
-        switch typeName {
-        case NImagesView.typeIdentifier: return .imagesView(try NImagesView.decode(from: &d))
-        case NVideoView.typeIdentifier: return .videoView(try NVideoView.decode(from: &d))
-        case NExternalView.typeIdentifier: return .externalView(try NExternalView.decode(from: &d))
-        case NRecordView.typeIdentifier: return .recordView(try NRecordView.decode(from: &d))
-        case NRecordWithMediaView.typeIdentifier: return .recordWithMediaView(try NRecordWithMediaView.decode(from: &d))
-        case NGalleryView.typeIdentifier: return .galleryView(try NGalleryView.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NEmbedView {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NEmbedView: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .imagesView: return .imagesView(try NImagesView.decode(from: &d))
+                case .videoView: return .videoView(try NVideoView.decode(from: &d))
+                case .externalView: return .externalView(try NExternalView.decode(from: &d))
+                case .recordView: return .recordView(try NRecordView.decode(from: &d))
+                case .recordWithMediaView: return .recordWithMediaView(try NRecordWithMediaView.decode(from: &d))
+                case .galleryView: return .galleryView(try NGalleryView.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -4963,6 +5059,7 @@ public struct NFeedViewerState {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "repost": .repost
@@ -4980,6 +5077,7 @@ public struct NFeedViewerState {
 }
 
 extension NFeedViewerState: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFeedViewerState {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _repost: ATProtocolURI?
@@ -5002,7 +5100,7 @@ extension NFeedViewerState: JSONDecodable {
                 case .replyDisabled: _replyDisabled = try valueDecoder.decode(Bool?.self)
                 case .embeddingDisabled: _embeddingDisabled = try valueDecoder.decode(Bool?.self)
                 case .pinned: _pinned = try valueDecoder.decode(Bool?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -5066,6 +5164,7 @@ public struct NThreadgateView {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -5080,6 +5179,7 @@ public struct NThreadgateView {
 }
 
 extension NThreadgateView: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NThreadgateView {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: ATProtocolURI?
@@ -5096,7 +5196,7 @@ extension NThreadgateView: JSONDecodable {
                 case .cid: _cid = try valueDecoder.decode(CIDString?.self)
                 case .record: _record = try valueDecoder.decode(NRecordValue?.self)
                 case .lists: _lists = try valueDecoder.decode(JSONPrimitive?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -5201,6 +5301,7 @@ public struct NPostView {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -5226,6 +5327,7 @@ public struct NPostView {
 }
 
 extension NPostView: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NPostView {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: ATProtocolURI?
@@ -5264,7 +5366,7 @@ extension NPostView: JSONDecodable {
                 case .labels: _labels = try valueDecoder.decode([NLabel]?.self)
                 case .threadgate: _threadgate = try valueDecoder.decode(NThreadgateView?.self)
                 case .debug: _debug = try valueDecoder.decode(JSONPrimitive?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -5333,6 +5435,7 @@ public struct NNotFoundPost {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -5345,6 +5448,7 @@ public struct NNotFoundPost {
 }
 
 extension NNotFoundPost: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NNotFoundPost {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: ATProtocolURI?
@@ -5357,7 +5461,7 @@ extension NNotFoundPost: JSONDecodable {
                 switch _field! {
                 case .uri: _uri = try valueDecoder.decode(ATProtocolURI.self)
                 case .notFound: _notFound = try valueDecoder.decode(Bool.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -5414,6 +5518,7 @@ public struct NBlockedPost {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -5427,6 +5532,7 @@ public struct NBlockedPost {
 }
 
 extension NBlockedPost: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NBlockedPost {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _uri: ATProtocolURI?
@@ -5441,7 +5547,7 @@ extension NBlockedPost: JSONDecodable {
                 case .uri: _uri = try valueDecoder.decode(ATProtocolURI.self)
                 case .blocked: _blocked = try valueDecoder.decode(Bool.self)
                 case .author: _author = try valueDecoder.decode(NBlockedAuthor.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -5478,46 +5584,46 @@ public indirect enum NReplyRefPost {
 }
 
 extension NReplyRefPost: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NReplyRefPost {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case postView
+        case notFoundPost
+        case blockedPost
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.feed.defs#postView": .postView
+            case "app.bsky.feed.defs#notFoundPost": .notFoundPost
+            case "app.bsky.feed.defs#blockedPost": .blockedPost
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NReplyRefPost: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NReplyRefPost {
-        switch typeName {
-        case NPostView.typeIdentifier: return .postView(try NPostView.decode(from: &d))
-        case NNotFoundPost.typeIdentifier: return .notFoundPost(try NNotFoundPost.decode(from: &d))
-        case NBlockedPost.typeIdentifier: return .blockedPost(try NBlockedPost.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NReplyRefPost {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NReplyRefPost: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .postView: return .postView(try NPostView.decode(from: &d))
+                case .notFoundPost: return .notFoundPost(try NNotFoundPost.decode(from: &d))
+                case .blockedPost: return .blockedPost(try NBlockedPost.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -5564,6 +5670,7 @@ public struct NReplyRef {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "root": .root
@@ -5577,6 +5684,7 @@ public struct NReplyRef {
 }
 
 extension NReplyRef: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NReplyRef {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _root: NReplyRefPost?
@@ -5591,7 +5699,7 @@ extension NReplyRef: JSONDecodable {
                 case .root: _root = try valueDecoder.decode(NReplyRefPost.self)
                 case .parent: _parent = try valueDecoder.decode(NReplyRefPost.self)
                 case .grandparentAuthor: _grandparentAuthor = try valueDecoder.decode(NProfileViewBasic?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -5653,6 +5761,7 @@ public struct NReasonRepost {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "by": .by
@@ -5667,6 +5776,7 @@ public struct NReasonRepost {
 }
 
 extension NReasonRepost: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NReasonRepost {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _by: NProfileViewBasic?
@@ -5683,7 +5793,7 @@ extension NReasonRepost: JSONDecodable {
                 case .uri: _uri = try valueDecoder.decode(ATProtocolURI?.self)
                 case .cid: _cid = try valueDecoder.decode(CIDString?.self)
                 case .indexedAt: _indexedAt = try valueDecoder.decode(ATProtocolDate.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -5730,6 +5840,7 @@ public struct NReasonPin {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "$type": .dollarType
@@ -5740,6 +5851,7 @@ public struct NReasonPin {
 }
 
 extension NReasonPin: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NReasonPin {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var extraFields: [(key: String, value: JSONPrimitive)] = []
@@ -5748,7 +5860,7 @@ extension NReasonPin: JSONDecodable {
                 _field = try fieldDecoder.decode(CodingFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -5778,45 +5890,43 @@ public indirect enum NFeedReason {
 }
 
 extension NFeedReason: JSONDecodable {
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFeedReason {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var typeName: String?
-            var contents = structDecoder.prepareIntermediateValueStorage()
-            try structDecoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                if key == nTypeKey {
-                    typeName = try valueDecoder.decode(String.self)
-                    // `$type` first: stop here and decode the member from the same position.
-                    return contents.isEmpty
-                }
-                contents.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
-                return false
+    @usableFromInline
+    internal enum _TypeTag {
+        case reasonRepost
+        case reasonPin
+        case unknown(String)
+    }
+
+    @usableFromInline
+    internal struct _TypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _TypeTag
+        @inlinable init() {}
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _TypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "app.bsky.feed.defs#reasonRepost": .reasonRepost
+            case "app.bsky.feed.defs#reasonPin": .reasonPin
+            default: .unknown(String(copying: buffer))
             }
-            guard let typeName else { throw CodingError.dataCorrupted(debugDescription: "NFeedReason: missing $type") }
-            if contents.isEmpty {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    try decodeMember(typeName, from: &d)
-                }
-            }
-            // `$type` came later: replay the buffered keys.
-            var d = JSONPrimitiveDecoder(keysAndValues: contents, codingPath: structDecoder.codingPath)
-            return try decodeMember(typeName, from: &d)
         }
     }
 
-    static func decodeMember(_ typeName: String, from d: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFeedReason {
-        switch typeName {
-        case NReasonRepost.typeIdentifier: return .reasonRepost(try NReasonRepost.decode(from: &d))
-        case NReasonPin.typeIdentifier: return .reasonPin(try NReasonPin.decode(from: &d))
-        default:
-            let rest = try d.decodeStruct { s throws(CodingError.Decoding) in
-                var pairs: [(key: String, value: JSONPrimitive)] = [(key: nTypeKey, value: .string(typeName))]
-                try s.decodeEachKeyAndValue { k, v throws(CodingError.Decoding) in
-                    pairs.append((key: k, value: try v.decodeJSONPrimitive()))
-                    return false
-                }
-                return pairs
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFeedReason {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_TypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(debugDescription: "NFeedReason: missing $type")
             }
-            return .unknown(type: typeName, value: .dictionary(rest))
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .reasonRepost: return .reasonRepost(try NReasonRepost.decode(from: &d))
+                case .reasonPin: return .reasonPin(try NReasonPin.decode(from: &d))
+                case .unknown(let typeName):
+                    return .unknown(type: typeName, value: try d.decodeJSONPrimitive())
+                }
+            }
         }
     }
 }
@@ -5870,6 +5980,7 @@ public struct NFeedViewPost {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "post": .post
@@ -5885,6 +5996,7 @@ public struct NFeedViewPost {
 }
 
 extension NFeedViewPost: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NFeedViewPost {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _post: NPostView?
@@ -5903,7 +6015,7 @@ extension NFeedViewPost: JSONDecodable {
                 case .reason: _reason = try valueDecoder.decode(NFeedReason?.self)
                 case .feedContext: _feedContext = try valueDecoder.decode(String?.self)
                 case .reqId: _reqId = try valueDecoder.decode(String?.self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
@@ -5957,6 +6069,7 @@ public struct NGetTimelineOutput {
             }
         }
 
+        @inlinable
         public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> CodingFields {
             switch UTF8SpanComparator(key) {
             case "cursor": .cursor
@@ -5969,6 +6082,7 @@ public struct NGetTimelineOutput {
 }
 
 extension NGetTimelineOutput: JSONDecodable {
+    @inlinable
     public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> NGetTimelineOutput {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _cursor: String?
@@ -5981,7 +6095,7 @@ extension NGetTimelineOutput: JSONDecodable {
                 switch _field! {
                 case .cursor: _cursor = try valueDecoder.decode(String?.self)
                 case .feed: _feed = try valueDecoder.decode([NFeedViewPost].self)
-                case .dollarType: _ = try valueDecoder.decode(String.self)
+                case .dollarType: break
                 case .unknown(let key): extraFields.append((key: key, value: try valueDecoder.decodeJSONPrimitive()))
                 }
             }
