@@ -22,7 +22,8 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "Petrel", path: "../.."),
-        .package(name: "swift-serialization", path: "../../../swift-serialization-fork"),
+        // Fork with zero-alloc peekField(key:decodeValue:) + fastSkipValue (upstream PR #8).
+        .package(url: "https://github.com/joshlacal/swift-serialization", revision: "e18222a6ffc9a8f8e8a3ce150937fe128bbc9692"),
     ],
     targets: [
         .target(
