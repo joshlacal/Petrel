@@ -439,12 +439,12 @@ async def generate_swift_from_lexicons_recursive(
         registration_path = f'Client/{package_name}Lexicons.swift'
         add_expected_file(registration_path, registration_code)
     else:
-        type_factory_code = generate_ATProtocolValueContainer_enum(type_dict)
+        type_factory_code = generate_ATProtocolUnknownRegistry(type_dict)
         swift_namespace_classes = generate_swift_namespace_classes(namespace_hierarchy)
         atproto_client = render_atproto_client(swift_namespace_classes)
 
-        # Output ATProtocolValueContainer to Core/Types within output folder
-        type_factory_file_path = 'Core/Types/ATProtocolValueContainer.swift'
+        # Output ATProtocolUnknownRegistry to Core/Types within output folder
+        type_factory_file_path = 'Core/Types/ATProtocolUnknownRegistry.swift'
         add_expected_file(type_factory_file_path, type_factory_code)
 
         # Output main client file to Client directory within output folder
@@ -537,22 +537,22 @@ def _core_dispatch_prefix(type_key: str) -> str:
     parts = head.split('.')
     return '.'.join(parts[:3])
 
-def generate_ATProtocolValueContainer_enum(type_dict):
+def generate_ATProtocolUnknownRegistry(type_dict):
     from templates import TemplateManager
     template_manager = TemplateManager()
-    template = template_manager.env.get_template('ATProtocolValueContainer.jinja')
-    type_cases = []
+    template = template_manager.env.get_template('ATProtocolUnknownRegistry.jinja')
     grouped = {}
     for type_key, swift_type in type_dict.items():
-        type_cases.append((type_key, swift_type))
-        grouped.setdefault(_core_dispatch_prefix(type_key), []).append((type_key, swift_type))
-    type_case_groups = list(grouped.items())
+        grouped.setdefault(_core_dispatch_prefix(type_key), []).append({
+            'type_name': type_key,
+            'swift_type': swift_type,
+        })
+    dispatch_groups = [
+        {'index': idx, 'prefix': prefix, 'cases': cases}
+        for idx, (prefix, cases) in enumerate(grouped.items())
+    ]
 
-    json_value_enum_code = template.render(
-        type_cases=type_cases,
-        type_case_groups=type_case_groups,
-    )
-    return json_value_enum_code
+    return template.render(dispatch_groups=dispatch_groups)
 
 def generate_swift_overlay_namespaces(
     emit_hierarchy,
@@ -621,15 +621,15 @@ def generate_overlay_registration(type_dict, package_name):
         'import Foundation',
         'import Petrel',
         '',
-        f'/// Registers all {package_name} lexicon types with Petrel\'s ATProtocolValueContainer',
-        '/// decoder registry so they decode as .knownType when embedded in core responses.',
+        f'/// Registers all {package_name} lexicon types with Petrel\'s ATProtocolUnknown',
+        '/// decoder registry so they decode eagerly into typed boxes when embedded in core responses.',
         '/// Call once at app startup, before decoding any responses containing these types.',
         f'public enum {package_name}Lexicons {{',
         '    public static func register() {',
     ]
     for type_key, swift_type in type_dict.items():
         lines.append(
-            f'        ATProtocolValueContainer.registerDecoder(forType: "{type_key}", as: {swift_type}.self)'
+            f'        ATProtocolUnknown.registerDecoder(forType: "{type_key}", as: {swift_type}.self)'
         )
     lines += [
         '    }',

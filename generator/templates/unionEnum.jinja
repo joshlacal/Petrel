@@ -58,7 +58,7 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
     {%- if not closed %}
     /// A value whose `$type` this union does not declare. Open unions accept and
     /// re-encode such values unchanged.
-    case unexpected(ATProtocolValueContainer)
+    case unexpected(ATProtocolUnknown)
     {%- endif %}
     
     {%- for variant in variants %}
@@ -85,7 +85,7 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
                 debugDescription: "'\(typeValue)' is not a member of this closed union"
             )
             {%- else %}
-            let unknownValue = try ATProtocolValueContainer(from: decoder)
+            let unknownValue = try ATProtocolUnknown(from: decoder)
             self = .unexpected(unknownValue)
             {%- endif %}
         }
@@ -159,7 +159,7 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
                     )
                 {%- else %}
                 case ._petrelUnknown:
-                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+                    return .unexpected(try ATProtocolUnknown.decode(from: &d))
                 {%- endif %}
                 }
             }

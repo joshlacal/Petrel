@@ -188,24 +188,24 @@ public enum _LexiconDecodeDiagnostics {
 
 // MARK: - Single-container extra-fields & wireTypeTag helpers
 
-public extension ATProtocolValueContainer {
+public extension ATProtoData {
     /// Decodes undeclared wire fields from an already-open `KeyedDecodingContainer<LexiconCodingKey>`
     /// without opening a second container on `decoder`.
     @inlinable
     static func _decodeExtraFields(
         from container: KeyedDecodingContainer<LexiconCodingKey>,
         knownKeys: Set<String>
-    ) throws -> [String: ATProtocolValueContainer] {
+    ) throws -> [String: ATProtoData] {
         let keys = container.allKeys
         if keys.isEmpty { return [:] }
-        var fields: [String: ATProtocolValueContainer] = [:]
+        var fields: [String: ATProtoData] = [:]
         for key in keys {
             let name = key.stringValue
             if !knownKeys.contains(name) {
                 if try container.decodeNil(forKey: key) {
                     fields[name] = .null
                 } else {
-                    fields[name] = try container.decode(ATProtocolValueContainer.self, forKey: key)
+                    fields[name] = try container.decode(ATProtoData.self, forKey: key)
                 }
             }
         }
@@ -222,26 +222,26 @@ public extension ATProtocolValueContainer {
         from container: KeyedDecodingContainer<LexiconCodingKey>,
         knownKeys: Set<String>,
         keepingMalformed malformed: Set<String>
-    ) throws -> [String: ATProtocolValueContainer] {
+    ) throws -> [String: ATProtoData] {
         if malformed.isEmpty {
             return try _decodeExtraFields(from: container, knownKeys: knownKeys)
         }
         _PetrelPureDecodeScope.markImpure()
         let keys = container.allKeys
-        var fields: [String: ATProtocolValueContainer] = [:]
+        var fields: [String: ATProtoData] = [:]
         for key in keys {
             let name = key.stringValue
             if !knownKeys.contains(name) {
                 if try container.decodeNil(forKey: key) {
                     fields[name] = .null
                 } else {
-                    fields[name] = try container.decode(ATProtocolValueContainer.self, forKey: key)
+                    fields[name] = try container.decode(ATProtoData.self, forKey: key)
                 }
             }
         }
         for name in malformed {
             let key = LexiconCodingKey(name)
-            if let raw = try? container.decode(ATProtocolValueContainer.self, forKey: key) {
+            if let raw = try? container.decode(ATProtoData.self, forKey: key) {
                 fields[name] = raw
             }
         }

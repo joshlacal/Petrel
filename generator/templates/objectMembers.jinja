@@ -143,7 +143,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         {%- if ctx.extra_fields %}
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let {{ ctx.extra_name }}: [String: ATProtocolValueContainer]
+        public let {{ ctx.extra_name }}: [String: ATProtoData]
         {%- endif %}
         {%- if keeps_tag %}
         @usableFromInline internal let wireTypeTag: String?
@@ -154,7 +154,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
             {{ prop.ident }}: {{ prop.type }}{% if prop.optional %}?{% if prop.wire_optional %} = nil{% endif %}{% endif %}{% if not loop.last or ctx.extra_fields %},{% endif %}
             {%- endfor %}
             {%- if ctx.extra_fields %}
-            {{ ctx.extra_name }}: [String: ATProtocolValueContainer] = [:]
+            {{ ctx.extra_name }}: [String: ATProtoData] = [:]
             {%- endif %}
         ) {
             {%- for prop in properties %}
@@ -174,7 +174,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
             {%- for prop in properties %}
             {{ prop.ident }}: {{ prop.type }}{% if prop.optional %}?{% endif %},
             {%- endfor %}
-            {{ ctx.extra_name }}: [String: ATProtocolValueContainer],
+            {{ ctx.extra_name }}: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             {%- for prop in properties %}
@@ -238,10 +238,10 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
             {%- endif %}
             {%- endfor %}
             {%- if ctx.extra_fields %}
-            self.{{ ctx.extra_name }} = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys{% if ctx.keeps_malformed %}, keepingMalformed: malformedFields{% endif %})
+            self.{{ ctx.extra_name }} = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys{% if ctx.keeps_malformed %}, keepingMalformed: malformedFields{% endif %})
             {%- endif %}
             {%- if keeps_tag %}
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
             {%- endif %}
         }
 
@@ -276,7 +276,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
             {%- endfor %}
             {%- if ctx.extra_fields %}
             if !{{ ctx.extra_name }}.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields({{ ctx.extra_name }}, to: encoder{% if ctx.keeps_malformed %}, unlessSet: hasValue(forField:){% endif %})
+                try ATProtoData.encodeExtraFields({{ ctx.extra_name }}, to: encoder{% if ctx.keeps_malformed %}, unlessSet: hasValue(forField:){% endif %})
             }
             {%- endif %}
             {%- if keeps_tag %}
@@ -346,7 +346,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- endif %}
                 {%- endfor %}
                 {%- if ctx.extra_fields %}
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 {%- endif %}
                 {%- if keeps_tag %}
                 var _ncWireTypeTag: String?
@@ -380,7 +380,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                             _nc_{{ prop.ident_bare }} = nil
                             {%- if ctx.keeps_malformed %}
                             if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtocolValueContainer.decode(from: &d)
+                                try ATProtoData.decode(from: &d)
                             }) {
                                 _ncExtraFields["{{ prop.name | escapeStringLiteral }}"] = raw
                             } else {
@@ -454,7 +454,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                                 _nc_{{ prop.ident_bare }} = nil
                                 {%- if ctx.keeps_malformed %}
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["{{ prop.name | escapeStringLiteral }}"] = raw
                                 } else {
@@ -485,7 +485,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                                 _nc_{{ prop.ident_bare }} = nil
                                 {%- if ctx.keeps_malformed %}
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["{{ prop.name | escapeStringLiteral }}"] = raw
                                 } else {
@@ -518,7 +518,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                         {%- endif %}
                     {%- if ctx.extra_fields %}
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     {%- else %}
                     case ._petrelUnknown:
@@ -670,7 +670,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
             if {{ ctx.extra_name }}.isEmpty{% if keeps_tag %}, wireTypeTag == nil{% endif %} {
                 return map
             }
-            return try {% if keeps_tag %}ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: {% endif %}ATProtocolValueContainer.addingExtraFields({{ ctx.extra_name }}, to: map{% if ctx.keeps_malformed %}, unlessSet: hasValue(forField:){% endif %}){% if keeps_tag %}){% endif %}
+            return try {% if keeps_tag %}ATProtoData.addingTypeTag(wireTypeTag, to: {% endif %}ATProtoData.addingExtraFields({{ ctx.extra_name }}, to: map{% if ctx.keeps_malformed %}, unlessSet: hasValue(forField:){% endif %}){% if keeps_tag %}){% endif %}
             {%- else %}
             return map
             {%- endif %}

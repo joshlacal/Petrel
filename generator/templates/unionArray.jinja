@@ -71,7 +71,7 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
     {%- if not closed %}
     /// A value whose `$type` this union does not declare. Open unions accept and
     /// re-encode such values unchanged.
-    case unexpected(ATProtocolValueContainer)
+    case unexpected(ATProtocolUnknown)
     {%- endif %}
 
     {%- for ref in refs %}
@@ -98,7 +98,7 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
                 debugDescription: "'\(typeValue)' is not a member of this closed union"
             )
             {%- else %}
-            let unknownValue = try ATProtocolValueContainer(from: decoder)
+            let unknownValue = try ATProtocolUnknown(from: decoder)
             self = .unexpected(unknownValue)
             {%- endif %}
         }
@@ -172,7 +172,7 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
                     )
                 {%- else %}
                 case ._petrelUnknown:
-                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+                    return .unexpected(try ATProtocolUnknown.decode(from: &d))
                 {%- endif %}
                 }
             }

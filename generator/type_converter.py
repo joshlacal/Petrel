@@ -128,9 +128,9 @@ class TypeConverter:
                 )
             else:
                 # No declared properties: every key is undeclared data.
-                swift_type = "[String: ATProtocolValueContainer]"
+                swift_type = "[String: ATProtoData]"
         elif prop_type == 'unknown':
-            swift_type = "ATProtocolValueContainer"
+            swift_type = "ATProtocolUnknown"
         elif prop_type == 'union':
             union_name = f"{convert_to_camel_case(current_struct_name)}{convert_to_camel_case(name)}Union"
             refs = prop.get('refs', [])

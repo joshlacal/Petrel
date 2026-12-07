@@ -50,13 +50,13 @@ private let typeTagKey = "$type"
 
 // MARK: - Nested `$type`
 
-public extension ATProtocolValueContainer {
+public extension ATProtoData {
     /// Reads the `$type` of the object being decoded, for a generated type that does not
     /// write its own. `nil` when absent, not a string, or hidden by
     /// ``ATProtoUnionMemberDecoder``.
     static func decodeTypeTag(from decoder: Decoder) throws -> String? {
-        let container = try decoder.container(keyedBy: UndeclaredFieldKey.self)
-        let key = UndeclaredFieldKey(typeTagKey)
+        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+        let key = LexiconCodingKey(typeTagKey)
         guard container.contains(key) else { return nil }
         return try? container.decode(String.self, forKey: key)
     }
@@ -64,8 +64,8 @@ public extension ATProtocolValueContainer {
     /// Writes back a `$type` the value was decoded with.
     static func encodeTypeTag(_ tag: String?, to encoder: Encoder) throws {
         guard let tag else { return }
-        var container = encoder.container(keyedBy: UndeclaredFieldKey.self)
-        try container.encode(tag, forKey: UndeclaredFieldKey(typeTagKey))
+        var container = encoder.container(keyedBy: LexiconCodingKey.self)
+        try container.encode(tag, forKey: LexiconCodingKey(typeTagKey))
     }
 
     /// Adds a `$type` the value was decoded with to its DAG-CBOR map.

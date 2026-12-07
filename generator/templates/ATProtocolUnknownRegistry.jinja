@@ -1,0 +1,92 @@
+import Foundation
+import NewCodable
+import PetrelCore
+
+// Generated lock-free core Lexicon dispatch table for `ATProtocolUnknown.Registry`.
+// Groups all core `$type` identifiers by their 3-segment NSID prefix so lookup is a
+// zero-lock, zero-allocation static two-level switch.
+extension ATProtocolUnknown.Registry {
+    static func coreTypeMetadata(for type: String) -> CoreMetadata? {
+        switch coreDispatchPrefix(type) {
+        {%- for group in dispatch_groups %}
+        case "{{ group.prefix }}":
+            return coreTypeMetadata_group{{ group.index }}(type)
+        {%- endfor %}
+        default:
+            return nil
+        }
+    }
+
+    {%- for group in dispatch_groups %}
+    private static func coreTypeMetadata_group{{ group.index }}(_ type: String) -> CoreMetadata? {
+        switch type {
+        {%- for case in group.cases %}
+        case "{{ case.type_name }}":
+            let verified = {{ case.swift_type }}.typeIdentifier == "{{ case.type_name }}"
+            return CoreMetadata(
+                typeIdentifierVerified: verified,
+                isPureEligibleCoreType: verified && isGeneratedObject({{ case.swift_type }}.self)
+            )
+        {%- endfor %}
+        default:
+            return nil
+        }
+    }
+    {%- endfor %}
+
+    static func decodeCoreTyped(_ type: String, from decoder: Decoder) -> _ATProtocolUnknownBox? {
+        switch coreDispatchPrefix(type) {
+        {%- for group in dispatch_groups %}
+        case "{{ group.prefix }}":
+            return decodeCoreTyped_group{{ group.index }}(type, from: decoder)
+        {%- endfor %}
+        default:
+            return nil
+        }
+    }
+
+    {%- for group in dispatch_groups %}
+    private static func decodeCoreTyped_group{{ group.index }}(_ type: String, from decoder: Decoder) -> _ATProtocolUnknownBox? {
+        switch type {
+        {%- for case in group.cases %}
+        case "{{ case.type_name }}":
+            return decodeCoreFoundation({{ case.swift_type }}.self, label: "{{ case.type_name }}", from: decoder)
+        {%- endfor %}
+        default:
+            return nil
+        }
+    }
+    {%- endfor %}
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+        _ type: String,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        switch coreDispatchPrefix(type) {
+        {%- for group in dispatch_groups %}
+        case "{{ group.prefix }}":
+            return try decodeCoreNewCodable_group{{ group.index }}(type, from: &decoder)
+        {%- endfor %}
+        default:
+            return nil
+        }
+    }
+
+    {%- for group in dispatch_groups %}
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func decodeCoreNewCodable_group{{ group.index }}<D: JSONDecoderProtocol & ~Escapable>(
+        _ type: String,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        switch type {
+        {%- for case in group.cases %}
+        case "{{ case.type_name }}":
+            return try decodeCoreNC({{ case.swift_type }}.self, from: &decoder)
+        {%- endfor %}
+        default:
+            return nil
+        }
+    }
+    {%- endfor %}
+}
