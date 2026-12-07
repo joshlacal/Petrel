@@ -2,8 +2,8 @@
 // Description: Implements CID handling and canonical DAG-CBOR encoding
 //              according to AT Protocol specifications.
 
-import Crypto
 import Foundation
+import PetrelCrypto
 import SwiftCBOR
 
 // MARK: - ================== Core Protocols ==================
@@ -144,7 +144,16 @@ public struct Multihash: Codable, Equatable, Hashable, Sendable, DAGCBOREncodabl
         Multihash(
             algorithm: sha256Code,
             length: sha256Length,
-            digest: Data(SHA256.hash(data: data))
+            digest: _PetrelFastSHA256.hashData(data)
+        )
+    }
+
+    @inline(__always)
+    package static func sha256(_ bytes: UnsafeRawBufferPointer) -> Multihash {
+        Multihash(
+            algorithm: sha256Code,
+            length: sha256Length,
+            digest: _PetrelFastSHA256.hashData(bytes)
         )
     }
 }
@@ -276,64 +285,73 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
         return out
     }
 
-    /// Returns the base32 string representation (e.g., "bafy...")
-    public var string: String {
+    /// Writes `'b'` + lowercase unpadded base32 CID characters into `out` (which must have capacity
+    /// `>= 1 + ((4 + multihash.digest.count) * 8 + 4) / 5`) and returns the number of bytes written.
+    @usableFromInline
+    internal func writeUTF8Base32(to out: UnsafeMutablePointer<UInt8>) -> Int {
         let digestCount = multihash.digest.count
-        let totalBytes = 4 + digestCount
-        let base32Len = (totalBytes * 8 + 4) / 5
-        let outLen = 1 + base32Len
         let table = base32LowerStatic.utf8Start
-        return String(unsafeUninitializedCapacity: outLen) { out in
-            out[0] = 0x62 // 'b'
-            var value: UInt32 = (UInt32(CID.version) << 24)
-                | (UInt32(codec.rawValue) << 16)
-                | (UInt32(multihash.algorithm) << 8)
-                | UInt32(multihash.length)
-            out[1] = table[Int((value >> 27) & 0x1F)]
-            out[2] = table[Int((value >> 22) & 0x1F)]
-            out[3] = table[Int((value >> 17) & 0x1F)]
-            out[4] = table[Int((value >> 12) & 0x1F)]
-            out[5] = table[Int((value >> 7) & 0x1F)]
-            out[6] = table[Int((value >> 2) & 0x1F)]
-            var outIdx = 7
-            var bits = 2
-            value &= 0x03
-            multihash.digest.withUnsafeBytes { rawBuf in
-                guard let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
-                for i in 0 ..< digestCount {
-                    value = (value << 8) | UInt32(ptr[i])
-                    bits += 8
-                    while bits >= 5 {
-                        bits -= 5
-                        out[outIdx] = table[Int((value >> bits) & 0x1F)]
-                        outIdx += 1
-                    }
-                }
-            }
-            if bits > 0 {
-                out[outIdx] = table[Int((value << (5 - bits)) & 0x1F)]
-                outIdx += 1
-            }
-            return outIdx
-        }
-    }
+        out[0] = 0x62 // 'b'
 
-    /// Appends `'b'` + lowercase unpadded base32 CID characters directly into a UTF-8 buffer.
-    @inline(__always)
-    fileprivate func appendUTF8String(to buffer: inout [UInt8]) {
-        let digestCount = multihash.digest.count
-        let table = base32LowerStatic.utf8Start
-        buffer.append(0x62) // 'b'
+        if digestCount == 32 {
+            // Fast unrolled 5-byte (40-bit -> 8 base32 chars) path for blessed 32-byte digests (59 chars total).
+            return multihash.digest.withUnsafeBytes { rawBuf in
+                let ptr = rawBuf.baseAddress!.assumingMemoryBound(to: UInt8.self)
+                // Chunk 0: 4 header bytes + digest[0]
+                let c0: UInt64 = (UInt64(CID.version) << 32)
+                    | (UInt64(codec.rawValue) << 24)
+                    | (UInt64(multihash.algorithm) << 16)
+                    | (UInt64(multihash.length) << 8)
+                    | UInt64(ptr[0])
+                out[1] = table[Int((c0 >> 35) & 0x1F)]
+                out[2] = table[Int((c0 >> 30) & 0x1F)]
+                out[3] = table[Int((c0 >> 25) & 0x1F)]
+                out[4] = table[Int((c0 >> 20) & 0x1F)]
+                out[5] = table[Int((c0 >> 15) & 0x1F)]
+                out[6] = table[Int((c0 >> 10) & 0x1F)]
+                out[7] = table[Int((c0 >> 5) & 0x1F)]
+                out[8] = table[Int(c0 & 0x1F)]
+
+                // Chunks 1...6: digest[1...30] (6 × 5 bytes -> 48 chars at out[9...56])
+                var inOff = 1
+                var outOff = 9
+                for _ in 0 ..< 6 {
+                    let chunk: UInt64 = (UInt64(ptr[inOff]) << 32)
+                        | (UInt64(ptr[inOff &+ 1]) << 24)
+                        | (UInt64(ptr[inOff &+ 2]) << 16)
+                        | (UInt64(ptr[inOff &+ 3]) << 8)
+                        | UInt64(ptr[inOff &+ 4])
+                    out[outOff] = table[Int((chunk >> 35) & 0x1F)]
+                    out[outOff &+ 1] = table[Int((chunk >> 30) & 0x1F)]
+                    out[outOff &+ 2] = table[Int((chunk >> 25) & 0x1F)]
+                    out[outOff &+ 3] = table[Int((chunk >> 20) & 0x1F)]
+                    out[outOff &+ 4] = table[Int((chunk >> 15) & 0x1F)]
+                    out[outOff &+ 5] = table[Int((chunk >> 10) & 0x1F)]
+                    out[outOff &+ 6] = table[Int((chunk >> 5) & 0x1F)]
+                    out[outOff &+ 7] = table[Int(chunk & 0x1F)]
+                    inOff &+= 5
+                    outOff &+= 8
+                }
+
+                // Trailing byte digest[31] (8 bits -> 2 base32 chars at out[57...58])
+                let last = ptr[31]
+                out[57] = table[Int(last >> 3)]
+                out[58] = table[Int((last & 0x07) << 2)]
+                return 59
+            }
+        }
+
         var value: UInt32 = (UInt32(CID.version) << 24)
             | (UInt32(codec.rawValue) << 16)
             | (UInt32(multihash.algorithm) << 8)
             | UInt32(multihash.length)
-        buffer.append(table[Int((value >> 27) & 0x1F)])
-        buffer.append(table[Int((value >> 22) & 0x1F)])
-        buffer.append(table[Int((value >> 17) & 0x1F)])
-        buffer.append(table[Int((value >> 12) & 0x1F)])
-        buffer.append(table[Int((value >> 7) & 0x1F)])
-        buffer.append(table[Int((value >> 2) & 0x1F)])
+        out[1] = table[Int((value >> 27) & 0x1F)]
+        out[2] = table[Int((value >> 22) & 0x1F)]
+        out[3] = table[Int((value >> 17) & 0x1F)]
+        out[4] = table[Int((value >> 12) & 0x1F)]
+        out[5] = table[Int((value >> 7) & 0x1F)]
+        out[6] = table[Int((value >> 2) & 0x1F)]
+        var outIdx = 7
         var bits = 2
         value &= 0x03
         multihash.digest.withUnsafeBytes { rawBuf in
@@ -343,18 +361,49 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
                 bits += 8
                 while bits >= 5 {
                     bits -= 5
-                    buffer.append(table[Int((value >> bits) & 0x1F)])
+                    out[outIdx] = table[Int((value >> bits) & 0x1F)]
+                    outIdx += 1
                 }
             }
         }
         if bits > 0 {
-            buffer.append(table[Int((value << (5 - bits)) & 0x1F)])
+            out[outIdx] = table[Int((value << (5 - bits)) & 0x1F)]
+            outIdx += 1
+        }
+        return outIdx
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal func writeUTF8Base32(into buf: inout InlineArray<112, UInt8>) -> Int {
+        var span = buf.mutableSpan
+        return span.withUnsafeMutableBufferPointer { raw in
+            writeUTF8Base32(to: raw.baseAddress!)
+        }
+    }
+
+    /// Returns the base32 string representation (e.g., "bafy...")
+    public var string: String {
+        let outLen = utf8StringByteCount
+        return String(unsafeUninitializedCapacity: outLen) { out in
+            writeUTF8Base32(to: out.baseAddress!)
+        }
+    }
+
+    /// Appends `'b'` + lowercase unpadded base32 CID characters directly into a UTF-8 buffer.
+    @inline(__always)
+    package func appendUTF8String(to buffer: inout [UInt8]) {
+        let outLen = utf8StringByteCount
+        let oldCount = buffer.count
+        buffer.append(contentsOf: repeatElement(0, count: outLen))
+        buffer.withUnsafeMutableBufferPointer { dst in
+            _ = writeUTF8Base32(to: dst.baseAddress!.advanced(by: oldCount))
         }
     }
 
     /// UTF-8 byte length of `string` (`1 + ceil((4 + digest.count) * 8 / 5)`).
     @inline(__always)
-    fileprivate var utf8StringByteCount: Int {
+    package var utf8StringByteCount: Int {
         1 + ((4 + multihash.digest.count) * 8 + 4) / 5
     }
 
@@ -392,33 +441,26 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
             throw CIDParseError.invalidPrefix("CID string cannot be empty")
         }
 
-        // Fast contiguous UTF-8 path for ASCII inputs; non-ASCII inputs fall back to
-        // Character-exact prefix/length checks before rejecting base32.
-        if let outer = try cidString.utf8.withContiguousStorageIfAvailable({ bytes -> CID? in
-            let span = bytes.span
-            for i in 0 ..< span.count where span[i] >= 0x80 {
-                return nil
-            }
-            return try Self.parseASCIIBytes(span)
+        // Single-pass contiguous UTF-8 path; falls back to Character-exact prefix/length
+        // checks ONLY on error when a non-ASCII byte is present.
+        if let result = try cidString.utf8.withContiguousStorageIfAvailable({ bytes -> CID? in
+            try Self.parseSinglePassASCIIOrNil(bytes.span)
         }) {
-            if let result = outer {
-                return result
+            if let cid = result {
+                return cid
             }
-            // Saw a non-ASCII byte (`>= 0x80`): apply Character-exact prefix/length checks then reject.
-            guard cidString.hasPrefix("b") else {
-                throw CIDParseError.invalidPrefix("Requires 'b' prefix")
-            }
-            guard cidString.count >= 10 && cidString.count <= 110 else {
-                throw CIDParseError.invalidPrefix("CID string length out of valid range")
-            }
-            throw CIDParseError.invalidBase32Encoding
+            try Self.throwNonASCIIError(for: cidString)
         }
 
-        let utf8Array = Array(cidString.utf8)
-        if utf8Array.allSatisfy({ $0 < 0x80 }) {
-            return try utf8Array.withUnsafeBufferPointer { try Self.parseASCIIBytes($0.span) }
+        var owned = copy cidString
+        if let cid = try owned.withUTF8({ try Self.parseSinglePassASCIIOrNil($0.span) }) {
+            return cid
         }
+        try Self.throwNonASCIIError(for: cidString)
+    }
 
+    @inline(never)
+    private static func throwNonASCIIError(for cidString: borrowing String) throws -> Never {
         guard cidString.hasPrefix("b") else {
             throw CIDParseError.invalidPrefix("Requires 'b' prefix")
         }
@@ -428,49 +470,60 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
         throw CIDParseError.invalidBase32Encoding
     }
 
-    /// Zero-allocation UTF-8 span CID parser (used by `NewCodable` decoding).
+    /// Zero-allocation UTF-8 span CID parser (used by `NewCodable` decoding and `PetrelRepo`).
     @usableFromInline
-    internal static func parse(utf8 bytes: Span<UInt8>) throws -> CID {
+    package static func parse(utf8 bytes: Span<UInt8>) throws -> CID {
         guard !bytes.isEmpty else {
             throw CIDParseError.invalidPrefix("CID string cannot be empty")
         }
-        for i in 0 ..< bytes.count where bytes[i] >= 0x80 {
-            guard bytes[0] == 0x62 else {
-                throw CIDParseError.invalidPrefix("Requires 'b' prefix")
-            }
-            throw CIDParseError.invalidBase32Encoding
+        if let cid = try Self.parseSinglePassASCIIOrNil(bytes) {
+            return cid
         }
-        return try Self.parseASCIIBytes(bytes)
+        guard bytes[0] == 0x62 else {
+            throw CIDParseError.invalidPrefix("Requires 'b' prefix")
+        }
+        throw CIDParseError.invalidBase32Encoding
     }
 
+    /// Single-pass ASCII CID parser. Returns `nil` ONLY if a non-ASCII byte (`>= 0x80`) was
+    /// encountered and the caller should emit the non-ASCII error variant.
     @inline(__always)
-    private static func parseASCIIBytes(_ bytes: Span<UInt8>) throws -> CID {
+    private static func parseSinglePassASCIIOrNil(_ bytes: Span<UInt8>) throws -> CID? {
         let count = bytes.count
         guard bytes[0] == 0x62 else {
             throw CIDParseError.invalidPrefix("Requires 'b' prefix")
         }
         // A blessed CID is 59 characters. The longest CID this type can hold
-        // (a 64-byte digest) is 110; anything longer cannot be one.
-        guard count >= 10 && count <= 110 else {
+        // (a 64-byte digest) is 110; anything outside 10...110 cannot be valid ASCII.
+        if count < 10 || count > 110 {
+            for i in 1 ..< count where bytes[i] >= 0x80 {
+                return nil
+            }
             throw CIDParseError.invalidPrefix("CID string length out of valid range")
         }
 
-        return try withTemporaryAllocation(of: UInt8.self, capacity: 72) { (raw: inout OutputSpan<UInt8>) in
+        return try withUnsafeTemporaryAllocation(of: UInt8.self, capacity: 72) { raw -> CID? in
             var bits = 0
             var value: UInt32 = 0
             var sawUppercase = false
+            var rawCount = 0
 
             for i in 1 ..< count {
                 let b = bytes[i]
                 let sextet: UInt8
-                if b >= 0x61 && b <= 0x7A {
+                if (b &- 0x61) < 26 {
                     sextet = b &- 0x61
-                } else if b >= 0x32 && b <= 0x37 {
+                } else if (b &- 0x32) < 6 {
                     sextet = b &- 0x32 &+ 26
-                } else if b >= 0x41 && b <= 0x5A {
+                } else if (b &- 0x41) < 26 {
                     sextet = b &- 0x41
                     sawUppercase = true
+                } else if b >= 0x80 {
+                    return nil
                 } else {
+                    // Check whether a later byte is non-ASCII before throwing? Wait: ASCII invalid
+                    // byte throws invalidBase32Encoding either way (except if prefix was `"b\u{0301}"`
+                    // where byte 1 is >= 0x80, which already returned nil above!).
                     throw CIDParseError.invalidBase32Encoding
                 }
 
@@ -478,23 +531,22 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
                 bits += 5
                 if bits >= 8 {
                     bits -= 8
-                    raw.append(UInt8((value >> bits) & 0xFF))
+                    raw[rawCount] = UInt8((value >> bits) & 0xFF)
+                    rawCount += 1
                 }
             }
 
-            let rawCount = raw.count
             guard rawCount >= 4 else {
                 throw CIDParseError.insufficientLength
             }
-            let decoded = raw.span
-            guard decoded[0] == CID.version else {
-                throw CIDParseError.invalidVersion(decoded[0])
+            guard raw[0] == CID.version else {
+                throw CIDParseError.invalidVersion(raw[0])
             }
-            guard let codec = CIDCodec(rawValue: decoded[1]) else {
-                throw CIDParseError.unsupportedCodec(decoded[1])
+            guard let codec = CIDCodec(rawValue: raw[1]) else {
+                throw CIDParseError.unsupportedCodec(raw[1])
             }
-            let hashAlgorithm = decoded[2]
-            let hashLength = decoded[3]
+            let hashAlgorithm = raw[2]
+            let hashLength = raw[3]
             guard hashLength > 0, hashLength <= 64, rawCount == 4 + Int(hashLength) else {
                 throw CIDParseError.insufficientLength
             }
@@ -505,7 +557,7 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
                 throw CIDParseError.nonCanonicalEncoding
             }
 
-            let digestBytes = decoded.extracting(4 ..< rawCount).withUnsafeBytes { Data($0) }
+            let digestBytes = Data(bytes: raw.baseAddress!.advanced(by: 4), count: Int(hashLength))
             return CID(
                 codec: codec,
                 multihash: Multihash(algorithm: hashAlgorithm, length: hashLength, digest: digestBytes)
@@ -578,13 +630,12 @@ public struct CID: Equatable, Hashable, Codable, Sendable, CustomStringConvertib
     /// non-blessed CID rather than guessing.
     public func matchesContent(_ bytes: RawSpan) -> Bool {
         guard isBlessed else { return false }
-        let computed = bytes.withUnsafeBytes { SHA256.hash(data: $0) }
-        return computed.withUnsafeBytes { computedPtr in
+        return bytes.withUnsafeBytes { rawBuf in
             multihash.digest.withUnsafeBytes { expectedPtr in
-                guard let a = computedPtr.baseAddress, let b = expectedPtr.baseAddress else {
+                guard let b = expectedPtr.baseAddress, expectedPtr.count == 32 else {
                     return false
                 }
-                return computedPtr.count == expectedPtr.count && memcmp(a, b, computedPtr.count) == 0
+                return _PetrelFastSHA256.hashEquals(rawBuf, expected32: b)
             }
         }
     }
@@ -843,10 +894,32 @@ public class DAGCBOR {
             buffer.append(0xA0)
             return
         }
-        var pairs = Array(dict)
-        if count > 1 {
-            pairs.sort { canonicalKeyPrecedes($0.key, $1.key) }
+        if count == 1, let first = dict.first {
+            buffer.append(0xA1)
+            appendUTF8Text(first.key, to: &buffer)
+            try encodeValueInto(first.value, buffer: &buffer)
+            return
         }
+        if count == 2 {
+            var it = dict.makeIterator()
+            let a = it.next()!
+            let b = it.next()!
+            buffer.append(0xA2)
+            if canonicalKeyPrecedes(a.key, b.key) {
+                appendUTF8Text(a.key, to: &buffer)
+                try encodeValueInto(a.value, buffer: &buffer)
+                appendUTF8Text(b.key, to: &buffer)
+                try encodeValueInto(b.value, buffer: &buffer)
+            } else {
+                appendUTF8Text(b.key, to: &buffer)
+                try encodeValueInto(b.value, buffer: &buffer)
+                appendUTF8Text(a.key, to: &buffer)
+                try encodeValueInto(a.value, buffer: &buffer)
+            }
+            return
+        }
+        var pairs = Array(dict)
+        pairs.sort { canonicalKeyPrecedes($0.key, $1.key) }
         appendMajorHeader(major: 5, argument: UInt64(count), to: &buffer)
         for (key, val) in pairs {
             appendUTF8Text(key, to: &buffer)
@@ -1266,36 +1339,58 @@ public class DAGCBOR {
         }
 
         private static func isValidUTF8(_ bytes: Span<UInt8>, start: Int, end: Int) -> Bool {
-            var i = start
-            while i < end {
-                let b0 = bytes[i]
-                if b0 < 0x80 {
-                    i += 1
-                } else if b0 >= 0xC2 && b0 <= 0xDF {
-                    guard i + 1 < end, (bytes[i + 1] & 0xC0) == 0x80 else { return false }
-                    i += 2
-                } else if b0 >= 0xE0 && b0 <= 0xEF {
-                    guard i + 2 < end else { return false }
-                    let b1 = bytes[i + 1]
-                    let b2 = bytes[i + 2]
-                    guard (b1 & 0xC0) == 0x80, (b2 & 0xC0) == 0x80 else { return false }
-                    if b0 == 0xE0 && b1 < 0xA0 { return false }
-                    if b0 == 0xED && b1 >= 0xA0 { return false }
-                    i += 3
-                } else if b0 >= 0xF0 && b0 <= 0xF4 {
-                    guard i + 3 < end else { return false }
-                    let b1 = bytes[i + 1]
-                    let b2 = bytes[i + 2]
-                    let b3 = bytes[i + 3]
-                    guard (b1 & 0xC0) == 0x80, (b2 & 0xC0) == 0x80, (b3 & 0xC0) == 0x80 else { return false }
-                    if b0 == 0xF0 && b1 < 0x90 { return false }
-                    if b0 == 0xF4 && b1 >= 0x90 { return false }
-                    i += 4
-                } else {
-                    return false
+            bytes.withUnsafeBytes { raw in
+                guard let base = raw.baseAddress else { return start == end }
+                var i = start
+                // SIMD16 fast-skip for pure-ASCII runs (4 NEON instructions, 0 calls).
+                while i &+ 16 <= end {
+                    let v = base.loadUnaligned(fromByteOffset: i, as: SIMD16<UInt8>.self)
+                    let m = unsafeBitCast(v, to: SIMD2<UInt64>.self)
+                    if ((m[0] | m[1]) & 0x8080_8080_8080_8080) == 0 {
+                        i &+= 16
+                        continue
+                    }
+                    break
                 }
+                while i < end {
+                    let b0 = bytes[i]
+                    if b0 < 0x80 {
+                        i &+= 1
+                        while i &+ 16 <= end {
+                            let v = base.loadUnaligned(fromByteOffset: i, as: SIMD16<UInt8>.self)
+                            let m = unsafeBitCast(v, to: SIMD2<UInt64>.self)
+                            if ((m[0] | m[1]) & 0x8080_8080_8080_8080) == 0 {
+                                i &+= 16
+                                continue
+                            }
+                            break
+                        }
+                    } else if b0 >= 0xC2 && b0 <= 0xDF {
+                        guard i + 1 < end, (bytes[i + 1] & 0xC0) == 0x80 else { return false }
+                        i &+= 2
+                    } else if b0 >= 0xE0 && b0 <= 0xEF {
+                        guard i + 2 < end else { return false }
+                        let b1 = bytes[i + 1]
+                        let b2 = bytes[i + 2]
+                        guard (b1 & 0xC0) == 0x80, (b2 & 0xC0) == 0x80 else { return false }
+                        if b0 == 0xE0 && b1 < 0xA0 { return false }
+                        if b0 == 0xED && b1 >= 0xA0 { return false }
+                        i &+= 3
+                    } else if b0 >= 0xF0 && b0 <= 0xF4 {
+                        guard i + 3 < end else { return false }
+                        let b1 = bytes[i + 1]
+                        let b2 = bytes[i + 2]
+                        let b3 = bytes[i + 3]
+                        guard (b1 & 0xC0) == 0x80, (b2 & 0xC0) == 0x80, (b3 & 0xC0) == 0x80 else { return false }
+                        if b0 == 0xF0 && b1 < 0x90 { return false }
+                        if b0 == 0xF4 && b1 >= 0x90 { return false }
+                        i &+= 4
+                    } else {
+                        return false
+                    }
+                }
+                return true
             }
-            return true
         }
 
         private mutating func readArgument(_ bytes: Span<UInt8>, major: UInt8) throws -> UInt64 {
@@ -1453,8 +1548,8 @@ public func base32Decode(_ string: borrowing String) -> Data? {
     if let decoded = string.utf8.withContiguousStorageIfAvailable({ decodeSpan($0.span) }) {
         return decoded
     }
-    let contiguous = Array(string.utf8)
-    return contiguous.withUnsafeBufferPointer { decodeSpan($0.span) }
+    var owned = copy string
+    return owned.withUTF8 { decodeSpan($0.span) }
 }
 
 // MARK: - ================== Helpers & Extensions ==================

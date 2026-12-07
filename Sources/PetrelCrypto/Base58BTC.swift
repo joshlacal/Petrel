@@ -133,7 +133,7 @@ public enum Base58BTC {
         if let decoded = try value.utf8.withContiguousStorageIfAvailable({ try decode($0.span) }) {
             return decoded
         }
-        let contiguous = Array(value.utf8)
-        return try contiguous.withUnsafeBufferPointer { try decode($0.span) }
+        var owned = copy value
+        return try owned.withUTF8 { try decode($0.span) }
     }
 }

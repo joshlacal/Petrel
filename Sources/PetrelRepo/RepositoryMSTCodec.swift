@@ -3,9 +3,9 @@
 // packages/repo/src/mst/{mst,util}.ts, used under the repository's
 // MIT OR Apache-2.0 notice policy recorded in THIRD_PARTY_NOTICES.md.
 
-import Crypto
 import Foundation
 import Petrel
+import PetrelCrypto
 
 /// Which strings an MST accepts as keys.
 public enum RepositoryMSTKeySyntax: Sendable, Equatable {
@@ -111,14 +111,7 @@ public enum RepositoryMSTCodec {
 
     /// Zero-copy `RawSpan` overload for computing MST key depth.
     public static func keyDepth(forASCIIBytes bytes: RawSpan) -> Int {
-        let digest = bytes.withUnsafeBytes { SHA256.hash(data: $0) }
-        var depth = 0
-        for byte in digest {
-            let zeros = byte.leadingZeroBitCount
-            depth += zeros / 2
-            if zeros < 8 { break }
-        }
-        return depth
+        bytes.withUnsafeBytes { _PetrelFastSHA256.leadingZero2BitPairs($0) }
     }
 
     public static func node(

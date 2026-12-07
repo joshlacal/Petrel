@@ -48,6 +48,13 @@ struct RepositoryFootprint: Sendable, Equatable {
         return PublicRepositoryCAR.canonicalUnsignedVarintByteCount(UInt64(frame)) + frame
     }
 
+    /// Bytes one blessed 36-byte CID block occupies in a CAR archive.
+    @inline(__always)
+    static func framedSize(blessedByteCount byteCount: Int) -> Int {
+        let frame = 36 + byteCount
+        return PublicRepositoryCAR.canonicalUnsignedVarintByteCount(UInt64(frame)) + frame
+    }
+
     /// Bytes of the CAR header naming `rootCID`, length prefix included.
     static func headerSize(rootCID: borrowing CID) throws -> Int {
         if rootCID.blessedKind != nil {

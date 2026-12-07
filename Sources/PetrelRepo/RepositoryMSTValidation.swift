@@ -408,6 +408,8 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
     private let materializes: Bool
     private var offset = 0
     private var topLevelType: String?
+    private var topLevelTypeStart = -1
+    private var topLevelTypeEnd = -1
 
     private init(policy: RepositoryReadPolicy, materializes: Bool) {
         self.policy = policy
@@ -429,6 +431,36 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
         maximumDepth: Int,
         policy: RepositoryReadPolicy
     ) throws {
+        if try expectedType.utf8.withContiguousStorageIfAvailable({ buf -> Bool in
+            try validate(
+                rawBytes,
+                expectedTypeBytes: buf.span,
+                maximumDepth: maximumDepth,
+                policy: policy
+            )
+            return true
+        }) != nil {
+            return
+        }
+        var owned = expectedType
+        try owned.withUTF8 { buf in
+            try validate(
+                rawBytes,
+                expectedTypeBytes: buf.span,
+                maximumDepth: maximumDepth,
+                policy: policy
+            )
+        }
+    }
+
+    /// Zero-allocation record block validator: validates canonical DAG-CBOR, UTF-8, and
+    /// `$type == expectedTypeBytes` directly over raw bytes without allocating a `String`.
+    static func validate(
+        _ rawBytes: RawSpan,
+        expectedTypeBytes: Span<UInt8>,
+        maximumDepth: Int,
+        policy: RepositoryReadPolicy
+    ) throws {
         try rawBytes.withUnsafeBytes { rawBuf in
             guard !rawBuf.isEmpty else {
                 throw RepositoryMSTValidationError.invalidRecordBlock
@@ -436,11 +468,23 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
             let bytes = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
             var parser = Self(policy: policy, materializes: false)
             try parser.validateMapOnly(in: bytes, depth: 1, maximumDepth: maximumDepth, captureType: true)
-            guard parser.offset == bytes.count, let type = parser.topLevelType, !type.isEmpty else {
+            let typeLen = parser.topLevelTypeEnd - parser.topLevelTypeStart
+            guard parser.offset == bytes.count, parser.topLevelTypeStart >= 0, typeLen > 0 else {
                 throw RepositoryMSTValidationError.invalidRecordBlock
             }
-            if policy.requiresRecordTypeToMatchCollection, type != expectedType {
-                throw RepositoryMSTValidationError.invalidRecordBlock
+            if policy.requiresRecordTypeToMatchCollection {
+                guard typeLen == expectedTypeBytes.count else {
+                    throw RepositoryMSTValidationError.invalidRecordBlock
+                }
+                let matches = expectedTypeBytes.withUnsafeBytes { expectedRaw in
+                    guard let a = rawBuf.baseAddress, let b = expectedRaw.baseAddress else {
+                        return typeLen == 0
+                    }
+                    return memcmp(a.advanced(by: parser.topLevelTypeStart), b, typeLen) == 0
+                }
+                guard matches else {
+                    throw RepositoryMSTValidationError.invalidRecordBlock
+                }
             }
         }
     }
@@ -865,7 +909,9 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
                bytes[keyStart + 4] == 0x65
             {
                 guard !sawType else { throw RepositoryMSTValidationError.invalidRecordBlock }
-                topLevelType = try readText(in: bytes)
+                let (typeStart, typeEnd) = try validateTextSpan(in: bytes)
+                topLevelTypeStart = typeStart
+                topLevelTypeEnd = typeEnd
                 sawType = true
             } else {
                 try validateValueOnly(in: bytes, depth: depth, maximumDepth: maximumDepth)
@@ -1010,36 +1056,57 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
     }
 
     private static func isValidUTF8(_ bytes: Span<UInt8>, from start: Int, to end: Int) -> Bool {
-        var i = start
-        while i < end {
-            let b0 = bytes[i]
-            if b0 < 0x80 {
-                i += 1
-            } else if b0 >= 0xc2 && b0 <= 0xdf {
-                guard i + 1 < end, (bytes[i + 1] & 0xc0) == 0x80 else { return false }
-                i += 2
-            } else if b0 >= 0xe0 && b0 <= 0xef {
-                guard i + 2 < end else { return false }
-                let b1 = bytes[i + 1]
-                let b2 = bytes[i + 2]
-                guard (b1 & 0xc0) == 0x80, (b2 & 0xc0) == 0x80 else { return false }
-                if b0 == 0xe0 && b1 < 0xa0 { return false }
-                if b0 == 0xed && b1 >= 0xa0 { return false }
-                i += 3
-            } else if b0 >= 0xf0 && b0 <= 0xf4 {
-                guard i + 3 < end else { return false }
-                let b1 = bytes[i + 1]
-                let b2 = bytes[i + 2]
-                let b3 = bytes[i + 3]
-                guard (b1 & 0xc0) == 0x80, (b2 & 0xc0) == 0x80, (b3 & 0xc0) == 0x80 else { return false }
-                if b0 == 0xf0 && b1 < 0x90 { return false }
-                if b0 == 0xf4 && b1 >= 0x90 { return false }
-                i += 4
-            } else {
-                return false
+        bytes.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return start == end }
+            var i = start
+            while i &+ 16 <= end {
+                let v = base.loadUnaligned(fromByteOffset: i, as: SIMD16<UInt8>.self)
+                let m = unsafeBitCast(v, to: SIMD2<UInt64>.self)
+                if ((m[0] | m[1]) & 0x8080_8080_8080_8080) == 0 {
+                    i &+= 16
+                    continue
+                }
+                break
             }
+            while i < end {
+                let b0 = bytes[i]
+                if b0 < 0x80 {
+                    i &+= 1
+                    while i &+ 16 <= end {
+                        let v = base.loadUnaligned(fromByteOffset: i, as: SIMD16<UInt8>.self)
+                        let m = unsafeBitCast(v, to: SIMD2<UInt64>.self)
+                        if ((m[0] | m[1]) & 0x8080_8080_8080_8080) == 0 {
+                            i &+= 16
+                            continue
+                        }
+                        break
+                    }
+                } else if b0 >= 0xc2 && b0 <= 0xdf {
+                    guard i + 1 < end, (bytes[i + 1] & 0xc0) == 0x80 else { return false }
+                    i &+= 2
+                } else if b0 >= 0xe0 && b0 <= 0xef {
+                    guard i + 2 < end else { return false }
+                    let b1 = bytes[i + 1]
+                    let b2 = bytes[i + 2]
+                    guard (b1 & 0xc0) == 0x80, (b2 & 0xc0) == 0x80 else { return false }
+                    if b0 == 0xe0 && b1 < 0xa0 { return false }
+                    if b0 == 0xed && b1 >= 0xa0 { return false }
+                    i &+= 3
+                } else if b0 >= 0xf0 && b0 <= 0xf4 {
+                    guard i + 3 < end else { return false }
+                    let b1 = bytes[i + 1]
+                    let b2 = bytes[i + 2]
+                    let b3 = bytes[i + 3]
+                    guard (b1 & 0xc0) == 0x80, (b2 & 0xc0) == 0x80, (b3 & 0xc0) == 0x80 else { return false }
+                    if b0 == 0xf0 && b1 < 0x90 { return false }
+                    if b0 == 0xf4 && b1 >= 0x90 { return false }
+                    i &+= 4
+                } else {
+                    return false
+                }
+            }
+            return true
         }
-        return true
     }
 
     private mutating func readText(in bytes: Span<UInt8>) throws -> String {

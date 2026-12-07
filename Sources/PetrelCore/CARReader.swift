@@ -4,7 +4,6 @@
 // Reads CAR v1 (Content Addressable aRchive) files.
 // Spec: https://ipld.io/specs/transport/car/carv1/
 
-import Crypto
 import Foundation
 import PetrelCrypto
 import SwiftCBOR
@@ -211,7 +210,13 @@ public class CARReader {
     /// Indexes every block in the CAR body directly over a zero-copy `Span<UInt8>`.
     private static func indexBlocks(from data: Data, offset: inout Int) throws -> [Data: BlockLocation] {
         var index: [Data: BlockLocation] = [:]
+        let dataStartIndex = data.startIndex
+        let remainingBytes = max(0, data.count - offset)
+        if remainingBytes >= 360 {
+            index.reserveCapacity(remainingBytes / 360)
+        }
         try data.bytes.withUnsafeBytes { raw in
+            guard let basePtr = raw.baseAddress else { return }
             let bytes = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
             let totalBytes = bytes.count
             while offset < totalBytes {
@@ -237,19 +242,8 @@ public class CARReader {
                 let digestStart: Int
                 let digestLen: Int
 
-                if version == 0x12 {
-                    // CIDv0 (starts with sha2-256 multihash directly)
-                    guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
-                    hashLen = bytes[offset]
-                    offset += 1
-                    digestLen = Int(hashLen)
-                    guard digestLen == 32, blockEnd - offset >= digestLen else { throw CARReaderError.unexpectedEOF }
-                    codec = .dagPB
-                    algoByte = 0x12
-                    digestStart = offset
-                    offset += digestLen
-                } else if version == 0x01 {
-                    // CIDv1
+                if version == 0x01 {
+                    // CIDv1 (fast path: 99.99%+ of CAR blocks)
                     guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
                     let codecByte = bytes[offset]
                     offset += 1
@@ -270,6 +264,17 @@ public class CARReader {
                     guard digestLen > 0, digestLen <= 64, blockEnd - offset >= digestLen else { throw CARReaderError.unexpectedEOF }
                     digestStart = offset
                     offset += digestLen
+                } else if version == 0x12 {
+                    // CIDv0 (starts with sha2-256 multihash directly)
+                    guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
+                    hashLen = bytes[offset]
+                    offset += 1
+                    digestLen = Int(hashLen)
+                    guard digestLen == 32, blockEnd - offset >= digestLen else { throw CARReaderError.unexpectedEOF }
+                    codec = .dagPB
+                    algoByte = 0x12
+                    digestStart = offset
+                    offset += digestLen
                 } else {
                     throw CARReaderError.invalidCID("Unsupported CID version \(version)")
                 }
@@ -283,20 +288,11 @@ public class CARReader {
 
                 let dataOffset = offset
                 let dataLength = totalLength - (offset - blockDataStart)
-                let bodySpan = bytes.extracting(dataOffset ..< (dataOffset + dataLength))
-                let expectedDigestSpan = bytes.extracting(digestStart ..< (digestStart + digestLen))
+                let bodyRaw = UnsafeRawBufferPointer(start: basePtr.advanced(by: dataOffset), count: dataLength)
+                let expectedDigestPtr = basePtr.advanced(by: digestStart)
 
-                let computedDigest = bodySpan.withUnsafeBytes { SHA256.hash(data: $0) }
-                let digestMatches = computedDigest.withUnsafeBytes { computedPtr in
-                    expectedDigestSpan.withUnsafeBytes { expectedPtr in
-                        guard let a = computedPtr.baseAddress, let b = expectedPtr.baseAddress else {
-                            return false
-                        }
-                        return computedPtr.count == expectedPtr.count && memcmp(a, b, computedPtr.count) == 0
-                    }
-                }
-                guard digestMatches else {
-                    let digestData = expectedDigestSpan.withUnsafeBytes { Data($0) }
+                guard _PetrelFastSHA256.hashEquals(bodyRaw, expected32: expectedDigestPtr) else {
+                    let digestData = Data(bytes: expectedDigestPtr, count: digestLen)
                     let cid = CID(codec: codec, multihash: Multihash(algorithm: algoByte, length: hashLen, digest: digestData))
                     throw CARReaderError.blockCIDMismatch(
                         "Claimed CID \(cid.string) does not match body digest"
@@ -305,22 +301,18 @@ public class CARReader {
 
                 let cidData: Data
                 if version == 0x01 {
-                    cidData = bytes.extracting(blockDataStart ..< dataOffset).withUnsafeBytes { Data($0) }
+                    // Zero-allocation inline slice referencing the retained `data` backing buffer.
+                    cidData = data[(dataStartIndex + blockDataStart) ..< (dataStartIndex + dataOffset)]
                 } else {
-                    let digestData = expectedDigestSpan.withUnsafeBytes { Data($0) }
+                    let digestData = Data(bytes: expectedDigestPtr, count: digestLen)
                     cidData = CID(codec: codec, multihash: Multihash(algorithm: algoByte, length: hashLen, digest: digestData)).bytes
                 }
 
                 if let existing = index[cidData] {
                     let existingMatches = existing.dataLength == dataLength &&
-                        bytes.extracting(existing.dataOffset ..< (existing.dataOffset + existing.dataLength)).withUnsafeBytes { a in
-                            bodySpan.withUnsafeBytes { b in
-                                guard let pa = a.baseAddress, let pb = b.baseAddress else { return a.count == 0 && b.count == 0 }
-                                return memcmp(pa, pb, a.count) == 0
-                            }
-                        }
+                        (dataLength == 0 || memcmp(basePtr.advanced(by: existing.dataOffset), basePtr.advanced(by: dataOffset), dataLength) == 0)
                     guard existingMatches else {
-                        let digestData = expectedDigestSpan.withUnsafeBytes { Data($0) }
+                        let digestData = Data(bytes: expectedDigestPtr, count: digestLen)
                         let cid = CID(codec: codec, multihash: Multihash(algorithm: algoByte, length: hashLen, digest: digestData))
                         throw CARReaderError.duplicateBlockConflict(
                             "Conflicting duplicate block for CID \(cid.string)"
@@ -400,7 +392,8 @@ public class CARReader {
         guard let location = rawBlockIndex[cidBytes] else {
             throw CARReaderError.blockNotFound(cidBytes.hexEncodedString())
         }
-        return Data(data[location.dataOffset ..< (location.dataOffset + location.dataLength)])
+        let base = data.startIndex
+        return Data(data[(base + location.dataOffset) ..< (base + location.dataOffset + location.dataLength)])
     }
 
     /// Returns raw block data for a given CID.
@@ -411,7 +404,8 @@ public class CARReader {
     /// Returns raw block data for a given CID hex string key (compatibility entry point).
     public func rawBlockData(for key: String) throws -> Data {
         if let hexData = Data(hexString: key), let location = rawBlockIndex[hexData] {
-            return Data(data[location.dataOffset ..< (location.dataOffset + location.dataLength)])
+            let base = data.startIndex
+            return Data(data[(base + location.dataOffset) ..< (base + location.dataOffset + location.dataLength)])
         }
         throw CARReaderError.blockNotFound(key)
     }
