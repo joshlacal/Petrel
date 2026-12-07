@@ -15,7 +15,7 @@ concurrency:
 jobs:
   regen-diff:
     name: Regenerate and diff
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -35,13 +35,13 @@ jobs:
           export RELEASE_TOOLCHAIN_LANE=newest-stable
           export RELEASE_TOOLCHAIN_SELECTION=official-runner-inventory
           export RELEASE_EVIDENCE_CLASS=stable-release
-          export RELEASE_DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
-          export RELEASE_XCODE_VERSION=26.6
-          export RELEASE_XCODE_BUILD=17F113
-          export RELEASE_IOS_RUNTIME=26.5
-          export RELEASE_WATCHOS_RUNTIME=26.5
-          export RELEASE_TVOS_RUNTIME=26.5
-          export RELEASE_VISIONOS_RUNTIME=26.5
+          export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+          export RELEASE_XCODE_VERSION=27.2
+          export RELEASE_XCODE_BUILD=27B52
+          export RELEASE_IOS_RUNTIME=27.2
+          export RELEASE_WATCHOS_RUNTIME=27.2
+          export RELEASE_TVOS_RUNTIME=27.2
+          export RELEASE_VISIONOS_RUNTIME=27.2
           source Scripts/activate-release-toolchain.sh
           {
             printf 'RELEASE_PYTHON312=%s\n' "$RELEASE_PYTHON312"

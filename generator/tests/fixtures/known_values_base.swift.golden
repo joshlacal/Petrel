@@ -43,6 +43,18 @@ public struct Mode: Codable, ATProtocolCodable, ATProtocolValue {
                 var container = encoder.singleValueContainer()
                 try container.encode(rawValue)
             }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inlinable
+            public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Mode {
+                Mode(rawValue: try decoder.decode(String.self))
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inlinable
+            public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+                try encoder.encodeString(rawValue)
+            }
             
             public func isEqual(to other: any ATProtocolValue) -> Bool {
                 guard let otherValue = other as? Mode else { return false }
@@ -70,3 +82,7 @@ public struct Mode: Codable, ATProtocolCodable, ATProtocolValue {
 
 
 
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension BlueCatbirdGoldenDefs.Mode: PetrelJSONCodable {}

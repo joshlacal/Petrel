@@ -16,7 +16,7 @@ from cycle_detector import CycleDetector
 from kotlin_code_generator import KotlinCodeGenerator
 from swift_code_generator import SwiftCodeGenerator
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from swift_test_stubs import CONTAINER_STUB
+from swift_test_stubs import CONTAINER_STUB, NEW_CODABLE_STUB
 
 
 def _gradle_env():
@@ -454,6 +454,7 @@ class ClosedStringEnumGenerationTests(unittest.TestCase):
                 func isEqual(to other: any ATProtocolValue) -> Bool
                 func toCBORValue() throws -> Any
             }}
+            {NEW_CODABLE_STUB}
 
             {generator.enums}
 
@@ -682,6 +683,7 @@ class ClosedStringEnumGenerationTests(unittest.TestCase):
                 func isEqual(to other: any ATProtocolValue) -> Bool
                 func toCBORValue() throws -> Any
             }}
+            {NEW_CODABLE_STUB}
             {swift_generator.enums}
             let decoder = JSONDecoder()
             let encoder = JSONEncoder()

@@ -161,7 +161,7 @@ jobs:
   e2e:
     name: Rust client against the Swift OAuth and CAB servers
     runs-on: ubuntu-24.04
-    container: swift:6.1.2-jammy@sha256:5910655d205a5a54b0b9efdf72c4066a8de1932513fdc81793e2544b5d5a0709
+    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     defaults:
       run:
         shell: bash
@@ -187,7 +187,7 @@ jobs:
           echo "apt-get could not install system dependencies after 6 attempts" >&2
           exit 1
       - name: Verify pinned Swift
-        run: test "$(swift --version | head -n 1)" = 'Swift version 6.1.2 (swift-6.1.2-RELEASE)'
+        run: test "$(swift --version | head -n 1)" = 'Swift version 6.4.2 (swift-6.4.2-RELEASE)'
       - name: Build the Swift test servers and client probe
         run: |
           swift build --package-path Server --product petrel-oauth-server-example

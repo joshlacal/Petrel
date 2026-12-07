@@ -20,10 +20,10 @@ concurrency:
 jobs:
   macos:
     name: macOS live streams and identity
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       FIREHOSE_SMOKE_URL: wss://bsky.network/xrpc/com.atproto.sync.subscribeRepos
       LABELS_SMOKE_URL: https://mod.bsky.app
       JETSTREAM_SMOKE_URL: https://jetstream2.us-east.bsky.network/subscribe
@@ -61,10 +61,10 @@ jobs:
         run: ./gradlew test --tests 'blue.catbird.petrel.jetstream.StreamingLiveSmokeTest' --console=plain
 
   linux:
-    name: Linux live identity (Swift 6.1.2)
+    name: Linux live identity (Swift 6.4.2)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    container: swift:6.1.2-jammy@sha256:5910655d205a5a54b0b9efdf72c4066a8de1932513fdc81793e2544b5d5a0709
+    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     env:
       PETREL_LIVE_IDENTITY_TESTS: '1'
     steps:

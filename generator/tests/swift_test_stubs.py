@@ -192,3 +192,181 @@ struct UndeclaredFieldKey: CodingKey {
     init?(intValue _: Int) { nil }
 }
 """ + _UNION_MEMBER_DECODER_SOURCE.read_text().replace("import Foundation\n", "") + "\n" + _LEXICON_DECODING_SOURCE.read_text().replace("import Foundation\n", "").replace("import PetrelCore\n", "")
+
+NEW_CODABLE_STUB = """
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public struct CodingPath: Sendable {
+    public init() {}
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum CodingError {
+    public enum Decoding: Error, Sendable {
+        case stub(String)
+    }
+    public enum Encoding: Error, Sendable {
+        case stub(String)
+    }
+    public static func dataCorrupted(at _: CodingPath, debugDescription: String) -> Decoding {
+        .stub(debugDescription)
+    }
+    public static func keyNotFound(_ key: String, at _: CodingPath) -> Decoding {
+        .stub(key)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol JSONOptimizedCodingField {
+    var staticString: StaticString { get }
+    static func field(for key: UTF8Span) throws(CodingError.Decoding) -> Self
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public struct UTF8SpanComparator {
+    public init(_ _: UTF8Span) {}
+    public static func ~= (_: StaticString, _: borrowing UTF8SpanComparator) -> Bool { false }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public struct DecodingFieldUTF8SpanRawByteEquivalanceComparator {
+    public init(_ _: UTF8Span) {}
+    public static func ~= (_: StaticString, _: borrowing DecodingFieldUTF8SpanRawByteEquivalanceComparator) -> Bool { false }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol DecodingStringVisitor {
+    associatedtype DecodedValue
+    func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> DecodedValue
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum JSONPrimitive: Sendable {
+    case null
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol JSONDecoderProtocol: ~Escapable {
+    var codingPath: CodingPath { get }
+    mutating func decode<T>(_: T.Type) throws(CodingError.Decoding) -> T
+    mutating func decodeNil() throws(CodingError.Decoding) -> Bool
+    mutating func decodeStruct<T>(
+        _ body: (inout StubJSONStructDecoder) throws(CodingError.Decoding) -> T
+    ) throws(CodingError.Decoding) -> T
+    mutating func decodeString<V: DecodingStringVisitor>(_ visitor: V) throws(CodingError.Decoding) -> V.DecodedValue
+    mutating func tryDecode<T>(
+        _ body: (inout Self) throws(CodingError.Decoding) -> T
+    ) -> Result<T, CodingError.Decoding>
+    mutating func decodeJSONPrimitive() throws(CodingError.Decoding) -> JSONPrimitive
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public struct StubJSONDecoder: JSONDecoderProtocol {
+    public var codingPath: CodingPath { CodingPath() }
+    public mutating func decode<T>(_: T.Type) throws(CodingError.Decoding) -> T {
+        throw .stub("stub")
+    }
+    public mutating func decodeNil() throws(CodingError.Decoding) -> Bool { false }
+    public mutating func decodeStruct<T>(
+        _ body: (inout StubJSONStructDecoder) throws(CodingError.Decoding) -> T
+    ) throws(CodingError.Decoding) -> T {
+        var s = StubJSONStructDecoder()
+        return try body(&s)
+    }
+    public mutating func decodeString<V: DecodingStringVisitor>(_: V) throws(CodingError.Decoding) -> V.DecodedValue {
+        throw .stub("stub")
+    }
+    public mutating func tryDecode<T>(
+        _ body: (inout Self) throws(CodingError.Decoding) -> T
+    ) -> Result<T, CodingError.Decoding> {
+        do { return .success(try body(&self)) } catch { return .failure(error) }
+    }
+    public mutating func decodeJSONPrimitive() throws(CodingError.Decoding) -> JSONPrimitive { .null }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public struct StubJSONStructDecoder {
+    public var codingPath: CodingPath { CodingPath() }
+    public mutating func decodeEachField(
+        _ field: (inout StubJSONDecoder) throws(CodingError.Decoding) -> Void,
+        andValue value: (inout StubJSONDecoder) throws(CodingError.Decoding) -> Void
+    ) throws(CodingError.Decoding) {
+        var d = StubJSONDecoder()
+        try field(&d)
+        try value(&d)
+    }
+    public mutating func peekField<T>(
+        key _: StaticString,
+        decodeValue: (inout StubJSONDecoder) throws(CodingError.Decoding) -> T
+    ) throws(CodingError.Decoding) -> T? {
+        var d = StubJSONDecoder()
+        return try decodeValue(&d)
+    }
+    public mutating func withWrappingDecoder<T>(
+        _ body: (inout StubJSONDecoder) throws(CodingError.Decoding) -> T
+    ) throws(CodingError.Decoding) -> T {
+        var d = StubJSONDecoder()
+        return try body(&d)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public struct JSONDictionaryEncoder {
+    public mutating func encode<F, V>(field _: F, value _: V) throws(CodingError.Encoding) {}
+    public mutating func encode<V>(key _: String, value _: V) throws(CodingError.Encoding) {}
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public struct JSONDirectEncoder {
+    public mutating func encodeString(_ _: String) throws(CodingError.Encoding) {}
+    public mutating func encodeDictionary(
+        _ body: (inout JSONDictionaryEncoder) throws(CodingError.Encoding) -> Void
+    ) throws(CodingError.Encoding) {
+        var d = JSONDictionaryEncoder()
+        try body(&d)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum _PetrelNewCodableStrictScope {
+    public static var isStrict: Bool { false }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum _LexiconStrictRefNewCoding {
+    public static func decodeStrictReference<T, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        from decoder: inout D,
+        allowedKeys _: Set<String>,
+        expectedTypeIdentifier _: String
+    ) throws(CodingError.Decoding) -> T {
+        try decoder.decode(type)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum _LexiconUnionNewCoding {
+    public static func decodeMember<T, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> T {
+        try decoder.decode(type)
+    }
+    public static func encodeMember<T>(
+        _ _: T,
+        typeTag _: String,
+        to _: inout JSONDirectEncoder
+    ) throws(CodingError.Encoding) {}
+}
+"""
+
+CONTAINER_STUB += NEW_CODABLE_STUB + """
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtocolValueContainer {
+    public static func decode(
+        from _: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtocolValueContainer {
+        .null
+    }
+    public func encode(to _: inout JSONDirectEncoder) throws(CodingError.Encoding) {}
+}
+"""

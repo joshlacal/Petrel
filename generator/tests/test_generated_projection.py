@@ -1816,9 +1816,9 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             "RELEASE_TOOLCHAIN_LANE=newest-stable",
             "RELEASE_TOOLCHAIN_SELECTION=official-runner-inventory",
             "RELEASE_EVIDENCE_CLASS=stable-release",
-            "RELEASE_DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer",
-            "RELEASE_XCODE_VERSION=26.6",
-            "RELEASE_XCODE_BUILD=17F113",
+            "RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer",
+            "RELEASE_XCODE_VERSION=27.2",
+            "RELEASE_XCODE_BUILD=27B52",
             "source Scripts/activate-release-toolchain.sh",
             'dirname "$RELEASE_SWIFT"',
             '"$GITHUB_PATH"',
@@ -1828,7 +1828,7 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
         )
         for name, text in self.text.items():
             with self.subTest(workflow=name):
-                self.assertIn("runs-on: macos-26", text)
+                self.assertIn("runs-on: xcode-27", text)
                 self.assertIn("python-version: '3.12'", text)
                 self.assertTrue(has_one_isolated_setup_python_action(text))
                 runtime_entries = re.findall(
@@ -1839,10 +1839,10 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
                 self.assertEqual(
                     runtime_entries,
                     [
-                        ("RELEASE_IOS_RUNTIME", "26.5"),
-                        ("RELEASE_WATCHOS_RUNTIME", "26.5"),
-                        ("RELEASE_TVOS_RUNTIME", "26.5"),
-                        ("RELEASE_VISIONOS_RUNTIME", "26.5"),
+                        ("RELEASE_IOS_RUNTIME", "27.2"),
+                        ("RELEASE_WATCHOS_RUNTIME", "27.2"),
+                        ("RELEASE_TVOS_RUNTIME", "27.2"),
+                        ("RELEASE_VISIONOS_RUNTIME", "27.2"),
                     ],
                 )
                 github_path_writes = [

@@ -335,11 +335,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
 
         self.assertEqual(ordinary, explicit_false)
-        # Re-pinned for single-container `_LexiconObjectCodable` / `LexiconCodingKey`
-        # decode & encode, nil-guarded optional encoding, and pre-sized `OrderedCBORMap`.
+        # Re-pinned for @available(macOS 26, iOS 26, ...) NewCodable (swift-serialization)
+        # decode & encode methods alongside single-container `_LexiconObjectCodable`.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "628a1d5126a9a548a2906ecb9859aea9b0debddb95c6f7d8acb2f02591f6c82e",
+            "7a85998e1d308eca6886504243a61e016c3ec672bc9e8bb8ef9ef0541527db08",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -350,11 +350,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
 
         self.assertEqual(ordinary, explicit_false)
-        # Re-pinned for single-container `_LexiconObjectCodable` / `LexiconCodingKey`
-        # decode & encode, nil-guarded optional encoding, and pre-sized `OrderedCBORMap`.
+        # Re-pinned for @available(macOS 26, iOS 26, ...) NewCodable (swift-serialization)
+        # decode & encode methods alongside single-container `_LexiconObjectCodable`.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "bdb0939cb3f1c7b37cb98a50f2c516d33b17a8b93efc19e724ccaf830f5dc95e",
+            "314fae7845b2d5e140066a53fc35d3e2e5a6169cdfcff91ef7ce18422e49f672",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):

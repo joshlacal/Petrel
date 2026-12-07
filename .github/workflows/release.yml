@@ -30,29 +30,29 @@ jobs:
       matrix:
         include:
           - lane: minimum
-            runner: macos-15
+            runner: xcode-27
             selection: pinned-minimum
             evidence-class: stable-release
-            developer-dir: /Applications/Xcode_16.3.app/Contents/Developer
-            xcode-version: '16.3'
-            xcode-build: '16E140'
+            developer-dir: /Applications/Xcode_27.0.app/Contents/Developer
+            xcode-version: '27.0'
+            xcode-build: '27A266a'
             deployment-target: '18.0'
-            ios-runtime: '18.4'
-            watchos-runtime: '11.4'
-            tvos-runtime: '18.4'
-            visionos-runtime: '2.4'
+            ios-runtime: '27.0'
+            watchos-runtime: '27.0'
+            tvos-runtime: '27.0'
+            visionos-runtime: '27.0'
           - lane: newest-stable
-            runner: macos-26
+            runner: xcode-27
             selection: official-runner-inventory
             evidence-class: stable-release
-            developer-dir: /Applications/Xcode_26.6.app/Contents/Developer
-            xcode-version: '26.6'
-            xcode-build: 17F113
+            developer-dir: /Applications/Xcode_27.2.app/Contents/Developer
+            xcode-version: '27.2'
+            xcode-build: '27B52'
             deployment-target: '18.0'
-            ios-runtime: '26.5'
-            watchos-runtime: '26.5'
-            tvos-runtime: '26.5'
-            visionos-runtime: '26.5'
+            ios-runtime: '27.2'
+            watchos-runtime: '27.2'
+            tvos-runtime: '27.2'
+            visionos-runtime: '27.2'
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -158,22 +158,23 @@ jobs:
           if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then
             SDK_PATH=$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-path)
             test -d "$SDK_PATH"
-            test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = '18.4'
+            test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = '27.0'
             "$RELEASE_SWIFT" build \
-              --scratch-path .build/xcode163-iphoneos-cross \
+              --scratch-path .build/xcode270-iphoneos-cross \
               --triple arm64-apple-ios18.0 \
               --sdk "$SDK_PATH"
           else
             Scripts/verify-owned-warnings.sh ios-simulator -- "$RELEASE_XCODEBUILD" \
               -scheme Petrel \
               -destination 'generic/platform=iOS Simulator' \
+              -skipMacroValidation \
               build
           fi
 
   linux:
     name: Linux release gate
     runs-on: ubuntu-24.04
-    container: swift:6.1.2-jammy@sha256:5910655d205a5a54b0b9efdf72c4066a8de1932513fdc81793e2544b5d5a0709
+    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -205,7 +206,7 @@ jobs:
           set -euo pipefail
           RELEASE_SWIFT=$(command -v swift)
           [[ $RELEASE_SWIFT == /* ]]
-          test "$("$RELEASE_SWIFT" --version | head -n 1)" = 'Swift version 6.1.2 (swift-6.1.2-RELEASE)'
+          test "$("$RELEASE_SWIFT" --version | head -n 1)" = 'Swift version 6.4.2 (swift-6.4.2-RELEASE)'
           printf 'RELEASE_SWIFT=%s\n' "$RELEASE_SWIFT" >> "$GITHUB_ENV"
       - name: Build, test, and reject package-owned warnings
         shell: bash
@@ -225,7 +226,7 @@ jobs:
     name: Tagged clean URL consumer
     needs: [macos, linux]
     if: "${{ startsWith(github.ref, 'refs/tags/') }}"
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -249,13 +250,13 @@ jobs:
           export RELEASE_TOOLCHAIN_LANE=minimum
           export RELEASE_TOOLCHAIN_SELECTION=pinned-minimum
           export RELEASE_EVIDENCE_CLASS=stable-release
-          export RELEASE_DEVELOPER_DIR=/Applications/Xcode_16.3.app/Contents/Developer
-          export RELEASE_XCODE_VERSION=16.3
-          export RELEASE_XCODE_BUILD='16E140'
-          export RELEASE_IOS_RUNTIME=18.4
-          export RELEASE_WATCHOS_RUNTIME=11.4
-          export RELEASE_TVOS_RUNTIME=18.4
-          export RELEASE_VISIONOS_RUNTIME=2.4
+          export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.0.app/Contents/Developer
+          export RELEASE_XCODE_VERSION=27.0
+          export RELEASE_XCODE_BUILD='27A266a'
+          export RELEASE_IOS_RUNTIME=27.0
+          export RELEASE_WATCHOS_RUNTIME=27.0
+          export RELEASE_TVOS_RUNTIME=27.0
+          export RELEASE_VISIONOS_RUNTIME=27.0
           source Scripts/activate-release-toolchain.sh
           test "$("$RELEASE_XCRUN" --sdk iphonesimulator --show-sdk-version)" = "$RELEASE_IOS_RUNTIME"
           for name in RELEASE_TOOLCHAIN_LANE RELEASE_TOOLCHAIN_SELECTION RELEASE_EVIDENCE_CLASS \

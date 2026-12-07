@@ -563,7 +563,7 @@ fail!("DocC jobs must be a mapping") unless docc_jobs.is_a?(Hash)
 expected_docc_jobs = ["validate-docs"]
 fail!("DocC jobs or order differ from #{expected_docc_jobs.inspect}") unless docc_jobs.keys == expected_docc_jobs
 validate_docs = docc_jobs.fetch("validate-docs")
-fail!("DocC validation must run on macos-15") unless validate_docs["runs-on"] == "macos-15"
+fail!("DocC validation must run on xcode-27") unless validate_docs["runs-on"] == "xcode-27"
 fail!("DocC validation must inherit read-only permissions") if validate_docs.key?("permissions")
 fail!("DocC validation must run for every configured event") if validate_docs.key?("if")
 
@@ -697,24 +697,25 @@ expected_macos_job_names = {
     if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then
       SDK_PATH=$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-path)
       test -d "$SDK_PATH"
-      test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = '18.4'
+      test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = '27.0'
       "$RELEASE_SWIFT" build \
-        --scratch-path .build/xcode163-iphoneos-cross \
+        --scratch-path .build/xcode270-iphoneos-cross \
         --triple arm64-apple-ios18.0 \
         --sdk "$SDK_PATH"
     else
       Scripts/verify-owned-warnings.sh ios-simulator -- "$RELEASE_XCODEBUILD" \
         -scheme Petrel \
         -destination 'generic/platform=iOS Simulator' \
+        -skipMacroValidation \
         build
     fi
   BASH
   cardinality_fragments = [
     'SDK_PATH=$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-path)',
     'test -d "$SDK_PATH"',
-    'test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = \'18.4\'',
+    'test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = \'27.0\'',
     "  \"$RELEASE_SWIFT\" build \\\n",
-    '--scratch-path .build/xcode163-iphoneos-cross',
+    '--scratch-path .build/xcode270-iphoneos-cross',
     '--triple arm64-apple-ios18.0',
     '--sdk "$SDK_PATH"',
     'Scripts/verify-owned-warnings.sh ios-simulator -- "$RELEASE_XCODEBUILD"',
@@ -765,37 +766,37 @@ end
 
 expected_minimum_apple_tuple = {
   "lane" => "minimum",
-  "runner" => "macos-15",
+  "runner" => "xcode-27",
   "selection" => "pinned-minimum",
   "evidence-class" => "stable-release",
-  "developer-dir" => "/Applications/Xcode_16.3.app/Contents/Developer",
-  "xcode-version" => "16.3",
-  "xcode-build" => "16E140",
+  "developer-dir" => "/Applications/Xcode_27.0.app/Contents/Developer",
+  "xcode-version" => "27.0",
+  "xcode-build" => "27A266a",
   "deployment-target" => "18.0",
-  "ios-runtime" => "18.4",
-  "watchos-runtime" => "11.4",
-  "tvos-runtime" => "18.4",
-  "visionos-runtime" => "2.4",
+  "ios-runtime" => "27.0",
+  "watchos-runtime" => "27.0",
+  "tvos-runtime" => "27.0",
+  "visionos-runtime" => "27.0",
 }
 expected_newest_stable_apple_tuple = {
   "lane" => "newest-stable",
-  "runner" => "macos-26",
+  "runner" => "xcode-27",
   "selection" => "official-runner-inventory",
   "evidence-class" => "stable-release",
-  "developer-dir" => "/Applications/Xcode_26.6.app/Contents/Developer",
-  "xcode-version" => "26.6",
-  "xcode-build" => "17F113",
+  "developer-dir" => "/Applications/Xcode_27.2.app/Contents/Developer",
+  "xcode-version" => "27.2",
+  "xcode-build" => "27B52",
   "deployment-target" => "18.0",
-  "ios-runtime" => "26.5",
-  "watchos-runtime" => "26.5",
-  "tvos-runtime" => "26.5",
-  "visionos-runtime" => "26.5",
+  "ios-runtime" => "27.2",
+  "watchos-runtime" => "27.2",
+  "tvos-runtime" => "27.2",
+  "visionos-runtime" => "27.2",
 }
 [
   ["release", rows.fetch(0)],
   ["Swift compatibility", swift_rows.fetch(0)],
 ].each do |label, minimum_row|
-  fail!("#{label} minimum Apple toolchain tuple must be exact Xcode 16.3") unless
+  fail!("#{label} minimum Apple toolchain tuple must be exact Xcode 27.0") unless
     minimum_row == expected_minimum_apple_tuple
 end
 [
@@ -807,42 +808,42 @@ end
 end
 
 [
-  ["release matrix", source, "xcode-build: '16E140'", 1],
-  ["Swift compatibility matrix", swift_source, "xcode-build: '16E140'", 1],
-  ["release tagged consumer", source, "export RELEASE_XCODE_BUILD='16E140'", 1],
-  ["DocC", docc_source, "export RELEASE_XCODE_BUILD='16E140'", 1],
+  ["release matrix", source, "xcode-build: '27A266a'", 1],
+  ["Swift compatibility matrix", swift_source, "xcode-build: '27A266a'", 1],
+  ["release tagged consumer", source, "export RELEASE_XCODE_BUILD='27A266a'", 1],
+  ["DocC", docc_source, "export RELEASE_XCODE_BUILD='27A266a'", 1],
 ].each do |label, workflow_source, required, count|
-  fail!("#{label} must source-quote Xcode build identity '16E140'") unless
+  fail!("#{label} must source-quote Xcode build identity '27A266a'") unless
     workflow_source.scan(required).length == count
 end
 
 expected_minimum_exports = [
-  "export RELEASE_DEVELOPER_DIR=/Applications/Xcode_16.3.app/Contents/Developer",
-  "export RELEASE_XCODE_VERSION=16.3",
-  "export RELEASE_XCODE_BUILD='16E140'",
-  "export RELEASE_IOS_RUNTIME=18.4",
-  "export RELEASE_WATCHOS_RUNTIME=11.4",
-  "export RELEASE_TVOS_RUNTIME=18.4",
-  "export RELEASE_VISIONOS_RUNTIME=2.4",
+  "export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.0.app/Contents/Developer",
+  "export RELEASE_XCODE_VERSION=27.0",
+  "export RELEASE_XCODE_BUILD='27A266a'",
+  "export RELEASE_IOS_RUNTIME=27.0",
+  "export RELEASE_WATCHOS_RUNTIME=27.0",
+  "export RELEASE_TVOS_RUNTIME=27.0",
+  "export RELEASE_VISIONOS_RUNTIME=27.0",
 ]
 [["DocC", validate_run_source]].each do |label, run_source|
   expected_minimum_exports.each do |required|
-    fail!("#{label} minimum Apple toolchain tuple must be exact Xcode 16.3") unless
+    fail!("#{label} minimum Apple toolchain tuple must be exact Xcode 27.0") unless
       run_source.scan(required).length == 1
   end
 end
 
 expected_activation_tuple = [
-  '$RELEASE_DEVELOPER_DIR != /Applications/Xcode_16.3.app/Contents/Developer',
-  '$RELEASE_XCODE_VERSION != 16.3',
-  '$RELEASE_XCODE_BUILD != 16E140',
-  '${RELEASE_IOS_RUNTIME:-} != 18.4',
-  '${RELEASE_WATCHOS_RUNTIME:-} != 11.4',
-  '${RELEASE_TVOS_RUNTIME:-} != 18.4',
-  '${RELEASE_VISIONOS_RUNTIME:-} != 2.4',
+  '$RELEASE_DEVELOPER_DIR != /Applications/Xcode_27.0.app/Contents/Developer',
+  '$RELEASE_XCODE_VERSION != 27.0',
+  '$RELEASE_XCODE_BUILD != 27A266a',
+  '${RELEASE_IOS_RUNTIME:-} != 27.0',
+  '${RELEASE_WATCHOS_RUNTIME:-} != 27.0',
+  '${RELEASE_TVOS_RUNTIME:-} != 27.0',
+  '${RELEASE_VISIONOS_RUNTIME:-} != 27.0',
 ]
 expected_activation_tuple.each do |required|
-  fail!("activation minimum Apple toolchain tuple must be exact Xcode 16.3") unless
+  fail!("activation minimum Apple toolchain tuple must be exact Xcode 27.0") unless
     activation_source.scan(required).length == 1
 end
 
@@ -874,7 +875,7 @@ end
   end
 end
 
-expected_container = "swift:6.1.2-jammy@sha256:5910655d205a5a54b0b9efdf72c4066a8de1932513fdc81793e2544b5d5a0709"
+expected_container = "swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4"
 fail!("linux container is not the pinned Swift image") unless linux["container"] == expected_container
 
 consumer = "Tests/ReleaseConsumers/PetrelURLConsumer"
@@ -892,7 +893,7 @@ tagged_run_source = tagged_steps.map do |step|
   step.is_a?(Hash) ? step.fetch("run", "") : ""
 end.join("\n")
 expected_minimum_exports.each do |required|
-  fail!("tagged clean consumer minimum Apple toolchain tuple must be exact Xcode 16.3") unless
+  fail!("tagged clean consumer minimum Apple toolchain tuple must be exact Xcode 27.0") unless
     tagged_run_source.scan(required).length == 1
 end
 [
@@ -909,9 +910,9 @@ end
 # messages, while these canonical fingerprints cover every remaining parsed
 # workflow, job, and step control surface without depending on shell spellings.
 complete_workflow_fingerprints = {
-  "release" => "09edafd42ce70ca4f61d8e12294e66c795a9d6184d7eae6f7cc637e9e6cb39c0",
-  "Swift compatibility" => "491a5aab34184b608f7f627e47ed5505e72beb2114a8fb86f6b53d6552b3dbe8",
-  "DocC" => "c30190bbe4dbf04d1797b218953fd2a118e5ba6a847c774e296fcdd2c6b8b128",
+  "release" => "a67080370d0d15c2d64758808435d2722d5d1d3213735c557f1fb451f917b37b",
+  "Swift compatibility" => "6bdfc40a152563f94214fe708bcabef5a169bfb32ae92c665743c48e105c9297",
+  "DocC" => "cd9ccd4bc205ee01355175b8dd6639130fb716e938763eb6260eeb5595f39f47",
 }
 [
   ["release", workflow],

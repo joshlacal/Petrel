@@ -64,13 +64,13 @@ case ${RELEASE_TOOLCHAIN_LANE:-} in
   minimum)
     if [[ ${RELEASE_TOOLCHAIN_SELECTION:-} != pinned-minimum ||
           ${RELEASE_EVIDENCE_CLASS:-} != stable-release ||
-          $RELEASE_DEVELOPER_DIR != /Applications/Xcode_16.3.app/Contents/Developer ||
-          $RELEASE_XCODE_VERSION != 16.3 ||
-          $RELEASE_XCODE_BUILD != 16E140 ||
-          ${RELEASE_IOS_RUNTIME:-} != 18.4 ||
-          ${RELEASE_WATCHOS_RUNTIME:-} != 11.4 ||
-          ${RELEASE_TVOS_RUNTIME:-} != 18.4 ||
-          ${RELEASE_VISIONOS_RUNTIME:-} != 2.4 ]]; then
+          $RELEASE_DEVELOPER_DIR != /Applications/Xcode_27.0.app/Contents/Developer ||
+          $RELEASE_XCODE_VERSION != 27.0 ||
+          $RELEASE_XCODE_BUILD != 27A266a ||
+          ${RELEASE_IOS_RUNTIME:-} != 27.0 ||
+          ${RELEASE_WATCHOS_RUNTIME:-} != 27.0 ||
+          ${RELEASE_TVOS_RUNTIME:-} != 27.0 ||
+          ${RELEASE_VISIONOS_RUNTIME:-} != 27.0 ]]; then
       _petrel_release_fail "release toolchain tuple is not an exact sealed lane"
       return 1
     fi
@@ -78,13 +78,13 @@ case ${RELEASE_TOOLCHAIN_LANE:-} in
   newest-stable)
     if [[ ${RELEASE_TOOLCHAIN_SELECTION:-} != official-runner-inventory ||
           ${RELEASE_EVIDENCE_CLASS:-} != stable-release ||
-          $RELEASE_DEVELOPER_DIR != /Applications/Xcode_26.6.app/Contents/Developer ||
-          $RELEASE_XCODE_VERSION != 26.6 ||
-          $RELEASE_XCODE_BUILD != 17F113 ||
-          ${RELEASE_IOS_RUNTIME:-} != 26.5 ||
-          ${RELEASE_WATCHOS_RUNTIME:-} != 26.5 ||
-          ${RELEASE_TVOS_RUNTIME:-} != 26.5 ||
-          ${RELEASE_VISIONOS_RUNTIME:-} != 26.5 ]]; then
+          $RELEASE_DEVELOPER_DIR != /Applications/Xcode_27.2.app/Contents/Developer ||
+          $RELEASE_XCODE_VERSION != 27.2 ||
+          $RELEASE_XCODE_BUILD != 27B52 ||
+          ${RELEASE_IOS_RUNTIME:-} != 27.2 ||
+          ${RELEASE_WATCHOS_RUNTIME:-} != 27.2 ||
+          ${RELEASE_TVOS_RUNTIME:-} != 27.2 ||
+          ${RELEASE_VISIONOS_RUNTIME:-} != 27.2 ]]; then
       _petrel_release_fail "release toolchain tuple is not an exact sealed lane"
       return 1
     fi

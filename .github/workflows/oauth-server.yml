@@ -41,9 +41,9 @@ jobs:
   server-macos:
     name: Server package (macOS)
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -87,10 +87,10 @@ jobs:
           xcrun swift test --package-path Server --skip-build
 
   server-linux:
-    name: Server package (Linux, Swift 6.1.2)
+    name: Server package (Linux, Swift 6.4.2)
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
-    container: swift:6.1.2-jammy@sha256:5910655d205a5a54b0b9efdf72c4066a8de1932513fdc81793e2544b5d5a0709
+    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -112,7 +112,7 @@ jobs:
           echo "apt-get could not install system dependencies after 6 attempts" >&2
           exit 1
       - name: Verify pinned Swift
-        run: test "$(swift --version | head -n 1)" = 'Swift version 6.1.2 (swift-6.1.2-RELEASE)'
+        run: test "$(swift --version | head -n 1)" = 'Swift version 6.4.2 (swift-6.4.2-RELEASE)'
       - name: Build the root package with the OAuth server traits on
         shell: bash
         run: |
@@ -139,7 +139,7 @@ jobs:
     name: TypeScript client against Swift and Rust OAuth servers
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
-    container: swift:6.1.2-jammy@sha256:5910655d205a5a54b0b9efdf72c4066a8de1932513fdc81793e2544b5d5a0709
+    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     env:
       NODE_VERSION: v22.23.5
       NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
@@ -217,7 +217,7 @@ jobs:
     name: TypeScript reference against Petrel-written repositories
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
-    container: swift:6.1.2-jammy@sha256:5910655d205a5a54b0b9efdf72c4066a8de1932513fdc81793e2544b5d5a0709
+    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     env:
       NODE_VERSION: v22.23.5
       NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
