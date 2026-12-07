@@ -23,6 +23,7 @@ public struct ComAtprotoServerCreateAccount {
         /// A signed DID PLC operation to be submitted as part of importing an existing account to this instance. NOTE: this optional field may be updated when full account migration is implemented.
         public let plcOp: ATProtocolUnknown?
 
+        @inlinable
         public init(
             email: String? = nil,
             handle: Handle,
@@ -113,7 +114,7 @@ public struct ComAtprotoServerCreateAccount {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case email
             case handle
             case did
@@ -146,18 +147,52 @@ public struct ComAtprotoServerCreateAccount {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "email": .email
-                case "handle": .handle
-                case "did": .did
-                case "inviteCode": .inviteCode
-                case "verificationCode": .verificationCode
-                case "verificationPhone": .verificationPhone
-                case "password": .password
-                case "recoveryKey": .recoveryKey
-                case "plcOp": .plcOp
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "did": return .did
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "email": return .email
+                    case "plcOp": return .plcOp
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "handle": return .handle
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "password": return .password
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "inviteCode": return .inviteCode
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "recoveryKey": return .recoveryKey
+                    default: return ._petrelUnknown
+                    }
+                case 16:
+                    switch cmp {
+                    case "verificationCode": return .verificationCode
+                    default: return ._petrelUnknown
+                    }
+                case 17:
+                    switch cmp {
+                    case "verificationPhone": return .verificationPhone
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -179,109 +214,29 @@ public struct ComAtprotoServerCreateAccount {
                 var _nc_password: String?
                 var _nc_recoveryKey: String?
                 var _nc_plcOp: ATProtocolUnknown?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .email:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'email' must not be null"
-                                )
-                            }
-                            _nc_email = nil
-                        } else {
-                            _nc_email = try valueDecoder.decode(String.self)
-                        }
+                        _nc_email = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "email", from: &valueDecoder, strict: strict)
                     case .handle:
                         _nc_handle = try valueDecoder.decode(Handle.self)
                     case .did:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'did' must not be null"
-                                )
-                            }
-                            _nc_did = nil
-                        } else {
-                            _nc_did = try valueDecoder.decode(DID.self)
-                        }
+                        _nc_did = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "did", from: &valueDecoder, strict: strict)
                     case .inviteCode:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'inviteCode' must not be null"
-                                )
-                            }
-                            _nc_inviteCode = nil
-                        } else {
-                            _nc_inviteCode = try valueDecoder.decode(String.self)
-                        }
+                        _nc_inviteCode = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "inviteCode", from: &valueDecoder, strict: strict)
                     case .verificationCode:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'verificationCode' must not be null"
-                                )
-                            }
-                            _nc_verificationCode = nil
-                        } else {
-                            _nc_verificationCode = try valueDecoder.decode(String.self)
-                        }
+                        _nc_verificationCode = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "verificationCode", from: &valueDecoder, strict: strict)
                     case .verificationPhone:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'verificationPhone' must not be null"
-                                )
-                            }
-                            _nc_verificationPhone = nil
-                        } else {
-                            _nc_verificationPhone = try valueDecoder.decode(String.self)
-                        }
+                        _nc_verificationPhone = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "verificationPhone", from: &valueDecoder, strict: strict)
                     case .password:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'password' must not be null"
-                                )
-                            }
-                            _nc_password = nil
-                        } else {
-                            _nc_password = try valueDecoder.decode(String.self)
-                        }
+                        _nc_password = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "password", from: &valueDecoder, strict: strict)
                     case .recoveryKey:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'recoveryKey' must not be null"
-                                )
-                            }
-                            _nc_recoveryKey = nil
-                        } else {
-                            _nc_recoveryKey = try valueDecoder.decode(String.self)
-                        }
+                        _nc_recoveryKey = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "recoveryKey", from: &valueDecoder, strict: strict)
                     case .plcOp:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'plcOp' must not be null"
-                                )
-                            }
-                            _nc_plcOp = nil
-                        } else {
-                            _nc_plcOp = try valueDecoder.decode(ATProtocolUnknown.self)
-                        }
+                        _nc_plcOp = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "plcOp", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -407,6 +362,7 @@ public struct ComAtprotoServerCreateAccount {
         /// Complete DID document.
         public let didDoc: DIDDocument?
 
+        @inlinable
         public init(
             accessJwt: String,
             refreshJwt: String,
@@ -473,7 +429,7 @@ public struct ComAtprotoServerCreateAccount {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case accessJwt
             case refreshJwt
             case handle
@@ -498,14 +454,36 @@ public struct ComAtprotoServerCreateAccount {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "accessJwt": .accessJwt
-                case "refreshJwt": .refreshJwt
-                case "handle": .handle
-                case "did": .did
-                case "didDoc": .didDoc
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "did": return .did
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "handle": return .handle
+                    case "didDoc": return .didDoc
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "accessJwt": return .accessJwt
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "refreshJwt": return .refreshJwt
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -523,11 +501,11 @@ public struct ComAtprotoServerCreateAccount {
                 var _nc_handle: Handle?
                 var _nc_did: DID?
                 var _nc_didDoc: DIDDocument?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .accessJwt:
                         _nc_accessJwt = try valueDecoder.decode(String.self)
                     case .refreshJwt:
@@ -537,28 +515,7 @@ public struct ComAtprotoServerCreateAccount {
                     case .did:
                         _nc_did = try valueDecoder.decode(DID.self)
                     case .didDoc:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'didDoc' must not be null"
-                                )
-                            }
-                            _nc_didDoc = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(DIDDocument.self)
-                            }) {
-                            case let .success(val):
-                                _nc_didDoc = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("didDoc", err)
-                                _nc_didDoc = nil
-                            }
-                        }
+                        _nc_didDoc = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DIDDocument.self, name: "didDoc", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -741,5 +698,41 @@ public extension ATProtoClient.Com.Atproto.Server {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerCreateAccount.Input: _LexiconObjectNewCodable {}
 
+extension ComAtprotoServerCreateAccount.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerCreateAccount.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoServerCreateAccount.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

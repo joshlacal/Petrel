@@ -28,6 +28,7 @@ public struct ComAtprotoAdminGetSubjectStatus {
         public let takedown: ComAtprotoAdminDefs.StatusAttr?
         public let deactivated: ComAtprotoAdminDefs.StatusAttr?
 
+        @inlinable
         public init(
             subject: OutputSubjectUnion,
             takedown: ComAtprotoAdminDefs.StatusAttr? = nil,
@@ -94,7 +95,7 @@ public struct ComAtprotoAdminGetSubjectStatus {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case takedown
             case deactivated
@@ -136,59 +137,17 @@ public struct ComAtprotoAdminGetSubjectStatus {
                 var _nc_subject: OutputSubjectUnion?
                 var _nc_takedown: ComAtprotoAdminDefs.StatusAttr?
                 var _nc_deactivated: ComAtprotoAdminDefs.StatusAttr?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .subject:
                         _nc_subject = try valueDecoder.decode(OutputSubjectUnion.self)
                     case .takedown:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'takedown' must not be null"
-                                )
-                            }
-                            _nc_takedown = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ComAtprotoAdminDefs.StatusAttr.self)
-                            }) {
-                            case let .success(val):
-                                _nc_takedown = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("takedown", err)
-                                _nc_takedown = nil
-                            }
-                        }
+                        _nc_takedown = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ComAtprotoAdminDefs.StatusAttr.self, name: "takedown", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .deactivated:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'deactivated' must not be null"
-                                )
-                            }
-                            _nc_deactivated = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ComAtprotoAdminDefs.StatusAttr.self)
-                            }) {
-                            case let .success(val):
-                                _nc_deactivated = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("deactivated", err)
-                                _nc_deactivated = nil
-                            }
-                        }
+                        _nc_deactivated = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ComAtprotoAdminDefs.StatusAttr.self, name: "deactivated", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -309,7 +268,7 @@ public struct ComAtprotoAdminGetSubjectStatus {
             case comAtprotoAdminDefsRepoRef
             case comAtprotoRepoStrongRef
             case comAtprotoAdminDefsRepoBlobRef
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -324,7 +283,7 @@ public struct ComAtprotoAdminGetSubjectStatus {
                 case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
                 case "com.atproto.repo.strongRef": .comAtprotoRepoStrongRef
                 case "com.atproto.admin.defs#repoBlobRef": .comAtprotoAdminDefsRepoBlobRef
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -504,5 +463,41 @@ public extension ATProtoClient.Com.Atproto.Admin {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoAdminGetSubjectStatus.OutputSubjectUnion: PetrelJSONCodable {}
 
+extension ComAtprotoAdminGetSubjectStatus.OutputSubjectUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoAdminGetSubjectStatus.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoAdminGetSubjectStatus.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

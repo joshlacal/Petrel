@@ -20,6 +20,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             reportType: String,
             inboundCount: Int,
@@ -31,7 +32,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             reportType: String,
             inboundCount: Int,
@@ -90,11 +91,11 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case reportType
             case inboundCount
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -113,7 +114,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
                 case "reportType": .reportType
                 case "inboundCount": .inboundCount
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -129,28 +130,25 @@ public struct ToolsOzoneReportGetStatGroupDetails {
                 var _nc_inboundCount: Int?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .reportType:
                         _nc_reportType = try valueDecoder.decode(String.self)
                     case .inboundCount:
                         _nc_inboundCount = try valueDecoder.decode(Int.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -249,6 +247,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             totalCount: Int,
             stats: [ReportTypeStats],
@@ -260,7 +259,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             totalCount: Int,
             stats: [ReportTypeStats],
@@ -319,11 +318,11 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case totalCount
             case stats
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -342,7 +341,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
                 case "totalCount": .totalCount
                 case "stats": .stats
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -358,28 +357,25 @@ public struct ToolsOzoneReportGetStatGroupDetails {
                 var _nc_stats: [ReportTypeStats]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .totalCount:
                         _nc_totalCount = try valueDecoder.decode(Int.self)
                     case .stats:
                         _nc_stats = try valueDecoder.decode([ReportTypeStats].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -497,6 +493,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
         public let endDate: ATProtocolDate
         public let reportTypeBreakdown: ReportTypeBreakdown
 
+        @inlinable
         public init(
             computedAt: ATProtocolDate,
             startDate: ATProtocolDate,
@@ -551,7 +548,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case computedAt
             case startDate
             case endDate
@@ -574,13 +571,35 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "computedAt": .computedAt
-                case "startDate": .startDate
-                case "endDate": .endDate
-                case "reportTypeBreakdown": .reportTypeBreakdown
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "endDate": return .endDate
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "startDate": return .startDate
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "computedAt": return .computedAt
+                    default: return ._petrelUnknown
+                    }
+                case 19:
+                    switch cmp {
+                    case "reportTypeBreakdown": return .reportTypeBreakdown
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -596,11 +615,11 @@ public struct ToolsOzoneReportGetStatGroupDetails {
                 var _nc_startDate: ATProtocolDate?
                 var _nc_endDate: ATProtocolDate?
                 var _nc_reportTypeBreakdown: ReportTypeBreakdown?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .computedAt:
                         _nc_computedAt = try valueDecoder.decode(ATProtocolDate.self)
                     case .startDate:
@@ -757,8 +776,62 @@ public extension ATProtoClient.Tools.Ozone.Report {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportGetStatGroupDetails.Output: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneReportGetStatGroupDetails.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportGetStatGroupDetails.ReportTypeStats: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneReportGetStatGroupDetails.ReportTypeStats: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportGetStatGroupDetails.ReportTypeBreakdown: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneReportGetStatGroupDetails.ReportTypeBreakdown: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

@@ -21,6 +21,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             id: String,
             isRead: Bool,
@@ -38,7 +39,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             id: String,
             isRead: Bool,
@@ -109,14 +110,14 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case id
             case isRead
             case indexedAt
             case count
             case kind
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -134,14 +135,36 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "id": .id
-                case "isRead": .isRead
-                case "indexedAt": .indexedAt
-                case "count": .count
-                case "kind": .kind
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 2:
+                    switch cmp {
+                    case "id": return .id
+                    default: return ._petrelUnknown
+                    }
+                case 4:
+                    switch cmp {
+                    case "kind": return .kind
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "count": return .count
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "isRead": return .isRead
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "indexedAt": return .indexedAt
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -160,11 +183,15 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_kind: GroupKindUnion?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .id:
                         _nc_id = try valueDecoder.decode(String.self)
                     case .isRead:
@@ -177,17 +204,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
                         _nc_kind = try valueDecoder.decode(GroupKindUnion.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -330,6 +350,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             items: [LikeItem],
@@ -341,7 +362,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             items: [LikeItem],
@@ -400,11 +421,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -423,7 +444,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "post": .post
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -439,28 +460,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [LikeItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case .items:
                         _nc_items = try valueDecoder.decode([LikeItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -557,6 +575,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -566,7 +585,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -621,10 +640,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -641,7 +660,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -656,26 +675,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_actor: DID?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -758,6 +774,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             items: [MultiPostLikeItem],
@@ -769,7 +786,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             items: [MultiPostLikeItem],
@@ -828,11 +845,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -851,7 +868,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "actor": .actor
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -867,28 +884,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [MultiPostLikeItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case .items:
                         _nc_items = try valueDecoder.decode([MultiPostLikeItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -985,6 +999,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             extraFields: [String: ATProtoData] = [:]
@@ -994,7 +1009,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             extraFields: [String: ATProtoData],
@@ -1049,10 +1064,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1069,7 +1084,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1084,26 +1099,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_post: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1186,6 +1198,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             items: [MultiPostRepostItem],
@@ -1197,7 +1210,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             items: [MultiPostRepostItem],
@@ -1256,11 +1269,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1279,7 +1292,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "actor": .actor
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1295,28 +1308,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [MultiPostRepostItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case .items:
                         _nc_items = try valueDecoder.decode([MultiPostRepostItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1413,6 +1423,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             extraFields: [String: ATProtoData] = [:]
@@ -1422,7 +1433,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             extraFields: [String: ATProtoData],
@@ -1477,10 +1488,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1497,7 +1508,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1512,26 +1523,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_post: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1614,6 +1622,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             items: [MultiPostLikeViaRepostItem],
@@ -1625,7 +1634,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             items: [MultiPostLikeViaRepostItem],
@@ -1684,11 +1693,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1707,7 +1716,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "actor": .actor
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1723,28 +1732,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [MultiPostLikeViaRepostItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case .items:
                         _nc_items = try valueDecoder.decode([MultiPostLikeViaRepostItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1842,6 +1848,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -1853,7 +1860,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -1912,11 +1919,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case viaRepost
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1935,7 +1942,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "post": .post
                 case "viaRepost": .viaRepost
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1951,28 +1958,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_viaRepost: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case .viaRepost:
                         _nc_viaRepost = try valueDecoder.decode(ATProtocolURI.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2070,6 +2074,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             items: [MultiPostRepostViaRepostItem],
@@ -2081,7 +2086,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             items: [MultiPostRepostViaRepostItem],
@@ -2140,11 +2145,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -2163,7 +2168,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "actor": .actor
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -2179,28 +2184,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [MultiPostRepostViaRepostItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case .items:
                         _nc_items = try valueDecoder.decode([MultiPostRepostViaRepostItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2298,6 +2300,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -2309,7 +2312,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -2368,11 +2371,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case viaRepost
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -2391,7 +2394,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "post": .post
                 case "viaRepost": .viaRepost
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -2407,28 +2410,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_viaRepost: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case .viaRepost:
                         _nc_viaRepost = try valueDecoder.decode(ATProtocolURI.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2526,6 +2526,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             items: [RepostItem],
@@ -2537,7 +2538,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             items: [RepostItem],
@@ -2596,11 +2597,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -2619,7 +2620,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "post": .post
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -2635,28 +2636,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [RepostItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case .items:
                         _nc_items = try valueDecoder.decode([RepostItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2753,6 +2751,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -2762,7 +2761,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -2817,10 +2816,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -2837,7 +2836,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -2852,26 +2851,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_actor: DID?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2955,6 +2951,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -2968,7 +2965,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -3031,12 +3028,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case viaRepost
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -3057,7 +3054,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "viaRepost": .viaRepost
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -3074,11 +3071,15 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [LikeViaRepostItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case .viaRepost:
@@ -3087,17 +3088,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
                         _nc_items = try valueDecoder.decode([LikeViaRepostItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -3209,6 +3203,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -3218,7 +3213,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -3273,10 +3268,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -3293,7 +3288,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -3308,26 +3303,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_actor: DID?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -3411,6 +3403,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -3424,7 +3417,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -3487,12 +3480,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case viaRepost
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -3513,7 +3506,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "viaRepost": .viaRepost
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -3530,11 +3523,15 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [RepostViaRepostItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case .viaRepost:
@@ -3543,17 +3540,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
                         _nc_items = try valueDecoder.decode([RepostViaRepostItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -3665,6 +3655,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -3674,7 +3665,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -3729,10 +3720,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -3749,7 +3740,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -3764,26 +3755,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_actor: DID?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -3865,6 +3853,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             items: [FollowItem],
             extraFields: [String: ATProtoData] = [:]
@@ -3874,7 +3863,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             items: [FollowItem],
             extraFields: [String: ATProtoData],
@@ -3929,10 +3918,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -3949,7 +3938,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -3964,26 +3953,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [FollowItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .items:
                         _nc_items = try valueDecoder.decode([FollowItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -4066,6 +4052,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             starterPack: ATProtocolURI? = nil,
@@ -4077,7 +4064,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             starterPack: ATProtocolURI?,
@@ -4146,11 +4133,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case starterPack
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -4169,7 +4156,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "actor": .actor
                 case "starterPack": .starterPack
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -4186,57 +4173,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_starterPack: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case .starterPack:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'starterPack' must not be null"
-                                )
-                            }
-                            _nc_starterPack = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolURI.self)
-                            }) {
-                            case let .success(val):
-                                _nc_starterPack = val
-                                _ncExtraFields.removeValue(forKey: "starterPack")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("starterPack", err)
-                                _nc_starterPack = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["starterPack"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_starterPack = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolURI.self, name: "starterPack", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -4268,9 +4223,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -4349,6 +4302,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             items: [SubscribedPostItem],
             extraFields: [String: ATProtoData] = [:]
@@ -4358,7 +4312,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             items: [SubscribedPostItem],
             extraFields: [String: ATProtoData],
@@ -4413,10 +4367,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -4433,7 +4387,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -4448,26 +4402,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [SubscribedPostItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .items:
                         _nc_items = try valueDecoder.decode([SubscribedPostItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -4552,6 +4503,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             post: ATProtocolURI,
@@ -4565,7 +4517,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             post: ATProtocolURI,
@@ -4638,12 +4590,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case post
             case parent
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -4664,7 +4616,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "post": .post
                 case "parent": .parent
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -4682,59 +4634,27 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_parent: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case .parent:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'parent' must not be null"
-                                )
-                            }
-                            _nc_parent = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolURI.self)
-                            }) {
-                            case let .success(val):
-                                _nc_parent = val
-                                _ncExtraFields.removeValue(forKey: "parent")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("parent", err)
-                                _nc_parent = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["parent"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_parent = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolURI.self, name: "parent", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -4774,9 +4694,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -4864,6 +4782,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             generator: ATProtocolURI,
             items: [GeneratorLikeItem],
@@ -4875,7 +4794,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             generator: ATProtocolURI,
             items: [GeneratorLikeItem],
@@ -4934,11 +4853,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case generator
             case items
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -4957,7 +4876,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "generator": .generator
                 case "items": .items
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -4973,28 +4892,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_items: [GeneratorLikeItem]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .generator:
                         _nc_generator = try valueDecoder.decode(ATProtocolURI.self)
                     case .items:
                         _nc_items = try valueDecoder.decode([GeneratorLikeItem].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -5091,6 +5007,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -5100,7 +5017,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -5155,10 +5072,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -5175,7 +5092,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -5190,26 +5107,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_actor: DID?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -5292,6 +5206,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             parent: ATProtocolURI,
@@ -5303,7 +5218,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             parent: ATProtocolURI,
@@ -5362,11 +5277,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case parent
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -5385,7 +5300,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "post": .post
                 case "parent": .parent
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -5401,28 +5316,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_parent: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case .parent:
                         _nc_parent = try valueDecoder.decode(ATProtocolURI.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -5520,6 +5432,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             parent: ATProtocolURI? = nil,
@@ -5531,7 +5444,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             parent: ATProtocolURI?,
@@ -5600,11 +5513,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case parent
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -5623,7 +5536,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "post": .post
                 case "parent": .parent
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -5640,57 +5553,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_parent: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case .parent:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'parent' must not be null"
-                                )
-                            }
-                            _nc_parent = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolURI.self)
-                            }) {
-                            case let .success(val):
-                                _nc_parent = val
-                                _ncExtraFields.removeValue(forKey: "parent")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("parent", err)
-                                _nc_parent = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["parent"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_parent = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolURI.self, name: "parent", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -5722,9 +5603,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -5804,6 +5683,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             post: ATProtocolURI,
             parent: ATProtocolURI? = nil,
@@ -5815,7 +5695,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             post: ATProtocolURI,
             parent: ATProtocolURI?,
@@ -5884,11 +5764,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case parent
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -5907,7 +5787,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "post": .post
                 case "parent": .parent
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -5924,57 +5804,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_parent: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .post:
                         _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                     case .parent:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'parent' must not be null"
-                                )
-                            }
-                            _nc_parent = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolURI.self)
-                            }) {
-                            case let .success(val):
-                                _nc_parent = val
-                                _ncExtraFields.removeValue(forKey: "parent")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("parent", err)
-                                _nc_parent = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["parent"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_parent = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolURI.self, name: "parent", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -6006,9 +5854,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -6088,6 +5934,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             starterPack: ATProtocolURI? = nil,
@@ -6099,7 +5946,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             starterPack: ATProtocolURI?,
@@ -6168,11 +6015,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case starterPack
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -6191,7 +6038,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "actor": .actor
                 case "starterPack": .starterPack
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -6208,57 +6055,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_starterPack: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case .starterPack:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'starterPack' must not be null"
-                                )
-                            }
-                            _nc_starterPack = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolURI.self)
-                            }) {
-                            case let .success(val):
-                                _nc_starterPack = val
-                                _ncExtraFields.removeValue(forKey: "starterPack")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("starterPack", err)
-                                _nc_starterPack = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["starterPack"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_starterPack = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolURI.self, name: "starterPack", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -6290,9 +6105,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -6371,6 +6184,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -6380,7 +6194,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -6435,10 +6249,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -6455,7 +6269,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -6470,26 +6284,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_actor: DID?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -6571,6 +6382,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -6580,7 +6392,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -6635,10 +6447,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -6655,7 +6467,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -6670,26 +6482,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_actor: DID?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -6772,6 +6581,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             starterPack: ATProtocolURI,
@@ -6783,7 +6593,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             starterPack: ATProtocolURI,
@@ -6842,11 +6652,11 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case starterPack
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -6865,7 +6675,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 case "actor": .actor
                 case "starterPack": .starterPack
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -6881,28 +6691,25 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_starterPack: ATProtocolURI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case .starterPack:
                         _nc_starterPack = try valueDecoder.decode(ATProtocolURI.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -6999,6 +6806,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -7008,7 +6816,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -7063,10 +6871,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -7083,7 +6891,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -7098,26 +6906,23 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_actor: DID?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -7213,6 +7018,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Reusable views referenced by notifications. Views shared across notifications appear once to avoid duplication. Each group contributes only its first 10 of each related view to this array. Ex: for a group containing likes in a post, we might have a large number of likeItem (e.g., 50) in a group, but only the profile views for the newest 10 items will be included here.
         public let relatedViews: [OutputRelatedViewsUnion]?
 
+        @inlinable
         public init(
             cursor: String? = nil,
             groups: [Group],
@@ -7291,7 +7097,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case groups
             case seenAt
@@ -7314,13 +7120,27 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "cursor": .cursor
-                case "groups": .groups
-                case "seenAt": .seenAt
-                case "relatedViews": .relatedViews
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "cursor": return .cursor
+                    case "groups": return .groups
+                    case "seenAt": return .seenAt
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "relatedViews": return .relatedViews
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -7337,82 +7157,19 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 var _nc_groups: [Group]?
                 var _nc_seenAt: ATProtocolDate?
                 var _nc_relatedViews: [OutputRelatedViewsUnion]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .groups:
                         _nc_groups = try valueDecoder.decode([Group].self)
                     case .seenAt:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'seenAt' must not be null"
-                                )
-                            }
-                            _nc_seenAt = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolDate.self)
-                            }) {
-                            case let .success(val):
-                                _nc_seenAt = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("seenAt", err)
-                                _nc_seenAt = nil
-                            }
-                        }
+                        _nc_seenAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "seenAt", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .relatedViews:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'relatedViews' must not be null"
-                                )
-                            }
-                            _nc_relatedViews = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([OutputRelatedViewsUnion].self)
-                            }) {
-                            case let .success(val):
-                                _nc_relatedViews = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("relatedViews", err)
-                                _nc_relatedViews = nil
-                            }
-                        }
+                        _nc_relatedViews = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([OutputRelatedViewsUnion].self, name: "relatedViews", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -7575,7 +7332,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case appBskyFeedDefsNotFoundPost
             case appBskyFeedDefsPostView
             case appBskyGraphDefsStarterPackViewBasic
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -7586,14 +7343,39 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
             @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "app.bsky.actor.defs#profileViewBasic": .appBskyActorDefsProfileViewBasic
-                case "app.bsky.feed.defs#blockedPost": .appBskyFeedDefsBlockedPost
-                case "app.bsky.feed.defs#generatorView": .appBskyFeedDefsGeneratorView
-                case "app.bsky.feed.defs#notFoundPost": .appBskyFeedDefsNotFoundPost
-                case "app.bsky.feed.defs#postView": .appBskyFeedDefsPostView
-                case "app.bsky.graph.defs#starterPackViewBasic": .appBskyGraphDefsStarterPackViewBasic
-                default: ._petrelUnknown(String(copying: buffer))
+                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
+                switch buffer.count {
+                case 27:
+                    switch cmp {
+                    case "app.bsky.feed.defs#postView": return .appBskyFeedDefsPostView
+                    default: return ._petrelUnknown
+                    }
+                case 30:
+                    switch cmp {
+                    case "app.bsky.feed.defs#blockedPost": return .appBskyFeedDefsBlockedPost
+                    default: return ._petrelUnknown
+                    }
+                case 31:
+                    switch cmp {
+                    case "app.bsky.feed.defs#notFoundPost": return .appBskyFeedDefsNotFoundPost
+                    default: return ._petrelUnknown
+                    }
+                case 32:
+                    switch cmp {
+                    case "app.bsky.feed.defs#generatorView": return .appBskyFeedDefsGeneratorView
+                    default: return ._petrelUnknown
+                    }
+                case 36:
+                    switch cmp {
+                    case "app.bsky.actor.defs#profileViewBasic": return .appBskyActorDefsProfileViewBasic
+                    default: return ._petrelUnknown
+                    }
+                case 40:
+                    switch cmp {
+                    case "app.bsky.graph.defs#starterPackViewBasic": return .appBskyGraphDefsStarterPackViewBasic
+                    default: return ._petrelUnknown
+                    }
+                default: return ._petrelUnknown
                 }
             }
         }
@@ -8005,7 +7787,7 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case appBskyNotificationGetGroupedNotificationsUnverifiedNotification
             case appBskyNotificationGetGroupedNotificationsStarterPackJoinedNotification
             case appBskyNotificationGetGroupedNotificationsContactMatchNotification
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -8016,27 +7798,68 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
             @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "app.bsky.notification.getGroupedNotifications#likeGroup": .appBskyNotificationGetGroupedNotificationsLikeGroup
-                case "app.bsky.notification.getGroupedNotifications#multiPostLikeGroup": .appBskyNotificationGetGroupedNotificationsMultiPostLikeGroup
-                case "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup": .appBskyNotificationGetGroupedNotificationsMultiPostRepostGroup
-                case "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup": .appBskyNotificationGetGroupedNotificationsMultiPostLikeViaRepostGroup
-                case "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup": .appBskyNotificationGetGroupedNotificationsMultiPostRepostViaRepostGroup
-                case "app.bsky.notification.getGroupedNotifications#repostGroup": .appBskyNotificationGetGroupedNotificationsRepostGroup
-                case "app.bsky.notification.getGroupedNotifications#likeViaRepostGroup": .appBskyNotificationGetGroupedNotificationsLikeViaRepostGroup
-                case "app.bsky.notification.getGroupedNotifications#repostViaRepostGroup": .appBskyNotificationGetGroupedNotificationsRepostViaRepostGroup
-                case "app.bsky.notification.getGroupedNotifications#followGroup": .appBskyNotificationGetGroupedNotificationsFollowGroup
-                case "app.bsky.notification.getGroupedNotifications#subscribedPostGroup": .appBskyNotificationGetGroupedNotificationsSubscribedPostGroup
-                case "app.bsky.notification.getGroupedNotifications#generatorLikeGroup": .appBskyNotificationGetGroupedNotificationsGeneratorLikeGroup
-                case "app.bsky.notification.getGroupedNotifications#replyNotification": .appBskyNotificationGetGroupedNotificationsReplyNotification
-                case "app.bsky.notification.getGroupedNotifications#quoteNotification": .appBskyNotificationGetGroupedNotificationsQuoteNotification
-                case "app.bsky.notification.getGroupedNotifications#mentionNotification": .appBskyNotificationGetGroupedNotificationsMentionNotification
-                case "app.bsky.notification.getGroupedNotifications#followBackNotification": .appBskyNotificationGetGroupedNotificationsFollowBackNotification
-                case "app.bsky.notification.getGroupedNotifications#verifiedNotification": .appBskyNotificationGetGroupedNotificationsVerifiedNotification
-                case "app.bsky.notification.getGroupedNotifications#unverifiedNotification": .appBskyNotificationGetGroupedNotificationsUnverifiedNotification
-                case "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification": .appBskyNotificationGetGroupedNotificationsStarterPackJoinedNotification
-                case "app.bsky.notification.getGroupedNotifications#contactMatchNotification": .appBskyNotificationGetGroupedNotificationsContactMatchNotification
-                default: ._petrelUnknown(String(copying: buffer))
+                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
+                switch buffer.count {
+                case 55:
+                    switch cmp {
+                    case "app.bsky.notification.getGroupedNotifications#likeGroup": return .appBskyNotificationGetGroupedNotificationsLikeGroup
+                    default: return ._petrelUnknown
+                    }
+                case 57:
+                    switch cmp {
+                    case "app.bsky.notification.getGroupedNotifications#repostGroup": return .appBskyNotificationGetGroupedNotificationsRepostGroup
+                    case "app.bsky.notification.getGroupedNotifications#followGroup": return .appBskyNotificationGetGroupedNotificationsFollowGroup
+                    default: return ._petrelUnknown
+                    }
+                case 63:
+                    switch cmp {
+                    case "app.bsky.notification.getGroupedNotifications#replyNotification": return .appBskyNotificationGetGroupedNotificationsReplyNotification
+                    case "app.bsky.notification.getGroupedNotifications#quoteNotification": return .appBskyNotificationGetGroupedNotificationsQuoteNotification
+                    default: return ._petrelUnknown
+                    }
+                case 64:
+                    switch cmp {
+                    case "app.bsky.notification.getGroupedNotifications#multiPostLikeGroup": return .appBskyNotificationGetGroupedNotificationsMultiPostLikeGroup
+                    case "app.bsky.notification.getGroupedNotifications#likeViaRepostGroup": return .appBskyNotificationGetGroupedNotificationsLikeViaRepostGroup
+                    case "app.bsky.notification.getGroupedNotifications#generatorLikeGroup": return .appBskyNotificationGetGroupedNotificationsGeneratorLikeGroup
+                    default: return ._petrelUnknown
+                    }
+                case 65:
+                    switch cmp {
+                    case "app.bsky.notification.getGroupedNotifications#subscribedPostGroup": return .appBskyNotificationGetGroupedNotificationsSubscribedPostGroup
+                    case "app.bsky.notification.getGroupedNotifications#mentionNotification": return .appBskyNotificationGetGroupedNotificationsMentionNotification
+                    default: return ._petrelUnknown
+                    }
+                case 66:
+                    switch cmp {
+                    case "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup": return .appBskyNotificationGetGroupedNotificationsMultiPostRepostGroup
+                    case "app.bsky.notification.getGroupedNotifications#repostViaRepostGroup": return .appBskyNotificationGetGroupedNotificationsRepostViaRepostGroup
+                    case "app.bsky.notification.getGroupedNotifications#verifiedNotification": return .appBskyNotificationGetGroupedNotificationsVerifiedNotification
+                    default: return ._petrelUnknown
+                    }
+                case 68:
+                    switch cmp {
+                    case "app.bsky.notification.getGroupedNotifications#followBackNotification": return .appBskyNotificationGetGroupedNotificationsFollowBackNotification
+                    case "app.bsky.notification.getGroupedNotifications#unverifiedNotification": return .appBskyNotificationGetGroupedNotificationsUnverifiedNotification
+                    default: return ._petrelUnknown
+                    }
+                case 70:
+                    switch cmp {
+                    case "app.bsky.notification.getGroupedNotifications#contactMatchNotification": return .appBskyNotificationGetGroupedNotificationsContactMatchNotification
+                    default: return ._petrelUnknown
+                    }
+                case 73:
+                    switch cmp {
+                    case "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup": return .appBskyNotificationGetGroupedNotificationsMultiPostLikeViaRepostGroup
+                    default: return ._petrelUnknown
+                    }
+                case 75:
+                    switch cmp {
+                    case "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup": return .appBskyNotificationGetGroupedNotificationsMultiPostRepostViaRepostGroup
+                    case "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification": return .appBskyNotificationGetGroupedNotificationsStarterPackJoinedNotification
+                    default: return ._petrelUnknown
+                    }
+                default: return ._petrelUnknown
                 }
             }
         }
@@ -8528,101 +8351,713 @@ extension AppBskyNotificationGetGroupedNotifications.Output: XRPCCursorPaginated
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.OutputRelatedViewsUnion: PetrelJSONCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.OutputRelatedViewsUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.GroupKindUnion: PetrelJSONCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.GroupKindUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.Group: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.Group: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.LikeGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.LikeGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.LikeItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.LikeItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.RepostGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.RepostGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.RepostItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.RepostItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.FollowGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.FollowGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.FollowItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.FollowItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.SubscribedPostItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.SubscribedPostItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.ReplyNotification: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.ReplyNotification: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.QuoteNotification: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.QuoteNotification: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.MentionNotification: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.MentionNotification: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.FollowBackNotification: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.FollowBackNotification: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.VerifiedNotification: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.VerifiedNotification: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.UnverifiedNotification: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.UnverifiedNotification: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationGetGroupedNotifications.ContactMatchNotification: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationGetGroupedNotifications.ContactMatchNotification: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

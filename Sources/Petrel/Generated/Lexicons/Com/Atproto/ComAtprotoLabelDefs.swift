@@ -33,6 +33,7 @@ public struct ComAtprotoLabelDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             ver: Int? = nil,
             src: DID,
@@ -58,7 +59,7 @@ public struct ComAtprotoLabelDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             ver: Int?,
             src: DID,
@@ -191,7 +192,7 @@ public struct ComAtprotoLabelDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case ver
             case src
             case uri
@@ -202,7 +203,7 @@ public struct ComAtprotoLabelDefs {
             case exp
             case sig
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -224,18 +225,28 @@ public struct ComAtprotoLabelDefs {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "ver": .ver
-                case "src": .src
-                case "uri": .uri
-                case "cid": .cid
-                case "val": .val
-                case "neg": .neg
-                case "cts": .cts
-                case "exp": .exp
-                case "sig": .sig
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "ver": return .ver
+                    case "src": return .src
+                    case "uri": return .uri
+                    case "cid": return .cid
+                    case "val": return .val
+                    case "neg": return .neg
+                    case "cts": return .cts
+                    case "exp": return .exp
+                    case "sig": return .sig
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -259,187 +270,39 @@ public struct ComAtprotoLabelDefs {
                 var _nc_sig: Bytes?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .ver:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'ver' must not be null"
-                                )
-                            }
-                            _nc_ver = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_ver = val
-                                _ncExtraFields.removeValue(forKey: "ver")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("ver", err)
-                                _nc_ver = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["ver"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_ver = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "ver", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .src:
                         _nc_src = try valueDecoder.decode(DID.self)
                     case .uri:
                         _nc_uri = try valueDecoder.decode(URI.self)
                     case .cid:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cid' must not be null"
-                                )
-                            }
-                            _nc_cid = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(CIDString.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cid = val
-                                _ncExtraFields.removeValue(forKey: "cid")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cid", err)
-                                _nc_cid = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["cid"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_cid = try _LexiconNewCodableHelpers.decodeOptionalLenient(CIDString.self, name: "cid", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .val:
                         _nc_val = try valueDecoder.decode(String.self)
                     case .neg:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'neg' must not be null"
-                                )
-                            }
-                            _nc_neg = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_neg = val
-                                _ncExtraFields.removeValue(forKey: "neg")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("neg", err)
-                                _nc_neg = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["neg"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_neg = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "neg", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .cts:
                         _nc_cts = try valueDecoder.decode(ATProtocolDate.self)
                     case .exp:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'exp' must not be null"
-                                )
-                            }
-                            _nc_exp = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolDate.self)
-                            }) {
-                            case let .success(val):
-                                _nc_exp = val
-                                _ncExtraFields.removeValue(forKey: "exp")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("exp", err)
-                                _nc_exp = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["exp"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_exp = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "exp", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .sig:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'sig' must not be null"
-                                )
-                            }
-                            _nc_sig = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bytes.self)
-                            }) {
-                            case let .success(val):
-                                _nc_sig = val
-                                _ncExtraFields.removeValue(forKey: "sig")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("sig", err)
-                                _nc_sig = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["sig"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_sig = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bytes.self, name: "sig", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -511,9 +374,7 @@ public struct ComAtprotoLabelDefs {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -672,6 +533,7 @@ public struct ComAtprotoLabelDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             values: [SelfLabel],
             extraFields: [String: ATProtoData] = [:]
@@ -681,7 +543,7 @@ public struct ComAtprotoLabelDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             values: [SelfLabel],
             extraFields: [String: ATProtoData],
@@ -736,10 +598,10 @@ public struct ComAtprotoLabelDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case values
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -756,7 +618,7 @@ public struct ComAtprotoLabelDefs {
                 switch UTF8SpanComparator(key) {
                 case "values": .values
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -771,26 +633,23 @@ public struct ComAtprotoLabelDefs {
                 var _nc_values: [SelfLabel]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .values:
                         _nc_values = try valueDecoder.decode([SelfLabel].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -873,6 +732,7 @@ public struct ComAtprotoLabelDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             val: String,
             extraFields: [String: ATProtoData] = [:]
@@ -882,7 +742,7 @@ public struct ComAtprotoLabelDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             val: String,
             extraFields: [String: ATProtoData],
@@ -937,10 +797,10 @@ public struct ComAtprotoLabelDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case val
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -957,7 +817,7 @@ public struct ComAtprotoLabelDefs {
                 switch UTF8SpanComparator(key) {
                 case "val": .val
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -972,26 +832,23 @@ public struct ComAtprotoLabelDefs {
                 var _nc_val: String?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .val:
                         _nc_val = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1083,6 +940,7 @@ public struct ComAtprotoLabelDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             identifier: String,
             severity: String,
@@ -1102,7 +960,7 @@ public struct ComAtprotoLabelDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             identifier: String,
             severity: String,
@@ -1196,7 +1054,7 @@ public struct ComAtprotoLabelDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case identifier
             case severity
             case blurs
@@ -1204,7 +1062,7 @@ public struct ComAtprotoLabelDefs {
             case adultOnly
             case locales
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1223,15 +1081,41 @@ public struct ComAtprotoLabelDefs {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "identifier": .identifier
-                case "severity": .severity
-                case "blurs": .blurs
-                case "defaultSetting": .defaultSetting
-                case "adultOnly": .adultOnly
-                case "locales": .locales
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "blurs": return .blurs
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "locales": return .locales
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "severity": return .severity
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "adultOnly": return .adultOnly
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "identifier": return .identifier
+                    default: return ._petrelUnknown
+                    }
+                case 14:
+                    switch cmp {
+                    case "defaultSetting": return .defaultSetting
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -1252,11 +1136,15 @@ public struct ComAtprotoLabelDefs {
                 var _nc_locales: [LabelValueDefinitionStrings]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .identifier:
                         _nc_identifier = try valueDecoder.decode(String.self)
                     case .severity:
@@ -1264,82 +1152,17 @@ public struct ComAtprotoLabelDefs {
                     case .blurs:
                         _nc_blurs = try valueDecoder.decode(String.self)
                     case .defaultSetting:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'defaultSetting' must not be null"
-                                )
-                            }
-                            _nc_defaultSetting = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_defaultSetting = val
-                                _ncExtraFields.removeValue(forKey: "defaultSetting")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("defaultSetting", err)
-                                _nc_defaultSetting = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["defaultSetting"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_defaultSetting = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "defaultSetting", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .adultOnly:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'adultOnly' must not be null"
-                                )
-                            }
-                            _nc_adultOnly = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_adultOnly = val
-                                _ncExtraFields.removeValue(forKey: "adultOnly")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("adultOnly", err)
-                                _nc_adultOnly = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["adultOnly"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_adultOnly = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "adultOnly", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .locales:
                         _nc_locales = try valueDecoder.decode([LabelValueDefinitionStrings].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1399,9 +1222,7 @@ public struct ComAtprotoLabelDefs {
                 try d.encode(field: _NewCodableFields.locales, value: self.locales)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -1523,6 +1344,7 @@ public struct ComAtprotoLabelDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             lang: LanguageCodeContainer,
             name: String,
@@ -1536,7 +1358,7 @@ public struct ComAtprotoLabelDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             lang: LanguageCodeContainer,
             name: String,
@@ -1599,12 +1421,12 @@ public struct ComAtprotoLabelDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case lang
             case name
             case description
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1625,7 +1447,7 @@ public struct ComAtprotoLabelDefs {
                 case "name": .name
                 case "description": .description
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1642,11 +1464,15 @@ public struct ComAtprotoLabelDefs {
                 var _nc_description: String?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .lang:
                         _nc_lang = try valueDecoder.decode(LanguageCodeContainer.self)
                     case .name:
@@ -1655,17 +1481,10 @@ public struct ComAtprotoLabelDefs {
                         _nc_description = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1844,17 +1663,125 @@ public struct ComAtprotoLabelDefs {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoLabelDefs.Label: _LexiconObjectNewCodable {}
 
+extension ComAtprotoLabelDefs.Label: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoLabelDefs.SelfLabels: _LexiconObjectNewCodable {}
+
+extension ComAtprotoLabelDefs.SelfLabels: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoLabelDefs.SelfLabel: _LexiconObjectNewCodable {}
 
+extension ComAtprotoLabelDefs.SelfLabel: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoLabelDefs.LabelValueDefinition: _LexiconObjectNewCodable {}
+
+extension ComAtprotoLabelDefs.LabelValueDefinition: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoLabelDefs.LabelValueDefinitionStrings: _LexiconObjectNewCodable {}
 
+extension ComAtprotoLabelDefs.LabelValueDefinitionStrings: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoLabelDefs.LabelValue: PetrelJSONCodable {}
+
+extension ComAtprotoLabelDefs.LabelValue: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

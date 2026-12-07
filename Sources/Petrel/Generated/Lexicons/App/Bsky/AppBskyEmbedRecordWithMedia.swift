@@ -14,6 +14,7 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
     public let extraFields: [String: ATProtoData]
     @usableFromInline let wireTypeTag: String?
 
+    @inlinable
     public init(
         record: AppBskyEmbedRecord,
         media: AppBskyEmbedRecordWithMediaMediaUnion,
@@ -25,7 +26,7 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
         wireTypeTag = nil
     }
 
-    @usableFromInline
+    @inlinable
     init(
         record: AppBskyEmbedRecord,
         media: AppBskyEmbedRecordWithMediaMediaUnion,
@@ -84,11 +85,11 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case record
         case media
         case _petrelDollarType
-        case _petrelUnknown(String)
+        case _petrelUnknown
 
         @_transparent
         @usableFromInline
@@ -107,7 +108,7 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
             case "record": .record
             case "media": .media
             case "$type": ._petrelDollarType
-            default: ._petrelUnknown(String(copying: key))
+            default: ._petrelUnknown
             }
         }
     }
@@ -123,28 +124,25 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
             var _nc_media: AppBskyEmbedRecordWithMediaMediaUnion?
             var _ncExtraFields: [String: ATProtoData] = [:]
             var _ncWireTypeTag: String?
-            var _field: _NewCodableFields?
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                switch _field {
                 case .record:
                     _nc_record = try valueDecoder.decode(AppBskyEmbedRecord.self)
                 case .media:
                     _nc_media = try valueDecoder.decode(AppBskyEmbedRecordWithMediaMediaUnion.self)
                 case ._petrelDollarType:
                     if !hidingTypeTag {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode(String.self)
-                        }) {
-                        case let .success(tag):
-                            _ncWireTypeTag = tag
-                        case .failure:
-                            _PetrelPureDecodeScope.markImpure()
-                        }
+                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                     }
-                case let ._petrelUnknown(key):
-                    _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                case ._petrelUnknown:
+                    _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                     _PetrelPureDecodeScope.markImpure()
                 }
             }
@@ -240,6 +238,7 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             record: AppBskyEmbedRecord.View,
             media: ViewMediaUnion,
@@ -251,7 +250,7 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             record: AppBskyEmbedRecord.View,
             media: ViewMediaUnion,
@@ -310,11 +309,11 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case record
             case media
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -333,7 +332,7 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
                 case "record": .record
                 case "media": .media
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -349,28 +348,25 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
                 var _nc_media: ViewMediaUnion?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .record:
                         _nc_record = try valueDecoder.decode(AppBskyEmbedRecord.View.self)
                     case .media:
                         _nc_media = try valueDecoder.decode(ViewMediaUnion.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -457,7 +453,7 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
         }
     }
 
-    public enum AppBskyEmbedRecordWithMediaMediaUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+    public indirect enum AppBskyEmbedRecordWithMediaMediaUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
         case appBskyEmbedImages(AppBskyEmbedImages)
         case appBskyEmbedVideo(AppBskyEmbedVideo)
         case appBskyEmbedGallery(AppBskyEmbedGallery)
@@ -526,7 +522,7 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
             case appBskyEmbedVideo
             case appBskyEmbedGallery
             case appBskyEmbedExternal
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -537,12 +533,29 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
 
             @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "app.bsky.embed.images": .appBskyEmbedImages
-                case "app.bsky.embed.video": .appBskyEmbedVideo
-                case "app.bsky.embed.gallery": .appBskyEmbedGallery
-                case "app.bsky.embed.external": .appBskyEmbedExternal
-                default: ._petrelUnknown(String(copying: buffer))
+                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
+                switch buffer.count {
+                case 20:
+                    switch cmp {
+                    case "app.bsky.embed.video": return .appBskyEmbedVideo
+                    default: return ._petrelUnknown
+                    }
+                case 21:
+                    switch cmp {
+                    case "app.bsky.embed.images": return .appBskyEmbedImages
+                    default: return ._petrelUnknown
+                    }
+                case 22:
+                    switch cmp {
+                    case "app.bsky.embed.gallery": return .appBskyEmbedGallery
+                    default: return ._petrelUnknown
+                    }
+                case 23:
+                    switch cmp {
+                    case "app.bsky.embed.external": return .appBskyEmbedExternal
+                    default: return ._petrelUnknown
+                    }
+                default: return ._petrelUnknown
                 }
             }
         }
@@ -751,7 +764,7 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
             case appBskyEmbedVideoView
             case appBskyEmbedGalleryView
             case appBskyEmbedExternalView
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -762,12 +775,29 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
 
             @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "app.bsky.embed.images#view": .appBskyEmbedImagesView
-                case "app.bsky.embed.video#view": .appBskyEmbedVideoView
-                case "app.bsky.embed.gallery#view": .appBskyEmbedGalleryView
-                case "app.bsky.embed.external#view": .appBskyEmbedExternalView
-                default: ._petrelUnknown(String(copying: buffer))
+                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
+                switch buffer.count {
+                case 25:
+                    switch cmp {
+                    case "app.bsky.embed.video#view": return .appBskyEmbedVideoView
+                    default: return ._petrelUnknown
+                    }
+                case 26:
+                    switch cmp {
+                    case "app.bsky.embed.images#view": return .appBskyEmbedImagesView
+                    default: return ._petrelUnknown
+                    }
+                case 27:
+                    switch cmp {
+                    case "app.bsky.embed.gallery#view": return .appBskyEmbedGalleryView
+                    default: return ._petrelUnknown
+                    }
+                case 28:
+                    switch cmp {
+                    case "app.bsky.embed.external#view": return .appBskyEmbedExternalView
+                    default: return ._petrelUnknown
+                    }
+                default: return ._petrelUnknown
                 }
             }
         }
@@ -911,11 +941,83 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyEmbedRecordWithMedia.AppBskyEmbedRecordWithMediaMediaUnion: PetrelJSONCodable {}
 
+extension AppBskyEmbedRecordWithMedia.AppBskyEmbedRecordWithMediaMediaUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyEmbedRecordWithMedia: _LexiconObjectNewCodable {}
+
+extension AppBskyEmbedRecordWithMedia: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyEmbedRecordWithMedia.ViewMediaUnion: PetrelJSONCodable {}
 
+extension AppBskyEmbedRecordWithMedia.ViewMediaUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyEmbedRecordWithMedia.View: _LexiconObjectNewCodable {}
+
+extension AppBskyEmbedRecordWithMedia.View: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

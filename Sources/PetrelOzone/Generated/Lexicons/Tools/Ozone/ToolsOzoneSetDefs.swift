@@ -17,6 +17,7 @@ public struct ToolsOzoneSetDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             name: String,
             description: String? = nil,
@@ -28,7 +29,7 @@ public struct ToolsOzoneSetDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             name: String,
             description: String?,
@@ -97,11 +98,11 @@ public struct ToolsOzoneSetDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case name
             case description
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -120,7 +121,7 @@ public struct ToolsOzoneSetDefs {
                 case "name": .name
                 case "description": .description
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -137,57 +138,25 @@ public struct ToolsOzoneSetDefs {
                 var _nc_description: String?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .name:
                         _nc_name = try valueDecoder.decode(String.self)
                     case .description:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'description' must not be null"
-                                )
-                            }
-                            _nc_description = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_description = val
-                                _ncExtraFields.removeValue(forKey: "description")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", err)
-                                _nc_description = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["description"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -219,9 +188,7 @@ public struct ToolsOzoneSetDefs {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -303,6 +270,7 @@ public struct ToolsOzoneSetDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             name: String,
             description: String? = nil,
@@ -320,7 +288,7 @@ public struct ToolsOzoneSetDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             name: String,
             description: String?,
@@ -401,14 +369,14 @@ public struct ToolsOzoneSetDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case name
             case description
             case setSize
             case createdAt
             case updatedAt
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -426,14 +394,36 @@ public struct ToolsOzoneSetDefs {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "name": .name
-                case "description": .description
-                case "setSize": .setSize
-                case "createdAt": .createdAt
-                case "updatedAt": .updatedAt
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "name": return .name
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "setSize": return .setSize
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "createdAt": return .createdAt
+                    case "updatedAt": return .updatedAt
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "description": return .description
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -453,44 +443,19 @@ public struct ToolsOzoneSetDefs {
                 var _nc_updatedAt: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .name:
                         _nc_name = try valueDecoder.decode(String.self)
                     case .description:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'description' must not be null"
-                                )
-                            }
-                            _nc_description = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_description = val
-                                _ncExtraFields.removeValue(forKey: "description")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", err)
-                                _nc_description = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["description"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .setSize:
                         _nc_setSize = try valueDecoder.decode(Int.self)
                     case .createdAt:
@@ -499,17 +464,10 @@ public struct ToolsOzoneSetDefs {
                         _nc_updatedAt = try valueDecoder.decode(ATProtocolDate.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -565,9 +523,7 @@ public struct ToolsOzoneSetDefs {
                 try d.encode(field: _NewCodableFields.updatedAt, value: self.updatedAt)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -664,5 +620,41 @@ public struct ToolsOzoneSetDefs {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSetDefs.Set: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneSetDefs.Set: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSetDefs.SetView: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneSetDefs.SetView: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

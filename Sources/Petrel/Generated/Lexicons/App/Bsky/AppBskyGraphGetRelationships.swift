@@ -24,6 +24,7 @@ public struct AppBskyGraphGetRelationships {
         public let actor: DID?
         public let relationships: [OutputRelationshipsUnion]
 
+        @inlinable
         public init(
             actor: DID? = nil,
             relationships: [OutputRelationshipsUnion]
@@ -78,7 +79,7 @@ public struct AppBskyGraphGetRelationships {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case relationships
             case _petrelDollarType
@@ -116,34 +117,13 @@ public struct AppBskyGraphGetRelationships {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_actor: DID?
                 var _nc_relationships: [OutputRelationshipsUnion]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'actor' must not be null"
-                                )
-                            }
-                            _nc_actor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(DID.self)
-                            }) {
-                            case let .success(val):
-                                _nc_actor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("actor", err)
-                                _nc_actor = nil
-                            }
-                        }
+                        _nc_actor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DID.self, name: "actor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .relationships:
                         _nc_relationships = try valueDecoder.decode([OutputRelationshipsUnion].self)
                     case ._petrelDollarType:
@@ -258,7 +238,7 @@ public struct AppBskyGraphGetRelationships {
         enum _NewCodableTypeTag {
             case appBskyGraphDefsRelationship
             case appBskyGraphDefsNotFoundActor
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -272,7 +252,7 @@ public struct AppBskyGraphGetRelationships {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "app.bsky.graph.defs#relationship": .appBskyGraphDefsRelationship
                 case "app.bsky.graph.defs#notFoundActor": .appBskyGraphDefsNotFoundActor
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -433,5 +413,41 @@ public extension ATProtoClient.App.Bsky.Graph {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyGraphGetRelationships.OutputRelationshipsUnion: PetrelJSONCodable {}
 
+extension AppBskyGraphGetRelationships.OutputRelationshipsUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyGraphGetRelationships.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyGraphGetRelationships.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

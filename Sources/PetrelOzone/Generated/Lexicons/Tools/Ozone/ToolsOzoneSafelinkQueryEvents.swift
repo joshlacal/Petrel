@@ -20,6 +20,7 @@ public struct ToolsOzoneSafelinkQueryEvents {
         /// Sort direction
         public let sortDirection: String?
 
+        @inlinable
         public init(
             cursor: String? = nil,
             limit: Int? = nil,
@@ -88,7 +89,7 @@ public struct ToolsOzoneSafelinkQueryEvents {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case limit
             case urls
@@ -113,14 +114,36 @@ public struct ToolsOzoneSafelinkQueryEvents {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "cursor": .cursor
-                case "limit": .limit
-                case "urls": .urls
-                case "patternType": .patternType
-                case "sortDirection": .sortDirection
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "urls": return .urls
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "limit": return .limit
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "cursor": return .cursor
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "patternType": return .patternType
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "sortDirection": return .sortDirection
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -138,71 +161,21 @@ public struct ToolsOzoneSafelinkQueryEvents {
                 var _nc_urls: [String]?
                 var _nc_patternType: String?
                 var _nc_sortDirection: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            _nc_cursor = try valueDecoder.decode(String.self)
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "cursor", from: &valueDecoder, strict: strict)
                     case .limit:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'limit' must not be null"
-                                )
-                            }
-                            _nc_limit = nil
-                        } else {
-                            _nc_limit = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_limit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "limit", from: &valueDecoder, strict: strict)
                     case .urls:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'urls' must not be null"
-                                )
-                            }
-                            _nc_urls = nil
-                        } else {
-                            _nc_urls = try valueDecoder.decode([String].self)
-                        }
+                        _nc_urls = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "urls", from: &valueDecoder, strict: strict)
                     case .patternType:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'patternType' must not be null"
-                                )
-                            }
-                            _nc_patternType = nil
-                        } else {
-                            _nc_patternType = try valueDecoder.decode(String.self)
-                        }
+                        _nc_patternType = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "patternType", from: &valueDecoder, strict: strict)
                     case .sortDirection:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'sortDirection' must not be null"
-                                )
-                            }
-                            _nc_sortDirection = nil
-                        } else {
-                            _nc_sortDirection = try valueDecoder.decode(String.self)
-                        }
+                        _nc_sortDirection = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "sortDirection", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -286,6 +259,7 @@ public struct ToolsOzoneSafelinkQueryEvents {
         public let cursor: String?
         public let events: [ToolsOzoneSafelinkDefs.Event]
 
+        @inlinable
         public init(
             cursor: String? = nil,
             events: [ToolsOzoneSafelinkDefs.Event]
@@ -340,7 +314,7 @@ public struct ToolsOzoneSafelinkQueryEvents {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case events
             case _petrelDollarType
@@ -378,34 +352,13 @@ public struct ToolsOzoneSafelinkQueryEvents {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_cursor: String?
                 var _nc_events: [ToolsOzoneSafelinkDefs.Event]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .events:
                         _nc_events = try valueDecoder.decode([ToolsOzoneSafelinkDefs.Event].self)
                     case ._petrelDollarType:
@@ -540,5 +493,41 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSafelinkQueryEvents.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneSafelinkQueryEvents.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSafelinkQueryEvents.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneSafelinkQueryEvents.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

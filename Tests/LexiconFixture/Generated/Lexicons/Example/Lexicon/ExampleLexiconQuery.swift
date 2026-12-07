@@ -34,6 +34,7 @@ public struct ExampleLexiconQuery {
         public let a: Int?
         public let b: Int?
 
+        @inlinable
         public init(
             a: Int? = nil,
             b: Int? = nil
@@ -96,7 +97,7 @@ public struct ExampleLexiconQuery {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case a
             case b
             case _petrelDollarType
@@ -134,57 +135,15 @@ public struct ExampleLexiconQuery {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_a: Int?
                 var _nc_b: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .a:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'a' must not be null"
-                                )
-                            }
-                            _nc_a = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_a = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("a", err)
-                                _nc_a = nil
-                            }
-                        }
+                        _nc_a = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "a", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .b:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'b' must not be null"
-                                )
-                            }
-                            _nc_b = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_b = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("b", err)
-                                _nc_b = nil
-                            }
-                        }
+                        _nc_b = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "b", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -308,3 +267,21 @@ public extension ATProtoClient.Example.Lexicon {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ExampleLexiconQuery.Output: _LexiconObjectNewCodable {}
+
+extension ExampleLexiconQuery.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

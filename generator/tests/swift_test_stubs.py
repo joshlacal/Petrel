@@ -211,9 +211,65 @@ struct UndeclaredFieldKey: CodingKey {
     init?(stringValue: String) { self.stringValue = stringValue }
     init?(intValue _: Int) { nil }
 }
-""" + _UNION_MEMBER_DECODER_SOURCE.read_text().replace("import Foundation\n", "") + "\n" + _LEXICON_DECODING_SOURCE.read_text().replace("import Foundation\n", "").replace("import PetrelCore\n", "")
+""" + _UNION_MEMBER_DECODER_SOURCE.read_text().replace("import Foundation\n", "")
 
 NEW_CODABLE_STUB = """
+public protocol _PetrelFastJSONDecodable: Decodable {
+    static func _petrelFastDecodeJSON(from data: Data) throws -> Self?
+}
+
+public protocol _PetrelFastJSONEncodable: Encodable {
+    func _petrelFastEncodeJSON() throws -> Data?
+}
+
+public typealias _PetrelFastJSONCodable = _PetrelFastJSONDecodable & _PetrelFastJSONEncodable
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol JSONDecodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol JSONEncodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol PetrelJSONDecodable: JSONDecodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol PetrelJSONEncodable: JSONEncodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public typealias PetrelJSONCodable = PetrelJSONDecodable & PetrelJSONEncodable
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol _LexiconObjectNewCodable: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension String: PetrelJSONCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Int: PetrelJSONCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Bool: PetrelJSONCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Double: PetrelJSONCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Array: PetrelJSONDecodable, JSONDecodable where Element: JSONDecodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Array: PetrelJSONEncodable, JSONEncodable where Element: JSONEncodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Optional: PetrelJSONDecodable, JSONDecodable where Wrapped: JSONDecodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Optional: PetrelJSONEncodable, JSONEncodable where Wrapped: JSONEncodable {}
+
+public enum PetrelJSON {
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func decodeNewCodable<T: JSONDecodable>(_ type: T.Type, from _: Data) throws -> T {
+        fatalError("stub")
+    }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func encodeNewCodable<T: JSONEncodable>(_ _: T) throws -> Data {
+        Data()
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public struct CodingPath: Sendable {
     public init() {}
@@ -364,6 +420,83 @@ public enum _LexiconStrictRefNewCoding {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public struct _PetrelRawKeyField {
+    public let key: String = ""
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum _LexiconNewCodableHelpers {
+    public static func decodeOptionalLenient<T, E, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout D,
+        strict _: Bool,
+        rejectingNull _: Bool,
+        extraFields _: inout [String: E]
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalLenientNoExtra<T, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout D,
+        strict _: Bool,
+        rejectingNull _: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalNullAware<T, E, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout D,
+        strict _: Bool,
+        rejectingNull _: Bool,
+        extraFields _: inout [String: E]
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalNullAwareNoExtra<T, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout D,
+        strict _: Bool,
+        rejectingNull _: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalTriState<T, E, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout D,
+        strict _: Bool,
+        extraFields _: inout [String: E]
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalTriStateNoExtra<T, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout D,
+        strict _: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalNonNullable<T, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout D,
+        strict _: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeWireTypeTag<D: JSONDecoderProtocol & ~Escapable>(
+        from _: inout D
+    ) -> String? {
+        nil
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _LexiconUnionNewCoding {
     public static func decodeMember<T, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
@@ -379,9 +512,13 @@ public enum _LexiconUnionNewCoding {
 }
 """
 
+_LEXICON_DECODING_FOUNDATION_ONLY = _LEXICON_DECODING_SOURCE.read_text().split(
+    "// MARK: - NewCodable Optional & Cold-Path Decoding Helpers"
+)[0]
+
 CONTAINER_STUB += NEW_CODABLE_STUB + """
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ATProtoData {
+extension ATProtoData: PetrelJSONCodable {
     public static func decode(
         from _: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> ATProtoData {
@@ -391,7 +528,7 @@ extension ATProtoData {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ATProtocolUnknown {
+extension ATProtocolUnknown: PetrelJSONCodable {
     public static func decode(
         from _: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> ATProtocolUnknown {
@@ -399,4 +536,4 @@ extension ATProtocolUnknown {
     }
     public func encode(to _: inout JSONDirectEncoder) throws(CodingError.Encoding) {}
 }
-"""
+""" + "\n" + _LEXICON_DECODING_FOUNDATION_ONLY.replace("import Foundation\n", "").replace("import NewCodable\n", "").replace("import PetrelCore\n", "")

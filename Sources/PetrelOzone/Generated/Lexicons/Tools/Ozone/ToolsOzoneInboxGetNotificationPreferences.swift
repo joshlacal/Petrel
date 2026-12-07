@@ -21,6 +21,7 @@ public struct ToolsOzoneInboxGetNotificationPreferences {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: ToolsOzoneInboxDefs.NotificationPreferences
 
+        @inlinable
         public init(
             preferences: ToolsOzoneInboxDefs.NotificationPreferences
         ) {
@@ -63,7 +64,7 @@ public struct ToolsOzoneInboxGetNotificationPreferences {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case preferences
             case _petrelDollarType
             case _petrelUnknown
@@ -96,11 +97,11 @@ public struct ToolsOzoneInboxGetNotificationPreferences {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_preferences: ToolsOzoneInboxDefs.NotificationPreferences?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .preferences:
                         _nc_preferences = try valueDecoder.decode(ToolsOzoneInboxDefs.NotificationPreferences.self)
                     case ._petrelDollarType:
@@ -205,3 +206,21 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxGetNotificationPreferences.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneInboxGetNotificationPreferences.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

@@ -11,6 +11,7 @@ public struct ComAtprotoMemberspacePutMembers {
         public let space: SpaceRef
         public let members: [ComAtprotoMemberspaceDefs.Member]
 
+        @inlinable
         public init(
             space: SpaceRef,
             members: [ComAtprotoMemberspaceDefs.Member]
@@ -57,7 +58,7 @@ public struct ComAtprotoMemberspacePutMembers {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case space
             case members
             case _petrelDollarType
@@ -94,11 +95,11 @@ public struct ComAtprotoMemberspacePutMembers {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_space: SpaceRef?
                 var _nc_members: [ComAtprotoMemberspaceDefs.Member]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .space:
                         _nc_space = try valueDecoder.decode(SpaceRef.self)
                     case .members:
@@ -249,3 +250,21 @@ public extension ATProtoClient.Com.Atproto.Memberspace {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoMemberspacePutMembers.Input: _LexiconObjectNewCodable {}
+
+extension ComAtprotoMemberspacePutMembers.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

@@ -399,4 +399,111 @@ struct NewCodableParityTests {
             Issue.record("Expected unoverridden core ID app.bsky.feed.like to remain .core")
         }
     }
+
+    @Test("ATProtocolUnknown raw-JSON-slice .lazy mode preserves equality, hashing, DAG-CBOR, strictness, and verbatim encode parity")
+    func lazyRawJSONSliceParity() throws {
+        let prettyJSON = Data(#"""
+        {
+          "text": "Lazy slice test",
+          "$type": "app.bsky.feed.post",
+          "createdAt": "2026-04-01T00:00:00Z",
+          "extraCustom": 9007199254740993
+        }
+        """#.utf8)
+        let compactJSON = Data(
+            #"{"$type":"app.bsky.feed.post","createdAt":"2026-04-01T00:00:00Z","extraCustom":9007199254740993,"text":"Lazy slice test"}"#.utf8
+        )
+        let escapedTypeJSON = Data(
+            #"{"\u0024type":"app.bsky.feed.post","text":"Escaped key","createdAt":"2026-04-01T00:00:00Z"}"#.utf8
+        )
+
+        let ncPretty = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try PetrelJSON.decode(ATProtocolUnknown.self, from: prettyJSON)
+        }
+        let ncCompact = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try PetrelJSON.decode(ATProtocolUnknown.self, from: compactJSON)
+        }
+        let fPretty = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try _PetrelSerializationBackendControl.withFoundationFallback {
+                try PetrelJSON.decode(ATProtocolUnknown.self, from: prettyJSON)
+            }
+        }
+        let ncEscaped = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try PetrelJSON.decode(ATProtocolUnknown.self, from: escapedTypeJSON)
+        }
+
+        // Metadata & lazy semantics
+        #expect(!ncPretty.isTyped)
+        #expect(ncPretty.decoded(AppBskyFeedPost.self) == nil)
+        #expect(ncPretty.typeIdentifier == AppBskyFeedPost.typeIdentifier)
+        #expect(ncEscaped.typeIdentifier == AppBskyFeedPost.typeIdentifier)
+
+        // Equatable + Hashable parity across pretty/compact raw slices and Foundation `.data`
+        #expect(ncPretty == ncCompact)
+        #expect(ncPretty.hashValue == ncCompact.hashValue)
+        #expect(ncPretty == fPretty)
+        #expect(ncPretty.hashValue == fPretty.hashValue)
+        #expect(ncCompact == fPretty)
+        #expect(ncCompact.hashValue == fPretty.hashValue)
+
+        // On-demand decode into generated PetrelJSONDecodable + custom Decodable projection + ATProtoData
+        let post = try ncPretty.decode(as: AppBskyFeedPost.self)
+        #expect(post.text == "Lazy slice test")
+        #expect(post.extraFields["extraCustom"] == .integer(9_007_199_254_740_993))
+
+        let projection = try ncPretty.decode(as: PostTextProjection.self)
+        #expect(projection == PostTextProjection(text: "Lazy slice test"))
+
+        #expect(try ncPretty.toData() == fPretty.toData())
+        #expect(ncPretty.rawData == fPretty.rawData)
+
+        // Verbatim NewCodable encode + Foundation encode + DAG-CBOR parity
+        let ncEncoded = try PetrelJSON.encode(ncCompact)
+        #expect(ncEncoded == compactJSON)
+        let fEncoded = try JSONEncoder().encode(ncCompact)
+        let ncRoundTripped = try PetrelJSON.decode(ATProtoData.self, from: ncEncoded)
+        let fRoundTripped = try PetrelJSON.decode(ATProtoData.self, from: fEncoded)
+        #expect(ncRoundTripped == fRoundTripped)
+        #expect(try ncPretty.encodedDAGCBOR() == fPretty.encodedDAGCBOR())
+
+        // Strict decode on lazy raw slice rejects malformed optional fields and floats
+        let malformedOpt = Data(#"{"$type":"app.bsky.feed.post","text":"Hi","createdAt":"2026-04-01T00:00:00Z","langs":[123]}"#.utf8)
+        let lazyMalformed = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try PetrelJSON.decode(ATProtocolUnknown.self, from: malformedOpt)
+        }
+        #expect(try lazyMalformed.decode(as: AppBskyFeedPost.self, strict: false).langs == nil)
+        #expect(throws: DecodingError.self) {
+            _ = try lazyMalformed.decode(as: AppBskyFeedPost.self, strict: true)
+        }
+
+        let floatJSON = Data(#"{"v":1.5}"#.utf8)
+        let lazyFloat = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try PetrelJSON.decode(ATProtocolUnknown.self, from: floatJSON)
+        }
+        #expect(throws: DecodingError.self) {
+            _ = try lazyFloat.decode(as: ATProtoData.self, strict: true)
+        }
+        #expect(throws: DecodingError.self) {
+            _ = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+                try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: floatJSON)
+            }
+        }
+
+        // Non-object JSON values (int64 > 2^53, null, array, string) in .lazy mode
+        for sample in [#"null"#, #"true"#, #"9007199254740993"#, #""hello""#, #"[1,null,"x"]"#] {
+            let bytes = Data(sample.utf8)
+            let ncVal = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+                try PetrelJSON.decode(ATProtocolUnknown.self, from: bytes)
+            }
+            let fVal = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+                try _PetrelSerializationBackendControl.withFoundationFallback {
+                    try PetrelJSON.decode(ATProtocolUnknown.self, from: bytes)
+                }
+            }
+            #expect(ncVal.typeIdentifier == nil)
+            #expect(ncVal == fVal)
+            #expect(ncVal.hashValue == fVal.hashValue)
+            #expect(try PetrelJSON.encode(ncVal) == bytes)
+        }
+    }
 }

@@ -28,6 +28,7 @@ public struct ToolsOzoneReportCloseReports {
         /// Optional metadata for the report activities. Lifecycle and resolution fields are controlled by the service.
         public let meta: ATProtocolUnknown?
 
+        @inlinable
         public init(
             subject: URI,
             includeAllOwned: Bool? = nil,
@@ -118,7 +119,7 @@ public struct ToolsOzoneReportCloseReports {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case includeAllOwned
             case reportId
@@ -151,18 +152,56 @@ public struct ToolsOzoneReportCloseReports {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "subject": .subject
-                case "includeAllOwned": .includeAllOwned
-                case "reportId": .reportId
-                case "reportTypes": .reportTypes
-                case "excludedReportTypes": .excludedReportTypes
-                case "actionEventId": .actionEventId
-                case "internalNote": .internalNote
-                case "isAutomated": .isAutomated
-                case "meta": .meta
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "meta": return .meta
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "subject": return .subject
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "reportId": return .reportId
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "reportTypes": return .reportTypes
+                    case "isAutomated": return .isAutomated
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "internalNote": return .internalNote
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "actionEventId": return .actionEventId
+                    default: return ._petrelUnknown
+                    }
+                case 15:
+                    switch cmp {
+                    case "includeAllOwned": return .includeAllOwned
+                    default: return ._petrelUnknown
+                    }
+                case 19:
+                    switch cmp {
+                    case "excludedReportTypes": return .excludedReportTypes
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -184,109 +223,29 @@ public struct ToolsOzoneReportCloseReports {
                 var _nc_internalNote: String?
                 var _nc_isAutomated: Bool?
                 var _nc_meta: ATProtocolUnknown?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .subject:
                         _nc_subject = try valueDecoder.decode(URI.self)
                     case .includeAllOwned:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'includeAllOwned' must not be null"
-                                )
-                            }
-                            _nc_includeAllOwned = nil
-                        } else {
-                            _nc_includeAllOwned = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_includeAllOwned = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "includeAllOwned", from: &valueDecoder, strict: strict)
                     case .reportId:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'reportId' must not be null"
-                                )
-                            }
-                            _nc_reportId = nil
-                        } else {
-                            _nc_reportId = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_reportId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "reportId", from: &valueDecoder, strict: strict)
                     case .reportTypes:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'reportTypes' must not be null"
-                                )
-                            }
-                            _nc_reportTypes = nil
-                        } else {
-                            _nc_reportTypes = try valueDecoder.decode([String].self)
-                        }
+                        _nc_reportTypes = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "reportTypes", from: &valueDecoder, strict: strict)
                     case .excludedReportTypes:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'excludedReportTypes' must not be null"
-                                )
-                            }
-                            _nc_excludedReportTypes = nil
-                        } else {
-                            _nc_excludedReportTypes = try valueDecoder.decode([String].self)
-                        }
+                        _nc_excludedReportTypes = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "excludedReportTypes", from: &valueDecoder, strict: strict)
                     case .actionEventId:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'actionEventId' must not be null"
-                                )
-                            }
-                            _nc_actionEventId = nil
-                        } else {
-                            _nc_actionEventId = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_actionEventId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "actionEventId", from: &valueDecoder, strict: strict)
                     case .internalNote:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'internalNote' must not be null"
-                                )
-                            }
-                            _nc_internalNote = nil
-                        } else {
-                            _nc_internalNote = try valueDecoder.decode(String.self)
-                        }
+                        _nc_internalNote = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "internalNote", from: &valueDecoder, strict: strict)
                     case .isAutomated:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'isAutomated' must not be null"
-                                )
-                            }
-                            _nc_isAutomated = nil
-                        } else {
-                            _nc_isAutomated = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_isAutomated = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "isAutomated", from: &valueDecoder, strict: strict)
                     case .meta:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'meta' must not be null"
-                                )
-                            }
-                            _nc_meta = nil
-                        } else {
-                            _nc_meta = try valueDecoder.decode(ATProtocolUnknown.self)
-                        }
+                        _nc_meta = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "meta", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -409,6 +368,7 @@ public struct ToolsOzoneReportCloseReports {
         /// IDs of the reports that were closed.
         public let reportIds: [Int]
 
+        @inlinable
         public init(
             closedCount: Int,
             reportIds: [Int]
@@ -455,7 +415,7 @@ public struct ToolsOzoneReportCloseReports {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case closedCount
             case reportIds
             case _petrelDollarType
@@ -492,11 +452,11 @@ public struct ToolsOzoneReportCloseReports {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_closedCount: Int?
                 var _nc_reportIds: [Int]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .closedCount:
                         _nc_closedCount = try valueDecoder.decode(Int.self)
                     case .reportIds:
@@ -635,5 +595,41 @@ public extension ATProtoClient.Tools.Ozone.Report {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportCloseReports.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneReportCloseReports.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportCloseReports.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneReportCloseReports.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

@@ -16,6 +16,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
+    @inlinable
     public init(
         policy: ComAtprotoSpacePolicyPolicyUnion,
         extraFields: [String: ATProtoData] = [:]
@@ -65,10 +66,10 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case policy
         case _petrelDollarType
-        case _petrelUnknown(String)
+        case _petrelUnknown
 
         @_transparent
         @usableFromInline
@@ -85,7 +86,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
             switch UTF8SpanComparator(key) {
             case "policy": .policy
             case "$type": ._petrelDollarType
-            default: ._petrelUnknown(String(copying: key))
+            default: ._petrelUnknown
             }
         }
     }
@@ -99,17 +100,21 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _nc_policy: ComAtprotoSpacePolicyPolicyUnion?
             var _ncExtraFields: [String: ATProtoData] = [:]
-            var _field: _NewCodableFields?
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                switch _field {
                 case .policy:
                     _nc_policy = try valueDecoder.decode(ComAtprotoSpacePolicyPolicyUnion.self)
                 case ._petrelDollarType:
                     break
-                case let ._petrelUnknown(key):
-                    _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                case ._petrelUnknown:
+                    _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                     _PetrelPureDecodeScope.markImpure()
                 }
             }
@@ -236,7 +241,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
             case comAtprotoPersonalspacePolicy
             case comAtprotoMemberspacePolicy
             case comAtprotoManagedspacePolicy
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -251,7 +256,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
                 case "com.atproto.personalspace.policy": .comAtprotoPersonalspacePolicy
                 case "com.atproto.memberspace.policy": .comAtprotoMemberspacePolicy
                 case "com.atproto.managedspace.policy": .comAtprotoManagedspacePolicy
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -376,5 +381,41 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoSpacePolicy.ComAtprotoSpacePolicyPolicyUnion: PetrelJSONCodable {}
 
+extension ComAtprotoSpacePolicy.ComAtprotoSpacePolicyPolicyUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoSpacePolicy: _LexiconObjectNewCodable {}
+
+extension ComAtprotoSpacePolicy: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

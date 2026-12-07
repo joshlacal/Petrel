@@ -10,8 +10,12 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")
 
+    @usableFromInline let _basicTheme: IndirectBox<SiteStandardThemeBasic>?
     /// Simplified publication theme for tools and apps to utilize when displaying content.
-    public let basicTheme: SiteStandardThemeBasic?
+    public var basicTheme: SiteStandardThemeBasic? {
+        _basicTheme?.value
+    }
+
     /// Brief description of the publication.
     public let description: String?
     /// Square image to identify the publication. Should be at least 256x256.
@@ -28,6 +32,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
+    @inlinable
     public init(
         basicTheme: SiteStandardThemeBasic? = nil,
         description: String? = nil,
@@ -38,7 +43,29 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         url: URI,
         extraFields: [String: ATProtoData] = [:]
     ) {
-        self.basicTheme = basicTheme
+        _basicTheme = basicTheme.map { IndirectBox($0) }
+        self.description = description
+        self.icon = icon
+        self.labels = labels
+        self.name = name
+        self.preferences = preferences
+        self.url = url
+        self.extraFields = extraFields
+    }
+
+    @inlinable
+    init(
+        basicTheme: IndirectBox<SiteStandardThemeBasic>?,
+        description: String?,
+        icon: Blob?,
+        labels: SiteStandardPublicationLabelsUnion?,
+        name: String,
+        preferences: Preferences?,
+        url: URI,
+        extraFields: [String: ATProtoData],
+        _petrelDirectStorage _: ()
+    ) {
+        _basicTheme = basicTheme
         self.description = description
         self.icon = icon
         self.labels = labels
@@ -72,11 +99,11 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     ) throws {
         var malformedFields: Swift.Set<String> = []
         do {
-            basicTheme = try container.decodeIfPresent(SiteStandardThemeBasic.self, forKey: "basicTheme", rejectingNull: strict)
+            _basicTheme = try (container.decodeIfPresent(SiteStandardThemeBasic.self, forKey: "basicTheme", rejectingNull: strict)).map { IndirectBox($0) }
         } catch {
             guard !strict else { throw error }
             _LexiconDecodeDiagnostics.optionalPropertyDegraded("basicTheme", error)
-            basicTheme = nil
+            _basicTheme = nil
             malformedFields.insert("basicTheme")
         }
         do {
@@ -123,7 +150,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
-        if let value = basicTheme {
+        if let value = _basicTheme?.value {
             try container.encode(value, forKey: .basicTheme)
         }
         if let value = description {
@@ -147,7 +174,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case basicTheme
         case description
         case icon
@@ -156,7 +183,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         case preferences
         case url
         case _petrelDollarType
-        case _petrelUnknown(String)
+        case _petrelUnknown
 
         @_transparent
         @usableFromInline
@@ -176,16 +203,42 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
 
         @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-            switch UTF8SpanComparator(key) {
-            case "basicTheme": .basicTheme
-            case "description": .description
-            case "icon": .icon
-            case "labels": .labels
-            case "name": .name
-            case "preferences": .preferences
-            case "url": .url
-            case "$type": ._petrelDollarType
-            default: ._petrelUnknown(String(copying: key))
+            let cmp = UTF8SpanComparator(key)
+            switch key.count {
+            case 3:
+                switch cmp {
+                case "url": return .url
+                default: return ._petrelUnknown
+                }
+            case 4:
+                switch cmp {
+                case "icon": return .icon
+                case "name": return .name
+                default: return ._petrelUnknown
+                }
+            case 5:
+                switch cmp {
+                case "$type": return ._petrelDollarType
+                default: return ._petrelUnknown
+                }
+            case 6:
+                switch cmp {
+                case "labels": return .labels
+                default: return ._petrelUnknown
+                }
+            case 10:
+                switch cmp {
+                case "basicTheme": return .basicTheme
+                default: return ._petrelUnknown
+                }
+            case 11:
+                switch cmp {
+                case "description": return .description
+                case "preferences": return .preferences
+                default: return ._petrelUnknown
+                }
+            default:
+                return ._petrelUnknown
             }
         }
     }
@@ -198,7 +251,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     ) throws(CodingError.Decoding) -> Self {
         let strict = _PetrelNewCodableStrictScope.isStrict
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _nc_basicTheme: SiteStandardThemeBasic?
+            var _nc_basicTheme: IndirectBox<SiteStandardThemeBasic>?
             var _nc_description: String?
             var _nc_icon: Blob?
             var _nc_labels: SiteStandardPublicationLabelsUnion?
@@ -206,174 +259,33 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
             var _nc_preferences: Preferences?
             var _nc_url: URI?
             var _ncExtraFields: [String: ATProtoData] = [:]
-            var _field: _NewCodableFields?
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                switch _field {
                 case .basicTheme:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'basicTheme' must not be null"
-                            )
-                        }
-                        _nc_basicTheme = nil
-                    } else {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode(SiteStandardThemeBasic.self)
-                        }) {
-                        case let .success(val):
-                            _nc_basicTheme = val
-                            _ncExtraFields.removeValue(forKey: "basicTheme")
-                        case let .failure(err):
-                            if strict {
-                                throw err
-                            }
-                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("basicTheme", err)
-                            _nc_basicTheme = nil
-                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtoData.decode(from: &d)
-                            }) {
-                                _ncExtraFields["basicTheme"] = raw
-                            } else {
-                                _ = try? valueDecoder.decodeJSONPrimitive()
-                            }
-                        }
-                    }
+                    _nc_basicTheme = try _LexiconNewCodableHelpers.decodeOptionalLenient(SiteStandardThemeBasic.self, name: "basicTheme", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                 case .description:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'description' must not be null"
-                            )
-                        }
-                        _nc_description = nil
-                    } else {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode(String.self)
-                        }) {
-                        case let .success(val):
-                            _nc_description = val
-                            _ncExtraFields.removeValue(forKey: "description")
-                        case let .failure(err):
-                            if strict {
-                                throw err
-                            }
-                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", err)
-                            _nc_description = nil
-                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtoData.decode(from: &d)
-                            }) {
-                                _ncExtraFields["description"] = raw
-                            } else {
-                                _ = try? valueDecoder.decodeJSONPrimitive()
-                            }
-                        }
-                    }
+                    _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .icon:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'icon' must not be null"
-                            )
-                        }
-                        _nc_icon = nil
-                    } else {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode(Blob.self)
-                        }) {
-                        case let .success(val):
-                            _nc_icon = val
-                            _ncExtraFields.removeValue(forKey: "icon")
-                        case let .failure(err):
-                            if strict {
-                                throw err
-                            }
-                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("icon", err)
-                            _nc_icon = nil
-                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtoData.decode(from: &d)
-                            }) {
-                                _ncExtraFields["icon"] = raw
-                            } else {
-                                _ = try? valueDecoder.decodeJSONPrimitive()
-                            }
-                        }
-                    }
+                    _nc_icon = try _LexiconNewCodableHelpers.decodeOptionalLenient(Blob.self, name: "icon", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .labels:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'labels' must not be null"
-                            )
-                        }
-                        _nc_labels = nil
-                    } else {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode(SiteStandardPublicationLabelsUnion.self)
-                        }) {
-                        case let .success(val):
-                            _nc_labels = val
-                            _ncExtraFields.removeValue(forKey: "labels")
-                        case let .failure(err):
-                            if strict {
-                                throw err
-                            }
-                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("labels", err)
-                            _nc_labels = nil
-                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtoData.decode(from: &d)
-                            }) {
-                                _ncExtraFields["labels"] = raw
-                            } else {
-                                _ = try? valueDecoder.decodeJSONPrimitive()
-                            }
-                        }
-                    }
+                    _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient(SiteStandardPublicationLabelsUnion.self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .name:
                     _nc_name = try valueDecoder.decode(String.self)
                 case .preferences:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'preferences' must not be null"
-                            )
-                        }
-                        _nc_preferences = nil
-                    } else {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode(Preferences.self)
-                        }) {
-                        case let .success(val):
-                            _nc_preferences = val
-                            _ncExtraFields.removeValue(forKey: "preferences")
-                        case let .failure(err):
-                            if strict {
-                                throw err
-                            }
-                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("preferences", err)
-                            _nc_preferences = nil
-                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtoData.decode(from: &d)
-                            }) {
-                                _ncExtraFields["preferences"] = raw
-                            } else {
-                                _ = try? valueDecoder.decodeJSONPrimitive()
-                            }
-                        }
-                    }
+                    _nc_preferences = try _LexiconNewCodableHelpers.decodeOptionalLenient(Preferences.self, name: "preferences", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .url:
                     _nc_url = try valueDecoder.decode(URI.self)
                 case ._petrelDollarType:
                     break
-                case let ._petrelUnknown(key):
-                    _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                case ._petrelUnknown:
+                    _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                     _PetrelPureDecodeScope.markImpure()
                 }
             }
@@ -397,7 +309,8 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
                 name: _nc_name,
                 preferences: _nc_preferences,
                 url: _nc_url,
-                extraFields: _ncExtraFields
+                extraFields: _ncExtraFields,
+                _petrelDirectStorage: ()
             )
         }
     }
@@ -410,7 +323,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     ) throws(CodingError.Encoding) {
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
             try d.encode(field: _NewCodableFields._petrelDollarType, value: Self.typeIdentifier)
-            if let value = self.basicTheme {
+            if let value = self._basicTheme?.value {
                 try d.encode(field: _NewCodableFields.basicTheme, value: value)
             }
             if let value = self.description {
@@ -429,9 +342,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
             try d.encode(field: _NewCodableFields.url, value: self.url)
             if !extraFields.isEmpty {
                 for (key, value) in extraFields {
-                    if hasValue(forField: key) {
-                        continue
-                    }
+                    if hasValue(forField: key) { continue }
                     try d.encode(key: key, value: value)
                 }
             }
@@ -439,7 +350,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     }
 
     public func hash(into hasher: inout Hasher) {
-        if let value = basicTheme {
+        if let value = _basicTheme?.value {
             hasher.combine(value)
         } else {
             hasher.combine(nil as Int?)
@@ -475,7 +386,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        if lhs.basicTheme != rhs.basicTheme {
+        if lhs._basicTheme?.value != rhs._basicTheme?.value {
             return false
         }
         if lhs.description != rhs.description {
@@ -502,7 +413,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     public func toCBORValue() throws -> Any {
         var map = OrderedCBORMap(minimumCapacity: 8)
         map.append(key: "$type", value: Self.typeIdentifier)
-        if let value = basicTheme {
+        if let value = _basicTheme?.value {
             let basicThemeValue = try value.toCBORValue()
             map.append(key: "basicTheme", value: basicThemeValue)
         }
@@ -540,7 +451,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     func hasValue(forField name: String) -> Bool {
         switch name {
         case "$type": return true
-        case "basicTheme": return basicTheme != nil
+        case "basicTheme": return _basicTheme?.value != nil
         case "description": return description != nil
         case "icon": return icon != nil
         case "labels": return labels != nil
@@ -572,6 +483,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             showInDiscover: Bool? = nil,
             extraFields: [String: ATProtoData] = [:]
@@ -581,7 +493,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             showInDiscover: Bool?,
             extraFields: [String: ATProtoData],
@@ -646,10 +558,10 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case showInDiscover
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -666,7 +578,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
                 switch UTF8SpanComparator(key) {
                 case "showInDiscover": .showInDiscover
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -682,55 +594,23 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
                 var _nc_showInDiscover: Bool?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .showInDiscover:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'showInDiscover' must not be null"
-                                )
-                            }
-                            _nc_showInDiscover = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_showInDiscover = val
-                                _ncExtraFields.removeValue(forKey: "showInDiscover")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("showInDiscover", err)
-                                _nc_showInDiscover = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["showInDiscover"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_showInDiscover = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "showInDiscover", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -754,9 +634,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -853,7 +731,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoLabelDefsSelfLabels
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -866,7 +744,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.label.defs#selfLabels": .comAtprotoLabelDefsSelfLabels
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -953,8 +831,62 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension SiteStandardPublication.SiteStandardPublicationLabelsUnion: PetrelJSONCodable {}
 
+extension SiteStandardPublication.SiteStandardPublicationLabelsUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension SiteStandardPublication: _LexiconObjectNewCodable {}
 
+extension SiteStandardPublication: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension SiteStandardPublication.Preferences: _LexiconObjectNewCodable {}
+
+extension SiteStandardPublication.Preferences: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

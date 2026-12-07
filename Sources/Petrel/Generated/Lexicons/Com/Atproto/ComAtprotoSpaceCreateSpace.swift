@@ -14,6 +14,7 @@ public struct ComAtprotoSpaceCreateSpace {
         /// PDSes must support all of the listed policies. Other space hosts may support only some of them, and any host may support policies beyond those listed.
         public let policy: InputPolicyUnion
 
+        @inlinable
         public init(
             spaceType: NSID,
             skey: RecordKey? = nil,
@@ -79,7 +80,7 @@ public struct ComAtprotoSpaceCreateSpace {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case spaceType
             case skey
             case policy
@@ -120,11 +121,11 @@ public struct ComAtprotoSpaceCreateSpace {
                 var _nc_spaceType: NSID?
                 var _nc_skey: RecordKey?
                 var _nc_policy: InputPolicyUnion?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .spaceType:
                         _nc_spaceType = try valueDecoder.decode(NSID.self)
                     case .skey:
@@ -204,6 +205,7 @@ public struct ComAtprotoSpaceCreateSpace {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef
 
+        @inlinable
         public init(
             space: SpaceRef
         ) {
@@ -246,7 +248,7 @@ public struct ComAtprotoSpaceCreateSpace {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case space
             case _petrelDollarType
             case _petrelUnknown
@@ -279,11 +281,11 @@ public struct ComAtprotoSpaceCreateSpace {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_space: SpaceRef?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .space:
                         _nc_space = try valueDecoder.decode(SpaceRef.self)
                     case ._petrelDollarType:
@@ -421,7 +423,7 @@ public struct ComAtprotoSpaceCreateSpace {
             case comAtprotoPersonalspacePolicy
             case comAtprotoMemberspacePolicy
             case comAtprotoManagedspacePolicy
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -436,7 +438,7 @@ public struct ComAtprotoSpaceCreateSpace {
                 case "com.atproto.personalspace.policy": .comAtprotoPersonalspacePolicy
                 case "com.atproto.memberspace.policy": .comAtprotoMemberspacePolicy
                 case "com.atproto.managedspace.policy": .comAtprotoManagedspacePolicy
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -636,8 +638,62 @@ public extension ATProtoClient.Com.Atproto.Space {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoSpaceCreateSpace.InputPolicyUnion: PetrelJSONCodable {}
 
+extension ComAtprotoSpaceCreateSpace.InputPolicyUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoSpaceCreateSpace.Input: _LexiconObjectNewCodable {}
 
+extension ComAtprotoSpaceCreateSpace.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoSpaceCreateSpace.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoSpaceCreateSpace.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

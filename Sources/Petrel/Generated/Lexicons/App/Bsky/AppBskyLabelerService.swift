@@ -23,6 +23,7 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
+    @inlinable
     public init(
         policies: AppBskyLabelerDefs.LabelerPolicies,
         labels: AppBskyLabelerServiceLabelsUnion? = nil,
@@ -129,7 +130,7 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case policies
         case labels
         case createdAt
@@ -137,7 +138,7 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
         case subjectTypes
         case subjectCollections
         case _petrelDollarType
-        case _petrelUnknown(String)
+        case _petrelUnknown
 
         @_transparent
         @usableFromInline
@@ -156,15 +157,45 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
 
         @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-            switch UTF8SpanComparator(key) {
-            case "policies": .policies
-            case "labels": .labels
-            case "createdAt": .createdAt
-            case "reasonTypes": .reasonTypes
-            case "subjectTypes": .subjectTypes
-            case "subjectCollections": .subjectCollections
-            case "$type": ._petrelDollarType
-            default: ._petrelUnknown(String(copying: key))
+            let cmp = UTF8SpanComparator(key)
+            switch key.count {
+            case 5:
+                switch cmp {
+                case "$type": return ._petrelDollarType
+                default: return ._petrelUnknown
+                }
+            case 6:
+                switch cmp {
+                case "labels": return .labels
+                default: return ._petrelUnknown
+                }
+            case 8:
+                switch cmp {
+                case "policies": return .policies
+                default: return ._petrelUnknown
+                }
+            case 9:
+                switch cmp {
+                case "createdAt": return .createdAt
+                default: return ._petrelUnknown
+                }
+            case 11:
+                switch cmp {
+                case "reasonTypes": return .reasonTypes
+                default: return ._petrelUnknown
+                }
+            case 12:
+                switch cmp {
+                case "subjectTypes": return .subjectTypes
+                default: return ._petrelUnknown
+                }
+            case 18:
+                switch cmp {
+                case "subjectCollections": return .subjectCollections
+                default: return ._petrelUnknown
+                }
+            default:
+                return ._petrelUnknown
             }
         }
     }
@@ -184,143 +215,31 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
             var _nc_subjectTypes: [ComAtprotoModerationDefs.SubjectType]?
             var _nc_subjectCollections: [NSID]?
             var _ncExtraFields: [String: ATProtoData] = [:]
-            var _field: _NewCodableFields?
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                switch _field {
                 case .policies:
                     _nc_policies = try valueDecoder.decode(AppBskyLabelerDefs.LabelerPolicies.self)
                 case .labels:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'labels' must not be null"
-                            )
-                        }
-                        _nc_labels = nil
-                    } else {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode(AppBskyLabelerServiceLabelsUnion.self)
-                        }) {
-                        case let .success(val):
-                            _nc_labels = val
-                            _ncExtraFields.removeValue(forKey: "labels")
-                        case let .failure(err):
-                            if strict {
-                                throw err
-                            }
-                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("labels", err)
-                            _nc_labels = nil
-                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtoData.decode(from: &d)
-                            }) {
-                                _ncExtraFields["labels"] = raw
-                            } else {
-                                _ = try? valueDecoder.decodeJSONPrimitive()
-                            }
-                        }
-                    }
+                    _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyLabelerServiceLabelsUnion.self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .createdAt:
                     _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
                 case .reasonTypes:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'reasonTypes' must not be null"
-                            )
-                        }
-                        _nc_reasonTypes = nil
-                    } else {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode([ComAtprotoModerationDefs.ReasonType].self)
-                        }) {
-                        case let .success(val):
-                            _nc_reasonTypes = val
-                            _ncExtraFields.removeValue(forKey: "reasonTypes")
-                        case let .failure(err):
-                            if strict {
-                                throw err
-                            }
-                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("reasonTypes", err)
-                            _nc_reasonTypes = nil
-                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtoData.decode(from: &d)
-                            }) {
-                                _ncExtraFields["reasonTypes"] = raw
-                            } else {
-                                _ = try? valueDecoder.decodeJSONPrimitive()
-                            }
-                        }
-                    }
+                    _nc_reasonTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoModerationDefs.ReasonType].self, name: "reasonTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .subjectTypes:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'subjectTypes' must not be null"
-                            )
-                        }
-                        _nc_subjectTypes = nil
-                    } else {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode([ComAtprotoModerationDefs.SubjectType].self)
-                        }) {
-                        case let .success(val):
-                            _nc_subjectTypes = val
-                            _ncExtraFields.removeValue(forKey: "subjectTypes")
-                        case let .failure(err):
-                            if strict {
-                                throw err
-                            }
-                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectTypes", err)
-                            _nc_subjectTypes = nil
-                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtoData.decode(from: &d)
-                            }) {
-                                _ncExtraFields["subjectTypes"] = raw
-                            } else {
-                                _ = try? valueDecoder.decodeJSONPrimitive()
-                            }
-                        }
-                    }
+                    _nc_subjectTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoModerationDefs.SubjectType].self, name: "subjectTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .subjectCollections:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'subjectCollections' must not be null"
-                            )
-                        }
-                        _nc_subjectCollections = nil
-                    } else {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode([NSID].self)
-                        }) {
-                        case let .success(val):
-                            _nc_subjectCollections = val
-                            _ncExtraFields.removeValue(forKey: "subjectCollections")
-                        case let .failure(err):
-                            if strict {
-                                throw err
-                            }
-                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectCollections", err)
-                            _nc_subjectCollections = nil
-                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtoData.decode(from: &d)
-                            }) {
-                                _ncExtraFields["subjectCollections"] = raw
-                            } else {
-                                _ = try? valueDecoder.decodeJSONPrimitive()
-                            }
-                        }
-                    }
+                    _nc_subjectCollections = try _LexiconNewCodableHelpers.decodeOptionalLenient([NSID].self, name: "subjectCollections", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case ._petrelDollarType:
                     break
-                case let ._petrelUnknown(key):
-                    _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                case ._petrelUnknown:
+                    _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                     _PetrelPureDecodeScope.markImpure()
                 }
             }
@@ -372,9 +291,7 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
             }
             if !extraFields.isEmpty {
                 for (key, value) in extraFields {
-                    if hasValue(forField: key) {
-                        continue
-                    }
+                    if hasValue(forField: key) { continue }
                     try d.encode(key: key, value: value)
                 }
             }
@@ -527,7 +444,7 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
         @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoLabelDefsSelfLabels
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -540,7 +457,7 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.label.defs#selfLabels": .comAtprotoLabelDefsSelfLabels
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -627,5 +544,41 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion: PetrelJSONCodable {}
 
+extension AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyLabelerService: _LexiconObjectNewCodable {}
+
+extension AppBskyLabelerService: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

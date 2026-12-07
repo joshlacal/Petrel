@@ -11,6 +11,7 @@ public struct ComAtprotoServerReserveSigningKey {
         /// The DID to reserve a key for.
         public let did: DID?
 
+        @inlinable
         public init(
             did: DID? = nil
         ) {
@@ -55,7 +56,7 @@ public struct ComAtprotoServerReserveSigningKey {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case did
             case _petrelDollarType
             case _petrelUnknown
@@ -89,23 +90,13 @@ public struct ComAtprotoServerReserveSigningKey {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_did: DID?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .did:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'did' must not be null"
-                                )
-                            }
-                            _nc_did = nil
-                        } else {
-                            _nc_did = try valueDecoder.decode(DID.self)
-                        }
+                        _nc_did = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "did", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -152,6 +143,7 @@ public struct ComAtprotoServerReserveSigningKey {
         /// The public key for the reserved signing key, in did:key serialization.
         public let signingKey: String
 
+        @inlinable
         public init(
             signingKey: String
         ) {
@@ -194,7 +186,7 @@ public struct ComAtprotoServerReserveSigningKey {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case signingKey
             case _petrelDollarType
             case _petrelUnknown
@@ -227,11 +219,11 @@ public struct ComAtprotoServerReserveSigningKey {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_signingKey: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .signingKey:
                         _nc_signingKey = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
@@ -357,5 +349,41 @@ public extension ATProtoClient.Com.Atproto.Server {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerReserveSigningKey.Input: _LexiconObjectNewCodable {}
 
+extension ComAtprotoServerReserveSigningKey.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerReserveSigningKey.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoServerReserveSigningKey.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

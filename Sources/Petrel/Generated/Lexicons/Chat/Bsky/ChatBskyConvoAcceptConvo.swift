@@ -10,6 +10,7 @@ public struct ChatBskyConvoAcceptConvo {
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String
 
+        @inlinable
         public init(
             convoId: String
         ) {
@@ -52,7 +53,7 @@ public struct ChatBskyConvoAcceptConvo {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case convoId
             case _petrelDollarType
             case _petrelUnknown
@@ -85,11 +86,11 @@ public struct ChatBskyConvoAcceptConvo {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_convoId: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .convoId:
                         _nc_convoId = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
@@ -140,6 +141,7 @@ public struct ChatBskyConvoAcceptConvo {
         /// Rev when the convo was accepted. If not present, the convo was already accepted.
         public let rev: String?
 
+        @inlinable
         public init(
             rev: String? = nil
         ) {
@@ -190,7 +192,7 @@ public struct ChatBskyConvoAcceptConvo {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case rev
             case _petrelDollarType
             case _petrelUnknown
@@ -224,34 +226,13 @@ public struct ChatBskyConvoAcceptConvo {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_rev: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .rev:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'rev' must not be null"
-                                )
-                            }
-                            _nc_rev = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_rev = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rev", err)
-                                _nc_rev = nil
-                            }
-                        }
+                        _nc_rev = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "rev", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -384,5 +365,41 @@ public extension ATProtoClient.Chat.Bsky.Convo {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyConvoAcceptConvo.Input: _LexiconObjectNewCodable {}
 
+extension ChatBskyConvoAcceptConvo.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyConvoAcceptConvo.Output: _LexiconObjectNewCodable {}
+
+extension ChatBskyConvoAcceptConvo.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

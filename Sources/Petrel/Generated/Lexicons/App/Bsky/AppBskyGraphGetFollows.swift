@@ -31,6 +31,7 @@ public struct AppBskyGraphGetFollows {
         public let cursor: String?
         public let follows: [AppBskyActorDefs.ProfileView]
 
+        @inlinable
         public init(
             subject: AppBskyActorDefs.ProfileView,
             cursor: String? = nil,
@@ -89,7 +90,7 @@ public struct AppBskyGraphGetFollows {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case cursor
             case follows
@@ -131,36 +132,15 @@ public struct AppBskyGraphGetFollows {
                 var _nc_subject: AppBskyActorDefs.ProfileView?
                 var _nc_cursor: String?
                 var _nc_follows: [AppBskyActorDefs.ProfileView]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .subject:
                         _nc_subject = try valueDecoder.decode(AppBskyActorDefs.ProfileView.self)
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .follows:
                         _nc_follows = try valueDecoder.decode([AppBskyActorDefs.ProfileView].self)
                     case ._petrelDollarType:
@@ -293,3 +273,21 @@ extension AppBskyGraphGetFollows.Output: XRPCCursorPaginatedOutput {}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyGraphGetFollows.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyGraphGetFollows.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

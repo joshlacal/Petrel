@@ -11,6 +11,7 @@ public struct ComAtprotoServerDeactivateAccount {
         /// A recommendation to server as to how long they should hold onto the deactivated account before deleting.
         public let deleteAfter: ATProtocolDate?
 
+        @inlinable
         public init(
             deleteAfter: ATProtocolDate? = nil
         ) {
@@ -55,7 +56,7 @@ public struct ComAtprotoServerDeactivateAccount {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case deleteAfter
             case _petrelDollarType
             case _petrelUnknown
@@ -89,23 +90,13 @@ public struct ComAtprotoServerDeactivateAccount {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_deleteAfter: ATProtocolDate?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .deleteAfter:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'deleteAfter' must not be null"
-                                )
-                            }
-                            _nc_deleteAfter = nil
-                        } else {
-                            _nc_deleteAfter = try valueDecoder.decode(ATProtocolDate.self)
-                        }
+                        _nc_deleteAfter = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolDate.self, name: "deleteAfter", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -204,3 +195,21 @@ public extension ATProtoClient.Com.Atproto.Server {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerDeactivateAccount.Input: _LexiconObjectNewCodable {}
+
+extension ComAtprotoServerDeactivateAccount.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

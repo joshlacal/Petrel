@@ -121,11 +121,12 @@ let package = Package(
         // 0.x: every minor may change API, so the range stops at the next
         // minor. Only Sources/PetrelCrypto/K256Backend.swift uses the module.
         .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", .upToNextMinor(from: "0.25.0")),
-        // swift-serialization (NewCodable) with @available(macOS 26, iOS 26, ...) annotations
-        // and zero-alloc peekField + tryDecode cursor recovery, keeping Petrel's iOS 18 / macOS 15 floor.
+        // swift-serialization (NewCodable) SIMD hillclimb fork (bookmark `simd-hillclimb`,
+        // commit `a642cecd71a7c0a57d8cb1cdd880443b6ed9d1f2`) with SIMD16/32 scanning,
+        // `@inlinable` cross-module specialization, and zero-copy raw JSON slice capture.
         .package(
-            url: "https://github.com/joshlacal/swift-serialization.git",
-            revision: "52034238c1069db870d49274d25a6391b34ee7a2"
+            name: "swift-serialization",
+            path: "/Users/joshlacalamito/Developer/Catbird+Petrel/.jj-ws/swift-serialization-simd"
         ),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
         .package(url: "https://github.com/facebook/zstd.git", .upToNextMinor(from: "1.5.7")),

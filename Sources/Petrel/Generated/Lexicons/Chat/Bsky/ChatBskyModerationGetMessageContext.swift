@@ -31,6 +31,7 @@ public struct ChatBskyModerationGetMessageContext {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let messages: [OutputMessagesUnion]
 
+        @inlinable
         public init(
             messages: [OutputMessagesUnion]
         ) {
@@ -73,7 +74,7 @@ public struct ChatBskyModerationGetMessageContext {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case messages
             case _petrelDollarType
             case _petrelUnknown
@@ -106,11 +107,11 @@ public struct ChatBskyModerationGetMessageContext {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_messages: [OutputMessagesUnion]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .messages:
                         _nc_messages = try valueDecoder.decode([OutputMessagesUnion].self)
                     case ._petrelDollarType:
@@ -204,7 +205,7 @@ public struct ChatBskyModerationGetMessageContext {
         enum _NewCodableTypeTag {
             case chatBskyConvoDefsMessageView
             case chatBskyConvoDefsSystemMessageView
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -218,7 +219,7 @@ public struct ChatBskyModerationGetMessageContext {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "chat.bsky.convo.defs#messageView": .chatBskyConvoDefsMessageView
                 case "chat.bsky.convo.defs#systemMessageView": .chatBskyConvoDefsSystemMessageView
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -379,5 +380,41 @@ public extension ATProtoClient.Chat.Bsky.Moderation {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyModerationGetMessageContext.OutputMessagesUnion: PetrelJSONCodable {}
 
+extension ChatBskyModerationGetMessageContext.OutputMessagesUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyModerationGetMessageContext.Output: _LexiconObjectNewCodable {}
+
+extension ChatBskyModerationGetMessageContext.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

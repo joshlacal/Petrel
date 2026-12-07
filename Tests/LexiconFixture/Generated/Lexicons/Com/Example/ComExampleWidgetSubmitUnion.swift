@@ -57,7 +57,7 @@ public enum ComExampleWidgetSubmitUnion {
         enum _NewCodableTypeTag {
             case comExampleWidgetDefsGadget
             case comExampleWidgetNote
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -71,7 +71,7 @@ public enum ComExampleWidgetSubmitUnion {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.example.widget.defs#gadget": .comExampleWidgetDefsGadget
                 case "com.example.widget.note": .comExampleWidgetNote
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -229,3 +229,21 @@ public extension ATProtoClient.Com.Example.Widget {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComExampleWidgetSubmitUnion.InputUnion: PetrelJSONCodable {}
+
+extension ComExampleWidgetSubmitUnion.InputUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

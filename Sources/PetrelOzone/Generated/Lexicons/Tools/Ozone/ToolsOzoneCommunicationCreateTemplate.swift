@@ -20,6 +20,7 @@ public struct ToolsOzoneCommunicationCreateTemplate {
         /// DID of the user who is creating the template.
         public let createdBy: DID?
 
+        @inlinable
         public init(
             name: String,
             contentMarkdown: String,
@@ -82,7 +83,7 @@ public struct ToolsOzoneCommunicationCreateTemplate {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case name
             case contentMarkdown
             case subject
@@ -107,14 +108,36 @@ public struct ToolsOzoneCommunicationCreateTemplate {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "name": .name
-                case "contentMarkdown": .contentMarkdown
-                case "subject": .subject
-                case "lang": .lang
-                case "createdBy": .createdBy
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "name": return .name
+                    case "lang": return .lang
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "subject": return .subject
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "createdBy": return .createdBy
+                    default: return ._petrelUnknown
+                    }
+                case 15:
+                    switch cmp {
+                    case "contentMarkdown": return .contentMarkdown
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -132,11 +155,11 @@ public struct ToolsOzoneCommunicationCreateTemplate {
                 var _nc_subject: String?
                 var _nc_lang: LanguageCodeContainer?
                 var _nc_createdBy: DID?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .name:
                         _nc_name = try valueDecoder.decode(String.self)
                     case .contentMarkdown:
@@ -144,29 +167,9 @@ public struct ToolsOzoneCommunicationCreateTemplate {
                     case .subject:
                         _nc_subject = try valueDecoder.decode(String.self)
                     case .lang:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'lang' must not be null"
-                                )
-                            }
-                            _nc_lang = nil
-                        } else {
-                            _nc_lang = try valueDecoder.decode(LanguageCodeContainer.self)
-                        }
+                        _nc_lang = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(LanguageCodeContainer.self, name: "lang", from: &valueDecoder, strict: strict)
                     case .createdBy:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'createdBy' must not be null"
-                                )
-                            }
-                            _nc_createdBy = nil
-                        } else {
-                            _nc_createdBy = try valueDecoder.decode(DID.self)
-                        }
+                        _nc_createdBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -342,3 +345,21 @@ public extension ATProtoClient.Tools.Ozone.Communication {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneCommunicationCreateTemplate.Input: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneCommunicationCreateTemplate.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

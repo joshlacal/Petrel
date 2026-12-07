@@ -26,6 +26,7 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
         /// DEPRECATED: use recIdStr instead.
         public let recId: Int?
 
+        @inlinable
         public init(
             suggestions: [AppBskyActorDefs.ProfileView],
             recIdStr: String? = nil,
@@ -104,7 +105,7 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case suggestions
             case recIdStr
             case isFallback
@@ -127,13 +128,31 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "suggestions": .suggestions
-                case "recIdStr": .recIdStr
-                case "isFallback": .isFallback
-                case "recId": .recId
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "recId": return .recId
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "recIdStr": return .recIdStr
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "isFallback": return .isFallback
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "suggestions": return .suggestions
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -150,82 +169,19 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
                 var _nc_recIdStr: String?
                 var _nc_isFallback: Bool?
                 var _nc_recId: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .suggestions:
                         _nc_suggestions = try valueDecoder.decode([AppBskyActorDefs.ProfileView].self)
                     case .recIdStr:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'recIdStr' must not be null"
-                                )
-                            }
-                            _nc_recIdStr = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_recIdStr = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", err)
-                                _nc_recIdStr = nil
-                            }
-                        }
+                        _nc_recIdStr = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "recIdStr", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .isFallback:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'isFallback' must not be null"
-                                )
-                            }
-                            _nc_isFallback = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_isFallback = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("isFallback", err)
-                                _nc_isFallback = nil
-                            }
-                        }
+                        _nc_isFallback = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "isFallback", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .recId:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'recId' must not be null"
-                                )
-                            }
-                            _nc_recId = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_recId = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recId", err)
-                                _nc_recId = nil
-                            }
-                        }
+                        _nc_recId = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "recId", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -355,3 +311,21 @@ public extension ATProtoClient.App.Bsky.Graph {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyGraphGetSuggestedFollowsByActor.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyGraphGetSuggestedFollowsByActor.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

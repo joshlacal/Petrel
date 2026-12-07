@@ -14,6 +14,7 @@ public struct ToolsOzoneQueueDeleteQueue {
         /// Optional: migrate all reports to this queue. If not specified, reports will be set to unassigned (-1).
         public let migrateToQueueId: Int?
 
+        @inlinable
         public init(
             queueId: Int,
             migrateToQueueId: Int? = nil
@@ -62,7 +63,7 @@ public struct ToolsOzoneQueueDeleteQueue {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case queueId
             case migrateToQueueId
             case _petrelDollarType
@@ -100,25 +101,15 @@ public struct ToolsOzoneQueueDeleteQueue {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_queueId: Int?
                 var _nc_migrateToQueueId: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .queueId:
                         _nc_queueId = try valueDecoder.decode(Int.self)
                     case .migrateToQueueId:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'migrateToQueueId' must not be null"
-                                )
-                            }
-                            _nc_migrateToQueueId = nil
-                        } else {
-                            _nc_migrateToQueueId = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_migrateToQueueId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "migrateToQueueId", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -177,6 +168,7 @@ public struct ToolsOzoneQueueDeleteQueue {
         /// Number of reports that were migrated (if migration occurred)
         public let reportsMigrated: Int?
 
+        @inlinable
         public init(
             deleted: Bool,
             reportsMigrated: Int? = nil
@@ -231,7 +223,7 @@ public struct ToolsOzoneQueueDeleteQueue {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case deleted
             case reportsMigrated
             case _petrelDollarType
@@ -269,36 +261,15 @@ public struct ToolsOzoneQueueDeleteQueue {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_deleted: Bool?
                 var _nc_reportsMigrated: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .deleted:
                         _nc_deleted = try valueDecoder.decode(Bool.self)
                     case .reportsMigrated:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'reportsMigrated' must not be null"
-                                )
-                            }
-                            _nc_reportsMigrated = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_reportsMigrated = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reportsMigrated", err)
-                                _nc_reportsMigrated = nil
-                            }
-                        }
+                        _nc_reportsMigrated = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "reportsMigrated", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -431,5 +402,41 @@ public extension ATProtoClient.Tools.Ozone.Queue {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneQueueDeleteQueue.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneQueueDeleteQueue.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneQueueDeleteQueue.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneQueueDeleteQueue.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

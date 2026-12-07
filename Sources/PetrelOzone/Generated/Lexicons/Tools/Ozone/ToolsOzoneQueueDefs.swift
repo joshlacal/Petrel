@@ -47,6 +47,7 @@ public struct ToolsOzoneQueueDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             id: Int,
             name: String,
@@ -88,7 +89,7 @@ public struct ToolsOzoneQueueDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             id: Int,
             name: String,
@@ -298,7 +299,7 @@ public struct ToolsOzoneQueueDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case id
             case name
             case subjectTypes
@@ -317,7 +318,7 @@ public struct ToolsOzoneQueueDefs {
             case stats
             case strictAccess
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -347,26 +348,68 @@ public struct ToolsOzoneQueueDefs {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "id": .id
-                case "name": .name
-                case "subjectTypes": .subjectTypes
-                case "collection": .collection
-                case "reportTypes": .reportTypes
-                case "reporterTags": .reporterTags
-                case "accountTags": .accountTags
-                case "description": .description
-                case "recommendedPolicies": .recommendedPolicies
-                case "recommendedLabels": .recommendedLabels
-                case "createdBy": .createdBy
-                case "createdAt": .createdAt
-                case "updatedAt": .updatedAt
-                case "enabled": .enabled
-                case "deletedAt": .deletedAt
-                case "stats": .stats
-                case "strictAccess": .strictAccess
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 2:
+                    switch cmp {
+                    case "id": return .id
+                    default: return ._petrelUnknown
+                    }
+                case 4:
+                    switch cmp {
+                    case "name": return .name
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "stats": return .stats
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "enabled": return .enabled
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "createdBy": return .createdBy
+                    case "createdAt": return .createdAt
+                    case "updatedAt": return .updatedAt
+                    case "deletedAt": return .deletedAt
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "collection": return .collection
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "reportTypes": return .reportTypes
+                    case "accountTags": return .accountTags
+                    case "description": return .description
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "subjectTypes": return .subjectTypes
+                    case "reporterTags": return .reporterTags
+                    case "strictAccess": return .strictAccess
+                    default: return ._petrelUnknown
+                    }
+                case 17:
+                    switch cmp {
+                    case "recommendedLabels": return .recommendedLabels
+                    default: return ._petrelUnknown
+                    }
+                case 19:
+                    switch cmp {
+                    case "recommendedPolicies": return .recommendedPolicies
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -398,263 +441,35 @@ public struct ToolsOzoneQueueDefs {
                 var _nc_strictAccess: Bool?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .id:
                         _nc_id = try valueDecoder.decode(Int.self)
                     case .name:
                         _nc_name = try valueDecoder.decode(String.self)
                     case .subjectTypes:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'subjectTypes' must not be null"
-                                )
-                            }
-                            _nc_subjectTypes = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([String].self)
-                            }) {
-                            case let .success(val):
-                                _nc_subjectTypes = val
-                                _ncExtraFields.removeValue(forKey: "subjectTypes")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectTypes", err)
-                                _nc_subjectTypes = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["subjectTypes"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_subjectTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "subjectTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .collection:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'collection' must not be null"
-                                )
-                            }
-                            _nc_collection = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(NSID.self)
-                            }) {
-                            case let .success(val):
-                                _nc_collection = val
-                                _ncExtraFields.removeValue(forKey: "collection")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("collection", err)
-                                _nc_collection = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["collection"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_collection = try _LexiconNewCodableHelpers.decodeOptionalLenient(NSID.self, name: "collection", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .reportTypes:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'reportTypes' must not be null"
-                                )
-                            }
-                            _nc_reportTypes = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([String].self)
-                            }) {
-                            case let .success(val):
-                                _nc_reportTypes = val
-                                _ncExtraFields.removeValue(forKey: "reportTypes")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reportTypes", err)
-                                _nc_reportTypes = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["reportTypes"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_reportTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "reportTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .reporterTags:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'reporterTags' must not be null"
-                                )
-                            }
-                            _nc_reporterTags = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([String].self)
-                            }) {
-                            case let .success(val):
-                                _nc_reporterTags = val
-                                _ncExtraFields.removeValue(forKey: "reporterTags")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reporterTags", err)
-                                _nc_reporterTags = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["reporterTags"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_reporterTags = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "reporterTags", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .accountTags:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'accountTags' must not be null"
-                                )
-                            }
-                            _nc_accountTags = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([String].self)
-                            }) {
-                            case let .success(val):
-                                _nc_accountTags = val
-                                _ncExtraFields.removeValue(forKey: "accountTags")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("accountTags", err)
-                                _nc_accountTags = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["accountTags"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_accountTags = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "accountTags", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .description:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'description' must not be null"
-                                )
-                            }
-                            _nc_description = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_description = val
-                                _ncExtraFields.removeValue(forKey: "description")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", err)
-                                _nc_description = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["description"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .recommendedPolicies:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'recommendedPolicies' must not be null"
-                                )
-                            }
-                            _nc_recommendedPolicies = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([String].self)
-                            }) {
-                            case let .success(val):
-                                _nc_recommendedPolicies = val
-                                _ncExtraFields.removeValue(forKey: "recommendedPolicies")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recommendedPolicies", err)
-                                _nc_recommendedPolicies = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["recommendedPolicies"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_recommendedPolicies = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "recommendedPolicies", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .recommendedLabels:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'recommendedLabels' must not be null"
-                                )
-                            }
-                            _nc_recommendedLabels = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([String].self)
-                            }) {
-                            case let .success(val):
-                                _nc_recommendedLabels = val
-                                _ncExtraFields.removeValue(forKey: "recommendedLabels")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recommendedLabels", err)
-                                _nc_recommendedLabels = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["recommendedLabels"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_recommendedLabels = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "recommendedLabels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .createdBy:
                         _nc_createdBy = try valueDecoder.decode(DID.self)
                     case .createdAt:
@@ -664,82 +479,17 @@ public struct ToolsOzoneQueueDefs {
                     case .enabled:
                         _nc_enabled = try valueDecoder.decode(Bool.self)
                     case .deletedAt:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'deletedAt' must not be null"
-                                )
-                            }
-                            _nc_deletedAt = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolDate.self)
-                            }) {
-                            case let .success(val):
-                                _nc_deletedAt = val
-                                _ncExtraFields.removeValue(forKey: "deletedAt")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("deletedAt", err)
-                                _nc_deletedAt = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["deletedAt"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_deletedAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "deletedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .stats:
                         _nc_stats = try valueDecoder.decode(QueueStats.self)
                     case .strictAccess:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'strictAccess' must not be null"
-                                )
-                            }
-                            _nc_strictAccess = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_strictAccess = val
-                                _ncExtraFields.removeValue(forKey: "strictAccess")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("strictAccess", err)
-                                _nc_strictAccess = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["strictAccess"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_strictAccess = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "strictAccess", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -855,9 +605,7 @@ public struct ToolsOzoneQueueDefs {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -1150,6 +898,7 @@ public struct ToolsOzoneQueueDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             pendingCount: Int? = nil,
             closureTargetOverdueCount: Int? = nil,
@@ -1199,7 +948,7 @@ public struct ToolsOzoneQueueDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             pendingCount: Int?,
             closureTargetOverdueCount: Int?,
@@ -1524,7 +1273,7 @@ public struct ToolsOzoneQueueDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case pendingCount
             case closureTargetOverdueCount
             case closureTargetMetCount
@@ -1547,7 +1296,7 @@ public struct ToolsOzoneQueueDefs {
             case avgResolutionTimeSec
             case lastUpdated
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1581,30 +1330,88 @@ public struct ToolsOzoneQueueDefs {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "pendingCount": .pendingCount
-                case "closureTargetOverdueCount": .closureTargetOverdueCount
-                case "closureTargetMetCount": .closureTargetMetCount
-                case "closureTargetMissedCount": .closureTargetMissedCount
-                case "closureTargetMetRate": .closureTargetMetRate
-                case "closedCount": .closedCount
-                case "actionedCount": .actionedCount
-                case "acknowledgedCount": .acknowledgedCount
-                case "escalatedCount": .escalatedCount
-                case "inboundCount": .inboundCount
-                case "labelActionCount": .labelActionCount
-                case "tagActionCount": .tagActionCount
-                case "takedownActionCount": .takedownActionCount
-                case "ahtDurationSec": .ahtDurationSec
-                case "ahtSampleCount": .ahtSampleCount
-                case "resolutionDurationSec": .resolutionDurationSec
-                case "resolutionSampleCount": .resolutionSampleCount
-                case "actionRate": .actionRate
-                case "avgHandlingTimeSec": .avgHandlingTimeSec
-                case "avgResolutionTimeSec": .avgResolutionTimeSec
-                case "lastUpdated": .lastUpdated
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "actionRate": return .actionRate
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "closedCount": return .closedCount
+                    case "lastUpdated": return .lastUpdated
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "pendingCount": return .pendingCount
+                    case "inboundCount": return .inboundCount
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "actionedCount": return .actionedCount
+                    default: return ._petrelUnknown
+                    }
+                case 14:
+                    switch cmp {
+                    case "escalatedCount": return .escalatedCount
+                    case "tagActionCount": return .tagActionCount
+                    case "ahtDurationSec": return .ahtDurationSec
+                    case "ahtSampleCount": return .ahtSampleCount
+                    default: return ._petrelUnknown
+                    }
+                case 16:
+                    switch cmp {
+                    case "labelActionCount": return .labelActionCount
+                    default: return ._petrelUnknown
+                    }
+                case 17:
+                    switch cmp {
+                    case "acknowledgedCount": return .acknowledgedCount
+                    default: return ._petrelUnknown
+                    }
+                case 18:
+                    switch cmp {
+                    case "avgHandlingTimeSec": return .avgHandlingTimeSec
+                    default: return ._petrelUnknown
+                    }
+                case 19:
+                    switch cmp {
+                    case "takedownActionCount": return .takedownActionCount
+                    default: return ._petrelUnknown
+                    }
+                case 20:
+                    switch cmp {
+                    case "closureTargetMetRate": return .closureTargetMetRate
+                    case "avgResolutionTimeSec": return .avgResolutionTimeSec
+                    default: return ._petrelUnknown
+                    }
+                case 21:
+                    switch cmp {
+                    case "closureTargetMetCount": return .closureTargetMetCount
+                    case "resolutionDurationSec": return .resolutionDurationSec
+                    case "resolutionSampleCount": return .resolutionSampleCount
+                    default: return ._petrelUnknown
+                    }
+                case 24:
+                    switch cmp {
+                    case "closureTargetMissedCount": return .closureTargetMissedCount
+                    default: return ._petrelUnknown
+                    }
+                case 25:
+                    switch cmp {
+                    case "closureTargetOverdueCount": return .closureTargetOverdueCount
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -1640,675 +1447,63 @@ public struct ToolsOzoneQueueDefs {
                 var _nc_lastUpdated: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .pendingCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'pendingCount' must not be null"
-                                )
-                            }
-                            _nc_pendingCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_pendingCount = val
-                                _ncExtraFields.removeValue(forKey: "pendingCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("pendingCount", err)
-                                _nc_pendingCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["pendingCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_pendingCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "pendingCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .closureTargetOverdueCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'closureTargetOverdueCount' must not be null"
-                                )
-                            }
-                            _nc_closureTargetOverdueCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_closureTargetOverdueCount = val
-                                _ncExtraFields.removeValue(forKey: "closureTargetOverdueCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetOverdueCount", err)
-                                _nc_closureTargetOverdueCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["closureTargetOverdueCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_closureTargetOverdueCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetOverdueCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .closureTargetMetCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'closureTargetMetCount' must not be null"
-                                )
-                            }
-                            _nc_closureTargetMetCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_closureTargetMetCount = val
-                                _ncExtraFields.removeValue(forKey: "closureTargetMetCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetMetCount", err)
-                                _nc_closureTargetMetCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["closureTargetMetCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_closureTargetMetCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetMetCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .closureTargetMissedCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'closureTargetMissedCount' must not be null"
-                                )
-                            }
-                            _nc_closureTargetMissedCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_closureTargetMissedCount = val
-                                _ncExtraFields.removeValue(forKey: "closureTargetMissedCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetMissedCount", err)
-                                _nc_closureTargetMissedCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["closureTargetMissedCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_closureTargetMissedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetMissedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .closureTargetMetRate:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'closureTargetMetRate' must not be null"
-                                )
-                            }
-                            _nc_closureTargetMetRate = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_closureTargetMetRate = val
-                                _ncExtraFields.removeValue(forKey: "closureTargetMetRate")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetMetRate", err)
-                                _nc_closureTargetMetRate = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["closureTargetMetRate"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_closureTargetMetRate = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetMetRate", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .closedCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'closedCount' must not be null"
-                                )
-                            }
-                            _nc_closedCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_closedCount = val
-                                _ncExtraFields.removeValue(forKey: "closedCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("closedCount", err)
-                                _nc_closedCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["closedCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_closedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .actionedCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'actionedCount' must not be null"
-                                )
-                            }
-                            _nc_actionedCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_actionedCount = val
-                                _ncExtraFields.removeValue(forKey: "actionedCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("actionedCount", err)
-                                _nc_actionedCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["actionedCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_actionedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "actionedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .acknowledgedCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'acknowledgedCount' must not be null"
-                                )
-                            }
-                            _nc_acknowledgedCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_acknowledgedCount = val
-                                _ncExtraFields.removeValue(forKey: "acknowledgedCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("acknowledgedCount", err)
-                                _nc_acknowledgedCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["acknowledgedCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_acknowledgedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "acknowledgedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .escalatedCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'escalatedCount' must not be null"
-                                )
-                            }
-                            _nc_escalatedCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_escalatedCount = val
-                                _ncExtraFields.removeValue(forKey: "escalatedCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("escalatedCount", err)
-                                _nc_escalatedCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["escalatedCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_escalatedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "escalatedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .inboundCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'inboundCount' must not be null"
-                                )
-                            }
-                            _nc_inboundCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_inboundCount = val
-                                _ncExtraFields.removeValue(forKey: "inboundCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("inboundCount", err)
-                                _nc_inboundCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["inboundCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_inboundCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "inboundCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .labelActionCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'labelActionCount' must not be null"
-                                )
-                            }
-                            _nc_labelActionCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_labelActionCount = val
-                                _ncExtraFields.removeValue(forKey: "labelActionCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("labelActionCount", err)
-                                _nc_labelActionCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["labelActionCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_labelActionCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "labelActionCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .tagActionCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'tagActionCount' must not be null"
-                                )
-                            }
-                            _nc_tagActionCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_tagActionCount = val
-                                _ncExtraFields.removeValue(forKey: "tagActionCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("tagActionCount", err)
-                                _nc_tagActionCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["tagActionCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_tagActionCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "tagActionCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .takedownActionCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'takedownActionCount' must not be null"
-                                )
-                            }
-                            _nc_takedownActionCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_takedownActionCount = val
-                                _ncExtraFields.removeValue(forKey: "takedownActionCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("takedownActionCount", err)
-                                _nc_takedownActionCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["takedownActionCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_takedownActionCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "takedownActionCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .ahtDurationSec:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'ahtDurationSec' must not be null"
-                                )
-                            }
-                            _nc_ahtDurationSec = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_ahtDurationSec = val
-                                _ncExtraFields.removeValue(forKey: "ahtDurationSec")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("ahtDurationSec", err)
-                                _nc_ahtDurationSec = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["ahtDurationSec"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_ahtDurationSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "ahtDurationSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .ahtSampleCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'ahtSampleCount' must not be null"
-                                )
-                            }
-                            _nc_ahtSampleCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_ahtSampleCount = val
-                                _ncExtraFields.removeValue(forKey: "ahtSampleCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("ahtSampleCount", err)
-                                _nc_ahtSampleCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["ahtSampleCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_ahtSampleCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "ahtSampleCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .resolutionDurationSec:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'resolutionDurationSec' must not be null"
-                                )
-                            }
-                            _nc_resolutionDurationSec = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_resolutionDurationSec = val
-                                _ncExtraFields.removeValue(forKey: "resolutionDurationSec")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("resolutionDurationSec", err)
-                                _nc_resolutionDurationSec = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["resolutionDurationSec"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_resolutionDurationSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "resolutionDurationSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .resolutionSampleCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'resolutionSampleCount' must not be null"
-                                )
-                            }
-                            _nc_resolutionSampleCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_resolutionSampleCount = val
-                                _ncExtraFields.removeValue(forKey: "resolutionSampleCount")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("resolutionSampleCount", err)
-                                _nc_resolutionSampleCount = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["resolutionSampleCount"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_resolutionSampleCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "resolutionSampleCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .actionRate:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'actionRate' must not be null"
-                                )
-                            }
-                            _nc_actionRate = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_actionRate = val
-                                _ncExtraFields.removeValue(forKey: "actionRate")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("actionRate", err)
-                                _nc_actionRate = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["actionRate"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_actionRate = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "actionRate", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .avgHandlingTimeSec:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'avgHandlingTimeSec' must not be null"
-                                )
-                            }
-                            _nc_avgHandlingTimeSec = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_avgHandlingTimeSec = val
-                                _ncExtraFields.removeValue(forKey: "avgHandlingTimeSec")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("avgHandlingTimeSec", err)
-                                _nc_avgHandlingTimeSec = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["avgHandlingTimeSec"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_avgHandlingTimeSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "avgHandlingTimeSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .avgResolutionTimeSec:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'avgResolutionTimeSec' must not be null"
-                                )
-                            }
-                            _nc_avgResolutionTimeSec = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_avgResolutionTimeSec = val
-                                _ncExtraFields.removeValue(forKey: "avgResolutionTimeSec")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("avgResolutionTimeSec", err)
-                                _nc_avgResolutionTimeSec = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["avgResolutionTimeSec"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_avgResolutionTimeSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "avgResolutionTimeSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .lastUpdated:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'lastUpdated' must not be null"
-                                )
-                            }
-                            _nc_lastUpdated = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolDate.self)
-                            }) {
-                            case let .success(val):
-                                _nc_lastUpdated = val
-                                _ncExtraFields.removeValue(forKey: "lastUpdated")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("lastUpdated", err)
-                                _nc_lastUpdated = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["lastUpdated"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_lastUpdated = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "lastUpdated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2412,9 +1607,7 @@ public struct ToolsOzoneQueueDefs {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -2770,6 +1963,7 @@ public struct ToolsOzoneQueueDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             id: Int,
             did: DID,
@@ -2789,7 +1983,7 @@ public struct ToolsOzoneQueueDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             id: Int,
             did: DID,
@@ -2883,7 +2077,7 @@ public struct ToolsOzoneQueueDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case id
             case did
             case moderator
@@ -2891,7 +2085,7 @@ public struct ToolsOzoneQueueDefs {
             case startAt
             case endAt
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -2910,15 +2104,37 @@ public struct ToolsOzoneQueueDefs {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "id": .id
-                case "did": .did
-                case "moderator": .moderator
-                case "queue": .queue
-                case "startAt": .startAt
-                case "endAt": .endAt
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 2:
+                    switch cmp {
+                    case "id": return .id
+                    default: return ._petrelUnknown
+                    }
+                case 3:
+                    switch cmp {
+                    case "did": return .did
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "queue": return .queue
+                    case "endAt": return .endAt
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "startAt": return .startAt
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "moderator": return .moderator
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -2939,94 +2155,33 @@ public struct ToolsOzoneQueueDefs {
                 var _nc_endAt: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .id:
                         _nc_id = try valueDecoder.decode(Int.self)
                     case .did:
                         _nc_did = try valueDecoder.decode(DID.self)
                     case .moderator:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'moderator' must not be null"
-                                )
-                            }
-                            _nc_moderator = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ToolsOzoneTeamDefs.Member.self)
-                            }) {
-                            case let .success(val):
-                                _nc_moderator = val
-                                _ncExtraFields.removeValue(forKey: "moderator")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("moderator", err)
-                                _nc_moderator = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["moderator"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_moderator = try _LexiconNewCodableHelpers.decodeOptionalLenient(ToolsOzoneTeamDefs.Member.self, name: "moderator", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .queue:
                         _nc_queue = try valueDecoder.decode(QueueView.self)
                     case .startAt:
                         _nc_startAt = try valueDecoder.decode(ATProtocolDate.self)
                     case .endAt:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'endAt' must not be null"
-                                )
-                            }
-                            _nc_endAt = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolDate.self)
-                            }) {
-                            case let .success(val):
-                                _nc_endAt = val
-                                _ncExtraFields.removeValue(forKey: "endAt")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("endAt", err)
-                                _nc_endAt = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["endAt"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_endAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "endAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -3086,9 +2241,7 @@ public struct ToolsOzoneQueueDefs {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -3199,8 +2352,62 @@ public struct ToolsOzoneQueueDefs {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneQueueDefs.QueueView: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneQueueDefs.QueueView: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneQueueDefs.QueueStats: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneQueueDefs.QueueStats: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneQueueDefs.AssignmentView: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneQueueDefs.AssignmentView: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

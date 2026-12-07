@@ -13,6 +13,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
     public let extraFields: [String: ATProtoData]
     @usableFromInline let wireTypeTag: String?
 
+    @inlinable
     public init(
         images: [Image],
         extraFields: [String: ATProtoData] = [:]
@@ -22,7 +23,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
         wireTypeTag = nil
     }
 
-    @usableFromInline
+    @inlinable
     init(
         images: [Image],
         extraFields: [String: ATProtoData],
@@ -77,10 +78,10 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case images
         case _petrelDollarType
-        case _petrelUnknown(String)
+        case _petrelUnknown
 
         @_transparent
         @usableFromInline
@@ -97,7 +98,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
             switch UTF8SpanComparator(key) {
             case "images": .images
             case "$type": ._petrelDollarType
-            default: ._petrelUnknown(String(copying: key))
+            default: ._petrelUnknown
             }
         }
     }
@@ -112,26 +113,23 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
             var _nc_images: [Image]?
             var _ncExtraFields: [String: ATProtoData] = [:]
             var _ncWireTypeTag: String?
-            var _field: _NewCodableFields?
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                switch _field {
                 case .images:
                     _nc_images = try valueDecoder.decode([Image].self)
                 case ._petrelDollarType:
                     if !hidingTypeTag {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode(String.self)
-                        }) {
-                        case let .success(tag):
-                            _ncWireTypeTag = tag
-                        case .failure:
-                            _PetrelPureDecodeScope.markImpure()
-                        }
+                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                     }
-                case let ._petrelUnknown(key):
-                    _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                case ._petrelUnknown:
+                    _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                     _PetrelPureDecodeScope.markImpure()
                 }
             }
@@ -215,6 +213,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             image: Blob,
             alt: String,
@@ -228,7 +227,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             image: Blob,
             alt: String,
@@ -301,12 +300,12 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case image
             case alt
             case aspectRatio
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -327,7 +326,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 case "alt": .alt
                 case "aspectRatio": .aspectRatio
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -345,59 +344,27 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 var _nc_aspectRatio: AppBskyEmbedDefs.AspectRatio?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .image:
                         _nc_image = try valueDecoder.decode(Blob.self)
                     case .alt:
                         _nc_alt = try valueDecoder.decode(String.self)
                     case .aspectRatio:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'aspectRatio' must not be null"
-                                )
-                            }
-                            _nc_aspectRatio = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyEmbedDefs.AspectRatio.self)
-                            }) {
-                            case let .success(val):
-                                _nc_aspectRatio = val
-                                _ncExtraFields.removeValue(forKey: "aspectRatio")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("aspectRatio", err)
-                                _nc_aspectRatio = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["aspectRatio"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_aspectRatio = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyEmbedDefs.AspectRatio.self, name: "aspectRatio", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -437,9 +404,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -525,6 +490,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             images: [ViewImage],
             extraFields: [String: ATProtoData] = [:]
@@ -534,7 +500,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             images: [ViewImage],
             extraFields: [String: ATProtoData],
@@ -589,10 +555,10 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case images
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -609,7 +575,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 switch UTF8SpanComparator(key) {
                 case "images": .images
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -624,26 +590,23 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 var _nc_images: [ViewImage]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .images:
                         _nc_images = try valueDecoder.decode([ViewImage].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -730,6 +693,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             thumb: URI,
             fullsize: URI,
@@ -745,7 +709,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             thumb: URI,
             fullsize: URI,
@@ -822,13 +786,13 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case thumb
             case fullsize
             case alt
             case aspectRatio
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -845,13 +809,31 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "thumb": .thumb
-                case "fullsize": .fullsize
-                case "alt": .alt
-                case "aspectRatio": .aspectRatio
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "alt": return .alt
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "thumb": return .thumb
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "fullsize": return .fullsize
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "aspectRatio": return .aspectRatio
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -870,11 +852,15 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 var _nc_aspectRatio: AppBskyEmbedDefs.AspectRatio?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .thumb:
                         _nc_thumb = try valueDecoder.decode(URI.self)
                     case .fullsize:
@@ -882,49 +868,13 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
                     case .alt:
                         _nc_alt = try valueDecoder.decode(String.self)
                     case .aspectRatio:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'aspectRatio' must not be null"
-                                )
-                            }
-                            _nc_aspectRatio = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyEmbedDefs.AspectRatio.self)
-                            }) {
-                            case let .success(val):
-                                _nc_aspectRatio = val
-                                _ncExtraFields.removeValue(forKey: "aspectRatio")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("aspectRatio", err)
-                                _nc_aspectRatio = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["aspectRatio"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_aspectRatio = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyEmbedDefs.AspectRatio.self, name: "aspectRatio", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -972,9 +922,7 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -1063,11 +1011,83 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyEmbedImages: _LexiconObjectNewCodable {}
 
+extension AppBskyEmbedImages: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyEmbedImages.Image: _LexiconObjectNewCodable {}
+
+extension AppBskyEmbedImages.Image: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyEmbedImages.View: _LexiconObjectNewCodable {}
 
+extension AppBskyEmbedImages.View: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyEmbedImages.ViewImage: _LexiconObjectNewCodable {}
+
+extension AppBskyEmbedImages.ViewImage: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

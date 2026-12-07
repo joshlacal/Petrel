@@ -20,6 +20,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let joinLinkPreviews: [OutputJoinLinkPreviewsUnion]
 
+        @inlinable
         public init(
             joinLinkPreviews: [OutputJoinLinkPreviewsUnion]
         ) {
@@ -62,7 +63,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case joinLinkPreviews
             case _petrelDollarType
             case _petrelUnknown
@@ -95,11 +96,11 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_joinLinkPreviews: [OutputJoinLinkPreviewsUnion]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .joinLinkPreviews:
                         _nc_joinLinkPreviews = try valueDecoder.decode([OutputJoinLinkPreviewsUnion].self)
                     case ._petrelDollarType:
@@ -204,7 +205,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
             case chatBskyGroupDefsJoinLinkPreviewView
             case chatBskyGroupDefsDisabledJoinLinkPreviewView
             case chatBskyGroupDefsInvalidJoinLinkPreviewView
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -219,7 +220,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
                 case "chat.bsky.group.defs#joinLinkPreviewView": .chatBskyGroupDefsJoinLinkPreviewView
                 case "chat.bsky.group.defs#disabledJoinLinkPreviewView": .chatBskyGroupDefsDisabledJoinLinkPreviewView
                 case "chat.bsky.group.defs#invalidJoinLinkPreviewView": .chatBskyGroupDefsInvalidJoinLinkPreviewView
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -399,5 +400,41 @@ public extension ATProtoClient.Chat.Bsky.Group {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion: PetrelJSONCodable {}
 
+extension ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyGroupGetJoinLinkPreviews.Output: _LexiconObjectNewCodable {}
+
+extension ChatBskyGroupGetJoinLinkPreviews.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

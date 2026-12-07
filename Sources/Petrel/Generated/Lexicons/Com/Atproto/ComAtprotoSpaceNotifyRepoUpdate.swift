@@ -13,6 +13,7 @@ public struct ComAtprotoSpaceNotifyRepoUpdate {
         public let repoRev: TID
         public let data: Bytes
 
+        @inlinable
         public init(
             space: SpaceRef,
             repo: DID,
@@ -67,7 +68,7 @@ public struct ComAtprotoSpaceNotifyRepoUpdate {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case space
             case repo
             case repoRev
@@ -90,13 +91,27 @@ public struct ComAtprotoSpaceNotifyRepoUpdate {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "space": .space
-                case "repo": .repo
-                case "repoRev": .repoRev
-                case "data": .data
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "repo": return .repo
+                    case "data": return .data
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "space": return .space
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "repoRev": return .repoRev
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -112,11 +127,11 @@ public struct ComAtprotoSpaceNotifyRepoUpdate {
                 var _nc_repo: DID?
                 var _nc_repoRev: TID?
                 var _nc_data: Bytes?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .space:
                         _nc_space = try valueDecoder.decode(SpaceRef.self)
                     case .repo:
@@ -292,3 +307,21 @@ public extension ATProtoClient.Com.Atproto.Space {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoSpaceNotifyRepoUpdate.Input: _LexiconObjectNewCodable {}
+
+extension ComAtprotoSpaceNotifyRepoUpdate.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

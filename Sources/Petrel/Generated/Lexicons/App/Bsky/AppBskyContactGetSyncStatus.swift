@@ -15,6 +15,7 @@ public struct AppBskyContactGetSyncStatus {
         /// If present, indicates the user has imported their contacts. If not present, indicates the user never used the feature or called `app.bsky.contact.removeData` and didn't import again since.
         public let syncStatus: AppBskyContactDefs.SyncStatus?
 
+        @inlinable
         public init(
             syncStatus: AppBskyContactDefs.SyncStatus? = nil
         ) {
@@ -65,7 +66,7 @@ public struct AppBskyContactGetSyncStatus {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case syncStatus
             case _petrelDollarType
             case _petrelUnknown
@@ -99,34 +100,13 @@ public struct AppBskyContactGetSyncStatus {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_syncStatus: AppBskyContactDefs.SyncStatus?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .syncStatus:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'syncStatus' must not be null"
-                                )
-                            }
-                            _nc_syncStatus = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyContactDefs.SyncStatus.self)
-                            }) {
-                            case let .success(val):
-                                _nc_syncStatus = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("syncStatus", err)
-                                _nc_syncStatus = nil
-                            }
-                        }
+                        _nc_syncStatus = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(AppBskyContactDefs.SyncStatus.self, name: "syncStatus", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -239,3 +219,21 @@ public extension ATProtoClient.App.Bsky.Contact {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyContactGetSyncStatus.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyContactGetSyncStatus.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

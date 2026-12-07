@@ -18,6 +18,7 @@ public struct AppBskyUnspeccedGetTaggedSuggestions {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             tag: String,
             subjectType: String,
@@ -31,7 +32,7 @@ public struct AppBskyUnspeccedGetTaggedSuggestions {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             tag: String,
             subjectType: String,
@@ -94,12 +95,12 @@ public struct AppBskyUnspeccedGetTaggedSuggestions {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case tag
             case subjectType
             case subject
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -120,7 +121,7 @@ public struct AppBskyUnspeccedGetTaggedSuggestions {
                 case "subjectType": .subjectType
                 case "subject": .subject
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -137,11 +138,15 @@ public struct AppBskyUnspeccedGetTaggedSuggestions {
                 var _nc_subject: URI?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .tag:
                         _nc_tag = try valueDecoder.decode(String.self)
                     case .subjectType:
@@ -150,17 +155,10 @@ public struct AppBskyUnspeccedGetTaggedSuggestions {
                         _nc_subject = try valueDecoder.decode(URI.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -269,6 +267,7 @@ public struct AppBskyUnspeccedGetTaggedSuggestions {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let suggestions: [Suggestion]
 
+        @inlinable
         public init(
             suggestions: [Suggestion]
         ) {
@@ -311,7 +310,7 @@ public struct AppBskyUnspeccedGetTaggedSuggestions {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case suggestions
             case _petrelDollarType
             case _petrelUnknown
@@ -344,11 +343,11 @@ public struct AppBskyUnspeccedGetTaggedSuggestions {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_suggestions: [Suggestion]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .suggestions:
                         _nc_suggestions = try valueDecoder.decode([Suggestion].self)
                     case ._petrelDollarType:
@@ -454,5 +453,41 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetTaggedSuggestions.Output: _LexiconObjectNewCodable {}
 
+extension AppBskyUnspeccedGetTaggedSuggestions.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetTaggedSuggestions.Suggestion: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetTaggedSuggestions.Suggestion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

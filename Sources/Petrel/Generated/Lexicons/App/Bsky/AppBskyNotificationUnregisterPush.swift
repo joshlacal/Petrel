@@ -13,6 +13,7 @@ public struct AppBskyNotificationUnregisterPush {
         public let platform: String
         public let appId: String
 
+        @inlinable
         public init(
             serviceDid: DID,
             token: String,
@@ -67,7 +68,7 @@ public struct AppBskyNotificationUnregisterPush {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case serviceDid
             case token
             case platform
@@ -90,13 +91,27 @@ public struct AppBskyNotificationUnregisterPush {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "serviceDid": .serviceDid
-                case "token": .token
-                case "platform": .platform
-                case "appId": .appId
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "token": return .token
+                    case "appId": return .appId
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "platform": return .platform
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "serviceDid": return .serviceDid
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -112,11 +127,11 @@ public struct AppBskyNotificationUnregisterPush {
                 var _nc_token: String?
                 var _nc_platform: String?
                 var _nc_appId: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .serviceDid:
                         _nc_serviceDid = try valueDecoder.decode(DID.self)
                     case .token:
@@ -258,3 +273,21 @@ public extension ATProtoClient.App.Bsky.Notification {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationUnregisterPush.Input: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationUnregisterPush.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

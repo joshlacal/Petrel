@@ -31,6 +31,7 @@ public struct AppBskyVideoGetUploadStatus {
         /// Present only when state is failed.
         public let failureReason: String?
 
+        @inlinable
         public init(
             jobId: String,
             partSizeBytes: Int,
@@ -129,7 +130,7 @@ public struct AppBskyVideoGetUploadStatus {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case jobId
             case partSizeBytes
             case partCount
@@ -162,18 +163,36 @@ public struct AppBskyVideoGetUploadStatus {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "jobId": .jobId
-                case "partSizeBytes": .partSizeBytes
-                case "partCount": .partCount
-                case "receivedParts": .receivedParts
-                case "expiresAt": .expiresAt
-                case "state": .state
-                case "completedJobId": .completedJobId
-                case "jobStatus": .jobStatus
-                case "failureReason": .failureReason
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "jobId": return .jobId
+                    case "state": return .state
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "partCount": return .partCount
+                    case "expiresAt": return .expiresAt
+                    case "jobStatus": return .jobStatus
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "partSizeBytes": return .partSizeBytes
+                    case "receivedParts": return .receivedParts
+                    case "failureReason": return .failureReason
+                    default: return ._petrelUnknown
+                    }
+                case 14:
+                    switch cmp {
+                    case "completedJobId": return .completedJobId
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -195,11 +214,11 @@ public struct AppBskyVideoGetUploadStatus {
                 var _nc_completedJobId: String?
                 var _nc_jobStatus: AppBskyVideoDefs.JobStatus?
                 var _nc_failureReason: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .jobId:
                         _nc_jobId = try valueDecoder.decode(String.self)
                     case .partSizeBytes:
@@ -213,74 +232,11 @@ public struct AppBskyVideoGetUploadStatus {
                     case .state:
                         _nc_state = try valueDecoder.decode(String.self)
                     case .completedJobId:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'completedJobId' must not be null"
-                                )
-                            }
-                            _nc_completedJobId = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_completedJobId = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("completedJobId", err)
-                                _nc_completedJobId = nil
-                            }
-                        }
+                        _nc_completedJobId = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "completedJobId", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .jobStatus:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'jobStatus' must not be null"
-                                )
-                            }
-                            _nc_jobStatus = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyVideoDefs.JobStatus.self)
-                            }) {
-                            case let .success(val):
-                                _nc_jobStatus = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("jobStatus", err)
-                                _nc_jobStatus = nil
-                            }
-                        }
+                        _nc_jobStatus = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(AppBskyVideoDefs.JobStatus.self, name: "jobStatus", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .failureReason:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'failureReason' must not be null"
-                                )
-                            }
-                            _nc_failureReason = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_failureReason = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("failureReason", err)
-                                _nc_failureReason = nil
-                            }
-                        }
+                        _nc_failureReason = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "failureReason", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -477,3 +433,21 @@ public extension ATProtoClient.App.Bsky.Video {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyVideoGetUploadStatus.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyVideoGetUploadStatus.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

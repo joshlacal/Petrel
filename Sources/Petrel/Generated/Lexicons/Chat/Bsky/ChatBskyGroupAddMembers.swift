@@ -11,6 +11,7 @@ public struct ChatBskyGroupAddMembers {
         public let convoId: String
         public let members: [DID]
 
+        @inlinable
         public init(
             convoId: String,
             members: [DID]
@@ -57,7 +58,7 @@ public struct ChatBskyGroupAddMembers {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case convoId
             case members
             case _petrelDollarType
@@ -94,11 +95,11 @@ public struct ChatBskyGroupAddMembers {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_convoId: String?
                 var _nc_members: [DID]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .convoId:
                         _nc_convoId = try valueDecoder.decode(String.self)
                     case .members:
@@ -162,6 +163,7 @@ public struct ChatBskyGroupAddMembers {
         public let convo: ChatBskyConvoDefs.ConvoView
         public let addedMembers: [ChatBskyActorDefs.ProfileViewBasic]?
 
+        @inlinable
         public init(
             convo: ChatBskyConvoDefs.ConvoView,
             addedMembers: [ChatBskyActorDefs.ProfileViewBasic]? = nil
@@ -216,7 +218,7 @@ public struct ChatBskyGroupAddMembers {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case convo
             case addedMembers
             case _petrelDollarType
@@ -254,36 +256,15 @@ public struct ChatBskyGroupAddMembers {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_convo: ChatBskyConvoDefs.ConvoView?
                 var _nc_addedMembers: [ChatBskyActorDefs.ProfileViewBasic]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .convo:
                         _nc_convo = try valueDecoder.decode(ChatBskyConvoDefs.ConvoView.self)
                     case .addedMembers:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'addedMembers' must not be null"
-                                )
-                            }
-                            _nc_addedMembers = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([ChatBskyActorDefs.ProfileViewBasic].self)
-                            }) {
-                            case let .success(val):
-                                _nc_addedMembers = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("addedMembers", err)
-                                _nc_addedMembers = nil
-                            }
-                        }
+                        _nc_addedMembers = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ChatBskyActorDefs.ProfileViewBasic].self, name: "addedMembers", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -436,5 +417,41 @@ public extension ATProtoClient.Chat.Bsky.Group {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyGroupAddMembers.Input: _LexiconObjectNewCodable {}
 
+extension ChatBskyGroupAddMembers.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyGroupAddMembers.Output: _LexiconObjectNewCodable {}
+
+extension ChatBskyGroupAddMembers.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

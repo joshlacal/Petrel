@@ -20,6 +20,7 @@ public struct ComAtprotoModerationCreateReport {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             name: String,
             meta: ATProtocolUnknown? = nil,
@@ -31,7 +32,7 @@ public struct ComAtprotoModerationCreateReport {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             name: String,
             meta: ATProtocolUnknown?,
@@ -100,11 +101,11 @@ public struct ComAtprotoModerationCreateReport {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case name
             case meta
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -123,7 +124,7 @@ public struct ComAtprotoModerationCreateReport {
                 case "name": .name
                 case "meta": .meta
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -140,57 +141,25 @@ public struct ComAtprotoModerationCreateReport {
                 var _nc_meta: ATProtocolUnknown?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .name:
                         _nc_name = try valueDecoder.decode(String.self)
                     case .meta:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'meta' must not be null"
-                                )
-                            }
-                            _nc_meta = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolUnknown.self)
-                            }) {
-                            case let .success(val):
-                                _nc_meta = val
-                                _ncExtraFields.removeValue(forKey: "meta")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("meta", err)
-                                _nc_meta = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["meta"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_meta = try _LexiconNewCodableHelpers.decodeOptionalNullAware(ATProtocolUnknown.self, name: "meta", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -222,9 +191,7 @@ public struct ComAtprotoModerationCreateReport {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -301,6 +268,7 @@ public struct ComAtprotoModerationCreateReport {
         public let subject: InputSubjectUnion
         public let modTool: ModTool?
 
+        @inlinable
         public init(
             reasonType: ComAtprotoModerationDefs.ReasonType,
             reason: String? = nil,
@@ -359,7 +327,7 @@ public struct ComAtprotoModerationCreateReport {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case reasonType
             case reason
             case subject
@@ -382,13 +350,31 @@ public struct ComAtprotoModerationCreateReport {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "reasonType": .reasonType
-                case "reason": .reason
-                case "subject": .subject
-                case "modTool": .modTool
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "reason": return .reason
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "subject": return .subject
+                    case "modTool": return .modTool
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "reasonType": return .reasonType
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -405,39 +391,19 @@ public struct ComAtprotoModerationCreateReport {
                 var _nc_reason: String?
                 var _nc_subject: InputSubjectUnion?
                 var _nc_modTool: ModTool?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .reasonType:
                         _nc_reasonType = try valueDecoder.decode(ComAtprotoModerationDefs.ReasonType.self)
                     case .reason:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'reason' must not be null"
-                                )
-                            }
-                            _nc_reason = nil
-                        } else {
-                            _nc_reason = try valueDecoder.decode(String.self)
-                        }
+                        _nc_reason = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "reason", from: &valueDecoder, strict: strict)
                     case .subject:
                         _nc_subject = try valueDecoder.decode(InputSubjectUnion.self)
                     case .modTool:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'modTool' must not be null"
-                                )
-                            }
-                            _nc_modTool = nil
-                        } else {
-                            _nc_modTool = try valueDecoder.decode(ModTool.self)
-                        }
+                        _nc_modTool = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ModTool.self, name: "modTool", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -519,6 +485,7 @@ public struct ComAtprotoModerationCreateReport {
         public let reportedBy: DID
         public let createdAt: ATProtocolDate
 
+        @inlinable
         public init(
             id: Int,
             reasonType: ComAtprotoModerationDefs.ReasonType,
@@ -589,7 +556,7 @@ public struct ComAtprotoModerationCreateReport {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case id
             case reasonType
             case reason
@@ -616,15 +583,41 @@ public struct ComAtprotoModerationCreateReport {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "id": .id
-                case "reasonType": .reasonType
-                case "reason": .reason
-                case "subject": .subject
-                case "reportedBy": .reportedBy
-                case "createdAt": .createdAt
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 2:
+                    switch cmp {
+                    case "id": return .id
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "reason": return .reason
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "subject": return .subject
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "createdAt": return .createdAt
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "reasonType": return .reasonType
+                    case "reportedBy": return .reportedBy
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -643,38 +636,17 @@ public struct ComAtprotoModerationCreateReport {
                 var _nc_subject: OutputSubjectUnion?
                 var _nc_reportedBy: DID?
                 var _nc_createdAt: ATProtocolDate?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .id:
                         _nc_id = try valueDecoder.decode(Int.self)
                     case .reasonType:
                         _nc_reasonType = try valueDecoder.decode(ComAtprotoModerationDefs.ReasonType.self)
                     case .reason:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'reason' must not be null"
-                                )
-                            }
-                            _nc_reason = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_reason = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reason", err)
-                                _nc_reason = nil
-                            }
-                        }
+                        _nc_reason = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "reason", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .subject:
                         _nc_subject = try valueDecoder.decode(OutputSubjectUnion.self)
                     case .reportedBy:
@@ -825,7 +797,7 @@ public struct ComAtprotoModerationCreateReport {
         enum _NewCodableTypeTag {
             case comAtprotoAdminDefsRepoRef
             case comAtprotoRepoStrongRef
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -839,7 +811,7 @@ public struct ComAtprotoModerationCreateReport {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
                 case "com.atproto.repo.strongRef": .comAtprotoRepoStrongRef
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -988,7 +960,7 @@ public struct ComAtprotoModerationCreateReport {
         enum _NewCodableTypeTag {
             case comAtprotoAdminDefsRepoRef
             case comAtprotoRepoStrongRef
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -1002,7 +974,7 @@ public struct ComAtprotoModerationCreateReport {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
                 case "com.atproto.repo.strongRef": .comAtprotoRepoStrongRef
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1183,14 +1155,104 @@ public extension ATProtoClient.Com.Atproto.Moderation {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoModerationCreateReport.InputSubjectUnion: PetrelJSONCodable {}
 
+extension ComAtprotoModerationCreateReport.InputSubjectUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoModerationCreateReport.Input: _LexiconObjectNewCodable {}
+
+extension ComAtprotoModerationCreateReport.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoModerationCreateReport.OutputSubjectUnion: PetrelJSONCodable {}
 
+extension ComAtprotoModerationCreateReport.OutputSubjectUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoModerationCreateReport.Output: _LexiconObjectNewCodable {}
 
+extension ComAtprotoModerationCreateReport.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoModerationCreateReport.ModTool: _LexiconObjectNewCodable {}
+
+extension ComAtprotoModerationCreateReport.ModTool: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

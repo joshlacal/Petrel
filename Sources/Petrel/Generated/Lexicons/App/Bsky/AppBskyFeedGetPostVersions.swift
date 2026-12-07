@@ -22,6 +22,7 @@ public struct AppBskyFeedGetPostVersions {
         /// Versions of the post, newest first. Includes the current version, so an unedited post has a single entry. Each view describes the version at its CID: counts and viewer state are scoped to that CID, editedAt is when that version was indexed (absent on the original), and indexedAt is the original post's.
         public let versions: [AppBskyFeedDefs.PostView]
 
+        @inlinable
         public init(
             uri: ATProtocolURI,
             versions: [AppBskyFeedDefs.PostView]
@@ -68,7 +69,7 @@ public struct AppBskyFeedGetPostVersions {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case versions
             case _petrelDollarType
@@ -105,11 +106,11 @@ public struct AppBskyFeedGetPostVersions {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_uri: ATProtocolURI?
                 var _nc_versions: [AppBskyFeedDefs.PostView]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .uri:
                         _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
                     case .versions:
@@ -238,3 +239,21 @@ public extension ATProtoClient.App.Bsky.Feed {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyFeedGetPostVersions.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyFeedGetPostVersions.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

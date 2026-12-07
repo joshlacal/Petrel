@@ -14,6 +14,7 @@ public struct AppBskyGraphMuteActor {
         /// Restrict the mute to the account's quote posts. See onlyReposts.
         public let onlyQuoteposts: Bool?
 
+        @inlinable
         public init(
             actor: ATIdentifier,
             onlyReposts: Bool? = nil,
@@ -68,7 +69,7 @@ public struct AppBskyGraphMuteActor {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case onlyReposts
             case onlyQuoteposts
@@ -110,37 +111,17 @@ public struct AppBskyGraphMuteActor {
                 var _nc_actor: ATIdentifier?
                 var _nc_onlyReposts: Bool?
                 var _nc_onlyQuoteposts: Bool?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actor:
                         _nc_actor = try valueDecoder.decode(ATIdentifier.self)
                     case .onlyReposts:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'onlyReposts' must not be null"
-                                )
-                            }
-                            _nc_onlyReposts = nil
-                        } else {
-                            _nc_onlyReposts = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_onlyReposts = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "onlyReposts", from: &valueDecoder, strict: strict)
                     case .onlyQuoteposts:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'onlyQuoteposts' must not be null"
-                                )
-                            }
-                            _nc_onlyQuoteposts = nil
-                        } else {
-                            _nc_onlyQuoteposts = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_onlyQuoteposts = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "onlyQuoteposts", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -259,3 +240,21 @@ public extension ATProtoClient.App.Bsky.Graph {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyGraphMuteActor.Input: _LexiconObjectNewCodable {}
+
+extension AppBskyGraphMuteActor.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

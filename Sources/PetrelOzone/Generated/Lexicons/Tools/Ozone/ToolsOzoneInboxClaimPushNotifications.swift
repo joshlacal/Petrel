@@ -22,6 +22,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             id: Int,
             leaseToken: String,
@@ -43,7 +44,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             id: Int,
             leaseToken: String,
@@ -122,7 +123,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case id
             case leaseToken
             case recipientDid
@@ -131,7 +132,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             case target
             case createdAt
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -151,16 +152,46 @@ public struct ToolsOzoneInboxClaimPushNotifications {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "id": .id
-                case "leaseToken": .leaseToken
-                case "recipientDid": .recipientDid
-                case "reason": .reason
-                case "category": .category
-                case "target": .target
-                case "createdAt": .createdAt
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 2:
+                    switch cmp {
+                    case "id": return .id
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "reason": return .reason
+                    case "target": return .target
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "category": return .category
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "createdAt": return .createdAt
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "leaseToken": return .leaseToken
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "recipientDid": return .recipientDid
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -181,11 +212,15 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 var _nc_createdAt: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .id:
                         _nc_id = try valueDecoder.decode(Int.self)
                     case .leaseToken:
@@ -202,17 +237,10 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                         _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -377,6 +405,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let limit: Int?
 
+        @inlinable
         public init(
             limit: Int? = nil
         ) {
@@ -421,7 +450,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case limit
             case _petrelDollarType
             case _petrelUnknown
@@ -455,23 +484,13 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_limit: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .limit:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'limit' must not be null"
-                                )
-                            }
-                            _nc_limit = nil
-                        } else {
-                            _nc_limit = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_limit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "limit", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -520,6 +539,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         public let suppressed: Int
         public let notifications: [Item]
 
+        @inlinable
         public init(
             processed: Int,
             expired: Int,
@@ -574,7 +594,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case processed
             case expired
             case suppressed
@@ -597,13 +617,35 @@ public struct ToolsOzoneInboxClaimPushNotifications {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "processed": .processed
-                case "expired": .expired
-                case "suppressed": .suppressed
-                case "notifications": .notifications
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "expired": return .expired
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "processed": return .processed
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "suppressed": return .suppressed
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "notifications": return .notifications
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -619,11 +661,11 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 var _nc_expired: Int?
                 var _nc_suppressed: Int?
                 var _nc_notifications: [Item]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .processed:
                         _nc_processed = try valueDecoder.decode(Int.self)
                     case .expired:
@@ -709,7 +751,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         }
     }
 
-    public enum ItemTargetUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+    public indirect enum ItemTargetUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
         case toolsOzoneInboxDefsReportRef(ToolsOzoneInboxDefs.ReportRef)
         case toolsOzoneInboxDefsSubjectRef(ToolsOzoneInboxDefs.SubjectRef)
         case toolsOzoneInboxDefsStandingRef(ToolsOzoneInboxDefs.StandingRef)
@@ -767,7 +809,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             case toolsOzoneInboxDefsReportRef
             case toolsOzoneInboxDefsSubjectRef
             case toolsOzoneInboxDefsStandingRef
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -782,7 +824,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 case "tools.ozone.inbox.defs#reportRef": .toolsOzoneInboxDefsReportRef
                 case "tools.ozone.inbox.defs#subjectRef": .toolsOzoneInboxDefsSubjectRef
                 case "tools.ozone.inbox.defs#standingRef": .toolsOzoneInboxDefsStandingRef
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -982,11 +1024,83 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxClaimPushNotifications.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneInboxClaimPushNotifications.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxClaimPushNotifications.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneInboxClaimPushNotifications.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxClaimPushNotifications.ItemTargetUnion: PetrelJSONCodable {}
 
+extension ToolsOzoneInboxClaimPushNotifications.ItemTargetUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxClaimPushNotifications.Item: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneInboxClaimPushNotifications.Item: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

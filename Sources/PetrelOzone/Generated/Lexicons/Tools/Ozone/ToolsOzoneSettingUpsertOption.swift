@@ -15,6 +15,7 @@ public struct ToolsOzoneSettingUpsertOption {
         public let description: String?
         public let managerRole: String?
 
+        @inlinable
         public init(
             key: NSID,
             scope: String,
@@ -77,7 +78,7 @@ public struct ToolsOzoneSettingUpsertOption {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case key
             case scope
             case value
@@ -102,14 +103,28 @@ public struct ToolsOzoneSettingUpsertOption {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "key": .key
-                case "scope": .scope
-                case "value": .value
-                case "description": .description
-                case "managerRole": .managerRole
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "key": return .key
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "scope": return .scope
+                    case "value": return .value
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "description": return .description
+                    case "managerRole": return .managerRole
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -127,11 +142,11 @@ public struct ToolsOzoneSettingUpsertOption {
                 var _nc_value: ATProtocolUnknown?
                 var _nc_description: String?
                 var _nc_managerRole: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .key:
                         _nc_key = try valueDecoder.decode(NSID.self)
                     case .scope:
@@ -139,29 +154,9 @@ public struct ToolsOzoneSettingUpsertOption {
                     case .value:
                         _nc_value = try valueDecoder.decode(ATProtocolUnknown.self)
                     case .description:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'description' must not be null"
-                                )
-                            }
-                            _nc_description = nil
-                        } else {
-                            _nc_description = try valueDecoder.decode(String.self)
-                        }
+                        _nc_description = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "description", from: &valueDecoder, strict: strict)
                     case .managerRole:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'managerRole' must not be null"
-                                )
-                            }
-                            _nc_managerRole = nil
-                        } else {
-                            _nc_managerRole = try valueDecoder.decode(String.self)
-                        }
+                        _nc_managerRole = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "managerRole", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -249,6 +244,7 @@ public struct ToolsOzoneSettingUpsertOption {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let option: ToolsOzoneSettingDefs.Option
 
+        @inlinable
         public init(
             option: ToolsOzoneSettingDefs.Option
         ) {
@@ -291,7 +287,7 @@ public struct ToolsOzoneSettingUpsertOption {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case option
             case _petrelDollarType
             case _petrelUnknown
@@ -324,11 +320,11 @@ public struct ToolsOzoneSettingUpsertOption {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_option: ToolsOzoneSettingDefs.Option?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .option:
                         _nc_option = try valueDecoder.decode(ToolsOzoneSettingDefs.Option.self)
                     case ._petrelDollarType:
@@ -454,5 +450,41 @@ public extension ATProtoClient.Tools.Ozone.Setting {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSettingUpsertOption.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneSettingUpsertOption.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSettingUpsertOption.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneSettingUpsertOption.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

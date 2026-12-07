@@ -165,20 +165,21 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
                 )
 
     def test_ordinary_swift_shapes_remain_byte_identical_to_pre_strict_ref_output(self):
-        # Re-pinned for Option C (ATProtoData extraFields + ATProtocolUnknown slots)
-        # alongside @available(macOS 26, iOS 26, ...) NewCodable decode & encode methods.
+        # Re-pinned for SIMD NewCodable codegen hillclimb (`_PetrelFastJSONCodable`,
+        # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
+        # `_LexiconNewCodableHelpers`).
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "2fa7830c1a20cf5e184088e546a4dc396d8309edea05c5db799f5d7c74fa1a4c"
+                "6dd5b3a907209bacf7f66432d4022b29a793f1be1c4f56611e62cf9ef49f516d"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "5d87c6cabd84e09a7cc63611c0cb84fca34f69b3c7a7053eaedccdf84f97e760"
+                "42c96081ff91a746e11f683b1b05980788e0fc706c789d067a4dbb2bbfb6053b"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "519b6e9ed424fec46d255dab63019818f86e3ebaa33b459ebf46de66fc2cd866"
+                "c73b3b0194214c0e9120101fe289449fbd293c38d24f32ee4becb48ee50228a3"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "e67e49fa62158c01f2a336af0a0480a43982f09212ad935fe1107f45f63f7f14"
+                "60ffabad7f95886c79ec2460343cb6dc38170ec2b3d90fe87cf9a3d41d4c17ff"
             ),
         }
         for lexicon in ordinary_lexicons():

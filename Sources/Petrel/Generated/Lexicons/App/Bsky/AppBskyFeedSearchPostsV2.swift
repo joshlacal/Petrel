@@ -111,6 +111,7 @@ public struct AppBskyFeedSearchPostsV2 {
         /// Query languages detected for CJK, Thai, or Arabic text. Empty or omitted for other scripts.
         public let detectedQueryLanguages: [String]?
 
+        @inlinable
         public init(
             cursor: String? = nil,
             hitsTotal: Int? = nil,
@@ -189,7 +190,7 @@ public struct AppBskyFeedSearchPostsV2 {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case hitsTotal
             case posts
@@ -212,13 +213,31 @@ public struct AppBskyFeedSearchPostsV2 {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "cursor": .cursor
-                case "hitsTotal": .hitsTotal
-                case "posts": .posts
-                case "detectedQueryLanguages": .detectedQueryLanguages
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "posts": return .posts
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "cursor": return .cursor
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "hitsTotal": return .hitsTotal
+                    default: return ._petrelUnknown
+                    }
+                case 22:
+                    switch cmp {
+                    case "detectedQueryLanguages": return .detectedQueryLanguages
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -235,82 +254,19 @@ public struct AppBskyFeedSearchPostsV2 {
                 var _nc_hitsTotal: Int?
                 var _nc_posts: [AppBskyFeedDefs.PostView]?
                 var _nc_detectedQueryLanguages: [String]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .hitsTotal:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'hitsTotal' must not be null"
-                                )
-                            }
-                            _nc_hitsTotal = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_hitsTotal = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("hitsTotal", err)
-                                _nc_hitsTotal = nil
-                            }
-                        }
+                        _nc_hitsTotal = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "hitsTotal", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .posts:
                         _nc_posts = try valueDecoder.decode([AppBskyFeedDefs.PostView].self)
                     case .detectedQueryLanguages:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'detectedQueryLanguages' must not be null"
-                                )
-                            }
-                            _nc_detectedQueryLanguages = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([String].self)
-                            }) {
-                            case let .success(val):
-                                _nc_detectedQueryLanguages = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("detectedQueryLanguages", err)
-                                _nc_detectedQueryLanguages = nil
-                            }
-                        }
+                        _nc_detectedQueryLanguages = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "detectedQueryLanguages", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -459,3 +415,21 @@ extension AppBskyFeedSearchPostsV2.Output: XRPCCursorPaginatedOutput {}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyFeedSearchPostsV2.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyFeedSearchPostsV2.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

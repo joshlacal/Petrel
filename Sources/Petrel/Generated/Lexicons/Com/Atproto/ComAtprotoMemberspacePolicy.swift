@@ -22,6 +22,7 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
     public let extraFields: [String: ATProtoData]
     @usableFromInline let wireTypeTag: String?
 
+    @inlinable
     public init(
         publicRead: Bool? = nil,
         publicWrite: Bool? = nil,
@@ -39,7 +40,7 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
         wireTypeTag = nil
     }
 
-    @usableFromInline
+    @inlinable
     init(
         publicRead: Bool?,
         publicWrite: Bool?,
@@ -120,14 +121,14 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case publicRead
         case publicWrite
         case allowedApps
         case publishPolicy
         case publishMembers
         case _petrelDollarType
-        case _petrelUnknown(String)
+        case _petrelUnknown
 
         @_transparent
         @usableFromInline
@@ -145,14 +146,36 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
 
         @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-            switch UTF8SpanComparator(key) {
-            case "publicRead": .publicRead
-            case "publicWrite": .publicWrite
-            case "allowedApps": .allowedApps
-            case "publishPolicy": .publishPolicy
-            case "publishMembers": .publishMembers
-            case "$type": ._petrelDollarType
-            default: ._petrelUnknown(String(copying: key))
+            let cmp = UTF8SpanComparator(key)
+            switch key.count {
+            case 5:
+                switch cmp {
+                case "$type": return ._petrelDollarType
+                default: return ._petrelUnknown
+                }
+            case 10:
+                switch cmp {
+                case "publicRead": return .publicRead
+                default: return ._petrelUnknown
+                }
+            case 11:
+                switch cmp {
+                case "publicWrite": return .publicWrite
+                case "allowedApps": return .allowedApps
+                default: return ._petrelUnknown
+                }
+            case 13:
+                switch cmp {
+                case "publishPolicy": return .publishPolicy
+                default: return ._petrelUnknown
+                }
+            case 14:
+                switch cmp {
+                case "publishMembers": return .publishMembers
+                default: return ._petrelUnknown
+                }
+            default:
+                return ._petrelUnknown
             }
         }
     }
@@ -172,84 +195,31 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
             var _nc_publishMembers: Bool?
             var _ncExtraFields: [String: ATProtoData] = [:]
             var _ncWireTypeTag: String?
-            var _field: _NewCodableFields?
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                switch _field {
                 case .publicRead:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'publicRead' must not be null"
-                            )
-                        }
-                        _nc_publicRead = nil
-                    } else {
-                        _nc_publicRead = try valueDecoder.decode(Bool.self)
-                    }
+                    _nc_publicRead = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publicRead", from: &valueDecoder, strict: strict)
                 case .publicWrite:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'publicWrite' must not be null"
-                            )
-                        }
-                        _nc_publicWrite = nil
-                    } else {
-                        _nc_publicWrite = try valueDecoder.decode(Bool.self)
-                    }
+                    _nc_publicWrite = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publicWrite", from: &valueDecoder, strict: strict)
                 case .allowedApps:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'allowedApps' must not be null"
-                            )
-                        }
-                        _nc_allowedApps = nil
-                    } else {
-                        _nc_allowedApps = try valueDecoder.decode([URI].self)
-                    }
+                    _nc_allowedApps = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([URI].self, name: "allowedApps", from: &valueDecoder, strict: strict)
                 case .publishPolicy:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'publishPolicy' must not be null"
-                            )
-                        }
-                        _nc_publishPolicy = nil
-                    } else {
-                        _nc_publishPolicy = try valueDecoder.decode(Bool.self)
-                    }
+                    _nc_publishPolicy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publishPolicy", from: &valueDecoder, strict: strict)
                 case .publishMembers:
-                    if try valueDecoder.decodeNil() {
-                        if strict {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'publishMembers' must not be null"
-                            )
-                        }
-                        _nc_publishMembers = nil
-                    } else {
-                        _nc_publishMembers = try valueDecoder.decode(Bool.self)
-                    }
+                    _nc_publishMembers = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publishMembers", from: &valueDecoder, strict: strict)
                 case ._petrelDollarType:
                     if !hidingTypeTag {
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode(String.self)
-                        }) {
-                        case let .success(tag):
-                            _ncWireTypeTag = tag
-                        case .failure:
-                            _PetrelPureDecodeScope.markImpure()
-                        }
+                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                     }
-                case let ._petrelUnknown(key):
-                    _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                case ._petrelUnknown:
+                    _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                     _PetrelPureDecodeScope.markImpure()
                 }
             }
@@ -393,3 +363,21 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoMemberspacePolicy: _LexiconObjectNewCodable {}
+
+extension ComAtprotoMemberspacePolicy: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

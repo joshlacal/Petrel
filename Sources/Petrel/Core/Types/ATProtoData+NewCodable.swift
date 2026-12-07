@@ -2,6 +2,24 @@ import Foundation
 import NewCodable
 import PetrelCore
 
+extension ATProtoData: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtoData: PetrelJSONCodable {
     /// Parses an arbitrary-precision JSON number directly from a UTF-8 `Span<UInt8>`,
@@ -229,53 +247,68 @@ extension ATProtoData: PetrelJSONCodable {
             try decoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
                 dict[key] = try valueDecoder.decodeAny(childVisitor)
             }
-            return try ATProtoData._finalizeDecodedObject(dict, at: decoder.codingPath)
+            return try ATProtoData._finalizeDecodedObject(dict, from: decoder)
         }
     }
 
     /// Converts single-key `{"$link": ...}` and `{"$bytes": ...}` JSON objects to their
     /// semantic ATProto Data Model cases; all other maps remain `.object`.
-    @usableFromInline
-    internal static func _finalizeDecodedObject(
+    ///
+    /// Lazily evaluates `decoder.codingPath` only on the cold error path so ordinary objects
+    /// pay zero coding-path array allocations.
+    @inlinable
+    @inline(__always)
+    internal static func _finalizeDecodedObject<D: JSONDictionaryDecoder & ~Escapable>(
         _ dict: [String: ATProtoData],
-        at path: CodingPath
+        from decoder: borrowing D
     ) throws(CodingError.Decoding) -> ATProtoData {
-        if dict.count == 1 {
-            if let linkVal = dict["$link"] {
-                guard case let .string(cidString) = linkVal else {
-                    throw CodingError.dataCorrupted(
-                        at: path,
-                        debugDescription: "Invalid $link value; expected string"
-                    )
-                }
-                do {
-                    return .link(try ATProtoLink(cidString: cidString))
-                } catch {
-                    throw CodingError.dataCorrupted(
-                        at: path,
-                        debugDescription: "Invalid $link CID: \(error)"
-                    )
-                }
+        if dict.count != 1 {
+            return .object(dict)
+        }
+        return try _finalizeSingleKeyObject(dict, from: decoder)
+    }
+
+    @inline(never)
+    @usableFromInline
+    internal static func _finalizeSingleKeyObject<D: JSONDictionaryDecoder & ~Escapable>(
+        _ dict: [String: ATProtoData],
+        from decoder: borrowing D
+    ) throws(CodingError.Decoding) -> ATProtoData {
+        if let linkVal = dict["$link"] {
+            guard case let .string(cidString) = linkVal else {
+                throw CodingError.dataCorrupted(
+                    at: decoder.codingPath,
+                    debugDescription: "Invalid $link value; expected string"
+                )
             }
-            if let bytesVal = dict["$bytes"] {
-                guard case let .string(base64String) = bytesVal else {
-                    throw CodingError.dataCorrupted(
-                        at: path,
-                        debugDescription: "Invalid $bytes value; expected base64 string"
-                    )
-                }
-                guard let data = Bytes.decodeRFC4648Base64(base64String) else {
-                    throw CodingError.dataCorrupted(
-                        at: path,
-                        debugDescription: "String is not RFC 4648 base64"
-                    )
-                }
-                return .bytes(Bytes(data: data))
+            do {
+                return .link(try ATProtoLink(cidString: cidString))
+            } catch {
+                throw CodingError.dataCorrupted(
+                    at: decoder.codingPath,
+                    debugDescription: "Invalid $link CID: \(error)"
+                )
             }
+        }
+        if let bytesVal = dict["$bytes"] {
+            guard case let .string(base64String) = bytesVal else {
+                throw CodingError.dataCorrupted(
+                    at: decoder.codingPath,
+                    debugDescription: "Invalid $bytes value; expected base64 string"
+                )
+            }
+            guard let data = Bytes.decodeRFC4648Base64(base64String) else {
+                throw CodingError.dataCorrupted(
+                    at: decoder.codingPath,
+                    debugDescription: "String is not RFC 4648 base64"
+                )
+            }
+            return .bytes(Bytes(data: data))
         }
         return .object(dict)
     }
 
+    @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> ATProtoData {
@@ -283,6 +316,7 @@ extension ATProtoData: PetrelJSONCodable {
         return try decoder.decodeAny(_ATProtoDataVisitor(depth: 0))
     }
 
+    @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         switch self {
         case .null:

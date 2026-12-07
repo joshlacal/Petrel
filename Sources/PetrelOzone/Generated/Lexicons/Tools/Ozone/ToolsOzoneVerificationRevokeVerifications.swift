@@ -21,6 +21,7 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             uri: ATProtocolURI,
             error: String,
@@ -32,7 +33,7 @@ public struct ToolsOzoneVerificationRevokeVerifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             uri: ATProtocolURI,
             error: String,
@@ -91,11 +92,11 @@ public struct ToolsOzoneVerificationRevokeVerifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case error
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -114,7 +115,7 @@ public struct ToolsOzoneVerificationRevokeVerifications {
                 case "uri": .uri
                 case "error": .error
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -130,28 +131,25 @@ public struct ToolsOzoneVerificationRevokeVerifications {
                 var _nc_error: String?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .uri:
                         _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
                     case .error:
                         _nc_error = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -244,6 +242,7 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         /// Reason for revoking the verification. This is optional and can be omitted if not needed.
         public let revokeReason: String?
 
+        @inlinable
         public init(
             uris: [ATProtocolURI],
             revokeReason: String? = nil
@@ -292,7 +291,7 @@ public struct ToolsOzoneVerificationRevokeVerifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uris
             case revokeReason
             case _petrelDollarType
@@ -330,25 +329,15 @@ public struct ToolsOzoneVerificationRevokeVerifications {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_uris: [ATProtocolURI]?
                 var _nc_revokeReason: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .uris:
                         _nc_uris = try valueDecoder.decode([ATProtocolURI].self)
                     case .revokeReason:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'revokeReason' must not be null"
-                                )
-                            }
-                            _nc_revokeReason = nil
-                        } else {
-                            _nc_revokeReason = try valueDecoder.decode(String.self)
-                        }
+                        _nc_revokeReason = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "revokeReason", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -408,6 +397,7 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         /// List of verification uris that couldn't be revoked, including failure reasons
         public let failedRevocations: [RevokeError]
 
+        @inlinable
         public init(
             revokedVerifications: [ATProtocolURI],
             failedRevocations: [RevokeError]
@@ -454,7 +444,7 @@ public struct ToolsOzoneVerificationRevokeVerifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case revokedVerifications
             case failedRevocations
             case _petrelDollarType
@@ -491,11 +481,11 @@ public struct ToolsOzoneVerificationRevokeVerifications {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_revokedVerifications: [ATProtocolURI]?
                 var _nc_failedRevocations: [RevokeError]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .revokedVerifications:
                         _nc_revokedVerifications = try valueDecoder.decode([ATProtocolURI].self)
                     case .failedRevocations:
@@ -634,8 +624,62 @@ public extension ATProtoClient.Tools.Ozone.Verification {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneVerificationRevokeVerifications.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneVerificationRevokeVerifications.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneVerificationRevokeVerifications.Output: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneVerificationRevokeVerifications.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneVerificationRevokeVerifications.RevokeError: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneVerificationRevokeVerifications.RevokeError: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

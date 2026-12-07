@@ -1,4 +1,5 @@
 import Foundation
+import NewCodable
 import PetrelCore
 
 // Support types for generated Lexicon model decoding and encoding.
@@ -263,5 +264,284 @@ public extension ATProtoData {
         }
         _PetrelPureDecodeScope.markImpure()
         return nil
+    }
+}
+
+// MARK: - NewCodable Optional & Cold-Path Decoding Helpers
+
+/// Cold-path `DecodingField` adapter that materializes the raw key `String` only when
+/// `_NewCodableFields` classifies a key as `._petrelUnknown`. Keeping `_NewCodableFields`
+/// payload-free makes it a 1-byte trivial enum (eliminating ARC traffic on every JSON key).
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public struct _PetrelRawKeyField: DecodingField {
+    public let key: String
+
+    @inlinable
+    public init(_ key: String) {
+        self.key = key
+    }
+
+    @inlinable
+    public static func field(for key: UTF8Span) throws(CodingError.Decoding) -> Self {
+        Self(String(copying: key))
+    }
+
+    @inlinable
+    public static func field(for key: String) throws(CodingError.Decoding) -> Self {
+        Self(key)
+    }
+
+    @inlinable
+    public func withUTF8Span<T: ~Copyable, E>(_ closure: (UTF8Span) throws(E) -> T) throws(E) -> T {
+        try closure(key.utf8Span)
+    }
+}
+
+/// Compact `@inlinable` fast-path + `@inline(never)` cold-degradation helpers for
+/// generated Lexicon `_decodeNewCodable` methods.
+///
+/// Factoring null checks, lenient error degradation, and malformed-field capture out of
+/// line keeps generated `_decodeNewCodable` functions ~5x smaller so Swift's optimizer
+/// specializes and inlines hot Lexicon models across `JSONParserDecoder` without blowing
+/// inliner budgets, avoids eager `decodeNil()` peeks on non-null fields, and guards
+/// `extraFields.removeValue(forKey:)` behind an `isEmpty` check.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum _LexiconNewCodableHelpers {
+    @inline(never)
+    @usableFromInline
+    internal static func _handleOptionalFailure<D: JSONDecoderProtocol & ~Escapable>(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool,
+        decoder: inout D,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) {
+        if strict { throw error }
+        _LexiconDecodeDiagnostics.optionalPropertyDegraded(name, error)
+        if case let .success(raw) = decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try ATProtoData.decode(from: &d)
+        }) {
+            extraFields[name.description] = raw
+        } else {
+            _ = try? decoder.decodeJSONPrimitive()
+        }
+    }
+
+    @inline(never)
+    @usableFromInline
+    internal static func _handleOptionalFailureNoExtra(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool
+    ) throws(CodingError.Decoding) {
+        if strict { throw error }
+        _LexiconDecodeDiagnostics.optionalPropertyDegraded(name, error)
+    }
+
+    @inline(never)
+    @usableFromInline
+    internal static func _throwNonNullableNull<D: JSONDecoderProtocol & ~Escapable>(
+        name: StaticString,
+        decoder: borrowing D
+    ) throws(CodingError.Decoding) -> Never {
+        throw CodingError.dataCorrupted(
+            at: decoder.codingPath,
+            debugDescription: "Property '\(name)' must not be null"
+        )
+    }
+
+    /// Lenient/strict decode for an optional property, keeping malformed values in `extraFields`.
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalLenient<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        rejectingNull: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            if !extraFields.isEmpty {
+                extraFields.removeValue(forKey: name.description)
+            }
+            return val
+        case let .failure(err):
+            try _handleOptionalFailure(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    /// Lenient/strict decode for an optional property on structs without `extraFields`
+    /// (e.g. XRPC outputs).
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalLenientNoExtra<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        rejectingNull: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureNoExtra(
+                name: name,
+                error: err,
+                strict: strict
+            )
+            return nil
+        }
+    }
+
+    /// Lenient/strict decode for an optional property whose type `T` itself accepts JSON `null`
+    /// (`ATProtocolUnknown`, `ATProtoData`).
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalNullAware<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        rejectingNull: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        try decodeOptionalLenient(
+            type,
+            name: name,
+            from: &decoder,
+            strict: strict,
+            rejectingNull: rejectingNull,
+            extraFields: &extraFields
+        )
+    }
+
+    /// Lenient/strict decode for an optional null-accepting property on structs without `extraFields`.
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalNullAwareNoExtra<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        rejectingNull: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        try decodeOptionalLenientNoExtra(
+            type,
+            name: name,
+            from: &decoder,
+            strict: strict,
+            rejectingNull: rejectingNull
+        )
+    }
+
+    /// Lenient/strict decode for a tri-state `ATProtoNullable<Wrapped>` optional property.
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalTriState<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            if !extraFields.isEmpty {
+                extraFields.removeValue(forKey: name.description)
+            }
+            return val
+        case let .failure(err):
+            try _handleOptionalFailure(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    /// Lenient/strict decode for a tri-state `ATProtoNullable<Wrapped>` optional property without `extraFields`.
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalTriStateNoExtra<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureNoExtra(name: name, error: err, strict: strict)
+            return nil
+        }
+    }
+
+    /// Non-lenient optional non-nullable property decode (rejects null in strict mode).
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalNonNullable<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        return try decoder.decode(type)
+    }
+
+    /// Out-of-line helper for capturing `$type` on non-record structs when not hidden by a union.
+    @inline(never)
+    @inlinable
+    public static func decodeWireTypeTag<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) -> String? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(String.self)
+        }) {
+        case let .success(tag):
+            return tag
+        case .failure:
+            _PetrelPureDecodeScope.markImpure()
+            return nil
+        }
     }
 }

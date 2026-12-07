@@ -23,6 +23,7 @@ public struct ComAtprotoRepoPutRecord {
         /// Compare and swap with the previous commit by CID.
         public let swapCommit: CIDString?
 
+        @inlinable
         public init(
             repo: ATIdentifier,
             collection: NSID,
@@ -103,7 +104,7 @@ public struct ComAtprotoRepoPutRecord {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case repo
             case collection
             case rkey
@@ -132,16 +133,38 @@ public struct ComAtprotoRepoPutRecord {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "repo": .repo
-                case "collection": .collection
-                case "rkey": .rkey
-                case "validate": .validate
-                case "record": .record
-                case "swapRecord": .swapRecord
-                case "swapCommit": .swapCommit
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "repo": return .repo
+                    case "rkey": return .rkey
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "record": return .record
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "validate": return .validate
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "collection": return .collection
+                    case "swapRecord": return .swapRecord
+                    case "swapCommit": return .swapCommit
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -161,11 +184,11 @@ public struct ComAtprotoRepoPutRecord {
                 var _nc_record: ATProtocolUnknown?
                 var _nc_swapRecord: ATProtoNullable<CIDString>?
                 var _nc_swapCommit: CIDString?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .repo:
                         _nc_repo = try valueDecoder.decode(ATIdentifier.self)
                     case .collection:
@@ -173,33 +196,13 @@ public struct ComAtprotoRepoPutRecord {
                     case .rkey:
                         _nc_rkey = try valueDecoder.decode(RecordKey.self)
                     case .validate:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'validate' must not be null"
-                                )
-                            }
-                            _nc_validate = nil
-                        } else {
-                            _nc_validate = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_validate = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "validate", from: &valueDecoder, strict: strict)
                     case .record:
                         _nc_record = try valueDecoder.decode(ATProtocolUnknown.self)
                     case .swapRecord:
                         _nc_swapRecord = try valueDecoder.decode(ATProtoNullable<CIDString>.self)
                     case .swapCommit:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'swapCommit' must not be null"
-                                )
-                            }
-                            _nc_swapCommit = nil
-                        } else {
-                            _nc_swapCommit = try valueDecoder.decode(CIDString.self)
-                        }
+                        _nc_swapCommit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(CIDString.self, name: "swapCommit", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -310,6 +313,7 @@ public struct ComAtprotoRepoPutRecord {
         public let commit: ComAtprotoRepoDefs.CommitMeta?
         public let validationStatus: String?
 
+        @inlinable
         public init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -380,7 +384,7 @@ public struct ComAtprotoRepoPutRecord {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case cid
             case commit
@@ -403,13 +407,31 @@ public struct ComAtprotoRepoPutRecord {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "uri": .uri
-                case "cid": .cid
-                case "commit": .commit
-                case "validationStatus": .validationStatus
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "uri": return .uri
+                    case "cid": return .cid
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "commit": return .commit
+                    default: return ._petrelUnknown
+                    }
+                case 16:
+                    switch cmp {
+                    case "validationStatus": return .validationStatus
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -426,61 +448,19 @@ public struct ComAtprotoRepoPutRecord {
                 var _nc_cid: CIDString?
                 var _nc_commit: ComAtprotoRepoDefs.CommitMeta?
                 var _nc_validationStatus: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .uri:
                         _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
                     case .cid:
                         _nc_cid = try valueDecoder.decode(CIDString.self)
                     case .commit:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'commit' must not be null"
-                                )
-                            }
-                            _nc_commit = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ComAtprotoRepoDefs.CommitMeta.self)
-                            }) {
-                            case let .success(val):
-                                _nc_commit = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("commit", err)
-                                _nc_commit = nil
-                            }
-                        }
+                        _nc_commit = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ComAtprotoRepoDefs.CommitMeta.self, name: "commit", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .validationStatus:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'validationStatus' must not be null"
-                                )
-                            }
-                            _nc_validationStatus = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_validationStatus = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("validationStatus", err)
-                                _nc_validationStatus = nil
-                            }
-                        }
+                        _nc_validationStatus = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "validationStatus", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -644,5 +624,41 @@ public extension ATProtoClient.Com.Atproto.Repo {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoRepoPutRecord.Input: _LexiconObjectNewCodable {}
 
+extension ComAtprotoRepoPutRecord.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoRepoPutRecord.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoRepoPutRecord.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

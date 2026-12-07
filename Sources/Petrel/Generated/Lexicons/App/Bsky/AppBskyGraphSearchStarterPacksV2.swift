@@ -29,6 +29,7 @@ public struct AppBskyGraphSearchStarterPacksV2 {
         public let hitsTotal: Int?
         public let starterPacks: [AppBskyGraphDefs.StarterPackView]
 
+        @inlinable
         public init(
             cursor: String? = nil,
             hitsTotal: Int? = nil,
@@ -95,7 +96,7 @@ public struct AppBskyGraphSearchStarterPacksV2 {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case hitsTotal
             case starterPacks
@@ -137,57 +138,15 @@ public struct AppBskyGraphSearchStarterPacksV2 {
                 var _nc_cursor: String?
                 var _nc_hitsTotal: Int?
                 var _nc_starterPacks: [AppBskyGraphDefs.StarterPackView]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .hitsTotal:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'hitsTotal' must not be null"
-                                )
-                            }
-                            _nc_hitsTotal = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_hitsTotal = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("hitsTotal", err)
-                                _nc_hitsTotal = nil
-                            }
-                        }
+                        _nc_hitsTotal = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "hitsTotal", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .starterPacks:
                         _nc_starterPacks = try valueDecoder.decode([AppBskyGraphDefs.StarterPackView].self)
                     case ._petrelDollarType:
@@ -318,3 +277,21 @@ extension AppBskyGraphSearchStarterPacksV2.Output: XRPCCursorPaginatedOutput {}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyGraphSearchStarterPacksV2.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyGraphSearchStarterPacksV2.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

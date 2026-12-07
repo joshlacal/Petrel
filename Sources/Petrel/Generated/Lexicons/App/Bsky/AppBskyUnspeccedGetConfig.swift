@@ -17,6 +17,7 @@ public struct AppBskyUnspeccedGetConfig {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             did: DID,
             domains: [String],
@@ -28,7 +29,7 @@ public struct AppBskyUnspeccedGetConfig {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             did: DID,
             domains: [String],
@@ -87,11 +88,11 @@ public struct AppBskyUnspeccedGetConfig {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case did
             case domains
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -110,7 +111,7 @@ public struct AppBskyUnspeccedGetConfig {
                 case "did": .did
                 case "domains": .domains
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -126,28 +127,25 @@ public struct AppBskyUnspeccedGetConfig {
                 var _nc_domains: [String]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .did:
                         _nc_did = try valueDecoder.decode(DID.self)
                     case .domains:
                         _nc_domains = try valueDecoder.decode([String].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -238,6 +236,7 @@ public struct AppBskyUnspeccedGetConfig {
         public let checkEmailConfirmed: Bool?
         public let liveNow: [LiveNowConfig]?
 
+        @inlinable
         public init(
             checkEmailConfirmed: Bool? = nil,
             liveNow: [LiveNowConfig]? = nil
@@ -300,7 +299,7 @@ public struct AppBskyUnspeccedGetConfig {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case checkEmailConfirmed
             case liveNow
             case _petrelDollarType
@@ -338,57 +337,15 @@ public struct AppBskyUnspeccedGetConfig {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_checkEmailConfirmed: Bool?
                 var _nc_liveNow: [LiveNowConfig]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .checkEmailConfirmed:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'checkEmailConfirmed' must not be null"
-                                )
-                            }
-                            _nc_checkEmailConfirmed = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_checkEmailConfirmed = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("checkEmailConfirmed", err)
-                                _nc_checkEmailConfirmed = nil
-                            }
-                        }
+                        _nc_checkEmailConfirmed = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "checkEmailConfirmed", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .liveNow:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'liveNow' must not be null"
-                                )
-                            }
-                            _nc_liveNow = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([LiveNowConfig].self)
-                            }) {
-                            case let .success(val):
-                                _nc_liveNow = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("liveNow", err)
-                                _nc_liveNow = nil
-                            }
-                        }
+                        _nc_liveNow = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([LiveNowConfig].self, name: "liveNow", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -498,5 +455,41 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetConfig.Output: _LexiconObjectNewCodable {}
 
+extension AppBskyUnspeccedGetConfig.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetConfig.LiveNowConfig: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetConfig.LiveNowConfig: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

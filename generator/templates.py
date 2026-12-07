@@ -80,6 +80,8 @@ class TemplateManager:
         self.env.filters['sanitizeKeyword'] = sanitize_swift_keyword
         self.env.filters['escapeComment'] = escape_swift_comment
         self.env.filters['escapeStringLiteral'] = escape_swift_string_literal
+        self.env.filters['groupByUTF8Length'] = self.group_by_utf8_length
+        self.env.filters['newCodableFieldBuckets'] = self.new_codable_field_buckets
         self.main_template = self.env.get_template('mainTemplate.jinja')
         self.properties_template = self.env.get_template('properties.jinja')
         self.query_parameters_template = self.env.get_template('parameters.jinja')
@@ -113,6 +115,35 @@ class TemplateManager:
     @staticmethod
     def convert_ref_to_swift(ref: str) -> str:
         return convert_ref(ref)
+
+    @staticmethod
+    def group_by_utf8_length(items, key_attr=None):
+        """Group items into sorted `(utf8_byte_length, [items...])` buckets."""
+        buckets = {}
+        for item in items:
+            if key_attr:
+                s = item[key_attr] if isinstance(item, dict) else getattr(item, key_attr)
+            else:
+                s = item
+            length = len(str(s).encode('utf-8'))
+            buckets.setdefault(length, []).append(item)
+        return sorted(buckets.items(), key=lambda kv: kv[0])
+
+    @staticmethod
+    def new_codable_field_buckets(properties):
+        """Return sorted `(utf8_byte_length, [(wire_name, swift_case), ...])` for `_NewCodableFields`."""
+        entries = [
+            (prop['name'] if isinstance(prop, dict) else prop.name,
+             prop['key'] if isinstance(prop, dict) else prop.key)
+            for prop in properties
+        ]
+        if not any(name == '$type' for name, _ in entries):
+            entries.append(('$type', '_petrelDollarType'))
+        buckets = {}
+        for name, case_name in entries:
+            length = len(name.encode('utf-8'))
+            buckets.setdefault(length, []).append((name, case_name))
+        return sorted(buckets.items(), key=lambda kv: kv[0])
 
     @staticmethod
     def known_value_case(value: str) -> str:

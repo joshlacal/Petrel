@@ -12,32 +12,37 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         public static let typeIdentifier = "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership"
 
         public let starterPack: AppBskyGraphDefs.StarterPackView
-        public let listItem: AppBskyGraphDefs.ListItemView?
+        @usableFromInline let _listItem: IndirectBox<AppBskyGraphDefs.ListItemView>?
+        public var listItem: AppBskyGraphDefs.ListItemView? {
+            _listItem?.value
+        }
+
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             starterPack: AppBskyGraphDefs.StarterPackView,
             listItem: AppBskyGraphDefs.ListItemView? = nil,
             extraFields: [String: ATProtoData] = [:]
         ) {
             self.starterPack = starterPack
-            self.listItem = listItem
+            _listItem = listItem.map { IndirectBox($0) }
             self.extraFields = extraFields
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             starterPack: AppBskyGraphDefs.StarterPackView,
-            listItem: AppBskyGraphDefs.ListItemView?,
+            listItem: IndirectBox<AppBskyGraphDefs.ListItemView>?,
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.starterPack = starterPack
-            self.listItem = listItem
+            _listItem = listItem
             self.extraFields = extraFields
             wireTypeTag = _wireTypeTag
         }
@@ -67,11 +72,11 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
             var malformedFields: Swift.Set<String> = []
             starterPack = try container.decode(AppBskyGraphDefs.StarterPackView.self, forKey: "starterPack")
             do {
-                listItem = try container.decodeIfPresent(AppBskyGraphDefs.ListItemView.self, forKey: "listItem", rejectingNull: strict)
+                _listItem = try (container.decodeIfPresent(AppBskyGraphDefs.ListItemView.self, forKey: "listItem", rejectingNull: strict)).map { IndirectBox($0) }
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("listItem", error)
-                listItem = nil
+                _listItem = nil
                 malformedFields.insert("listItem")
             }
             extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
@@ -85,7 +90,7 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(starterPack, forKey: .starterPack)
-            if let value = listItem {
+            if let value = _listItem?.value {
                 try container.encode(value, forKey: .listItem)
             }
             if !extraFields.isEmpty {
@@ -98,11 +103,11 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case starterPack
             case listItem
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -121,7 +126,7 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
                 case "starterPack": .starterPack
                 case "listItem": .listItem
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -135,60 +140,28 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_starterPack: AppBskyGraphDefs.StarterPackView?
-                var _nc_listItem: AppBskyGraphDefs.ListItemView?
+                var _nc_listItem: IndirectBox<AppBskyGraphDefs.ListItemView>?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .starterPack:
                         _nc_starterPack = try valueDecoder.decode(AppBskyGraphDefs.StarterPackView.self)
                     case .listItem:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'listItem' must not be null"
-                                )
-                            }
-                            _nc_listItem = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyGraphDefs.ListItemView.self)
-                            }) {
-                            case let .success(val):
-                                _nc_listItem = val
-                                _ncExtraFields.removeValue(forKey: "listItem")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("listItem", err)
-                                _nc_listItem = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["listItem"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_listItem = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyGraphDefs.ListItemView.self, name: "listItem", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -215,14 +188,12 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 try d.encode(field: _NewCodableFields.starterPack, value: self.starterPack)
-                if let value = self.listItem {
+                if let value = self._listItem?.value {
                     try d.encode(field: _NewCodableFields.listItem, value: value)
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -234,7 +205,7 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
 
         public func hash(into hasher: inout Hasher) {
             hasher.combine(starterPack)
-            if let value = listItem {
+            if let value = _listItem?.value {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -251,7 +222,7 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
             if lhs.starterPack != rhs.starterPack {
                 return false
             }
-            if lhs.listItem != rhs.listItem {
+            if lhs._listItem?.value != rhs._listItem?.value {
                 return false
             }
             return lhs.extraFields == rhs.extraFields
@@ -261,7 +232,7 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
             var map = OrderedCBORMap(minimumCapacity: 2)
             let starterPackValue = try starterPack.toCBORValue()
             map.append(key: "starterPack", value: starterPackValue)
-            if let value = listItem {
+            if let value = _listItem?.value {
                 let listItemValue = try value.toCBORValue()
                 map.append(key: "listItem", value: listItemValue)
             }
@@ -279,7 +250,7 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "starterPack": return true
-            case "listItem": return listItem != nil
+            case "listItem": return _listItem?.value != nil
             default: return false
             }
         }
@@ -311,6 +282,7 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         public let cursor: String?
         public let starterPacksWithMembership: [StarterPackWithMembership]
 
+        @inlinable
         public init(
             cursor: String? = nil,
             starterPacksWithMembership: [StarterPackWithMembership]
@@ -365,7 +337,7 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case starterPacksWithMembership
             case _petrelDollarType
@@ -403,34 +375,13 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_cursor: String?
                 var _nc_starterPacksWithMembership: [StarterPackWithMembership]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .starterPacksWithMembership:
                         _nc_starterPacksWithMembership = try valueDecoder.decode([StarterPackWithMembership].self)
                     case ._petrelDollarType:
@@ -553,5 +504,41 @@ extension AppBskyGraphGetStarterPacksWithMembership.Output: XRPCCursorPaginatedO
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyGraphGetStarterPacksWithMembership.Output: _LexiconObjectNewCodable {}
 
+extension AppBskyGraphGetStarterPacksWithMembership.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership: _LexiconObjectNewCodable {}
+
+extension AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

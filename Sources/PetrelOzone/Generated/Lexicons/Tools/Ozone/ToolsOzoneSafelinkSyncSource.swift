@@ -20,6 +20,7 @@ public struct ToolsOzoneSafelinkSyncSource {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             url: String,
             pattern: ToolsOzoneSafelinkDefs.PatternType,
@@ -35,7 +36,7 @@ public struct ToolsOzoneSafelinkSyncSource {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             url: String,
             pattern: ToolsOzoneSafelinkDefs.PatternType,
@@ -102,13 +103,13 @@ public struct ToolsOzoneSafelinkSyncSource {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case url
             case pattern
             case action
             case reason
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -125,13 +126,31 @@ public struct ToolsOzoneSafelinkSyncSource {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "url": .url
-                case "pattern": .pattern
-                case "action": .action
-                case "reason": .reason
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "url": return .url
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "action": return .action
+                    case "reason": return .reason
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "pattern": return .pattern
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -149,11 +168,15 @@ public struct ToolsOzoneSafelinkSyncSource {
                 var _nc_reason: ToolsOzoneSafelinkDefs.ReasonType?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .url:
                         _nc_url = try valueDecoder.decode(String.self)
                     case .pattern:
@@ -164,17 +187,10 @@ public struct ToolsOzoneSafelinkSyncSource {
                         _nc_reason = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ReasonType.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -296,6 +312,7 @@ public struct ToolsOzoneSafelinkSyncSource {
         public let source: String
         public let rules: [SourceRule]
 
+        @inlinable
         public init(
             source: String,
             rules: [SourceRule]
@@ -342,7 +359,7 @@ public struct ToolsOzoneSafelinkSyncSource {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case source
             case rules
             case _petrelDollarType
@@ -379,11 +396,11 @@ public struct ToolsOzoneSafelinkSyncSource {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_source: String?
                 var _nc_rules: [SourceRule]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .source:
                         _nc_source = try valueDecoder.decode(String.self)
                     case .rules:
@@ -449,6 +466,7 @@ public struct ToolsOzoneSafelinkSyncSource {
         public let removed: Int
         public let events: Int
 
+        @inlinable
         public init(
             added: Int,
             updated: Int,
@@ -503,7 +521,7 @@ public struct ToolsOzoneSafelinkSyncSource {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case added
             case updated
             case removed
@@ -526,13 +544,27 @@ public struct ToolsOzoneSafelinkSyncSource {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "added": .added
-                case "updated": .updated
-                case "removed": .removed
-                case "events": .events
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "added": return .added
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "events": return .events
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "updated": return .updated
+                    case "removed": return .removed
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -548,11 +580,11 @@ public struct ToolsOzoneSafelinkSyncSource {
                 var _nc_updated: Int?
                 var _nc_removed: Int?
                 var _nc_events: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .added:
                         _nc_added = try valueDecoder.decode(Int.self)
                     case .updated:
@@ -717,8 +749,62 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSafelinkSyncSource.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneSafelinkSyncSource.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSafelinkSyncSource.Output: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneSafelinkSyncSource.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSafelinkSyncSource.SourceRule: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneSafelinkSyncSource.SourceRule: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

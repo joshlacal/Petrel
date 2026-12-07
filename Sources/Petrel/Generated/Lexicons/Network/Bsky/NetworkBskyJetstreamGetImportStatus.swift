@@ -46,6 +46,7 @@ public struct NetworkBskyJetstreamGetImportStatus {
         public let specificCidsUnmatched: Int?
         public let rowsCorruptOffset: Int?
 
+        @inlinable
         public init(
             job: String,
             state: String,
@@ -296,7 +297,7 @@ public struct NetworkBskyJetstreamGetImportStatus {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case job
             case state
             case phase
@@ -349,28 +350,82 @@ public struct NetworkBskyJetstreamGetImportStatus {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "job": .job
-                case "state": .state
-                case "phase": .phase
-                case "error": .error
-                case "submittedAt": .submittedAt
-                case "finishedAt": .finishedAt
-                case "bucketed": .bucketed
-                case "segmentsToApply": .segmentsToApply
-                case "segmentsApplied": .segmentsApplied
-                case "rowsTotal": .rowsTotal
-                case "rowsValid": .rowsValid
-                case "rowsRejected": .rowsRejected
-                case "segmentsExamined": .segmentsExamined
-                case "segmentsPatched": .segmentsPatched
-                case "rowsMutated": .rowsMutated
-                case "rowsMatchedAllVersions": .rowsMatchedAllVersions
-                case "rowsMatchedSpecific": .rowsMatchedSpecific
-                case "specificCidsUnmatched": .specificCidsUnmatched
-                case "rowsCorruptOffset": .rowsCorruptOffset
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "job": return .job
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "state": return .state
+                    case "phase": return .phase
+                    case "error": return .error
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "bucketed": return .bucketed
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "rowsTotal": return .rowsTotal
+                    case "rowsValid": return .rowsValid
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "finishedAt": return .finishedAt
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "submittedAt": return .submittedAt
+                    case "rowsMutated": return .rowsMutated
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "rowsRejected": return .rowsRejected
+                    default: return ._petrelUnknown
+                    }
+                case 15:
+                    switch cmp {
+                    case "segmentsToApply": return .segmentsToApply
+                    case "segmentsApplied": return .segmentsApplied
+                    case "segmentsPatched": return .segmentsPatched
+                    default: return ._petrelUnknown
+                    }
+                case 16:
+                    switch cmp {
+                    case "segmentsExamined": return .segmentsExamined
+                    default: return ._petrelUnknown
+                    }
+                case 17:
+                    switch cmp {
+                    case "rowsCorruptOffset": return .rowsCorruptOffset
+                    default: return ._petrelUnknown
+                    }
+                case 19:
+                    switch cmp {
+                    case "rowsMatchedSpecific": return .rowsMatchedSpecific
+                    default: return ._petrelUnknown
+                    }
+                case 21:
+                    switch cmp {
+                    case "specificCidsUnmatched": return .specificCidsUnmatched
+                    default: return ._petrelUnknown
+                    }
+                case 22:
+                    switch cmp {
+                    case "rowsMatchedAllVersions": return .rowsMatchedAllVersions
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -402,406 +457,49 @@ public struct NetworkBskyJetstreamGetImportStatus {
                 var _nc_rowsMatchedSpecific: Int?
                 var _nc_specificCidsUnmatched: Int?
                 var _nc_rowsCorruptOffset: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .job:
                         _nc_job = try valueDecoder.decode(String.self)
                     case .state:
                         _nc_state = try valueDecoder.decode(String.self)
                     case .phase:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'phase' must not be null"
-                                )
-                            }
-                            _nc_phase = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_phase = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("phase", err)
-                                _nc_phase = nil
-                            }
-                        }
+                        _nc_phase = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "phase", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .error:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'error' must not be null"
-                                )
-                            }
-                            _nc_error = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_error = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("error", err)
-                                _nc_error = nil
-                            }
-                        }
+                        _nc_error = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "error", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .submittedAt:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'submittedAt' must not be null"
-                                )
-                            }
-                            _nc_submittedAt = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolDate.self)
-                            }) {
-                            case let .success(val):
-                                _nc_submittedAt = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("submittedAt", err)
-                                _nc_submittedAt = nil
-                            }
-                        }
+                        _nc_submittedAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "submittedAt", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .finishedAt:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'finishedAt' must not be null"
-                                )
-                            }
-                            _nc_finishedAt = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolDate.self)
-                            }) {
-                            case let .success(val):
-                                _nc_finishedAt = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("finishedAt", err)
-                                _nc_finishedAt = nil
-                            }
-                        }
+                        _nc_finishedAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "finishedAt", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .bucketed:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'bucketed' must not be null"
-                                )
-                            }
-                            _nc_bucketed = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_bucketed = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("bucketed", err)
-                                _nc_bucketed = nil
-                            }
-                        }
+                        _nc_bucketed = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "bucketed", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .segmentsToApply:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'segmentsToApply' must not be null"
-                                )
-                            }
-                            _nc_segmentsToApply = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_segmentsToApply = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("segmentsToApply", err)
-                                _nc_segmentsToApply = nil
-                            }
-                        }
+                        _nc_segmentsToApply = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsToApply", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .segmentsApplied:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'segmentsApplied' must not be null"
-                                )
-                            }
-                            _nc_segmentsApplied = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_segmentsApplied = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("segmentsApplied", err)
-                                _nc_segmentsApplied = nil
-                            }
-                        }
+                        _nc_segmentsApplied = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsApplied", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsTotal:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'rowsTotal' must not be null"
-                                )
-                            }
-                            _nc_rowsTotal = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_rowsTotal = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsTotal", err)
-                                _nc_rowsTotal = nil
-                            }
-                        }
+                        _nc_rowsTotal = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsTotal", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsValid:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'rowsValid' must not be null"
-                                )
-                            }
-                            _nc_rowsValid = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_rowsValid = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsValid", err)
-                                _nc_rowsValid = nil
-                            }
-                        }
+                        _nc_rowsValid = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsValid", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsRejected:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'rowsRejected' must not be null"
-                                )
-                            }
-                            _nc_rowsRejected = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_rowsRejected = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsRejected", err)
-                                _nc_rowsRejected = nil
-                            }
-                        }
+                        _nc_rowsRejected = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsRejected", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .segmentsExamined:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'segmentsExamined' must not be null"
-                                )
-                            }
-                            _nc_segmentsExamined = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_segmentsExamined = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("segmentsExamined", err)
-                                _nc_segmentsExamined = nil
-                            }
-                        }
+                        _nc_segmentsExamined = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsExamined", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .segmentsPatched:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'segmentsPatched' must not be null"
-                                )
-                            }
-                            _nc_segmentsPatched = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_segmentsPatched = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("segmentsPatched", err)
-                                _nc_segmentsPatched = nil
-                            }
-                        }
+                        _nc_segmentsPatched = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsPatched", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsMutated:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'rowsMutated' must not be null"
-                                )
-                            }
-                            _nc_rowsMutated = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_rowsMutated = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsMutated", err)
-                                _nc_rowsMutated = nil
-                            }
-                        }
+                        _nc_rowsMutated = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsMutated", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsMatchedAllVersions:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'rowsMatchedAllVersions' must not be null"
-                                )
-                            }
-                            _nc_rowsMatchedAllVersions = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_rowsMatchedAllVersions = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsMatchedAllVersions", err)
-                                _nc_rowsMatchedAllVersions = nil
-                            }
-                        }
+                        _nc_rowsMatchedAllVersions = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsMatchedAllVersions", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsMatchedSpecific:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'rowsMatchedSpecific' must not be null"
-                                )
-                            }
-                            _nc_rowsMatchedSpecific = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_rowsMatchedSpecific = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsMatchedSpecific", err)
-                                _nc_rowsMatchedSpecific = nil
-                            }
-                        }
+                        _nc_rowsMatchedSpecific = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsMatchedSpecific", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .specificCidsUnmatched:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'specificCidsUnmatched' must not be null"
-                                )
-                            }
-                            _nc_specificCidsUnmatched = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_specificCidsUnmatched = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("specificCidsUnmatched", err)
-                                _nc_specificCidsUnmatched = nil
-                            }
-                        }
+                        _nc_specificCidsUnmatched = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "specificCidsUnmatched", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsCorruptOffset:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'rowsCorruptOffset' must not be null"
-                                )
-                            }
-                            _nc_rowsCorruptOffset = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_rowsCorruptOffset = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rowsCorruptOffset", err)
-                                _nc_rowsCorruptOffset = nil
-                            }
-                        }
+                        _nc_rowsCorruptOffset = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsCorruptOffset", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -1080,3 +778,21 @@ public extension ATProtoClient.Network.Bsky.Jetstream {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NetworkBskyJetstreamGetImportStatus.Output: _LexiconObjectNewCodable {}
+
+extension NetworkBskyJetstreamGetImportStatus.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

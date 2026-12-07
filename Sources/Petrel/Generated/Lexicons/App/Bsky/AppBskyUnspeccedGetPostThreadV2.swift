@@ -19,6 +19,7 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             uri: ATProtocolURI,
             depth: Int,
@@ -32,7 +33,7 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             uri: ATProtocolURI,
             depth: Int,
@@ -95,12 +96,12 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case depth
             case value
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -121,7 +122,7 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
                 case "depth": .depth
                 case "value": .value
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -138,11 +139,15 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
                 var _nc_value: ThreadItemValueUnion?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .uri:
                         _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
                     case .depth:
@@ -151,17 +156,10 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
                         _nc_value = try valueDecoder.decode(ThreadItemValueUnion.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -292,6 +290,7 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
         /// Whether this thread has additional replies. If true, a call can be made to the `getPostThreadOtherV2` endpoint to retrieve them.
         public let hasOtherReplies: Bool
 
+        @inlinable
         public init(
             thread: [ThreadItem],
             threadgate: AppBskyFeedDefs.ThreadgateView? = nil,
@@ -350,7 +349,7 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case thread
             case threadgate
             case hasOtherReplies
@@ -392,36 +391,15 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
                 var _nc_thread: [ThreadItem]?
                 var _nc_threadgate: AppBskyFeedDefs.ThreadgateView?
                 var _nc_hasOtherReplies: Bool?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .thread:
                         _nc_thread = try valueDecoder.decode([ThreadItem].self)
                     case .threadgate:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'threadgate' must not be null"
-                                )
-                            }
-                            _nc_threadgate = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyFeedDefs.ThreadgateView.self)
-                            }) {
-                            case let .success(val):
-                                _nc_threadgate = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("threadgate", err)
-                                _nc_threadgate = nil
-                            }
-                        }
+                        _nc_threadgate = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(AppBskyFeedDefs.ThreadgateView.self, name: "threadgate", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .hasOtherReplies:
                         _nc_hasOtherReplies = try valueDecoder.decode(Bool.self)
                     case ._petrelDollarType:
@@ -488,7 +466,7 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
         }
     }
 
-    public enum ThreadItemValueUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+    public indirect enum ThreadItemValueUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
         case appBskyUnspeccedDefsThreadItemPost(AppBskyUnspeccedDefs.ThreadItemPost)
         case appBskyUnspeccedDefsThreadItemNoUnauthenticated(AppBskyUnspeccedDefs.ThreadItemNoUnauthenticated)
         case appBskyUnspeccedDefsThreadItemNotFound(AppBskyUnspeccedDefs.ThreadItemNotFound)
@@ -557,7 +535,7 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
             case appBskyUnspeccedDefsThreadItemNoUnauthenticated
             case appBskyUnspeccedDefsThreadItemNotFound
             case appBskyUnspeccedDefsThreadItemBlocked
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -568,12 +546,29 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
 
             @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "app.bsky.unspecced.defs#threadItemPost": .appBskyUnspeccedDefsThreadItemPost
-                case "app.bsky.unspecced.defs#threadItemNoUnauthenticated": .appBskyUnspeccedDefsThreadItemNoUnauthenticated
-                case "app.bsky.unspecced.defs#threadItemNotFound": .appBskyUnspeccedDefsThreadItemNotFound
-                case "app.bsky.unspecced.defs#threadItemBlocked": .appBskyUnspeccedDefsThreadItemBlocked
-                default: ._petrelUnknown(String(copying: buffer))
+                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
+                switch buffer.count {
+                case 38:
+                    switch cmp {
+                    case "app.bsky.unspecced.defs#threadItemPost": return .appBskyUnspeccedDefsThreadItemPost
+                    default: return ._petrelUnknown
+                    }
+                case 41:
+                    switch cmp {
+                    case "app.bsky.unspecced.defs#threadItemBlocked": return .appBskyUnspeccedDefsThreadItemBlocked
+                    default: return ._petrelUnknown
+                    }
+                case 42:
+                    switch cmp {
+                    case "app.bsky.unspecced.defs#threadItemNotFound": return .appBskyUnspeccedDefsThreadItemNotFound
+                    default: return ._petrelUnknown
+                    }
+                case 51:
+                    switch cmp {
+                    case "app.bsky.unspecced.defs#threadItemNoUnauthenticated": return .appBskyUnspeccedDefsThreadItemNoUnauthenticated
+                    default: return ._petrelUnknown
+                    }
+                default: return ._petrelUnknown
                 }
             }
         }
@@ -772,8 +767,62 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetPostThreadV2.Output: _LexiconObjectNewCodable {}
 
+extension AppBskyUnspeccedGetPostThreadV2.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetPostThreadV2.ThreadItemValueUnion: PetrelJSONCodable {}
 
+extension AppBskyUnspeccedGetPostThreadV2.ThreadItemValueUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetPostThreadV2.ThreadItem: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetPostThreadV2.ThreadItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

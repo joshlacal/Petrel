@@ -13,6 +13,7 @@ public struct ComAtprotoServerUpdateEmail {
         /// Requires a token from com.atproto.sever.requestEmailUpdate if the account's email has been confirmed.
         public let token: String?
 
+        @inlinable
         public init(
             email: String,
             emailAuthFactor: Bool? = nil,
@@ -67,7 +68,7 @@ public struct ComAtprotoServerUpdateEmail {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case email
             case emailAuthFactor
             case token
@@ -109,37 +110,17 @@ public struct ComAtprotoServerUpdateEmail {
                 var _nc_email: String?
                 var _nc_emailAuthFactor: Bool?
                 var _nc_token: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .email:
                         _nc_email = try valueDecoder.decode(String.self)
                     case .emailAuthFactor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'emailAuthFactor' must not be null"
-                                )
-                            }
-                            _nc_emailAuthFactor = nil
-                        } else {
-                            _nc_emailAuthFactor = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_emailAuthFactor = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "emailAuthFactor", from: &valueDecoder, strict: strict)
                     case .token:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'token' must not be null"
-                                )
-                            }
-                            _nc_token = nil
-                        } else {
-                            _nc_token = try valueDecoder.decode(String.self)
-                        }
+                        _nc_token = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "token", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -271,3 +252,21 @@ public extension ATProtoClient.Com.Atproto.Server {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerUpdateEmail.Input: _LexiconObjectNewCodable {}
+
+extension ComAtprotoServerUpdateEmail.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

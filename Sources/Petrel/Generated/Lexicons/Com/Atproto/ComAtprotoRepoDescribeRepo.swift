@@ -27,6 +27,7 @@ public struct ComAtprotoRepoDescribeRepo {
         /// Indicates if handle is currently valid (resolves bi-directionally)
         public let handleIsCorrect: Bool
 
+        @inlinable
         public init(
             handle: Handle,
             did: DID,
@@ -85,7 +86,7 @@ public struct ComAtprotoRepoDescribeRepo {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case handle
             case did
             case didDoc
@@ -110,14 +111,36 @@ public struct ComAtprotoRepoDescribeRepo {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "handle": .handle
-                case "did": .did
-                case "didDoc": .didDoc
-                case "collections": .collections
-                case "handleIsCorrect": .handleIsCorrect
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "did": return .did
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "handle": return .handle
+                    case "didDoc": return .didDoc
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "collections": return .collections
+                    default: return ._petrelUnknown
+                    }
+                case 15:
+                    switch cmp {
+                    case "handleIsCorrect": return .handleIsCorrect
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -134,11 +157,11 @@ public struct ComAtprotoRepoDescribeRepo {
                 var _nc_didDoc: DIDDocument?
                 var _nc_collections: [NSID]?
                 var _nc_handleIsCorrect: Bool?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .handle:
                         _nc_handle = try valueDecoder.decode(Handle.self)
                     case .did:
@@ -295,3 +318,21 @@ public extension ATProtoClient.Com.Atproto.Repo {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoRepoDescribeRepo.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoRepoDescribeRepo.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

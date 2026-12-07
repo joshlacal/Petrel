@@ -13,6 +13,7 @@ public struct ToolsOzoneTeamUpdateMember {
         public let disabled: Bool?
         public let role: String?
 
+        @inlinable
         public init(
             did: DID,
             disabled: Bool? = nil,
@@ -67,7 +68,7 @@ public struct ToolsOzoneTeamUpdateMember {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case did
             case disabled
             case role
@@ -109,37 +110,17 @@ public struct ToolsOzoneTeamUpdateMember {
                 var _nc_did: DID?
                 var _nc_disabled: Bool?
                 var _nc_role: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .did:
                         _nc_did = try valueDecoder.decode(DID.self)
                     case .disabled:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'disabled' must not be null"
-                                )
-                            }
-                            _nc_disabled = nil
-                        } else {
-                            _nc_disabled = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_disabled = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "disabled", from: &valueDecoder, strict: strict)
                     case .role:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'role' must not be null"
-                                )
-                            }
-                            _nc_role = nil
-                        } else {
-                            _nc_role = try valueDecoder.decode(String.self)
-                        }
+                        _nc_role = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "role", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -294,3 +275,21 @@ public extension ATProtoClient.Tools.Ozone.Team {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneTeamUpdateMember.Input: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneTeamUpdateMember.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

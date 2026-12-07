@@ -16,6 +16,7 @@ public struct AppBskyNotificationDeclaration: ATProtocolCodable, ATProtocolValue
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
+    @inlinable
     public init(
         allowSubscriptions: String,
         extraFields: [String: ATProtoData] = [:]
@@ -65,10 +66,10 @@ public struct AppBskyNotificationDeclaration: ATProtocolCodable, ATProtocolValue
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case allowSubscriptions
         case _petrelDollarType
-        case _petrelUnknown(String)
+        case _petrelUnknown
 
         @_transparent
         @usableFromInline
@@ -85,7 +86,7 @@ public struct AppBskyNotificationDeclaration: ATProtocolCodable, ATProtocolValue
             switch UTF8SpanComparator(key) {
             case "allowSubscriptions": .allowSubscriptions
             case "$type": ._petrelDollarType
-            default: ._petrelUnknown(String(copying: key))
+            default: ._petrelUnknown
             }
         }
     }
@@ -99,17 +100,21 @@ public struct AppBskyNotificationDeclaration: ATProtocolCodable, ATProtocolValue
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _nc_allowSubscriptions: String?
             var _ncExtraFields: [String: ATProtoData] = [:]
-            var _field: _NewCodableFields?
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                switch _field {
                 case .allowSubscriptions:
                     _nc_allowSubscriptions = try valueDecoder.decode(String.self)
                 case ._petrelDollarType:
                     break
-                case let ._petrelUnknown(key):
-                    _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                case ._petrelUnknown:
+                    _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                     _PetrelPureDecodeScope.markImpure()
                 }
             }
@@ -181,3 +186,21 @@ public struct AppBskyNotificationDeclaration: ATProtocolCodable, ATProtocolValue
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationDeclaration: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationDeclaration: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

@@ -1,6 +1,77 @@
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
 import Foundation
 import NewCodable
 import Synchronization
+
+// MARK: - Thread-Local Pure Decode Box Cache
+
+/// Thread-local single-slot cache for `_PetrelPureDecodeScope.Box` so synchronous
+/// `ATProtocolUnknown` decoding reuses one `Box` per OS thread instead of heap-allocating
+/// a fresh `Box` on every record.
+///
+/// Safe because `ATProtocolUnknown` only borrows the thread-local box when
+/// `_PetrelPureDecodeScope.current == nil` (no enclosing synchronous pure decode is active)
+/// and `Decodable.init(from:)` / `JSONDecodable.decode(from:)` are strictly synchronous.
+public enum _PetrelPureBoxTLS: Sendable {
+#if canImport(Darwin) || canImport(Glibc) || canImport(Musl)
+    private static let key: pthread_key_t = {
+        var k = pthread_key_t()
+        pthread_key_create(&k) { rawPtr in
+            #if canImport(Darwin)
+            Unmanaged<_PetrelPureDecodeScope.Box>.fromOpaque(rawPtr).release()
+            #else
+            if let rawPtr {
+                Unmanaged<_PetrelPureDecodeScope.Box>.fromOpaque(rawPtr).release()
+            }
+            #endif
+        }
+        return k
+    }()
+
+    @inline(__always)
+    public static func borrowReset() -> _PetrelPureDecodeScope.Box {
+        if let ptr = pthread_getspecific(key) {
+            let box = Unmanaged<_PetrelPureDecodeScope.Box>.fromOpaque(ptr).takeUnretainedValue()
+            box.isPure = true
+            return box
+        }
+        let box = _PetrelPureDecodeScope.Box()
+        let retained = Unmanaged.passRetained(box).toOpaque()
+        pthread_setspecific(key, retained)
+        return box
+    }
+#else
+    @inline(__always)
+    public static func borrowReset() -> _PetrelPureDecodeScope.Box {
+        _PetrelPureDecodeScope.Box()
+    }
+#endif
+}
+
+// MARK: - Static OS-26 Fast-Path Hooks (iOS 18 / macOS 15 Floor)
+
+/// Static fast-path decode hook available from Petrel's iOS 18 / macOS 15 floor.
+///
+/// Generated Lexicon models and core ATProto types adopt this protocol so `JSONCoders.decode`,
+/// `PetrelJSON.decode`, and `ATProtoDecoding.decodeStrict` dispatch statically into
+/// `NewJSONDecoder` on OS 26+ with zero runtime existential opening or metadata cache lookups,
+/// while preserving Petrel's iOS 18 / macOS 15 deployment floor.
+public protocol _PetrelFastJSONDecodable: Decodable {
+    static func _petrelFastDecodeJSON(from data: Data) throws -> Self?
+}
+
+/// Static fast-path encode hook available from Petrel's iOS 18 / macOS 15 floor.
+public protocol _PetrelFastJSONEncodable: Encodable {
+    func _petrelFastEncodeJSON() throws -> Data?
+}
+
+public typealias _PetrelFastJSONCodable = _PetrelFastJSONDecodable & _PetrelFastJSONEncodable
 
 // MARK: - Foundation Data Bridge
 
@@ -210,12 +281,13 @@ public enum PetrelJSON: Sendable {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inlinable
-    internal static func _openAndDecode<T: PetrelJSONDecodable>(
+    internal static func _openAndDecode<T: PetrelJSONDecodable, R>(
         _ type: T.Type,
-        from data: Data
-    ) throws -> Any {
+        from data: Data,
+        as _: R.Type
+    ) throws -> R {
         do {
-            return try NewJSONDecoder().decode(type, fromData: data)
+            return try NewJSONDecoder().decode(type, fromData: data) as! R
         } catch {
             throw _petrelBridgeDecodingError(error)
         }
@@ -223,30 +295,69 @@ public enum PetrelJSON: Sendable {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inlinable
-    internal static func _openAndEncode<T: PetrelJSONEncodable>(
-        _ value: T
+    internal static func _openAndEncode<T: PetrelJSONEncodable, V>(
+        _: T.Type,
+        value: V
     ) throws -> Data {
         do {
-            return try NewJSONEncoder().encodeToData(value)
+            return try NewJSONEncoder().encodeToData(value as! T)
         } catch {
             throw _petrelBridgeEncodingError(error)
         }
     }
 
-    /// Decodes `type` from JSON `data`, using `NewJSONDecoder` on OS 26+ when `T` conforms
-    /// to `PetrelJSONDecodable` and falling back to Foundation `JSONDecoder` otherwise.
-    public static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
-           _PetrelSerializationBackendControl.shouldUseNewCodable,
-           let ncType = T.self as? any PetrelJSONDecodable.Type
+    @inline(never)
+    @usableFromInline
+    internal static func _decodeStrictFoundation<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        let decoder = JSONDecoder()
+        decoder.userInfo[CodingUserInfoKey(rawValue: "Petrel.atprotoStrictDecoding")!] = true
+        return try _PetrelNewCodableStrictScope.withStrict {
+            try decoder.decode(type, from: data)
+        }
+    }
+
+    /// Static zero-existential overload for types adopting `_PetrelFastJSONDecodable`.
+    @inlinable
+    public static func decode<T: _PetrelFastJSONDecodable>(_ type: T.Type, from data: Data) throws -> T {
+        if _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let decoded = try T._petrelFastDecodeJSON(from: data)
         {
-            return try _openAndDecode(ncType, from: data) as! T
+            return decoded
         }
         return try JSONDecoder().decode(type, from: data)
     }
 
     /// Decodes `type` from JSON `data`, using `NewJSONDecoder` on OS 26+ when `T` conforms
+    /// to `PetrelJSONDecodable` and falling back to Foundation `JSONDecoder` otherwise.
+    @inlinable
+    public static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let ncType = T.self as? any PetrelJSONDecodable.Type
+        {
+            return try _openAndDecode(ncType, from: data, as: T.self)
+        }
+        return try JSONDecoder().decode(type, from: data)
+    }
+
+    /// Static zero-existential overload with caller-supplied Foundation fallback decoder.
+    @inlinable
+    public static func decode<T: _PetrelFastJSONDecodable>(
+        _ type: T.Type,
+        from data: Data,
+        fallback decoder: JSONDecoder
+    ) throws -> T {
+        if _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let decoded = try T._petrelFastDecodeJSON(from: data)
+        {
+            return decoded
+        }
+        return try decoder.decode(type, from: data)
+    }
+
+    /// Decodes `type` from JSON `data`, using `NewJSONDecoder` on OS 26+ when `T` conforms
     /// to `PetrelJSONDecodable` and falling back to the supplied Foundation `JSONDecoder` otherwise.
+    @inlinable
     public static func decode<T: Decodable>(
         _ type: T.Type,
         from data: Data,
@@ -256,54 +367,91 @@ public enum PetrelJSON: Sendable {
            _PetrelSerializationBackendControl.shouldUseNewCodable,
            let ncType = T.self as? any PetrelJSONDecodable.Type
         {
-            return try _openAndDecode(ncType, from: data) as! T
+            return try _openAndDecode(ncType, from: data, as: T.self)
         }
         return try decoder.decode(type, from: data)
     }
 
-    /// Encodes `value` to JSON `Data`, using `NewJSONEncoder` on OS 26+ when `T` conforms
-    /// to `PetrelJSONEncodable` and falling back to Foundation `JSONEncoder` otherwise.
-    public static func encode<T: Encodable>(_ value: T) throws -> Data {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
-           _PetrelSerializationBackendControl.shouldUseNewCodable,
-           let ncValue = value as? any PetrelJSONEncodable
+    /// Static zero-existential overload for types adopting `_PetrelFastJSONEncodable`.
+    @inlinable
+    public static func encode<T: _PetrelFastJSONEncodable>(_ value: T) throws -> Data {
+        if _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let encoded = try value._petrelFastEncodeJSON()
         {
-            return try _openAndEncode(ncValue)
+            return encoded
         }
         return try JSONEncoder().encode(value)
     }
 
     /// Encodes `value` to JSON `Data`, using `NewJSONEncoder` on OS 26+ when `T` conforms
+    /// to `PetrelJSONEncodable` and falling back to Foundation `JSONEncoder` otherwise.
+    @inlinable
+    public static func encode<T: Encodable>(_ value: T) throws -> Data {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let ncType = T.self as? any PetrelJSONEncodable.Type
+        {
+            return try _openAndEncode(ncType, value: value)
+        }
+        return try JSONEncoder().encode(value)
+    }
+
+    /// Static zero-existential overload with caller-supplied Foundation fallback encoder.
+    @inlinable
+    public static func encode<T: _PetrelFastJSONEncodable>(
+        _ value: T,
+        fallback encoder: JSONEncoder
+    ) throws -> Data {
+        if _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let encoded = try value._petrelFastEncodeJSON()
+        {
+            return encoded
+        }
+        return try encoder.encode(value)
+    }
+
+    /// Encodes `value` to JSON `Data`, using `NewJSONEncoder` on OS 26+ when `T` conforms
     /// to `PetrelJSONEncodable` and falling back to the supplied Foundation `JSONEncoder` otherwise.
+    @inlinable
     public static func encode<T: Encodable>(
         _ value: T,
         fallback encoder: JSONEncoder
     ) throws -> Data {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable,
-           let ncValue = value as? any PetrelJSONEncodable
+           let ncType = T.self as? any PetrelJSONEncodable.Type
         {
-            return try _openAndEncode(ncValue)
+            return try _openAndEncode(ncType, value: value)
         }
         return try encoder.encode(value)
     }
 
+    /// Static zero-existential strict decode overload for types adopting `_PetrelFastJSONDecodable`.
+    @inlinable
+    public static func decodeStrict<T: _PetrelFastJSONDecodable>(_ type: T.Type, from data: Data) throws -> T {
+        if _PetrelSerializationBackendControl.shouldUseNewCodable {
+            if let decoded = try _PetrelNewCodableStrictScope.withStrict({
+                try T._petrelFastDecodeJSON(from: data)
+            }) {
+                return decoded
+            }
+        }
+        return try _decodeStrictFoundation(type, from: data)
+    }
+
     /// Decodes `type` in strict Lexicon mode (no lenient degradation of optional properties
     /// or fractional floats in untyped containers).
+    @inlinable
     public static func decodeStrict<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable,
            let ncType = T.self as? any PetrelJSONDecodable.Type
         {
             return try _PetrelNewCodableStrictScope.withStrict {
-                try _openAndDecode(ncType, from: data) as! T
+                try _openAndDecode(ncType, from: data, as: T.self)
             }
         }
-        let decoder = JSONDecoder()
-        decoder.userInfo[CodingUserInfoKey(rawValue: "Petrel.atprotoStrictDecoding")!] = true
-        return try _PetrelNewCodableStrictScope.withStrict {
-            try decoder.decode(type, from: data)
-        }
+        return try _decodeStrictFoundation(type, from: data)
     }
 
     /// Static fast-path decode for callers already inside `if #available(macOS 26, ...)`.
@@ -312,6 +460,30 @@ public enum PetrelJSON: Sendable {
     public static func decodeNewCodable<T: JSONDecodable>(_ type: T.Type, from data: Data) throws -> T {
         do {
             return try NewJSONDecoder().decode(type, fromData: data)
+        } catch {
+            throw _petrelBridgeDecodingError(error)
+        }
+    }
+
+    /// Static fast-path decode from a raw UTF-8 byte span with optional strict mode.
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decodeNewCodable<T: JSONDecodable>(
+        _ type: T.Type,
+        from bytes: RawSpan,
+        strict: Bool = false
+    ) throws -> T {
+        if strict {
+            return try _PetrelNewCodableStrictScope.withStrict {
+                do {
+                    return try NewJSONDecoder().decode(type, from: bytes)
+                } catch let error as CodingError.Decoding {
+                    throw _petrelBridgeDecodingError(error)
+                }
+            }
+        }
+        do {
+            return try NewJSONDecoder().decode(type, from: bytes)
         } catch {
             throw _petrelBridgeDecodingError(error)
         }

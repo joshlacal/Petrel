@@ -24,6 +24,7 @@ public struct ToolsOzoneQueueUpdateQueue {
         /// Admins can always list this queue and browse its reports. Other roles require an active queue assignment. Individual report and moderation event access is unchanged.
         public let strictAccess: Bool?
 
+        @inlinable
         public init(
             queueId: Int,
             name: String? = nil,
@@ -102,7 +103,7 @@ public struct ToolsOzoneQueueUpdateQueue {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case queueId
             case name
             case enabled
@@ -131,16 +132,46 @@ public struct ToolsOzoneQueueUpdateQueue {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "queueId": .queueId
-                case "name": .name
-                case "enabled": .enabled
-                case "description": .description
-                case "recommendedPolicies": .recommendedPolicies
-                case "recommendedLabels": .recommendedLabels
-                case "strictAccess": .strictAccess
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "name": return .name
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "queueId": return .queueId
+                    case "enabled": return .enabled
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "description": return .description
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "strictAccess": return .strictAccess
+                    default: return ._petrelUnknown
+                    }
+                case 17:
+                    switch cmp {
+                    case "recommendedLabels": return .recommendedLabels
+                    default: return ._petrelUnknown
+                    }
+                case 19:
+                    switch cmp {
+                    case "recommendedPolicies": return .recommendedPolicies
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -160,85 +191,25 @@ public struct ToolsOzoneQueueUpdateQueue {
                 var _nc_recommendedPolicies: [String]?
                 var _nc_recommendedLabels: [String]?
                 var _nc_strictAccess: Bool?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .queueId:
                         _nc_queueId = try valueDecoder.decode(Int.self)
                     case .name:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'name' must not be null"
-                                )
-                            }
-                            _nc_name = nil
-                        } else {
-                            _nc_name = try valueDecoder.decode(String.self)
-                        }
+                        _nc_name = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
                     case .enabled:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'enabled' must not be null"
-                                )
-                            }
-                            _nc_enabled = nil
-                        } else {
-                            _nc_enabled = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_enabled = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "enabled", from: &valueDecoder, strict: strict)
                     case .description:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'description' must not be null"
-                                )
-                            }
-                            _nc_description = nil
-                        } else {
-                            _nc_description = try valueDecoder.decode(String.self)
-                        }
+                        _nc_description = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "description", from: &valueDecoder, strict: strict)
                     case .recommendedPolicies:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'recommendedPolicies' must not be null"
-                                )
-                            }
-                            _nc_recommendedPolicies = nil
-                        } else {
-                            _nc_recommendedPolicies = try valueDecoder.decode([String].self)
-                        }
+                        _nc_recommendedPolicies = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "recommendedPolicies", from: &valueDecoder, strict: strict)
                     case .recommendedLabels:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'recommendedLabels' must not be null"
-                                )
-                            }
-                            _nc_recommendedLabels = nil
-                        } else {
-                            _nc_recommendedLabels = try valueDecoder.decode([String].self)
-                        }
+                        _nc_recommendedLabels = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "recommendedLabels", from: &valueDecoder, strict: strict)
                     case .strictAccess:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'strictAccess' must not be null"
-                                )
-                            }
-                            _nc_strictAccess = nil
-                        } else {
-                            _nc_strictAccess = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_strictAccess = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "strictAccess", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -340,6 +311,7 @@ public struct ToolsOzoneQueueUpdateQueue {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let queue: ToolsOzoneQueueDefs.QueueView
 
+        @inlinable
         public init(
             queue: ToolsOzoneQueueDefs.QueueView
         ) {
@@ -382,7 +354,7 @@ public struct ToolsOzoneQueueUpdateQueue {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case queue
             case _petrelDollarType
             case _petrelUnknown
@@ -415,11 +387,11 @@ public struct ToolsOzoneQueueUpdateQueue {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_queue: ToolsOzoneQueueDefs.QueueView?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .queue:
                         _nc_queue = try valueDecoder.decode(ToolsOzoneQueueDefs.QueueView.self)
                     case ._petrelDollarType:
@@ -559,5 +531,41 @@ public extension ATProtoClient.Tools.Ozone.Queue {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneQueueUpdateQueue.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneQueueUpdateQueue.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneQueueUpdateQueue.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneQueueUpdateQueue.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

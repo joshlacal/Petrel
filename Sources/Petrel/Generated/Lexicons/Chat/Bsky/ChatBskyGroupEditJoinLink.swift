@@ -12,6 +12,7 @@ public struct ChatBskyGroupEditJoinLink {
         public let requireApproval: Bool?
         public let joinRule: ChatBskyGroupDefs.JoinRule?
 
+        @inlinable
         public init(
             convoId: String,
             requireApproval: Bool? = nil,
@@ -66,7 +67,7 @@ public struct ChatBskyGroupEditJoinLink {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case convoId
             case requireApproval
             case joinRule
@@ -108,37 +109,17 @@ public struct ChatBskyGroupEditJoinLink {
                 var _nc_convoId: String?
                 var _nc_requireApproval: Bool?
                 var _nc_joinRule: ChatBskyGroupDefs.JoinRule?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .convoId:
                         _nc_convoId = try valueDecoder.decode(String.self)
                     case .requireApproval:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'requireApproval' must not be null"
-                                )
-                            }
-                            _nc_requireApproval = nil
-                        } else {
-                            _nc_requireApproval = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_requireApproval = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "requireApproval", from: &valueDecoder, strict: strict)
                     case .joinRule:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'joinRule' must not be null"
-                                )
-                            }
-                            _nc_joinRule = nil
-                        } else {
-                            _nc_joinRule = try valueDecoder.decode(ChatBskyGroupDefs.JoinRule.self)
-                        }
+                        _nc_joinRule = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyGroupDefs.JoinRule.self, name: "joinRule", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -204,6 +185,7 @@ public struct ChatBskyGroupEditJoinLink {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let joinLink: ChatBskyGroupDefs.JoinLinkView
 
+        @inlinable
         public init(
             joinLink: ChatBskyGroupDefs.JoinLinkView
         ) {
@@ -246,7 +228,7 @@ public struct ChatBskyGroupEditJoinLink {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case joinLink
             case _petrelDollarType
             case _petrelUnknown
@@ -279,11 +261,11 @@ public struct ChatBskyGroupEditJoinLink {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_joinLink: ChatBskyGroupDefs.JoinLinkView?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .joinLink:
                         _nc_joinLink = try valueDecoder.decode(ChatBskyGroupDefs.JoinLinkView.self)
                     case ._petrelDollarType:
@@ -422,5 +404,41 @@ public extension ATProtoClient.Chat.Bsky.Group {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyGroupEditJoinLink.Input: _LexiconObjectNewCodable {}
 
+extension ChatBskyGroupEditJoinLink.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyGroupEditJoinLink.Output: _LexiconObjectNewCodable {}
+
+extension ChatBskyGroupEditJoinLink.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

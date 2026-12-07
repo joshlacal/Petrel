@@ -18,6 +18,7 @@ public struct ChatBskyModerationGetActorMetadata {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             messagesSent: Int,
             messagesReceived: Int,
@@ -33,7 +34,7 @@ public struct ChatBskyModerationGetActorMetadata {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             messagesSent: Int,
             messagesReceived: Int,
@@ -100,13 +101,13 @@ public struct ChatBskyModerationGetActorMetadata {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case messagesSent
             case messagesReceived
             case convos
             case convosStarted
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -123,13 +124,35 @@ public struct ChatBskyModerationGetActorMetadata {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "messagesSent": .messagesSent
-                case "messagesReceived": .messagesReceived
-                case "convos": .convos
-                case "convosStarted": .convosStarted
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "convos": return .convos
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "messagesSent": return .messagesSent
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "convosStarted": return .convosStarted
+                    default: return ._petrelUnknown
+                    }
+                case 16:
+                    switch cmp {
+                    case "messagesReceived": return .messagesReceived
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -147,11 +170,15 @@ public struct ChatBskyModerationGetActorMetadata {
                 var _nc_convosStarted: Int?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .messagesSent:
                         _nc_messagesSent = try valueDecoder.decode(Int.self)
                     case .messagesReceived:
@@ -162,17 +189,10 @@ public struct ChatBskyModerationGetActorMetadata {
                         _nc_convosStarted = try valueDecoder.decode(Int.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -304,6 +324,7 @@ public struct ChatBskyModerationGetActorMetadata {
         public let month: Metadata
         public let all: Metadata
 
+        @inlinable
         public init(
             day: Metadata,
             month: Metadata,
@@ -354,7 +375,7 @@ public struct ChatBskyModerationGetActorMetadata {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case day
             case month
             case all
@@ -395,11 +416,11 @@ public struct ChatBskyModerationGetActorMetadata {
                 var _nc_day: Metadata?
                 var _nc_month: Metadata?
                 var _nc_all: Metadata?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .day:
                         _nc_day = try valueDecoder.decode(Metadata.self)
                     case .month:
@@ -531,5 +552,41 @@ public extension ATProtoClient.Chat.Bsky.Moderation {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyModerationGetActorMetadata.Output: _LexiconObjectNewCodable {}
 
+extension ChatBskyModerationGetActorMetadata.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyModerationGetActorMetadata.Metadata: _LexiconObjectNewCodable {}
+
+extension ChatBskyModerationGetActorMetadata.Metadata: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

@@ -19,6 +19,7 @@ public struct ToolsOzoneSafelinkRemoveRule {
         /// Optional DID of the user. Only respected when using admin auth.
         public let createdBy: DID?
 
+        @inlinable
         public init(
             url: String,
             pattern: ToolsOzoneSafelinkDefs.PatternType,
@@ -83,7 +84,7 @@ public struct ToolsOzoneSafelinkRemoveRule {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case url
             case pattern
             case source
@@ -108,14 +109,36 @@ public struct ToolsOzoneSafelinkRemoveRule {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "url": .url
-                case "pattern": .pattern
-                case "source": .source
-                case "comment": .comment
-                case "createdBy": .createdBy
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "url": return .url
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "source": return .source
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "pattern": return .pattern
+                    case "comment": return .comment
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "createdBy": return .createdBy
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -133,51 +156,21 @@ public struct ToolsOzoneSafelinkRemoveRule {
                 var _nc_source: String?
                 var _nc_comment: String?
                 var _nc_createdBy: DID?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .url:
                         _nc_url = try valueDecoder.decode(String.self)
                     case .pattern:
                         _nc_pattern = try valueDecoder.decode(ToolsOzoneSafelinkDefs.PatternType.self)
                     case .source:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'source' must not be null"
-                                )
-                            }
-                            _nc_source = nil
-                        } else {
-                            _nc_source = try valueDecoder.decode(String.self)
-                        }
+                        _nc_source = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "source", from: &valueDecoder, strict: strict)
                     case .comment:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'comment' must not be null"
-                                )
-                            }
-                            _nc_comment = nil
-                        } else {
-                            _nc_comment = try valueDecoder.decode(String.self)
-                        }
+                        _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
                     case .createdBy:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'createdBy' must not be null"
-                                )
-                            }
-                            _nc_createdBy = nil
-                        } else {
-                            _nc_createdBy = try valueDecoder.decode(DID.self)
-                        }
+                        _nc_createdBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -352,3 +345,21 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSafelinkRemoveRule.Input: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneSafelinkRemoveRule.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

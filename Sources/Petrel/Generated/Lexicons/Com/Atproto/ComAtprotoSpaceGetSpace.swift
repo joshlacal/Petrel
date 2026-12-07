@@ -22,6 +22,7 @@ public struct ComAtprotoSpaceGetSpace {
         /// PDSes must support all of the listed policies. Other space hosts may support only some of them, and any host may support policies beyond those listed.
         public let policy: OutputPolicyUnion
 
+        @inlinable
         public init(
             space: SpaceRef,
             policy: OutputPolicyUnion
@@ -68,7 +69,7 @@ public struct ComAtprotoSpaceGetSpace {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case space
             case policy
             case _petrelDollarType
@@ -105,11 +106,11 @@ public struct ComAtprotoSpaceGetSpace {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_space: SpaceRef?
                 var _nc_policy: OutputPolicyUnion?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .space:
                         _nc_space = try valueDecoder.decode(SpaceRef.self)
                     case .policy:
@@ -260,7 +261,7 @@ public struct ComAtprotoSpaceGetSpace {
             case comAtprotoPersonalspacePolicy
             case comAtprotoMemberspacePolicy
             case comAtprotoManagedspacePolicy
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -275,7 +276,7 @@ public struct ComAtprotoSpaceGetSpace {
                 case "com.atproto.personalspace.policy": .comAtprotoPersonalspacePolicy
                 case "com.atproto.memberspace.policy": .comAtprotoMemberspacePolicy
                 case "com.atproto.managedspace.policy": .comAtprotoManagedspacePolicy
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -455,5 +456,41 @@ public extension ATProtoClient.Com.Atproto.Space {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoSpaceGetSpace.OutputPolicyUnion: PetrelJSONCodable {}
 
+extension ComAtprotoSpaceGetSpace.OutputPolicyUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoSpaceGetSpace.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoSpaceGetSpace.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

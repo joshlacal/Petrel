@@ -22,6 +22,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
+    @inlinable
     public init(
         accent: SiteStandardThemeBasicAccentUnion,
         accentForeground: SiteStandardThemeBasicAccentForegroundUnion,
@@ -83,13 +84,13 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case accent
         case accentForeground
         case background
         case foreground
         case _petrelDollarType
-        case _petrelUnknown(String)
+        case _petrelUnknown
 
         @_transparent
         @usableFromInline
@@ -106,13 +107,31 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
 
         @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-            switch UTF8SpanComparator(key) {
-            case "accent": .accent
-            case "accentForeground": .accentForeground
-            case "background": .background
-            case "foreground": .foreground
-            case "$type": ._petrelDollarType
-            default: ._petrelUnknown(String(copying: key))
+            let cmp = UTF8SpanComparator(key)
+            switch key.count {
+            case 5:
+                switch cmp {
+                case "$type": return ._petrelDollarType
+                default: return ._petrelUnknown
+                }
+            case 6:
+                switch cmp {
+                case "accent": return .accent
+                default: return ._petrelUnknown
+                }
+            case 10:
+                switch cmp {
+                case "background": return .background
+                case "foreground": return .foreground
+                default: return ._petrelUnknown
+                }
+            case 16:
+                switch cmp {
+                case "accentForeground": return .accentForeground
+                default: return ._petrelUnknown
+                }
+            default:
+                return ._petrelUnknown
             }
         }
     }
@@ -129,11 +148,15 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             var _nc_background: SiteStandardThemeBasicBackgroundUnion?
             var _nc_foreground: SiteStandardThemeBasicForegroundUnion?
             var _ncExtraFields: [String: ATProtoData] = [:]
-            var _field: _NewCodableFields?
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                switch _field {
                 case .accent:
                     _nc_accent = try valueDecoder.decode(SiteStandardThemeBasicAccentUnion.self)
                 case .accentForeground:
@@ -144,8 +167,8 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
                     _nc_foreground = try valueDecoder.decode(SiteStandardThemeBasicForegroundUnion.self)
                 case ._petrelDollarType:
                     break
-                case let ._petrelUnknown(key):
-                    _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                case ._petrelUnknown:
+                    _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                     _PetrelPureDecodeScope.markImpure()
                 }
             }
@@ -295,7 +318,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         @usableFromInline
         enum _NewCodableTypeTag {
             case siteStandardThemeColorRgb
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -308,7 +331,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "site.standard.theme.color#rgb": .siteStandardThemeColorRgb
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -427,7 +450,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         @usableFromInline
         enum _NewCodableTypeTag {
             case siteStandardThemeColorRgb
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -440,7 +463,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "site.standard.theme.color#rgb": .siteStandardThemeColorRgb
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -559,7 +582,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         @usableFromInline
         enum _NewCodableTypeTag {
             case siteStandardThemeColorRgb
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -572,7 +595,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "site.standard.theme.color#rgb": .siteStandardThemeColorRgb
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -691,7 +714,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         @usableFromInline
         enum _NewCodableTypeTag {
             case siteStandardThemeColorRgb
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -704,7 +727,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "site.standard.theme.color#rgb": .siteStandardThemeColorRgb
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -791,14 +814,104 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: PetrelJSONCodable {}
 
+extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: PetrelJSONCodable {}
+
+extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: PetrelJSONCodable {}
 
+extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: PetrelJSONCodable {}
 
+extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension SiteStandardThemeBasic: _LexiconObjectNewCodable {}
+
+extension SiteStandardThemeBasic: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

@@ -27,6 +27,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             name: String,
             index: Int,
@@ -48,7 +49,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             name: String,
             index: Int,
@@ -137,7 +138,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case name
             case index
             case checksum
@@ -146,7 +147,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             case mode
             case blocks
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -166,16 +167,34 @@ public struct NetworkBskyJetstreamPlanSnapshot {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "name": .name
-                case "index": .index
-                case "checksum": .checksum
-                case "minSeq": .minSeq
-                case "maxSeq": .maxSeq
-                case "mode": .mode
-                case "blocks": .blocks
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "name": return .name
+                    case "mode": return .mode
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "index": return .index
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "minSeq": return .minSeq
+                    case "maxSeq": return .maxSeq
+                    case "blocks": return .blocks
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "checksum": return .checksum
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -197,11 +216,15 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 var _nc_blocks: [BlockRange]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .name:
                         _nc_name = try valueDecoder.decode(String.self)
                     case .index:
@@ -215,49 +238,13 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                     case .mode:
                         _nc_mode = try valueDecoder.decode(String.self)
                     case .blocks:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'blocks' must not be null"
-                                )
-                            }
-                            _nc_blocks = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([BlockRange].self)
-                            }) {
-                            case let .success(val):
-                                _nc_blocks = val
-                                _ncExtraFields.removeValue(forKey: "blocks")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("blocks", err)
-                                _nc_blocks = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["blocks"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_blocks = try _LexiconNewCodableHelpers.decodeOptionalLenient([BlockRange].self, name: "blocks", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -329,9 +316,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -452,6 +437,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             first: Int,
             last: Int,
@@ -463,7 +449,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             first: Int,
             last: Int,
@@ -522,11 +508,11 @@ public struct NetworkBskyJetstreamPlanSnapshot {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case first
             case last
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -545,7 +531,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 case "first": .first
                 case "last": .last
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -561,28 +547,25 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 var _nc_last: Int?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .first:
                         _nc_first = try valueDecoder.decode(Int.self)
                     case .last:
                         _nc_last = try valueDecoder.decode(Int.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -682,6 +665,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             segmentsExamined: Int,
             segmentsMatched: Int,
@@ -697,7 +681,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             segmentsExamined: Int,
             segmentsMatched: Int,
@@ -764,13 +748,13 @@ public struct NetworkBskyJetstreamPlanSnapshot {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case segmentsExamined
             case segmentsMatched
             case blocksMatched
             case entries
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -787,13 +771,35 @@ public struct NetworkBskyJetstreamPlanSnapshot {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "segmentsExamined": .segmentsExamined
-                case "segmentsMatched": .segmentsMatched
-                case "blocksMatched": .blocksMatched
-                case "entries": .entries
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "entries": return .entries
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "blocksMatched": return .blocksMatched
+                    default: return ._petrelUnknown
+                    }
+                case 15:
+                    switch cmp {
+                    case "segmentsMatched": return .segmentsMatched
+                    default: return ._petrelUnknown
+                    }
+                case 16:
+                    switch cmp {
+                    case "segmentsExamined": return .segmentsExamined
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -811,11 +817,15 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 var _nc_entries: Int?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .segmentsExamined:
                         _nc_segmentsExamined = try valueDecoder.decode(Int.self)
                     case .segmentsMatched:
@@ -826,17 +836,10 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                         _nc_entries = try valueDecoder.decode(Int.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -965,6 +968,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
         /// Stop at this sequence number. Events above it are not included.
         public let beforeSeq: Int?
 
+        @inlinable
         public init(
             kinds: [InputKinds]? = nil,
             dids: [DID]? = nil,
@@ -1033,7 +1037,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case kinds
             case dids
             case collections
@@ -1058,14 +1062,36 @@ public struct NetworkBskyJetstreamPlanSnapshot {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "kinds": .kinds
-                case "dids": .dids
-                case "collections": .collections
-                case "afterSeq": .afterSeq
-                case "beforeSeq": .beforeSeq
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "dids": return .dids
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "kinds": return .kinds
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "afterSeq": return .afterSeq
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "beforeSeq": return .beforeSeq
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "collections": return .collections
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -1083,71 +1109,21 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 var _nc_collections: [String]?
                 var _nc_afterSeq: Int?
                 var _nc_beforeSeq: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .kinds:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'kinds' must not be null"
-                                )
-                            }
-                            _nc_kinds = nil
-                        } else {
-                            _nc_kinds = try valueDecoder.decode([InputKinds].self)
-                        }
+                        _nc_kinds = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([InputKinds].self, name: "kinds", from: &valueDecoder, strict: strict)
                     case .dids:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'dids' must not be null"
-                                )
-                            }
-                            _nc_dids = nil
-                        } else {
-                            _nc_dids = try valueDecoder.decode([DID].self)
-                        }
+                        _nc_dids = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([DID].self, name: "dids", from: &valueDecoder, strict: strict)
                     case .collections:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'collections' must not be null"
-                                )
-                            }
-                            _nc_collections = nil
-                        } else {
-                            _nc_collections = try valueDecoder.decode([String].self)
-                        }
+                        _nc_collections = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "collections", from: &valueDecoder, strict: strict)
                     case .afterSeq:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'afterSeq' must not be null"
-                                )
-                            }
-                            _nc_afterSeq = nil
-                        } else {
-                            _nc_afterSeq = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_afterSeq = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "afterSeq", from: &valueDecoder, strict: strict)
                     case .beforeSeq:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'beforeSeq' must not be null"
-                                )
-                            }
-                            _nc_beforeSeq = nil
-                        } else {
-                            _nc_beforeSeq = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_beforeSeq = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "beforeSeq", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -1234,6 +1210,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
         public let segments: [Segment]
         public let stats: Stats
 
+        @inlinable
         public init(
             plannedThroughSeq: Int,
             sealedTipSeq: Int,
@@ -1288,7 +1265,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case plannedThroughSeq
             case sealedTipSeq
             case segments
@@ -1311,13 +1288,31 @@ public struct NetworkBskyJetstreamPlanSnapshot {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "plannedThroughSeq": .plannedThroughSeq
-                case "sealedTipSeq": .sealedTipSeq
-                case "segments": .segments
-                case "stats": .stats
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "stats": return .stats
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "segments": return .segments
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "sealedTipSeq": return .sealedTipSeq
+                    default: return ._petrelUnknown
+                    }
+                case 17:
+                    switch cmp {
+                    case "plannedThroughSeq": return .plannedThroughSeq
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -1333,11 +1328,11 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 var _nc_sealedTipSeq: Int?
                 var _nc_segments: [Segment]?
                 var _nc_stats: Stats?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .plannedThroughSeq:
                         _nc_plannedThroughSeq = try valueDecoder.decode(Int.self)
                     case .sealedTipSeq:
@@ -1582,17 +1577,125 @@ public extension ATProtoClient.Network.Bsky.Jetstream {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NetworkBskyJetstreamPlanSnapshot.InputKinds: PetrelJSONCodable {}
 
+extension NetworkBskyJetstreamPlanSnapshot.InputKinds: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NetworkBskyJetstreamPlanSnapshot.Input: _LexiconObjectNewCodable {}
+
+extension NetworkBskyJetstreamPlanSnapshot.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NetworkBskyJetstreamPlanSnapshot.Output: _LexiconObjectNewCodable {}
 
+extension NetworkBskyJetstreamPlanSnapshot.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NetworkBskyJetstreamPlanSnapshot.Segment: _LexiconObjectNewCodable {}
+
+extension NetworkBskyJetstreamPlanSnapshot.Segment: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NetworkBskyJetstreamPlanSnapshot.BlockRange: _LexiconObjectNewCodable {}
 
+extension NetworkBskyJetstreamPlanSnapshot.BlockRange: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NetworkBskyJetstreamPlanSnapshot.Stats: _LexiconObjectNewCodable {}
+
+extension NetworkBskyJetstreamPlanSnapshot.Stats: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

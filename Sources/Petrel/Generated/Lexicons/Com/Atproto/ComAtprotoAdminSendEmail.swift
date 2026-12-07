@@ -15,6 +15,7 @@ public struct ComAtprotoAdminSendEmail {
         /// Additional comment by the sender that won't be used in the email itself but helpful to provide more context for moderators/reviewers
         public let comment: String?
 
+        @inlinable
         public init(
             recipientDid: DID,
             content: String,
@@ -77,7 +78,7 @@ public struct ComAtprotoAdminSendEmail {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case recipientDid
             case content
             case subject
@@ -102,14 +103,32 @@ public struct ComAtprotoAdminSendEmail {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "recipientDid": .recipientDid
-                case "content": .content
-                case "subject": .subject
-                case "senderDid": .senderDid
-                case "comment": .comment
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "content": return .content
+                    case "subject": return .subject
+                    case "comment": return .comment
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "senderDid": return .senderDid
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "recipientDid": return .recipientDid
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -127,41 +146,21 @@ public struct ComAtprotoAdminSendEmail {
                 var _nc_subject: String?
                 var _nc_senderDid: DID?
                 var _nc_comment: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .recipientDid:
                         _nc_recipientDid = try valueDecoder.decode(DID.self)
                     case .content:
                         _nc_content = try valueDecoder.decode(String.self)
                     case .subject:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'subject' must not be null"
-                                )
-                            }
-                            _nc_subject = nil
-                        } else {
-                            _nc_subject = try valueDecoder.decode(String.self)
-                        }
+                        _nc_subject = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "subject", from: &valueDecoder, strict: strict)
                     case .senderDid:
                         _nc_senderDid = try valueDecoder.decode(DID.self)
                     case .comment:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'comment' must not be null"
-                                )
-                            }
-                            _nc_comment = nil
-                        } else {
-                            _nc_comment = try valueDecoder.decode(String.self)
-                        }
+                        _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -249,6 +248,7 @@ public struct ComAtprotoAdminSendEmail {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let sent: Bool
 
+        @inlinable
         public init(
             sent: Bool
         ) {
@@ -291,7 +291,7 @@ public struct ComAtprotoAdminSendEmail {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case sent
             case _petrelDollarType
             case _petrelUnknown
@@ -324,11 +324,11 @@ public struct ComAtprotoAdminSendEmail {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_sent: Bool?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .sent:
                         _nc_sent = try valueDecoder.decode(Bool.self)
                     case ._petrelDollarType:
@@ -454,5 +454,41 @@ public extension ATProtoClient.Com.Atproto.Admin {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoAdminSendEmail.Input: _LexiconObjectNewCodable {}
 
+extension ComAtprotoAdminSendEmail.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoAdminSendEmail.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoAdminSendEmail.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

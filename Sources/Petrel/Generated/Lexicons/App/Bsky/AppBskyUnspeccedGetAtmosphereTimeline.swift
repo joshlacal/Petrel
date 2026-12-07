@@ -18,6 +18,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -31,7 +32,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -94,12 +95,12 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case cid
             case indexedAt
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -120,7 +121,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 case "cid": .cid
                 case "indexedAt": .indexedAt
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -137,11 +138,15 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 var _nc_indexedAt: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .uri:
                         _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
                     case .cid:
@@ -150,17 +155,10 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                         _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -271,6 +269,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             subscribed: Bool,
             extraFields: [String: ATProtoData] = [:]
@@ -280,7 +279,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             subscribed: Bool,
             extraFields: [String: ATProtoData],
@@ -335,10 +334,10 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subscribed
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -355,7 +354,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 switch UTF8SpanComparator(key) {
                 case "subscribed": .subscribed
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -370,26 +369,23 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 var _nc_subscribed: Bool?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .subscribed:
                         _nc_subscribed = try valueDecoder.decode(Bool.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -471,14 +467,19 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
         public let relatedActivity: [ActivityRelatedGroup]?
         /// The Bluesky post associated with the rendered article or livestream, as declared by its author. The referenced post may not be available.
         public let bskyPostRef: ComAtprotoRepoStrongRef?
+        @usableFromInline let _viewBskyPost: IndirectBox<AppBskyFeedDefs.PostView>?
         /// The hydrated Bluesky post associated with the rendered article or livestream, as declared by its author. Omitted when the post is unavailable to the viewer.
-        public let viewBskyPost: AppBskyFeedDefs.PostView?
+        public var viewBskyPost: AppBskyFeedDefs.PostView? {
+            _viewBskyPost?.value
+        }
+
         public let view: ActivityItemViewUnion?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             record: ActivityRecord,
             collection: NSID,
@@ -494,20 +495,20 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             self.viewerState = viewerState
             self.relatedActivity = relatedActivity
             self.bskyPostRef = bskyPostRef
-            self.viewBskyPost = viewBskyPost
+            _viewBskyPost = viewBskyPost.map { IndirectBox($0) }
             self.view = view
             self.extraFields = extraFields
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             record: ActivityRecord,
             collection: NSID,
             viewerState: ViewerState,
             relatedActivity: [ActivityRelatedGroup]?,
             bskyPostRef: ComAtprotoRepoStrongRef?,
-            viewBskyPost: AppBskyFeedDefs.PostView?,
+            viewBskyPost: IndirectBox<AppBskyFeedDefs.PostView>?,
             view: ActivityItemViewUnion?,
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
@@ -517,7 +518,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             self.viewerState = viewerState
             self.relatedActivity = relatedActivity
             self.bskyPostRef = bskyPostRef
-            self.viewBskyPost = viewBskyPost
+            _viewBskyPost = viewBskyPost
             self.view = view
             self.extraFields = extraFields
             wireTypeTag = _wireTypeTag
@@ -566,11 +567,11 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 malformedFields.insert("bskyPostRef")
             }
             do {
-                viewBskyPost = try container.decodeIfPresent(AppBskyFeedDefs.PostView.self, forKey: "viewBskyPost", rejectingNull: strict)
+                _viewBskyPost = try (container.decodeIfPresent(AppBskyFeedDefs.PostView.self, forKey: "viewBskyPost", rejectingNull: strict)).map { IndirectBox($0) }
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewBskyPost", error)
-                viewBskyPost = nil
+                _viewBskyPost = nil
                 malformedFields.insert("viewBskyPost")
             }
             do {
@@ -600,7 +601,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             if let value = bskyPostRef {
                 try container.encode(value, forKey: .bskyPostRef)
             }
-            if let value = viewBskyPost {
+            if let value = _viewBskyPost?.value {
                 try container.encode(value, forKey: .viewBskyPost)
             }
             if let value = view {
@@ -616,7 +617,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case record
             case collection
             case viewerState
@@ -625,7 +626,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             case viewBskyPost
             case view
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -645,16 +646,46 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "record": .record
-                case "collection": .collection
-                case "viewerState": .viewerState
-                case "relatedActivity": .relatedActivity
-                case "bskyPostRef": .bskyPostRef
-                case "viewBskyPost": .viewBskyPost
-                case "view": .view
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "view": return .view
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "record": return .record
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "collection": return .collection
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "viewerState": return .viewerState
+                    case "bskyPostRef": return .bskyPostRef
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "viewBskyPost": return .viewBskyPost
+                    default: return ._petrelUnknown
+                    }
+                case 15:
+                    switch cmp {
+                    case "relatedActivity": return .relatedActivity
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -672,15 +703,19 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 var _nc_viewerState: ViewerState?
                 var _nc_relatedActivity: [ActivityRelatedGroup]?
                 var _nc_bskyPostRef: ComAtprotoRepoStrongRef?
-                var _nc_viewBskyPost: AppBskyFeedDefs.PostView?
+                var _nc_viewBskyPost: IndirectBox<AppBskyFeedDefs.PostView>?
                 var _nc_view: ActivityItemViewUnion?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .record:
                         _nc_record = try valueDecoder.decode(ActivityRecord.self)
                     case .collection:
@@ -688,142 +723,19 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                     case .viewerState:
                         _nc_viewerState = try valueDecoder.decode(ViewerState.self)
                     case .relatedActivity:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'relatedActivity' must not be null"
-                                )
-                            }
-                            _nc_relatedActivity = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([ActivityRelatedGroup].self)
-                            }) {
-                            case let .success(val):
-                                _nc_relatedActivity = val
-                                _ncExtraFields.removeValue(forKey: "relatedActivity")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("relatedActivity", err)
-                                _nc_relatedActivity = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["relatedActivity"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_relatedActivity = try _LexiconNewCodableHelpers.decodeOptionalLenient([ActivityRelatedGroup].self, name: "relatedActivity", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .bskyPostRef:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'bskyPostRef' must not be null"
-                                )
-                            }
-                            _nc_bskyPostRef = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ComAtprotoRepoStrongRef.self)
-                            }) {
-                            case let .success(val):
-                                _nc_bskyPostRef = val
-                                _ncExtraFields.removeValue(forKey: "bskyPostRef")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("bskyPostRef", err)
-                                _nc_bskyPostRef = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["bskyPostRef"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_bskyPostRef = try _LexiconNewCodableHelpers.decodeOptionalLenient(ComAtprotoRepoStrongRef.self, name: "bskyPostRef", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .viewBskyPost:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'viewBskyPost' must not be null"
-                                )
-                            }
-                            _nc_viewBskyPost = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyFeedDefs.PostView.self)
-                            }) {
-                            case let .success(val):
-                                _nc_viewBskyPost = val
-                                _ncExtraFields.removeValue(forKey: "viewBskyPost")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewBskyPost", err)
-                                _nc_viewBskyPost = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["viewBskyPost"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_viewBskyPost = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyFeedDefs.PostView.self, name: "viewBskyPost", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case .view:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'view' must not be null"
-                                )
-                            }
-                            _nc_view = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ActivityItemViewUnion.self)
-                            }) {
-                            case let .success(val):
-                                _nc_view = val
-                                _ncExtraFields.removeValue(forKey: "view")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("view", err)
-                                _nc_view = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["view"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_view = try _LexiconNewCodableHelpers.decodeOptionalLenient(ActivityItemViewUnion.self, name: "view", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -875,7 +787,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 if let value = self.bskyPostRef {
                     try d.encode(field: _NewCodableFields.bskyPostRef, value: value)
                 }
-                if let value = self.viewBskyPost {
+                if let value = self._viewBskyPost?.value {
                     try d.encode(field: _NewCodableFields.viewBskyPost, value: value)
                 }
                 if let value = self.view {
@@ -883,9 +795,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -909,7 +819,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = viewBskyPost {
+            if let value = _viewBskyPost?.value {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -943,7 +853,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             if lhs.bskyPostRef != rhs.bskyPostRef {
                 return false
             }
-            if lhs.viewBskyPost != rhs.viewBskyPost {
+            if lhs._viewBskyPost?.value != rhs._viewBskyPost?.value {
                 return false
             }
             if lhs.view != rhs.view {
@@ -968,7 +878,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 let bskyPostRefValue = try value.toCBORValue()
                 map.append(key: "bskyPostRef", value: bskyPostRefValue)
             }
-            if let value = viewBskyPost {
+            if let value = _viewBskyPost?.value {
                 let viewBskyPostValue = try value.toCBORValue()
                 map.append(key: "viewBskyPost", value: viewBskyPostValue)
             }
@@ -994,7 +904,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             case "viewerState": return true
             case "relatedActivity": return relatedActivity != nil
             case "bskyPostRef": return bskyPostRef != nil
-            case "viewBskyPost": return viewBskyPost != nil
+            case "viewBskyPost": return _viewBskyPost?.value != nil
             case "view": return view != nil
             default: return false
             }
@@ -1028,6 +938,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             id: String,
             collection: NSID,
@@ -1047,7 +958,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             id: String,
             collection: NSID,
@@ -1122,7 +1033,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case id
             case collection
             case indexedAt
@@ -1130,7 +1041,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             case item
             case uris
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1149,15 +1060,37 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "id": .id
-                case "collection": .collection
-                case "indexedAt": .indexedAt
-                case "actor": .actor
-                case "item": .item
-                case "uris": .uris
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 2:
+                    switch cmp {
+                    case "id": return .id
+                    default: return ._petrelUnknown
+                    }
+                case 4:
+                    switch cmp {
+                    case "item": return .item
+                    case "uris": return .uris
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "actor": return .actor
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "indexedAt": return .indexedAt
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "collection": return .collection
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -1177,11 +1110,15 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 var _nc_uris: [ATProtocolURI]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .id:
                         _nc_id = try valueDecoder.decode(String.self)
                     case .collection:
@@ -1196,17 +1133,10 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                         _nc_uris = try valueDecoder.decode([ATProtocolURI].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1361,14 +1291,19 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
         public let viewerState: ViewerState
         /// The author's declared Bluesky post for the target. The post may be unavailable.
         public let bskyPostRef: ComAtprotoRepoStrongRef?
+        @usableFromInline let _viewBskyPost: IndirectBox<AppBskyFeedDefs.PostView>?
         /// The hydrated Bluesky post declared by the target's author. Omitted when the post is unavailable to the viewer.
-        public let viewBskyPost: AppBskyFeedDefs.PostView?
+        public var viewBskyPost: AppBskyFeedDefs.PostView? {
+            _viewBskyPost?.value
+        }
+
         public let view: ActivitySubjectViewUnion
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             uri: ATProtocolURI,
             viewerState: ViewerState,
@@ -1380,18 +1315,18 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             self.uri = uri
             self.viewerState = viewerState
             self.bskyPostRef = bskyPostRef
-            self.viewBskyPost = viewBskyPost
+            _viewBskyPost = viewBskyPost.map { IndirectBox($0) }
             self.view = view
             self.extraFields = extraFields
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             uri: ATProtocolURI,
             viewerState: ViewerState,
             bskyPostRef: ComAtprotoRepoStrongRef?,
-            viewBskyPost: AppBskyFeedDefs.PostView?,
+            viewBskyPost: IndirectBox<AppBskyFeedDefs.PostView>?,
             view: ActivitySubjectViewUnion,
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
@@ -1399,7 +1334,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             self.uri = uri
             self.viewerState = viewerState
             self.bskyPostRef = bskyPostRef
-            self.viewBskyPost = viewBskyPost
+            _viewBskyPost = viewBskyPost
             self.view = view
             self.extraFields = extraFields
             wireTypeTag = _wireTypeTag
@@ -1439,11 +1374,11 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 malformedFields.insert("bskyPostRef")
             }
             do {
-                viewBskyPost = try container.decodeIfPresent(AppBskyFeedDefs.PostView.self, forKey: "viewBskyPost", rejectingNull: strict)
+                _viewBskyPost = try (container.decodeIfPresent(AppBskyFeedDefs.PostView.self, forKey: "viewBskyPost", rejectingNull: strict)).map { IndirectBox($0) }
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewBskyPost", error)
-                viewBskyPost = nil
+                _viewBskyPost = nil
                 malformedFields.insert("viewBskyPost")
             }
             view = try container.decode(ActivitySubjectViewUnion.self, forKey: "view")
@@ -1462,7 +1397,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             if let value = bskyPostRef {
                 try container.encode(value, forKey: .bskyPostRef)
             }
-            if let value = viewBskyPost {
+            if let value = _viewBskyPost?.value {
                 try container.encode(value, forKey: .viewBskyPost)
             }
             try container.encode(view, forKey: .view)
@@ -1476,14 +1411,14 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case viewerState
             case bskyPostRef
             case viewBskyPost
             case view
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1501,14 +1436,36 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "uri": .uri
-                case "viewerState": .viewerState
-                case "bskyPostRef": .bskyPostRef
-                case "viewBskyPost": .viewBskyPost
-                case "view": .view
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "uri": return .uri
+                    default: return ._petrelUnknown
+                    }
+                case 4:
+                    switch cmp {
+                    case "view": return .view
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "viewerState": return .viewerState
+                    case "bskyPostRef": return .bskyPostRef
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "viewBskyPost": return .viewBskyPost
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -1524,96 +1481,35 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 var _nc_uri: ATProtocolURI?
                 var _nc_viewerState: ViewerState?
                 var _nc_bskyPostRef: ComAtprotoRepoStrongRef?
-                var _nc_viewBskyPost: AppBskyFeedDefs.PostView?
+                var _nc_viewBskyPost: IndirectBox<AppBskyFeedDefs.PostView>?
                 var _nc_view: ActivitySubjectViewUnion?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .uri:
                         _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
                     case .viewerState:
                         _nc_viewerState = try valueDecoder.decode(ViewerState.self)
                     case .bskyPostRef:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'bskyPostRef' must not be null"
-                                )
-                            }
-                            _nc_bskyPostRef = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ComAtprotoRepoStrongRef.self)
-                            }) {
-                            case let .success(val):
-                                _nc_bskyPostRef = val
-                                _ncExtraFields.removeValue(forKey: "bskyPostRef")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("bskyPostRef", err)
-                                _nc_bskyPostRef = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["bskyPostRef"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_bskyPostRef = try _LexiconNewCodableHelpers.decodeOptionalLenient(ComAtprotoRepoStrongRef.self, name: "bskyPostRef", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .viewBskyPost:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'viewBskyPost' must not be null"
-                                )
-                            }
-                            _nc_viewBskyPost = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyFeedDefs.PostView.self)
-                            }) {
-                            case let .success(val):
-                                _nc_viewBskyPost = val
-                                _ncExtraFields.removeValue(forKey: "viewBskyPost")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewBskyPost", err)
-                                _nc_viewBskyPost = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["viewBskyPost"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_viewBskyPost = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyFeedDefs.PostView.self, name: "viewBskyPost", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case .view:
                         _nc_view = try valueDecoder.decode(ActivitySubjectViewUnion.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1659,15 +1555,13 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 if let value = self.bskyPostRef {
                     try d.encode(field: _NewCodableFields.bskyPostRef, value: value)
                 }
-                if let value = self.viewBskyPost {
+                if let value = self._viewBskyPost?.value {
                     try d.encode(field: _NewCodableFields.viewBskyPost, value: value)
                 }
                 try d.encode(field: _NewCodableFields.view, value: self.view)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -1685,7 +1579,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = viewBskyPost {
+            if let value = _viewBskyPost?.value {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -1709,7 +1603,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             if lhs.bskyPostRef != rhs.bskyPostRef {
                 return false
             }
-            if lhs.viewBskyPost != rhs.viewBskyPost {
+            if lhs._viewBskyPost?.value != rhs._viewBskyPost?.value {
                 return false
             }
             if lhs.view != rhs.view {
@@ -1728,7 +1622,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 let bskyPostRefValue = try value.toCBORValue()
                 map.append(key: "bskyPostRef", value: bskyPostRefValue)
             }
-            if let value = viewBskyPost {
+            if let value = _viewBskyPost?.value {
                 let viewBskyPostValue = try value.toCBORValue()
                 map.append(key: "viewBskyPost", value: viewBskyPostValue)
             }
@@ -1750,7 +1644,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             case "uri": return true
             case "viewerState": return true
             case "bskyPostRef": return bskyPostRef != nil
-            case "viewBskyPost": return viewBskyPost != nil
+            case "viewBskyPost": return _viewBskyPost?.value != nil
             case "view": return true
             default: return false
             }
@@ -1777,6 +1671,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             record: ActivityRecord,
             collection: NSID,
@@ -1788,7 +1683,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             record: ActivityRecord,
             collection: NSID,
@@ -1847,11 +1742,11 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case record
             case collection
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1870,7 +1765,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 case "record": .record
                 case "collection": .collection
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1886,28 +1781,25 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 var _nc_collection: NSID?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .record:
                         _nc_record = try valueDecoder.decode(ActivityRecord.self)
                     case .collection:
                         _nc_collection = try valueDecoder.decode(NSID.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2008,6 +1900,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             collection: NSID,
             activities: [ActivityGroupItem],
@@ -2021,7 +1914,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             collection: NSID,
             activities: [ActivityGroupItem],
@@ -2084,12 +1977,12 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case collection
             case activities
             case actors
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -2110,7 +2003,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 case "activities": .activities
                 case "actors": .actors
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -2127,11 +2020,15 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 var _nc_actors: [AppBskyActorDefs.ProfileViewBasic]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .collection:
                         _nc_collection = try valueDecoder.decode(NSID.self)
                     case .activities:
@@ -2140,17 +2037,10 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                         _nc_actors = try valueDecoder.decode([AppBskyActorDefs.ProfileViewBasic].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2269,6 +2159,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             id: String,
             collection: NSID,
@@ -2288,7 +2179,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             id: String,
             collection: NSID,
@@ -2363,7 +2254,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case id
             case collection
             case indexedAt
@@ -2371,7 +2262,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             case activities
             case actors
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -2390,15 +2281,41 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "id": .id
-                case "collection": .collection
-                case "indexedAt": .indexedAt
-                case "subject": .subject
-                case "activities": .activities
-                case "actors": .actors
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 2:
+                    switch cmp {
+                    case "id": return .id
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "actors": return .actors
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "subject": return .subject
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "indexedAt": return .indexedAt
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "collection": return .collection
+                    case "activities": return .activities
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -2418,11 +2335,15 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 var _nc_actors: [AppBskyActorDefs.ProfileViewBasic]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .id:
                         _nc_id = try valueDecoder.decode(String.self)
                     case .collection:
@@ -2437,17 +2358,10 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                         _nc_actors = try valueDecoder.decode([AppBskyActorDefs.ProfileViewBasic].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2608,6 +2522,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
         public let cursor: String?
         public let feed: [OutputFeedUnion]
 
+        @inlinable
         public init(
             cursor: String? = nil,
             feed: [OutputFeedUnion]
@@ -2662,7 +2577,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case feed
             case _petrelDollarType
@@ -2700,34 +2615,13 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_cursor: String?
                 var _nc_feed: [OutputFeedUnion]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .feed:
                         _nc_feed = try valueDecoder.decode([OutputFeedUnion].self)
                     case ._petrelDollarType:
@@ -2841,7 +2735,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             case appBskyUnspeccedGetAtmosphereTimelineActivityItem
             case appBskyUnspeccedGetAtmosphereTimelineActivityActorGroup
             case appBskyUnspeccedGetAtmosphereTimelineActivitySubjectGroup
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -2856,7 +2750,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 case "app.bsky.unspecced.getAtmosphereTimeline#activityItem": .appBskyUnspeccedGetAtmosphereTimelineActivityItem
                 case "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup": .appBskyUnspeccedGetAtmosphereTimelineActivityActorGroup
                 case "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup": .appBskyUnspeccedGetAtmosphereTimelineActivitySubjectGroup
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -3057,7 +2951,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             case appBskyEmbedExternalViewGallery
             case appBskyEmbedExternalViewLivestream
             case appBskyFeedDefsPostView
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -3068,13 +2962,30 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
 
             @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "app.bsky.embed.external#viewArticle": .appBskyEmbedExternalViewArticle
-                case "app.bsky.embed.external#viewArticlePublication": .appBskyEmbedExternalViewArticlePublication
-                case "app.bsky.embed.external#viewGallery": .appBskyEmbedExternalViewGallery
-                case "app.bsky.embed.external#viewLivestream": .appBskyEmbedExternalViewLivestream
-                case "app.bsky.feed.defs#postView": .appBskyFeedDefsPostView
-                default: ._petrelUnknown(String(copying: buffer))
+                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
+                switch buffer.count {
+                case 27:
+                    switch cmp {
+                    case "app.bsky.feed.defs#postView": return .appBskyFeedDefsPostView
+                    default: return ._petrelUnknown
+                    }
+                case 35:
+                    switch cmp {
+                    case "app.bsky.embed.external#viewArticle": return .appBskyEmbedExternalViewArticle
+                    case "app.bsky.embed.external#viewGallery": return .appBskyEmbedExternalViewGallery
+                    default: return ._petrelUnknown
+                    }
+                case 38:
+                    switch cmp {
+                    case "app.bsky.embed.external#viewLivestream": return .appBskyEmbedExternalViewLivestream
+                    default: return ._petrelUnknown
+                    }
+                case 46:
+                    switch cmp {
+                    case "app.bsky.embed.external#viewArticlePublication": return .appBskyEmbedExternalViewArticlePublication
+                    default: return ._petrelUnknown
+                    }
+                default: return ._petrelUnknown
                 }
             }
         }
@@ -3233,7 +3144,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
         }
     }
 
-    public enum ActivitySubjectViewUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+    public indirect enum ActivitySubjectViewUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
         case appBskyEmbedExternalViewArticle(AppBskyEmbedExternal.ViewArticle)
         case appBskyEmbedExternalViewArticlePublication(AppBskyEmbedExternal.ViewArticlePublication)
         case appBskyEmbedExternalViewGallery(AppBskyEmbedExternal.ViewGallery)
@@ -3291,7 +3202,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             case appBskyEmbedExternalViewArticle
             case appBskyEmbedExternalViewArticlePublication
             case appBskyEmbedExternalViewGallery
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -3306,7 +3217,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
                 case "app.bsky.embed.external#viewArticle": .appBskyEmbedExternalViewArticle
                 case "app.bsky.embed.external#viewArticlePublication": .appBskyEmbedExternalViewArticlePublication
                 case "app.bsky.embed.external#viewGallery": .appBskyEmbedExternalViewGallery
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -3494,35 +3405,251 @@ extension AppBskyUnspeccedGetAtmosphereTimeline.Output: XRPCCursorPaginatedOutpu
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.OutputFeedUnion: PetrelJSONCodable {}
 
+extension AppBskyUnspeccedGetAtmosphereTimeline.OutputFeedUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetAtmosphereTimeline.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord: _LexiconObjectNewCodable {}
 
+extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.ViewerState: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetAtmosphereTimeline.ViewerState: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityItemViewUnion: PetrelJSONCodable {}
 
+extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityItemViewUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectViewUnion: PetrelJSONCodable {}
+
+extension AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectViewUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject: _LexiconObjectNewCodable {}
 
+extension AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup: _LexiconObjectNewCodable {}
 
+extension AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

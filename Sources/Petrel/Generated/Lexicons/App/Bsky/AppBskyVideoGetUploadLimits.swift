@@ -14,6 +14,7 @@ public struct AppBskyVideoGetUploadLimits {
         public let message: String?
         public let error: String?
 
+        @inlinable
         public init(
             canUpload: Bool,
             remainingDailyVideos: Int? = nil,
@@ -104,7 +105,7 @@ public struct AppBskyVideoGetUploadLimits {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case canUpload
             case remainingDailyVideos
             case remainingDailyBytes
@@ -129,14 +130,36 @@ public struct AppBskyVideoGetUploadLimits {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "canUpload": .canUpload
-                case "remainingDailyVideos": .remainingDailyVideos
-                case "remainingDailyBytes": .remainingDailyBytes
-                case "message": .message
-                case "error": .error
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "error": return .error
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "message": return .message
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "canUpload": return .canUpload
+                    default: return ._petrelUnknown
+                    }
+                case 19:
+                    switch cmp {
+                    case "remainingDailyBytes": return .remainingDailyBytes
+                    default: return ._petrelUnknown
+                    }
+                case 20:
+                    switch cmp {
+                    case "remainingDailyVideos": return .remainingDailyVideos
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -154,105 +177,21 @@ public struct AppBskyVideoGetUploadLimits {
                 var _nc_remainingDailyBytes: Int?
                 var _nc_message: String?
                 var _nc_error: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .canUpload:
                         _nc_canUpload = try valueDecoder.decode(Bool.self)
                     case .remainingDailyVideos:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'remainingDailyVideos' must not be null"
-                                )
-                            }
-                            _nc_remainingDailyVideos = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_remainingDailyVideos = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("remainingDailyVideos", err)
-                                _nc_remainingDailyVideos = nil
-                            }
-                        }
+                        _nc_remainingDailyVideos = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "remainingDailyVideos", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .remainingDailyBytes:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'remainingDailyBytes' must not be null"
-                                )
-                            }
-                            _nc_remainingDailyBytes = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_remainingDailyBytes = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("remainingDailyBytes", err)
-                                _nc_remainingDailyBytes = nil
-                            }
-                        }
+                        _nc_remainingDailyBytes = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "remainingDailyBytes", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .message:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'message' must not be null"
-                                )
-                            }
-                            _nc_message = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_message = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("message", err)
-                                _nc_message = nil
-                            }
-                        }
+                        _nc_message = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "message", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .error:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'error' must not be null"
-                                )
-                            }
-                            _nc_error = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_error = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("error", err)
-                                _nc_error = nil
-                            }
-                        }
+                        _nc_error = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "error", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -390,3 +329,21 @@ public extension ATProtoClient.App.Bsky.Video {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyVideoGetUploadLimits.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyVideoGetUploadLimits.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

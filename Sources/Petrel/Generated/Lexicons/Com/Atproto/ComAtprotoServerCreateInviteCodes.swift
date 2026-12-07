@@ -17,6 +17,7 @@ public struct ComAtprotoServerCreateInviteCodes {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             account: String,
             codes: [String],
@@ -28,7 +29,7 @@ public struct ComAtprotoServerCreateInviteCodes {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             account: String,
             codes: [String],
@@ -87,11 +88,11 @@ public struct ComAtprotoServerCreateInviteCodes {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case account
             case codes
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -110,7 +111,7 @@ public struct ComAtprotoServerCreateInviteCodes {
                 case "account": .account
                 case "codes": .codes
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -126,28 +127,25 @@ public struct ComAtprotoServerCreateInviteCodes {
                 var _nc_codes: [String]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .account:
                         _nc_account = try valueDecoder.decode(String.self)
                     case .codes:
                         _nc_codes = try valueDecoder.decode([String].self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -239,6 +237,7 @@ public struct ComAtprotoServerCreateInviteCodes {
         public let useCount: Int
         public let forAccounts: [DID]?
 
+        @inlinable
         public init(
             codeCount: Int,
             useCount: Int,
@@ -291,7 +290,7 @@ public struct ComAtprotoServerCreateInviteCodes {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case codeCount
             case useCount
             case forAccounts
@@ -333,27 +332,17 @@ public struct ComAtprotoServerCreateInviteCodes {
                 var _nc_codeCount: Int?
                 var _nc_useCount: Int?
                 var _nc_forAccounts: [DID]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .codeCount:
                         _nc_codeCount = try valueDecoder.decode(Int.self)
                     case .useCount:
                         _nc_useCount = try valueDecoder.decode(Int.self)
                     case .forAccounts:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'forAccounts' must not be null"
-                                )
-                            }
-                            _nc_forAccounts = nil
-                        } else {
-                            _nc_forAccounts = try valueDecoder.decode([DID].self)
-                        }
+                        _nc_forAccounts = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([DID].self, name: "forAccounts", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -421,6 +410,7 @@ public struct ComAtprotoServerCreateInviteCodes {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let codes: [AccountCodes]
 
+        @inlinable
         public init(
             codes: [AccountCodes]
         ) {
@@ -463,7 +453,7 @@ public struct ComAtprotoServerCreateInviteCodes {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case codes
             case _petrelDollarType
             case _petrelUnknown
@@ -496,11 +486,11 @@ public struct ComAtprotoServerCreateInviteCodes {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_codes: [AccountCodes]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .codes:
                         _nc_codes = try valueDecoder.decode([AccountCodes].self)
                     case ._petrelDollarType:
@@ -626,8 +616,62 @@ public extension ATProtoClient.Com.Atproto.Server {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerCreateInviteCodes.Input: _LexiconObjectNewCodable {}
 
+extension ComAtprotoServerCreateInviteCodes.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerCreateInviteCodes.Output: _LexiconObjectNewCodable {}
 
+extension ComAtprotoServerCreateInviteCodes.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerCreateInviteCodes.AccountCodes: _LexiconObjectNewCodable {}
+
+extension ComAtprotoServerCreateInviteCodes.AccountCodes: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

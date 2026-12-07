@@ -18,6 +18,7 @@ public struct ToolsOzoneReportAssignModerator {
         /// When true, the assignment has no expiry (endAt is null). Throws AlreadyAssigned if another user already has a permanent assignment on this report.
         public let isPermanent: Bool?
 
+        @inlinable
         public init(
             reportId: Int,
             queueId: Int? = nil,
@@ -78,7 +79,7 @@ public struct ToolsOzoneReportAssignModerator {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case reportId
             case queueId
             case did
@@ -101,13 +102,35 @@ public struct ToolsOzoneReportAssignModerator {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "reportId": .reportId
-                case "queueId": .queueId
-                case "did": .did
-                case "isPermanent": .isPermanent
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "did": return .did
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "queueId": return .queueId
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "reportId": return .reportId
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "isPermanent": return .isPermanent
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -124,49 +147,19 @@ public struct ToolsOzoneReportAssignModerator {
                 var _nc_queueId: Int?
                 var _nc_did: DID?
                 var _nc_isPermanent: Bool?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .reportId:
                         _nc_reportId = try valueDecoder.decode(Int.self)
                     case .queueId:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'queueId' must not be null"
-                                )
-                            }
-                            _nc_queueId = nil
-                        } else {
-                            _nc_queueId = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_queueId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "queueId", from: &valueDecoder, strict: strict)
                     case .did:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'did' must not be null"
-                                )
-                            }
-                            _nc_did = nil
-                        } else {
-                            _nc_did = try valueDecoder.decode(DID.self)
-                        }
+                        _nc_did = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "did", from: &valueDecoder, strict: strict)
                     case .isPermanent:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'isPermanent' must not be null"
-                                )
-                            }
-                            _nc_isPermanent = nil
-                        } else {
-                            _nc_isPermanent = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_isPermanent = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "isPermanent", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -332,3 +325,21 @@ public extension ATProtoClient.Tools.Ozone.Report {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportAssignModerator.Input: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneReportAssignModerator.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

@@ -12,6 +12,7 @@ public struct ToolsOzoneInboxUpdateSeen {
         /// Mark each requested section read up to this instant. Defaults to server time and is clamped to server time when in the future. Newer existing watermarks are preserved independently for each section.
         public let seenAt: ATProtocolDate?
 
+        @inlinable
         public init(
             sections: [String],
             seenAt: ATProtocolDate? = nil
@@ -60,7 +61,7 @@ public struct ToolsOzoneInboxUpdateSeen {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case sections
             case seenAt
             case _petrelDollarType
@@ -98,25 +99,15 @@ public struct ToolsOzoneInboxUpdateSeen {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_sections: [String]?
                 var _nc_seenAt: ATProtocolDate?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .sections:
                         _nc_sections = try valueDecoder.decode([String].self)
                     case .seenAt:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'seenAt' must not be null"
-                                )
-                            }
-                            _nc_seenAt = nil
-                        } else {
-                            _nc_seenAt = try valueDecoder.decode(ATProtocolDate.self)
-                        }
+                        _nc_seenAt = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolDate.self, name: "seenAt", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -174,6 +165,7 @@ public struct ToolsOzoneInboxUpdateSeen {
         /// The earliest resulting watermark across the requested sections, in UTC. Every requested section is read through this instant; individual sections may already have newer watermarks.
         public let seenAt: ATProtocolDate
 
+        @inlinable
         public init(
             seenAt: ATProtocolDate
         ) {
@@ -216,7 +208,7 @@ public struct ToolsOzoneInboxUpdateSeen {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case seenAt
             case _petrelDollarType
             case _petrelUnknown
@@ -249,11 +241,11 @@ public struct ToolsOzoneInboxUpdateSeen {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_seenAt: ATProtocolDate?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .seenAt:
                         _nc_seenAt = try valueDecoder.decode(ATProtocolDate.self)
                     case ._petrelDollarType:
@@ -379,5 +371,41 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxUpdateSeen.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneInboxUpdateSeen.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxUpdateSeen.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneInboxUpdateSeen.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

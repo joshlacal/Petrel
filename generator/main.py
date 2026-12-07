@@ -537,22 +537,49 @@ def _core_dispatch_prefix(type_key: str) -> str:
     parts = head.split('.')
     return '.'.join(parts[:3])
 
+HOT_CORE_UNKNOWN_TYPES = (
+    "app.bsky.feed.post",
+    "app.bsky.feed.threadgate",
+    "app.bsky.actor.status",
+    "app.bsky.actor.profile",
+    "app.bsky.feed.like",
+    "app.bsky.feed.repost",
+    "app.bsky.feed.generator",
+    "app.bsky.graph.list",
+    "app.bsky.graph.starterpack",
+)
+
 def generate_ATProtocolUnknownRegistry(type_dict):
     from templates import TemplateManager
     template_manager = TemplateManager()
     template = template_manager.env.get_template('ATProtocolUnknownRegistry.jinja')
     grouped = {}
-    for type_key, swift_type in type_dict.items():
-        grouped.setdefault(_core_dispatch_prefix(type_key), []).append({
+    all_cases = []
+    cases_by_type = {}
+    for idx, (type_key, swift_type) in enumerate(type_dict.items()):
+        entry = {
+            'id_case': f't{idx}',
             'type_name': type_key,
             'swift_type': swift_type,
-        })
+        }
+        all_cases.append(entry)
+        cases_by_type[type_key] = entry
+        grouped.setdefault(_core_dispatch_prefix(type_key), []).append(entry)
     dispatch_groups = [
         {'index': idx, 'prefix': prefix, 'cases': cases}
         for idx, (prefix, cases) in enumerate(grouped.items())
     ]
+    hot_cases = [
+        cases_by_type[type_key]
+        for type_key in HOT_CORE_UNKNOWN_TYPES
+        if type_key in cases_by_type
+    ]
 
-    return template.render(dispatch_groups=dispatch_groups)
+    return template.render(
+        dispatch_groups=dispatch_groups,
+        all_cases=all_cases,
+        hot_cases=hot_cases,
+    )
 
 def generate_swift_overlay_namespaces(
     emit_hierarchy,

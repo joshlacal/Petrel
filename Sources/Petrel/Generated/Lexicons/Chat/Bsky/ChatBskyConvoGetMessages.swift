@@ -29,6 +29,7 @@ public struct ChatBskyConvoGetMessages {
         /// Set of all members who authored or reacted to the returned messages. Members referred to by system messages are also included.
         public let relatedProfiles: [ChatBskyActorDefs.ProfileViewBasic]?
 
+        @inlinable
         public init(
             cursor: String? = nil,
             messages: [OutputMessagesUnion],
@@ -95,7 +96,7 @@ public struct ChatBskyConvoGetMessages {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case messages
             case relatedProfiles
@@ -137,59 +138,17 @@ public struct ChatBskyConvoGetMessages {
                 var _nc_cursor: String?
                 var _nc_messages: [OutputMessagesUnion]?
                 var _nc_relatedProfiles: [ChatBskyActorDefs.ProfileViewBasic]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .messages:
                         _nc_messages = try valueDecoder.decode([OutputMessagesUnion].self)
                     case .relatedProfiles:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'relatedProfiles' must not be null"
-                                )
-                            }
-                            _nc_relatedProfiles = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([ChatBskyActorDefs.ProfileViewBasic].self)
-                            }) {
-                            case let .success(val):
-                                _nc_relatedProfiles = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("relatedProfiles", err)
-                                _nc_relatedProfiles = nil
-                            }
-                        }
+                        _nc_relatedProfiles = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ChatBskyActorDefs.ProfileViewBasic].self, name: "relatedProfiles", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -321,7 +280,7 @@ public struct ChatBskyConvoGetMessages {
             case chatBskyConvoDefsMessageView
             case chatBskyConvoDefsDeletedMessageView
             case chatBskyConvoDefsSystemMessageView
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -336,7 +295,7 @@ public struct ChatBskyConvoGetMessages {
                 case "chat.bsky.convo.defs#messageView": .chatBskyConvoDefsMessageView
                 case "chat.bsky.convo.defs#deletedMessageView": .chatBskyConvoDefsDeletedMessageView
                 case "chat.bsky.convo.defs#systemMessageView": .chatBskyConvoDefsSystemMessageView
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -524,5 +483,41 @@ extension ChatBskyConvoGetMessages.Output: XRPCCursorPaginatedOutput {}
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyConvoGetMessages.OutputMessagesUnion: PetrelJSONCodable {}
 
+extension ChatBskyConvoGetMessages.OutputMessagesUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyConvoGetMessages.Output: _LexiconObjectNewCodable {}
+
+extension ChatBskyConvoGetMessages.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

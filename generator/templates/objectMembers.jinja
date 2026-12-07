@@ -124,6 +124,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
 
 {%- macro object_members(properties, ctx) %}
         {%- set keeps_tag = ctx.extra_fields and not ctx.encodes_type %}
+        {%- set has_boxed = (properties | selectattr('boxed') | list | length) > 0 %}
         {%- for prop in properties %}
         {%- if prop.boxed %}
         @usableFromInline internal let _{{ prop.ident_bare }}: IndirectBox<{{ prop.type }}>{% if prop.optional %}?{% endif %}
@@ -149,6 +150,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         @usableFromInline internal let wireTypeTag: String?
         {%- endif %}
 
+        @inlinable
         public init(
             {%- for prop in properties %}
             {{ prop.ident }}: {{ prop.type }}{% if prop.optional %}?{% if prop.wire_optional %} = nil{% endif %}{% endif %}{% if not loop.last or ctx.extra_fields %},{% endif %}
@@ -167,21 +169,39 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
             wireTypeTag = nil
             {%- endif %}
         }
-        {%- if keeps_tag %}
+        {%- if keeps_tag or has_boxed %}
 
-        @usableFromInline
+        @inlinable
         internal init(
             {%- for prop in properties %}
+            {%- if prop.boxed %}
+            {{ prop.ident }}: IndirectBox<{{ prop.type }}>{% if prop.optional %}?{% endif %},
+            {%- else %}
             {{ prop.ident }}: {{ prop.type }}{% if prop.optional %}?{% endif %},
+            {%- endif %}
             {%- endfor %}
+            {%- if ctx.extra_fields %}
             {{ ctx.extra_name }}: [String: ATProtoData],
+            {%- endif %}
+            {%- if keeps_tag %}
             _wireTypeTag: String?
+            {%- else %}
+            _petrelDirectStorage _: ()
+            {%- endif %}
         ) {
             {%- for prop in properties %}
-            {{ assign(prop, prop.ident, prop.optional) }}
+            {%- if prop.boxed %}
+            self._{{ prop.ident_bare }} = {{ prop.ident }}
+            {%- else %}
+            self.{{ prop.ident }} = {{ prop.ident }}
+            {%- endif %}
             {%- endfor %}
+            {%- if ctx.extra_fields %}
             self.{{ ctx.extra_name }} = {{ ctx.extra_name }}
+            {%- endif %}
+            {%- if keeps_tag %}
             wireTypeTag = _wireTypeTag
+            {%- endif %}
         }
         {%- endif %}
 
@@ -288,16 +308,12 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        internal enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             {%- for prop in properties %}
             case {{ prop.key }}
             {%- endfor %}
             case _petrelDollarType
-            {%- if ctx.extra_fields %}
-            case _petrelUnknown(String)
-            {%- else %}
             case _petrelUnknown
-            {%- endif %}
 
             @_transparent
             @usableFromInline
@@ -313,6 +329,22 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                {%- if (properties | length) >= 4 %}
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                {%- for byte_len, entries in (properties | newCodableFieldBuckets) %}
+                case {{ byte_len }}:
+                    switch cmp {
+                    {%- for wire_name, case_name in entries %}
+                    case "{{ wire_name | escapeStringLiteral }}": return .{{ case_name }}
+                    {%- endfor %}
+                    default: return ._petrelUnknown
+                    }
+                {%- endfor %}
+                default:
+                    return ._petrelUnknown
+                }
+                {%- else %}
                 switch UTF8SpanComparator(key) {
                 {%- for prop in properties %}
                 case "{{ prop.name | escapeStringLiteral }}": .{{ prop.key }}
@@ -320,12 +352,9 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- if not (properties | selectattr('name', 'equalto', '$type') | list) %}
                 case "$type": ._petrelDollarType
                 {%- endif %}
-                {%- if ctx.extra_fields %}
-                default: ._petrelUnknown(String(copying: key))
-                {%- else %}
                 default: ._petrelUnknown
-                {%- endif %}
                 }
+                {%- endif %}
             }
         }
 
@@ -340,7 +369,11 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
             {%- endif %}
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 {%- for prop in properties %}
+                {%- if prop.boxed %}
+                var _nc_{{ prop.ident_bare }}: IndirectBox<{{ prop.type }}>?
+                {%- else %}
                 var _nc_{{ prop.ident_bare }}: {{ prop.type }}?
+                {%- endif %}
                 {%- if prop.required_nullable %}
                 var _has_{{ prop.ident_bare }} = false
                 {%- endif %}
@@ -351,45 +384,37 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- if keeps_tag %}
                 var _ncWireTypeTag: String?
                 {%- endif %}
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                {%- if ctx.extra_fields %}
+                var _ncUnknownKey: String?
+                {%- endif %}
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    {%- if ctx.extra_fields %}
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                    {%- endif %}
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     {%- for prop in properties %}
+                    {%- set is_null_aware = prop.type in ['ATProtocolUnknown', 'ATProtoData'] %}
                     case .{{ prop.key }}:
                         {%- if prop.type == 'Data' %}
                         let b64 = try valueDecoder.decode(String.self)
                         guard let rawData = Data(base64Encoded: b64) else {
                             throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Invalid base64 data for '{{ prop.name | escapeStringLiteral }}'")
                         }
-                        _nc_{{ prop.ident_bare }} = rawData
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox(rawData){% else %}rawData{% endif %}
                         {%- elif prop.tri_state %}
                         {%- if ctx.lenient and prop.wire_optional and not prop.strict_decode %}
-                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                            try d.decode({{ prop.type }}.self)
-                        }) {
-                        case let .success(val):
-                            _nc_{{ prop.ident_bare }} = val
-                            {%- if ctx.keeps_malformed %}
-                            _ncExtraFields.removeValue(forKey: "{{ prop.name | escapeStringLiteral }}")
-                            {%- endif %}
-                        case let .failure(err):
-                            if strict { throw err }
-                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("{{ prop.name | escapeStringLiteral }}", err)
-                            _nc_{{ prop.ident_bare }} = nil
-                            {%- if ctx.keeps_malformed %}
-                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try ATProtoData.decode(from: &d)
-                            }) {
-                                _ncExtraFields["{{ prop.name | escapeStringLiteral }}"] = raw
-                            } else {
-                                _ = try? valueDecoder.decodeJSONPrimitive()
-                            }
-                            {%- endif %}
-                        }
+                        {%- if ctx.keeps_malformed %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconNewCodableHelpers.decodeOptionalTriState({{ prop.type }}.self, name: "{{ prop.name | escapeStringLiteral }}", from: &valueDecoder, strict: strict, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
                         {%- else %}
-                        _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}.self)
+                        _nc_{{ prop.ident_bare }} = try _LexiconNewCodableHelpers.decodeOptionalTriStateNoExtra({{ prop.type }}.self, name: "{{ prop.name | escapeStringLiteral }}", from: &valueDecoder, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try valueDecoder.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
                         {%- endif %}
                         {%- elif ctx.server_input and prop.wire_optional and not prop.nullable %}
                         if try valueDecoder.decodeNil() {
@@ -399,126 +424,71 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                             )
                         }
                         {%- if prop.strict_decode %}
-                        _nc_{{ prop.ident_bare }} = try _LexiconStrictRefNewCoding.decodeStrictReference(
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefNewCoding.decodeStrictReference(
                             {{ prop.type }}.self,
                             from: &valueDecoder,
                             allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
                             expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
-                        )
+                        ){% if prop.boxed %}){% endif %}
                         {%- else %}
-                        _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}.self)
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try valueDecoder.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
                         {%- endif %}
                         {%- elif prop.strict_decode and prop.optional %}
                         if try valueDecoder.decodeNil() {
                             _nc_{{ prop.ident_bare }} = nil
                         } else {
-                            _nc_{{ prop.ident_bare }} = try _LexiconStrictRefNewCoding.decodeStrictReference(
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefNewCoding.decodeStrictReference(
                                 {{ prop.type }}.self,
                                 from: &valueDecoder,
                                 allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
                                 expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
-                            )
+                            ){% if prop.boxed %}){% endif %}
                         }
                         {%- elif prop.strict_decode %}
-                        _nc_{{ prop.ident_bare }} = try _LexiconStrictRefNewCoding.decodeStrictReference(
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefNewCoding.decodeStrictReference(
                             {{ prop.type }}.self,
                             from: &valueDecoder,
                             allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
                             expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
-                        )
+                        ){% if prop.boxed %}){% endif %}
                         {%- elif prop.required_nullable %}
                         _has_{{ prop.ident_bare }} = true
-                        _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}?.self)
+                        _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}?.self){% if prop.boxed %}.map(IndirectBox.init){% endif %}
                         {%- elif prop.wire_optional and not prop.nullable %}
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property '{{ prop.name | escapeStringLiteral }}' must not be null"
-                                )
-                            }
-                            _nc_{{ prop.ident_bare }} = nil
-                        } else {
-                            {%- if ctx.lenient %}
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode({{ prop.type }}.self)
-                            }) {
-                            case let .success(val):
-                                _nc_{{ prop.ident_bare }} = val
-                                {%- if ctx.keeps_malformed %}
-                                _ncExtraFields.removeValue(forKey: "{{ prop.name | escapeStringLiteral }}")
-                                {%- endif %}
-                            case let .failure(err):
-                                if strict { throw err }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("{{ prop.name | escapeStringLiteral }}", err)
-                                _nc_{{ prop.ident_bare }} = nil
-                                {%- if ctx.keeps_malformed %}
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["{{ prop.name | escapeStringLiteral }}"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                                {%- endif %}
-                            }
-                            {%- else %}
-                            _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}.self)
-                            {%- endif %}
-                        }
-                        {%- elif prop.optional %}
-                        {%- if ctx.lenient and prop.wire_optional %}
-                        if try valueDecoder.decodeNil() {
-                            _nc_{{ prop.ident_bare }} = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode({{ prop.type }}.self)
-                            }) {
-                            case let .success(val):
-                                _nc_{{ prop.ident_bare }} = val
-                                {%- if ctx.keeps_malformed %}
-                                _ncExtraFields.removeValue(forKey: "{{ prop.name | escapeStringLiteral }}")
-                                {%- endif %}
-                            case let .failure(err):
-                                if strict { throw err }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("{{ prop.name | escapeStringLiteral }}", err)
-                                _nc_{{ prop.ident_bare }} = nil
-                                {%- if ctx.keeps_malformed %}
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["{{ prop.name | escapeStringLiteral }}"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                                {%- endif %}
-                            }
-                        }
+                        {%- if ctx.lenient %}
+                        {%- if ctx.keeps_malformed %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconNewCodableHelpers.{{ 'decodeOptionalNullAware' if is_null_aware else 'decodeOptionalLenient' }}({{ prop.type }}.self, name: "{{ prop.name | escapeStringLiteral }}", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
                         {%- else %}
-                        _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}?.self)
+                        _nc_{{ prop.ident_bare }} = try _LexiconNewCodableHelpers.{{ 'decodeOptionalNullAwareNoExtra' if is_null_aware else 'decodeOptionalLenientNoExtra' }}({{ prop.type }}.self, name: "{{ prop.name | escapeStringLiteral }}", from: &valueDecoder, strict: strict, rejectingNull: true){% if prop.boxed %}.map(IndirectBox.init){% endif %}
                         {%- endif %}
                         {%- else %}
-                        _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}.self)
+                        _nc_{{ prop.ident_bare }} = try _LexiconNewCodableHelpers.decodeOptionalNonNullable({{ prop.type }}.self, name: "{{ prop.name | escapeStringLiteral }}", from: &valueDecoder, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- endif %}
+                        {%- elif prop.optional %}
+                        {%- if ctx.lenient and prop.wire_optional %}
+                        {%- if ctx.keeps_malformed %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconNewCodableHelpers.{{ 'decodeOptionalNullAware' if is_null_aware else 'decodeOptionalLenient' }}({{ prop.type }}.self, name: "{{ prop.name | escapeStringLiteral }}", from: &valueDecoder, strict: strict, rejectingNull: false, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconNewCodableHelpers.{{ 'decodeOptionalNullAwareNoExtra' if is_null_aware else 'decodeOptionalLenientNoExtra' }}({{ prop.type }}.self, name: "{{ prop.name | escapeStringLiteral }}", from: &valueDecoder, strict: strict, rejectingNull: false){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}?.self){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try valueDecoder.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
                         {%- endif %}
                     {%- endfor %}
                     case ._petrelDollarType:
                         {%- if keeps_tag %}
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                         {%- else %}
                         break
                         {%- endif %}
                     {%- if ctx.extra_fields %}
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     {%- else %}
                     case ._petrelUnknown:
@@ -545,13 +515,15 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- endfor %}
                 return Self(
                     {%- for prop in properties %}
-                    {{ prop.ident }}: _nc_{{ prop.ident_bare }}{% if not loop.last or ctx.extra_fields or keeps_tag %},{% endif %}
+                    {{ prop.ident }}: _nc_{{ prop.ident_bare }}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
                     {%- endfor %}
                     {%- if ctx.extra_fields %}
-                    {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag %},{% endif %}
+                    {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
                     {%- endif %}
                     {%- if keeps_tag %}
                     _wireTypeTag: _ncWireTypeTag
+                    {%- elif has_boxed %}
+                    _petrelDirectStorage: ()
                     {%- endif %}
                 )
             }

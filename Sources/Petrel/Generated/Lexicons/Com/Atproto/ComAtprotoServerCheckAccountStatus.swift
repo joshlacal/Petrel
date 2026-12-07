@@ -18,6 +18,7 @@ public struct ComAtprotoServerCheckAccountStatus {
         public let expectedBlobs: Int
         public let importedBlobs: Int
 
+        @inlinable
         public init(
             activated: Bool,
             validDid: Bool,
@@ -92,7 +93,7 @@ public struct ComAtprotoServerCheckAccountStatus {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case activated
             case validDid
             case repoCommit
@@ -125,18 +126,52 @@ public struct ComAtprotoServerCheckAccountStatus {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "activated": .activated
-                case "validDid": .validDid
-                case "repoCommit": .repoCommit
-                case "repoRev": .repoRev
-                case "repoBlocks": .repoBlocks
-                case "indexedRecords": .indexedRecords
-                case "privateStateValues": .privateStateValues
-                case "expectedBlobs": .expectedBlobs
-                case "importedBlobs": .importedBlobs
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "repoRev": return .repoRev
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "validDid": return .validDid
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "activated": return .activated
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "repoCommit": return .repoCommit
+                    case "repoBlocks": return .repoBlocks
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "expectedBlobs": return .expectedBlobs
+                    case "importedBlobs": return .importedBlobs
+                    default: return ._petrelUnknown
+                    }
+                case 14:
+                    switch cmp {
+                    case "indexedRecords": return .indexedRecords
+                    default: return ._petrelUnknown
+                    }
+                case 18:
+                    switch cmp {
+                    case "privateStateValues": return .privateStateValues
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -157,11 +192,11 @@ public struct ComAtprotoServerCheckAccountStatus {
                 var _nc_privateStateValues: Int?
                 var _nc_expectedBlobs: Int?
                 var _nc_importedBlobs: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .activated:
                         _nc_activated = try valueDecoder.decode(Bool.self)
                     case .validDid:
@@ -369,3 +404,21 @@ public extension ATProtoClient.Com.Atproto.Server {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerCheckAccountStatus.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoServerCheckAccountStatus.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

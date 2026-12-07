@@ -13,8 +13,16 @@ public struct ChatBskyActorDefs {
         public let handle: Handle
         public let displayName: String?
         public let avatar: URI?
-        public let associated: AppBskyActorDefs.ProfileAssociated?
-        public let viewer: AppBskyActorDefs.ViewerState?
+        @usableFromInline let _associated: IndirectBox<AppBskyActorDefs.ProfileAssociated>?
+        public var associated: AppBskyActorDefs.ProfileAssociated? {
+            _associated?.value
+        }
+
+        @usableFromInline let _viewer: IndirectBox<AppBskyActorDefs.ViewerState>?
+        public var viewer: AppBskyActorDefs.ViewerState? {
+            _viewer?.value
+        }
+
         public let labels: [ComAtprotoLabelDefs.Label]?
         public let createdAt: ATProtocolDate?
         /// Set to true when the actor cannot actively participate in conversations
@@ -27,6 +35,7 @@ public struct ChatBskyActorDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             did: DID,
             handle: Handle,
@@ -45,8 +54,8 @@ public struct ChatBskyActorDefs {
             self.handle = handle
             self.displayName = displayName
             self.avatar = avatar
-            self.associated = associated
-            self.viewer = viewer
+            _associated = associated.map { IndirectBox($0) }
+            _viewer = viewer.map { IndirectBox($0) }
             self.labels = labels
             self.createdAt = createdAt
             self.chatDisabled = chatDisabled
@@ -56,14 +65,14 @@ public struct ChatBskyActorDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             did: DID,
             handle: Handle,
             displayName: String?,
             avatar: URI?,
-            associated: AppBskyActorDefs.ProfileAssociated?,
-            viewer: AppBskyActorDefs.ViewerState?,
+            associated: IndirectBox<AppBskyActorDefs.ProfileAssociated>?,
+            viewer: IndirectBox<AppBskyActorDefs.ViewerState>?,
             labels: [ComAtprotoLabelDefs.Label]?,
             createdAt: ATProtocolDate?,
             chatDisabled: Bool?,
@@ -76,8 +85,8 @@ public struct ChatBskyActorDefs {
             self.handle = handle
             self.displayName = displayName
             self.avatar = avatar
-            self.associated = associated
-            self.viewer = viewer
+            _associated = associated
+            _viewer = viewer
             self.labels = labels
             self.createdAt = createdAt
             self.chatDisabled = chatDisabled
@@ -129,19 +138,19 @@ public struct ChatBskyActorDefs {
                 malformedFields.insert("avatar")
             }
             do {
-                associated = try container.decodeIfPresent(AppBskyActorDefs.ProfileAssociated.self, forKey: "associated", rejectingNull: strict)
+                _associated = try (container.decodeIfPresent(AppBskyActorDefs.ProfileAssociated.self, forKey: "associated", rejectingNull: strict)).map { IndirectBox($0) }
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("associated", error)
-                associated = nil
+                _associated = nil
                 malformedFields.insert("associated")
             }
             do {
-                viewer = try container.decodeIfPresent(AppBskyActorDefs.ViewerState.self, forKey: "viewer", rejectingNull: strict)
+                _viewer = try (container.decodeIfPresent(AppBskyActorDefs.ViewerState.self, forKey: "viewer", rejectingNull: strict)).map { IndirectBox($0) }
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewer", error)
-                viewer = nil
+                _viewer = nil
                 malformedFields.insert("viewer")
             }
             do {
@@ -202,10 +211,10 @@ public struct ChatBskyActorDefs {
             if let value = avatar {
                 try container.encode(value, forKey: .avatar)
             }
-            if let value = associated {
+            if let value = _associated?.value {
                 try container.encode(value, forKey: .associated)
             }
-            if let value = viewer {
+            if let value = _viewer?.value {
                 try container.encode(value, forKey: .viewer)
             }
             if let value = labels {
@@ -233,7 +242,7 @@ public struct ChatBskyActorDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case did
             case handle
             case displayName
@@ -246,7 +255,7 @@ public struct ChatBskyActorDefs {
             case verification
             case kind
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -270,20 +279,54 @@ public struct ChatBskyActorDefs {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "did": .did
-                case "handle": .handle
-                case "displayName": .displayName
-                case "avatar": .avatar
-                case "associated": .associated
-                case "viewer": .viewer
-                case "labels": .labels
-                case "createdAt": .createdAt
-                case "chatDisabled": .chatDisabled
-                case "verification": .verification
-                case "kind": .kind
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "did": return .did
+                    default: return ._petrelUnknown
+                    }
+                case 4:
+                    switch cmp {
+                    case "kind": return .kind
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "handle": return .handle
+                    case "avatar": return .avatar
+                    case "viewer": return .viewer
+                    case "labels": return .labels
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "createdAt": return .createdAt
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "associated": return .associated
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "displayName": return .displayName
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "chatDisabled": return .chatDisabled
+                    case "verification": return .verification
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -300,8 +343,8 @@ public struct ChatBskyActorDefs {
                 var _nc_handle: Handle?
                 var _nc_displayName: String?
                 var _nc_avatar: URI?
-                var _nc_associated: AppBskyActorDefs.ProfileAssociated?
-                var _nc_viewer: AppBskyActorDefs.ViewerState?
+                var _nc_associated: IndirectBox<AppBskyActorDefs.ProfileAssociated>?
+                var _nc_viewer: IndirectBox<AppBskyActorDefs.ViewerState>?
                 var _nc_labels: [ComAtprotoLabelDefs.Label]?
                 var _nc_createdAt: ATProtocolDate?
                 var _nc_chatDisabled: Bool?
@@ -309,307 +352,43 @@ public struct ChatBskyActorDefs {
                 var _nc_kind: ProfileViewBasicKindUnion?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .did:
                         _nc_did = try valueDecoder.decode(DID.self)
                     case .handle:
                         _nc_handle = try valueDecoder.decode(Handle.self)
                     case .displayName:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'displayName' must not be null"
-                                )
-                            }
-                            _nc_displayName = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_displayName = val
-                                _ncExtraFields.removeValue(forKey: "displayName")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("displayName", err)
-                                _nc_displayName = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["displayName"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_displayName = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "displayName", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .avatar:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'avatar' must not be null"
-                                )
-                            }
-                            _nc_avatar = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(URI.self)
-                            }) {
-                            case let .success(val):
-                                _nc_avatar = val
-                                _ncExtraFields.removeValue(forKey: "avatar")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("avatar", err)
-                                _nc_avatar = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["avatar"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_avatar = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "avatar", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .associated:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'associated' must not be null"
-                                )
-                            }
-                            _nc_associated = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyActorDefs.ProfileAssociated.self)
-                            }) {
-                            case let .success(val):
-                                _nc_associated = val
-                                _ncExtraFields.removeValue(forKey: "associated")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("associated", err)
-                                _nc_associated = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["associated"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyActorDefs.ProfileAssociated.self, name: "associated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case .viewer:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'viewer' must not be null"
-                                )
-                            }
-                            _nc_viewer = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyActorDefs.ViewerState.self)
-                            }) {
-                            case let .success(val):
-                                _nc_viewer = val
-                                _ncExtraFields.removeValue(forKey: "viewer")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewer", err)
-                                _nc_viewer = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["viewer"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyActorDefs.ViewerState.self, name: "viewer", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case .labels:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'labels' must not be null"
-                                )
-                            }
-                            _nc_labels = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([ComAtprotoLabelDefs.Label].self)
-                            }) {
-                            case let .success(val):
-                                _nc_labels = val
-                                _ncExtraFields.removeValue(forKey: "labels")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("labels", err)
-                                _nc_labels = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["labels"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .createdAt:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'createdAt' must not be null"
-                                )
-                            }
-                            _nc_createdAt = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolDate.self)
-                            }) {
-                            case let .success(val):
-                                _nc_createdAt = val
-                                _ncExtraFields.removeValue(forKey: "createdAt")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", err)
-                                _nc_createdAt = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["createdAt"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .chatDisabled:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'chatDisabled' must not be null"
-                                )
-                            }
-                            _nc_chatDisabled = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_chatDisabled = val
-                                _ncExtraFields.removeValue(forKey: "chatDisabled")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("chatDisabled", err)
-                                _nc_chatDisabled = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["chatDisabled"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_chatDisabled = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "chatDisabled", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .verification:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'verification' must not be null"
-                                )
-                            }
-                            _nc_verification = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyActorDefs.VerificationState.self)
-                            }) {
-                            case let .success(val):
-                                _nc_verification = val
-                                _ncExtraFields.removeValue(forKey: "verification")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("verification", err)
-                                _nc_verification = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["verification"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_verification = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyActorDefs.VerificationState.self, name: "verification", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .kind:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'kind' must not be null"
-                                )
-                            }
-                            _nc_kind = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ProfileViewBasicKindUnion.self)
-                            }) {
-                            case let .success(val):
-                                _nc_kind = val
-                                _ncExtraFields.removeValue(forKey: "kind")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("kind", err)
-                                _nc_kind = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["kind"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_kind = try _LexiconNewCodableHelpers.decodeOptionalLenient(ProfileViewBasicKindUnion.self, name: "kind", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -658,10 +437,10 @@ public struct ChatBskyActorDefs {
                 if let value = self.avatar {
                     try d.encode(field: _NewCodableFields.avatar, value: value)
                 }
-                if let value = self.associated {
+                if let value = self._associated?.value {
                     try d.encode(field: _NewCodableFields.associated, value: value)
                 }
-                if let value = self.viewer {
+                if let value = self._viewer?.value {
                     try d.encode(field: _NewCodableFields.viewer, value: value)
                 }
                 if let value = self.labels {
@@ -681,9 +460,7 @@ public struct ChatBskyActorDefs {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -706,12 +483,12 @@ public struct ChatBskyActorDefs {
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = associated {
+            if let value = _associated?.value {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = viewer {
+            if let value = _viewer?.value {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -762,10 +539,10 @@ public struct ChatBskyActorDefs {
             if lhs.avatar != rhs.avatar {
                 return false
             }
-            if lhs.associated != rhs.associated {
+            if lhs._associated?.value != rhs._associated?.value {
                 return false
             }
-            if lhs.viewer != rhs.viewer {
+            if lhs._viewer?.value != rhs._viewer?.value {
                 return false
             }
             if lhs.labels != rhs.labels {
@@ -800,11 +577,11 @@ public struct ChatBskyActorDefs {
                 let avatarValue = try value.toCBORValue()
                 map.append(key: "avatar", value: avatarValue)
             }
-            if let value = associated {
+            if let value = _associated?.value {
                 let associatedValue = try value.toCBORValue()
                 map.append(key: "associated", value: associatedValue)
             }
-            if let value = viewer {
+            if let value = _viewer?.value {
                 let viewerValue = try value.toCBORValue()
                 map.append(key: "viewer", value: viewerValue)
             }
@@ -845,8 +622,8 @@ public struct ChatBskyActorDefs {
             case "handle": return true
             case "displayName": return displayName != nil
             case "avatar": return avatar != nil
-            case "associated": return associated != nil
-            case "viewer": return viewer != nil
+            case "associated": return _associated?.value != nil
+            case "viewer": return _viewer?.value != nil
             case "labels": return labels != nil
             case "createdAt": return createdAt != nil
             case "chatDisabled": return chatDisabled != nil
@@ -880,6 +657,7 @@ public struct ChatBskyActorDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             extraFields: [String: ATProtoData] = [:]
         ) {
@@ -887,7 +665,7 @@ public struct ChatBskyActorDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
@@ -938,9 +716,9 @@ public struct ChatBskyActorDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -955,7 +733,7 @@ public struct ChatBskyActorDefs {
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -969,24 +747,21 @@ public struct ChatBskyActorDefs {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1047,8 +822,12 @@ public struct ChatBskyActorDefs {
     public struct GroupConvoMember: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.actor.defs#groupConvoMember"
 
+        @usableFromInline let _addedBy: IndirectBox<ProfileViewBasic>?
         /// Who added this member. Only present if the member was added (instead of joining via link).
-        public let addedBy: ProfileViewBasic?
+        public var addedBy: ProfileViewBasic? {
+            _addedBy?.value
+        }
+
         /// The member's role within this conversation. Only present in group conversation member lists.
         public let role: MemberRole
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
@@ -1056,25 +835,26 @@ public struct ChatBskyActorDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             addedBy: ProfileViewBasic? = nil,
             role: MemberRole,
             extraFields: [String: ATProtoData] = [:]
         ) {
-            self.addedBy = addedBy
+            _addedBy = addedBy.map { IndirectBox($0) }
             self.role = role
             self.extraFields = extraFields
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
-            addedBy: ProfileViewBasic?,
+            addedBy: IndirectBox<ProfileViewBasic>?,
             role: MemberRole,
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
-            self.addedBy = addedBy
+            _addedBy = addedBy
             self.role = role
             self.extraFields = extraFields
             wireTypeTag = _wireTypeTag
@@ -1104,11 +884,11 @@ public struct ChatBskyActorDefs {
         ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                addedBy = try container.decodeIfPresent(ProfileViewBasic.self, forKey: "addedBy", rejectingNull: strict)
+                _addedBy = try (container.decodeIfPresent(ProfileViewBasic.self, forKey: "addedBy", rejectingNull: strict)).map { IndirectBox($0) }
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("addedBy", error)
-                addedBy = nil
+                _addedBy = nil
                 malformedFields.insert("addedBy")
             }
             role = try container.decode(MemberRole.self, forKey: "role")
@@ -1122,7 +902,7 @@ public struct ChatBskyActorDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = addedBy {
+            if let value = _addedBy?.value {
                 try container.encode(value, forKey: .addedBy)
             }
             try container.encode(role, forKey: .role)
@@ -1136,11 +916,11 @@ public struct ChatBskyActorDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case addedBy
             case role
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1159,7 +939,7 @@ public struct ChatBskyActorDefs {
                 case "addedBy": .addedBy
                 case "role": .role
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1172,61 +952,29 @@ public struct ChatBskyActorDefs {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_addedBy: ProfileViewBasic?
+                var _nc_addedBy: IndirectBox<ProfileViewBasic>?
                 var _nc_role: MemberRole?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .addedBy:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'addedBy' must not be null"
-                                )
-                            }
-                            _nc_addedBy = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ProfileViewBasic.self)
-                            }) {
-                            case let .success(val):
-                                _nc_addedBy = val
-                                _ncExtraFields.removeValue(forKey: "addedBy")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("addedBy", err)
-                                _nc_addedBy = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["addedBy"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_addedBy = try _LexiconNewCodableHelpers.decodeOptionalLenient(ProfileViewBasic.self, name: "addedBy", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case .role:
                         _nc_role = try valueDecoder.decode(MemberRole.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1252,15 +1000,13 @@ public struct ChatBskyActorDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                if let value = self.addedBy {
+                if let value = self._addedBy?.value {
                     try d.encode(field: _NewCodableFields.addedBy, value: value)
                 }
                 try d.encode(field: _NewCodableFields.role, value: self.role)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -1271,7 +1017,7 @@ public struct ChatBskyActorDefs {
         }
 
         public func hash(into hasher: inout Hasher) {
-            if let value = addedBy {
+            if let value = _addedBy?.value {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -1286,7 +1032,7 @@ public struct ChatBskyActorDefs {
         }
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            if lhs.addedBy != rhs.addedBy {
+            if lhs._addedBy?.value != rhs._addedBy?.value {
                 return false
             }
             if lhs.role != rhs.role {
@@ -1297,7 +1043,7 @@ public struct ChatBskyActorDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = addedBy {
+            if let value = _addedBy?.value {
                 let addedByValue = try value.toCBORValue()
                 map.append(key: "addedBy", value: addedByValue)
             }
@@ -1316,7 +1062,7 @@ public struct ChatBskyActorDefs {
         @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
-            case "addedBy": return addedBy != nil
+            case "addedBy": return _addedBy?.value != nil
             case "role": return true
             default: return false
             }
@@ -1338,6 +1084,7 @@ public struct ChatBskyActorDefs {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             extraFields: [String: ATProtoData] = [:]
         ) {
@@ -1345,7 +1092,7 @@ public struct ChatBskyActorDefs {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
@@ -1396,9 +1143,9 @@ public struct ChatBskyActorDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -1413,7 +1160,7 @@ public struct ChatBskyActorDefs {
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1427,24 +1174,21 @@ public struct ChatBskyActorDefs {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1614,7 +1358,7 @@ public struct ChatBskyActorDefs {
             case chatBskyActorDefsDirectConvoMember
             case chatBskyActorDefsGroupConvoMember
             case chatBskyActorDefsPastGroupConvoMember
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -1629,7 +1373,7 @@ public struct ChatBskyActorDefs {
                 case "chat.bsky.actor.defs#directConvoMember": .chatBskyActorDefsDirectConvoMember
                 case "chat.bsky.actor.defs#groupConvoMember": .chatBskyActorDefsGroupConvoMember
                 case "chat.bsky.actor.defs#pastGroupConvoMember": .chatBskyActorDefsPastGroupConvoMember
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -1754,17 +1498,125 @@ public struct ChatBskyActorDefs {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyActorDefs.MemberRole: PetrelJSONCodable {}
 
+extension ChatBskyActorDefs.MemberRole: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyActorDefs.ProfileViewBasicKindUnion: PetrelJSONCodable {}
+
+extension ChatBskyActorDefs.ProfileViewBasicKindUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyActorDefs.ProfileViewBasic: _LexiconObjectNewCodable {}
 
+extension ChatBskyActorDefs.ProfileViewBasic: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyActorDefs.DirectConvoMember: _LexiconObjectNewCodable {}
+
+extension ChatBskyActorDefs.DirectConvoMember: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyActorDefs.GroupConvoMember: _LexiconObjectNewCodable {}
 
+extension ChatBskyActorDefs.GroupConvoMember: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyActorDefs.PastGroupConvoMember: _LexiconObjectNewCodable {}
+
+extension ChatBskyActorDefs.PastGroupConvoMember: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

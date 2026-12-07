@@ -14,6 +14,7 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
         public let verificationMethods: ATProtocolUnknown?
         public let services: ATProtocolUnknown?
 
+        @inlinable
         public init(
             rotationKeys: [String]? = nil,
             alsoKnownAs: [String]? = nil,
@@ -100,7 +101,7 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case rotationKeys
             case alsoKnownAs
             case verificationMethods
@@ -123,13 +124,35 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "rotationKeys": .rotationKeys
-                case "alsoKnownAs": .alsoKnownAs
-                case "verificationMethods": .verificationMethods
-                case "services": .services
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "services": return .services
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "alsoKnownAs": return .alsoKnownAs
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "rotationKeys": return .rotationKeys
+                    default: return ._petrelUnknown
+                    }
+                case 19:
+                    switch cmp {
+                    case "verificationMethods": return .verificationMethods
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -146,103 +169,19 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
                 var _nc_alsoKnownAs: [String]?
                 var _nc_verificationMethods: ATProtocolUnknown?
                 var _nc_services: ATProtocolUnknown?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .rotationKeys:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'rotationKeys' must not be null"
-                                )
-                            }
-                            _nc_rotationKeys = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([String].self)
-                            }) {
-                            case let .success(val):
-                                _nc_rotationKeys = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rotationKeys", err)
-                                _nc_rotationKeys = nil
-                            }
-                        }
+                        _nc_rotationKeys = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "rotationKeys", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .alsoKnownAs:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'alsoKnownAs' must not be null"
-                                )
-                            }
-                            _nc_alsoKnownAs = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([String].self)
-                            }) {
-                            case let .success(val):
-                                _nc_alsoKnownAs = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("alsoKnownAs", err)
-                                _nc_alsoKnownAs = nil
-                            }
-                        }
+                        _nc_alsoKnownAs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "alsoKnownAs", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .verificationMethods:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'verificationMethods' must not be null"
-                                )
-                            }
-                            _nc_verificationMethods = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolUnknown.self)
-                            }) {
-                            case let .success(val):
-                                _nc_verificationMethods = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("verificationMethods", err)
-                                _nc_verificationMethods = nil
-                            }
-                        }
+                        _nc_verificationMethods = try _LexiconNewCodableHelpers.decodeOptionalNullAwareNoExtra(ATProtocolUnknown.self, name: "verificationMethods", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .services:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'services' must not be null"
-                                )
-                            }
-                            _nc_services = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolUnknown.self)
-                            }) {
-                            case let .success(val):
-                                _nc_services = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("services", err)
-                                _nc_services = nil
-                            }
-                        }
+                        _nc_services = try _LexiconNewCodableHelpers.decodeOptionalNullAwareNoExtra(ATProtocolUnknown.self, name: "services", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -369,3 +308,21 @@ public extension ATProtoClient.Com.Atproto.Identity {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoIdentityGetRecommendedDidCredentials.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoIdentityGetRecommendedDidCredentials.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

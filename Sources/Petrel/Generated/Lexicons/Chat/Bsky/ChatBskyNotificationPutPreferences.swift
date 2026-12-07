@@ -11,6 +11,7 @@ public struct ChatBskyNotificationPutPreferences {
         public let chat: ChatBskyNotificationDefs.ChatPreference?
         public let chatRequest: ChatBskyNotificationDefs.ChatPreference?
 
+        @inlinable
         public init(
             chat: ChatBskyNotificationDefs.ChatPreference? = nil,
             chatRequest: ChatBskyNotificationDefs.ChatPreference? = nil
@@ -61,7 +62,7 @@ public struct ChatBskyNotificationPutPreferences {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case chat
             case chatRequest
             case _petrelDollarType
@@ -99,35 +100,15 @@ public struct ChatBskyNotificationPutPreferences {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_chat: ChatBskyNotificationDefs.ChatPreference?
                 var _nc_chatRequest: ChatBskyNotificationDefs.ChatPreference?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .chat:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'chat' must not be null"
-                                )
-                            }
-                            _nc_chat = nil
-                        } else {
-                            _nc_chat = try valueDecoder.decode(ChatBskyNotificationDefs.ChatPreference.self)
-                        }
+                        _nc_chat = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyNotificationDefs.ChatPreference.self, name: "chat", from: &valueDecoder, strict: strict)
                     case .chatRequest:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'chatRequest' must not be null"
-                                )
-                            }
-                            _nc_chatRequest = nil
-                        } else {
-                            _nc_chatRequest = try valueDecoder.decode(ChatBskyNotificationDefs.ChatPreference.self)
-                        }
+                        _nc_chatRequest = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyNotificationDefs.ChatPreference.self, name: "chatRequest", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -182,6 +163,7 @@ public struct ChatBskyNotificationPutPreferences {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: ChatBskyNotificationDefs.Preferences
 
+        @inlinable
         public init(
             preferences: ChatBskyNotificationDefs.Preferences
         ) {
@@ -224,7 +206,7 @@ public struct ChatBskyNotificationPutPreferences {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case preferences
             case _petrelDollarType
             case _petrelUnknown
@@ -257,11 +239,11 @@ public struct ChatBskyNotificationPutPreferences {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_preferences: ChatBskyNotificationDefs.Preferences?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .preferences:
                         _nc_preferences = try valueDecoder.decode(ChatBskyNotificationDefs.Preferences.self)
                     case ._petrelDollarType:
@@ -387,5 +369,41 @@ public extension ATProtoClient.Chat.Bsky.Notification {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyNotificationPutPreferences.Input: _LexiconObjectNewCodable {}
 
+extension ChatBskyNotificationPutPreferences.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyNotificationPutPreferences.Output: _LexiconObjectNewCodable {}
+
+extension ChatBskyNotificationPutPreferences.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

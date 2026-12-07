@@ -22,6 +22,7 @@ public struct ToolsOzoneModerationListScheduledActions {
         /// Cursor for pagination
         public let cursor: String?
 
+        @inlinable
         public init(
             startsAfter: ATProtocolDate? = nil,
             endsBefore: ATProtocolDate? = nil,
@@ -94,7 +95,7 @@ public struct ToolsOzoneModerationListScheduledActions {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case startsAfter
             case endsBefore
             case subjects
@@ -121,15 +122,37 @@ public struct ToolsOzoneModerationListScheduledActions {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "startsAfter": .startsAfter
-                case "endsBefore": .endsBefore
-                case "subjects": .subjects
-                case "statuses": .statuses
-                case "limit": .limit
-                case "cursor": .cursor
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "limit": return .limit
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "cursor": return .cursor
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "subjects": return .subjects
+                    case "statuses": return .statuses
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "endsBefore": return .endsBefore
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "startsAfter": return .startsAfter
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -148,73 +171,23 @@ public struct ToolsOzoneModerationListScheduledActions {
                 var _nc_statuses: [String]?
                 var _nc_limit: Int?
                 var _nc_cursor: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .startsAfter:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'startsAfter' must not be null"
-                                )
-                            }
-                            _nc_startsAfter = nil
-                        } else {
-                            _nc_startsAfter = try valueDecoder.decode(ATProtocolDate.self)
-                        }
+                        _nc_startsAfter = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolDate.self, name: "startsAfter", from: &valueDecoder, strict: strict)
                     case .endsBefore:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'endsBefore' must not be null"
-                                )
-                            }
-                            _nc_endsBefore = nil
-                        } else {
-                            _nc_endsBefore = try valueDecoder.decode(ATProtocolDate.self)
-                        }
+                        _nc_endsBefore = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolDate.self, name: "endsBefore", from: &valueDecoder, strict: strict)
                     case .subjects:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'subjects' must not be null"
-                                )
-                            }
-                            _nc_subjects = nil
-                        } else {
-                            _nc_subjects = try valueDecoder.decode([DID].self)
-                        }
+                        _nc_subjects = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([DID].self, name: "subjects", from: &valueDecoder, strict: strict)
                     case .statuses:
                         _nc_statuses = try valueDecoder.decode([String].self)
                     case .limit:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'limit' must not be null"
-                                )
-                            }
-                            _nc_limit = nil
-                        } else {
-                            _nc_limit = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_limit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "limit", from: &valueDecoder, strict: strict)
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            _nc_cursor = try valueDecoder.decode(String.self)
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "cursor", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -309,6 +282,7 @@ public struct ToolsOzoneModerationListScheduledActions {
         /// Cursor for next page of results
         public let cursor: String?
 
+        @inlinable
         public init(
             actions: [ToolsOzoneModerationDefs.ScheduledActionView],
             cursor: String? = nil
@@ -363,7 +337,7 @@ public struct ToolsOzoneModerationListScheduledActions {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actions
             case cursor
             case _petrelDollarType
@@ -401,36 +375,15 @@ public struct ToolsOzoneModerationListScheduledActions {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_actions: [ToolsOzoneModerationDefs.ScheduledActionView]?
                 var _nc_cursor: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .actions:
                         _nc_actions = try valueDecoder.decode([ToolsOzoneModerationDefs.ScheduledActionView].self)
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -563,5 +516,41 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneModerationListScheduledActions.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneModerationListScheduledActions.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneModerationListScheduledActions.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneModerationListScheduledActions.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

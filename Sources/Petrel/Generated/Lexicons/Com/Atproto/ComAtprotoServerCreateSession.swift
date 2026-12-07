@@ -15,6 +15,7 @@ public struct ComAtprotoServerCreateSession {
         /// When true, instead of throwing error for takendown accounts, a valid response with a narrow scoped token will be returned
         public let allowTakendown: Bool?
 
+        @inlinable
         public init(
             identifier: String,
             password: String,
@@ -73,7 +74,7 @@ public struct ComAtprotoServerCreateSession {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case identifier
             case password
             case authFactorToken
@@ -96,13 +97,35 @@ public struct ComAtprotoServerCreateSession {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "identifier": .identifier
-                case "password": .password
-                case "authFactorToken": .authFactorToken
-                case "allowTakendown": .allowTakendown
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "password": return .password
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "identifier": return .identifier
+                    default: return ._petrelUnknown
+                    }
+                case 14:
+                    switch cmp {
+                    case "allowTakendown": return .allowTakendown
+                    default: return ._petrelUnknown
+                    }
+                case 15:
+                    switch cmp {
+                    case "authFactorToken": return .authFactorToken
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -119,39 +142,19 @@ public struct ComAtprotoServerCreateSession {
                 var _nc_password: String?
                 var _nc_authFactorToken: String?
                 var _nc_allowTakendown: Bool?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .identifier:
                         _nc_identifier = try valueDecoder.decode(String.self)
                     case .password:
                         _nc_password = try valueDecoder.decode(String.self)
                     case .authFactorToken:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'authFactorToken' must not be null"
-                                )
-                            }
-                            _nc_authFactorToken = nil
-                        } else {
-                            _nc_authFactorToken = try valueDecoder.decode(String.self)
-                        }
+                        _nc_authFactorToken = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "authFactorToken", from: &valueDecoder, strict: strict)
                     case .allowTakendown:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'allowTakendown' must not be null"
-                                )
-                            }
-                            _nc_allowTakendown = nil
-                        } else {
-                            _nc_allowTakendown = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_allowTakendown = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "allowTakendown", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -238,6 +241,7 @@ public struct ComAtprotoServerCreateSession {
         /// If active=false, this optional field indicates a possible reason for why the account is not active. If active=false and no status is supplied, then the host makes no claim for why the repository is no longer being hosted.
         public let status: String?
 
+        @inlinable
         public init(
             accessJwt: String,
             refreshJwt: String,
@@ -364,7 +368,7 @@ public struct ComAtprotoServerCreateSession {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case accessJwt
             case refreshJwt
             case handle
@@ -399,19 +403,49 @@ public struct ComAtprotoServerCreateSession {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "accessJwt": .accessJwt
-                case "refreshJwt": .refreshJwt
-                case "handle": .handle
-                case "did": .did
-                case "didDoc": .didDoc
-                case "email": .email
-                case "emailConfirmed": .emailConfirmed
-                case "emailAuthFactor": .emailAuthFactor
-                case "active": .active
-                case "status": .status
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "did": return .did
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "email": return .email
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "handle": return .handle
+                    case "didDoc": return .didDoc
+                    case "active": return .active
+                    case "status": return .status
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "accessJwt": return .accessJwt
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "refreshJwt": return .refreshJwt
+                    default: return ._petrelUnknown
+                    }
+                case 14:
+                    switch cmp {
+                    case "emailConfirmed": return .emailConfirmed
+                    default: return ._petrelUnknown
+                    }
+                case 15:
+                    switch cmp {
+                    case "emailAuthFactor": return .emailAuthFactor
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -434,11 +468,11 @@ public struct ComAtprotoServerCreateSession {
                 var _nc_emailAuthFactor: Bool?
                 var _nc_active: Bool?
                 var _nc_status: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .accessJwt:
                         _nc_accessJwt = try valueDecoder.decode(String.self)
                     case .refreshJwt:
@@ -448,143 +482,17 @@ public struct ComAtprotoServerCreateSession {
                     case .did:
                         _nc_did = try valueDecoder.decode(DID.self)
                     case .didDoc:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'didDoc' must not be null"
-                                )
-                            }
-                            _nc_didDoc = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(DIDDocument.self)
-                            }) {
-                            case let .success(val):
-                                _nc_didDoc = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("didDoc", err)
-                                _nc_didDoc = nil
-                            }
-                        }
+                        _nc_didDoc = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DIDDocument.self, name: "didDoc", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .email:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'email' must not be null"
-                                )
-                            }
-                            _nc_email = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_email = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("email", err)
-                                _nc_email = nil
-                            }
-                        }
+                        _nc_email = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "email", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .emailConfirmed:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'emailConfirmed' must not be null"
-                                )
-                            }
-                            _nc_emailConfirmed = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_emailConfirmed = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("emailConfirmed", err)
-                                _nc_emailConfirmed = nil
-                            }
-                        }
+                        _nc_emailConfirmed = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailConfirmed", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .emailAuthFactor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'emailAuthFactor' must not be null"
-                                )
-                            }
-                            _nc_emailAuthFactor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_emailAuthFactor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("emailAuthFactor", err)
-                                _nc_emailAuthFactor = nil
-                            }
-                        }
+                        _nc_emailAuthFactor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailAuthFactor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .active:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'active' must not be null"
-                                )
-                            }
-                            _nc_active = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_active = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("active", err)
-                                _nc_active = nil
-                            }
-                        }
+                        _nc_active = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "active", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .status:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'status' must not be null"
-                                )
-                            }
-                            _nc_status = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_status = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("status", err)
-                                _nc_status = nil
-                            }
-                        }
+                        _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -807,5 +715,41 @@ public extension ATProtoClient.Com.Atproto.Server {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerCreateSession.Input: _LexiconObjectNewCodable {}
 
+extension ComAtprotoServerCreateSession.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerCreateSession.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoServerCreateSession.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

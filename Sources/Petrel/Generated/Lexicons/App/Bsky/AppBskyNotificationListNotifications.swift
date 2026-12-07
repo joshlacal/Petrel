@@ -17,8 +17,12 @@ public struct AppBskyNotificationListNotifications {
         public let reason: String
         public let reasonSubject: ATProtocolURI?
         public let record: ATProtocolUnknown
+        @usableFromInline let _starterPack: IndirectBox<AppBskyGraphDefs.StarterPackViewBasic>?
         /// The starter pack associated with this notification. Present when the notification is for a follow originating from a starter pack.
-        public let starterPack: AppBskyGraphDefs.StarterPackViewBasic?
+        public var starterPack: AppBskyGraphDefs.StarterPackViewBasic? {
+            _starterPack?.value
+        }
+
         public let isRead: Bool
         public let indexedAt: ATProtocolDate
         public let labels: [ComAtprotoLabelDefs.Label]?
@@ -27,6 +31,7 @@ public struct AppBskyNotificationListNotifications {
         public let extraFields: [String: ATProtoData]
         @usableFromInline let wireTypeTag: String?
 
+        @inlinable
         public init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -46,7 +51,7 @@ public struct AppBskyNotificationListNotifications {
             self.reason = reason
             self.reasonSubject = reasonSubject
             self.record = record
-            self.starterPack = starterPack
+            _starterPack = starterPack.map { IndirectBox($0) }
             self.isRead = isRead
             self.indexedAt = indexedAt
             self.labels = labels
@@ -54,7 +59,7 @@ public struct AppBskyNotificationListNotifications {
             wireTypeTag = nil
         }
 
-        @usableFromInline
+        @inlinable
         init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -62,7 +67,7 @@ public struct AppBskyNotificationListNotifications {
             reason: String,
             reasonSubject: ATProtocolURI?,
             record: ATProtocolUnknown,
-            starterPack: AppBskyGraphDefs.StarterPackViewBasic?,
+            starterPack: IndirectBox<AppBskyGraphDefs.StarterPackViewBasic>?,
             isRead: Bool,
             indexedAt: ATProtocolDate,
             labels: [ComAtprotoLabelDefs.Label]?,
@@ -75,7 +80,7 @@ public struct AppBskyNotificationListNotifications {
             self.reason = reason
             self.reasonSubject = reasonSubject
             self.record = record
-            self.starterPack = starterPack
+            _starterPack = starterPack
             self.isRead = isRead
             self.indexedAt = indexedAt
             self.labels = labels
@@ -120,11 +125,11 @@ public struct AppBskyNotificationListNotifications {
             }
             record = try container.decode(ATProtocolUnknown.self, forKey: "record")
             do {
-                starterPack = try container.decodeIfPresent(AppBskyGraphDefs.StarterPackViewBasic.self, forKey: "starterPack", rejectingNull: strict)
+                _starterPack = try (container.decodeIfPresent(AppBskyGraphDefs.StarterPackViewBasic.self, forKey: "starterPack", rejectingNull: strict)).map { IndirectBox($0) }
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("starterPack", error)
-                starterPack = nil
+                _starterPack = nil
                 malformedFields.insert("starterPack")
             }
             isRead = try container.decode(Bool.self, forKey: "isRead")
@@ -155,7 +160,7 @@ public struct AppBskyNotificationListNotifications {
                 try container.encode(value, forKey: .reasonSubject)
             }
             try container.encode(record, forKey: .record)
-            if let value = starterPack {
+            if let value = _starterPack?.value {
                 try container.encode(value, forKey: .starterPack)
             }
             try container.encode(isRead, forKey: .isRead)
@@ -173,7 +178,7 @@ public struct AppBskyNotificationListNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case cid
             case author
@@ -185,7 +190,7 @@ public struct AppBskyNotificationListNotifications {
             case indexedAt
             case labels
             case _petrelDollarType
-            case _petrelUnknown(String)
+            case _petrelUnknown
 
             @_transparent
             @usableFromInline
@@ -208,19 +213,45 @@ public struct AppBskyNotificationListNotifications {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "uri": .uri
-                case "cid": .cid
-                case "author": .author
-                case "reason": .reason
-                case "reasonSubject": .reasonSubject
-                case "record": .record
-                case "starterPack": .starterPack
-                case "isRead": .isRead
-                case "indexedAt": .indexedAt
-                case "labels": .labels
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown(String(copying: key))
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "uri": return .uri
+                    case "cid": return .cid
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "author": return .author
+                    case "reason": return .reason
+                    case "record": return .record
+                    case "isRead": return .isRead
+                    case "labels": return .labels
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "indexedAt": return .indexedAt
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "starterPack": return .starterPack
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "reasonSubject": return .reasonSubject
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -239,17 +270,21 @@ public struct AppBskyNotificationListNotifications {
                 var _nc_reason: String?
                 var _nc_reasonSubject: ATProtocolURI?
                 var _nc_record: ATProtocolUnknown?
-                var _nc_starterPack: AppBskyGraphDefs.StarterPackViewBasic?
+                var _nc_starterPack: IndirectBox<AppBskyGraphDefs.StarterPackViewBasic>?
                 var _nc_isRead: Bool?
                 var _nc_indexedAt: ATProtocolDate?
                 var _nc_labels: [ComAtprotoLabelDefs.Label]?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .uri:
                         _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
                     case .cid:
@@ -259,117 +294,23 @@ public struct AppBskyNotificationListNotifications {
                     case .reason:
                         _nc_reason = try valueDecoder.decode(String.self)
                     case .reasonSubject:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'reasonSubject' must not be null"
-                                )
-                            }
-                            _nc_reasonSubject = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolURI.self)
-                            }) {
-                            case let .success(val):
-                                _nc_reasonSubject = val
-                                _ncExtraFields.removeValue(forKey: "reasonSubject")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reasonSubject", err)
-                                _nc_reasonSubject = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["reasonSubject"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_reasonSubject = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolURI.self, name: "reasonSubject", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .record:
                         _nc_record = try valueDecoder.decode(ATProtocolUnknown.self)
                     case .starterPack:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'starterPack' must not be null"
-                                )
-                            }
-                            _nc_starterPack = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyGraphDefs.StarterPackViewBasic.self)
-                            }) {
-                            case let .success(val):
-                                _nc_starterPack = val
-                                _ncExtraFields.removeValue(forKey: "starterPack")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("starterPack", err)
-                                _nc_starterPack = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["starterPack"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_starterPack = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyGraphDefs.StarterPackViewBasic.self, name: "starterPack", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case .isRead:
                         _nc_isRead = try valueDecoder.decode(Bool.self)
                     case .indexedAt:
                         _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
                     case .labels:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'labels' must not be null"
-                                )
-                            }
-                            _nc_labels = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([ComAtprotoLabelDefs.Label].self)
-                            }) {
-                            case let .success(val):
-                                _nc_labels = val
-                                _ncExtraFields.removeValue(forKey: "labels")
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("labels", err)
-                                _nc_labels = nil
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["labels"] = raw
-                                } else {
-                                    _ = try? valueDecoder.decodeJSONPrimitive()
-                                }
-                            }
-                        }
+                        _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(tag):
-                                _ncWireTypeTag = tag
-                            case .failure:
-                                _PetrelPureDecodeScope.markImpure()
-                            }
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
-                    case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    case ._petrelUnknown:
+                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -447,7 +388,7 @@ public struct AppBskyNotificationListNotifications {
                     try d.encode(field: _NewCodableFields.reasonSubject, value: value)
                 }
                 try d.encode(field: _NewCodableFields.record, value: self.record)
-                if let value = self.starterPack {
+                if let value = self._starterPack?.value {
                     try d.encode(field: _NewCodableFields.starterPack, value: value)
                 }
                 try d.encode(field: _NewCodableFields.isRead, value: self.isRead)
@@ -457,9 +398,7 @@ public struct AppBskyNotificationListNotifications {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) {
-                            continue
-                        }
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -480,7 +419,7 @@ public struct AppBskyNotificationListNotifications {
                 hasher.combine(nil as Int?)
             }
             hasher.combine(record)
-            if let value = starterPack {
+            if let value = _starterPack?.value {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -519,7 +458,7 @@ public struct AppBskyNotificationListNotifications {
             if lhs.record != rhs.record {
                 return false
             }
-            if lhs.starterPack != rhs.starterPack {
+            if lhs._starterPack?.value != rhs._starterPack?.value {
                 return false
             }
             if lhs.isRead != rhs.isRead {
@@ -550,7 +489,7 @@ public struct AppBskyNotificationListNotifications {
             }
             let recordValue = try record.toCBORValue()
             map.append(key: "record", value: recordValue)
-            if let value = starterPack {
+            if let value = _starterPack?.value {
                 let starterPackValue = try value.toCBORValue()
                 map.append(key: "starterPack", value: starterPackValue)
             }
@@ -581,7 +520,7 @@ public struct AppBskyNotificationListNotifications {
             case "reason": return true
             case "reasonSubject": return reasonSubject != nil
             case "record": return true
-            case "starterPack": return starterPack != nil
+            case "starterPack": return _starterPack?.value != nil
             case "isRead": return true
             case "indexedAt": return true
             case "labels": return labels != nil
@@ -633,6 +572,7 @@ public struct AppBskyNotificationListNotifications {
         public let priority: Bool?
         public let seenAt: ATProtocolDate?
 
+        @inlinable
         public init(
             cursor: String? = nil,
             notifications: [Notification],
@@ -711,7 +651,7 @@ public struct AppBskyNotificationListNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case notifications
             case priority
@@ -734,13 +674,31 @@ public struct AppBskyNotificationListNotifications {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "cursor": .cursor
-                case "notifications": .notifications
-                case "priority": .priority
-                case "seenAt": .seenAt
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "cursor": return .cursor
+                    case "seenAt": return .seenAt
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "priority": return .priority
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "notifications": return .notifications
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -757,82 +715,19 @@ public struct AppBskyNotificationListNotifications {
                 var _nc_notifications: [Notification]?
                 var _nc_priority: Bool?
                 var _nc_seenAt: ATProtocolDate?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .notifications:
                         _nc_notifications = try valueDecoder.decode([Notification].self)
                     case .priority:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'priority' must not be null"
-                                )
-                            }
-                            _nc_priority = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_priority = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("priority", err)
-                                _nc_priority = nil
-                            }
-                        }
+                        _nc_priority = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "priority", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .seenAt:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'seenAt' must not be null"
-                                )
-                            }
-                            _nc_seenAt = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolDate.self)
-                            }) {
-                            case let .success(val):
-                                _nc_seenAt = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("seenAt", err)
-                                _nc_seenAt = nil
-                            }
-                        }
+                        _nc_seenAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "seenAt", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -971,5 +866,41 @@ extension AppBskyNotificationListNotifications.Output: XRPCCursorPaginatedOutput
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationListNotifications.Output: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationListNotifications.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationListNotifications.Notification: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationListNotifications.Notification: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

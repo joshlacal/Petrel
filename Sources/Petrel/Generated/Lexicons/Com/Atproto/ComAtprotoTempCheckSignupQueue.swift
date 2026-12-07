@@ -12,6 +12,7 @@ public struct ComAtprotoTempCheckSignupQueue {
         public let placeInQueue: Int?
         public let estimatedTimeMs: Int?
 
+        @inlinable
         public init(
             activated: Bool,
             placeInQueue: Int? = nil,
@@ -78,7 +79,7 @@ public struct ComAtprotoTempCheckSignupQueue {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case activated
             case placeInQueue
             case estimatedTimeMs
@@ -120,59 +121,17 @@ public struct ComAtprotoTempCheckSignupQueue {
                 var _nc_activated: Bool?
                 var _nc_placeInQueue: Int?
                 var _nc_estimatedTimeMs: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .activated:
                         _nc_activated = try valueDecoder.decode(Bool.self)
                     case .placeInQueue:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'placeInQueue' must not be null"
-                                )
-                            }
-                            _nc_placeInQueue = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_placeInQueue = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("placeInQueue", err)
-                                _nc_placeInQueue = nil
-                            }
-                        }
+                        _nc_placeInQueue = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "placeInQueue", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .estimatedTimeMs:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'estimatedTimeMs' must not be null"
-                                )
-                            }
-                            _nc_estimatedTimeMs = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_estimatedTimeMs = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("estimatedTimeMs", err)
-                                _nc_estimatedTimeMs = nil
-                            }
-                        }
+                        _nc_estimatedTimeMs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "estimatedTimeMs", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -292,3 +251,21 @@ public extension ATProtoClient.Com.Atproto.Temp {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoTempCheckSignupQueue.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoTempCheckSignupQueue.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

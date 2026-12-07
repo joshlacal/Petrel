@@ -20,6 +20,7 @@ public struct ChatBskyConvoGetLog {
         public let cursor: String?
         public let logs: [OutputLogsUnion]
 
+        @inlinable
         public init(
             cursor: String? = nil,
             logs: [OutputLogsUnion]
@@ -74,7 +75,7 @@ public struct ChatBskyConvoGetLog {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case logs
             case _petrelDollarType
@@ -112,34 +113,13 @@ public struct ChatBskyConvoGetLog {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_cursor: String?
                 var _nc_logs: [OutputLogsUnion]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .logs:
                         _nc_logs = try valueDecoder.decode([OutputLogsUnion].self)
                     case ._petrelDollarType:
@@ -550,7 +530,7 @@ public struct ChatBskyConvoGetLog {
             case chatBskyConvoDefsLogWithdrawIncomingJoinRequest
             case chatBskyConvoDefsLogWithdrawOutgoingJoinRequest
             case chatBskyConvoDefsLogReadJoinRequests
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -561,38 +541,91 @@ public struct ChatBskyConvoGetLog {
 
             @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "chat.bsky.convo.defs#logBeginConvo": .chatBskyConvoDefsLogBeginConvo
-                case "chat.bsky.convo.defs#logAcceptConvo": .chatBskyConvoDefsLogAcceptConvo
-                case "chat.bsky.convo.defs#logLeaveConvo": .chatBskyConvoDefsLogLeaveConvo
-                case "chat.bsky.convo.defs#logMuteConvo": .chatBskyConvoDefsLogMuteConvo
-                case "chat.bsky.convo.defs#logUnmuteConvo": .chatBskyConvoDefsLogUnmuteConvo
-                case "chat.bsky.convo.defs#logCreateMessage": .chatBskyConvoDefsLogCreateMessage
-                case "chat.bsky.convo.defs#logDeleteMessage": .chatBskyConvoDefsLogDeleteMessage
-                case "chat.bsky.convo.defs#logReadMessage": .chatBskyConvoDefsLogReadMessage
-                case "chat.bsky.convo.defs#logAddReaction": .chatBskyConvoDefsLogAddReaction
-                case "chat.bsky.convo.defs#logRemoveReaction": .chatBskyConvoDefsLogRemoveReaction
-                case "chat.bsky.convo.defs#logReadConvo": .chatBskyConvoDefsLogReadConvo
-                case "chat.bsky.convo.defs#logAddMember": .chatBskyConvoDefsLogAddMember
-                case "chat.bsky.convo.defs#logRemoveMember": .chatBskyConvoDefsLogRemoveMember
-                case "chat.bsky.convo.defs#logMemberJoin": .chatBskyConvoDefsLogMemberJoin
-                case "chat.bsky.convo.defs#logMemberLeave": .chatBskyConvoDefsLogMemberLeave
-                case "chat.bsky.convo.defs#logLockConvo": .chatBskyConvoDefsLogLockConvo
-                case "chat.bsky.convo.defs#logUnlockConvo": .chatBskyConvoDefsLogUnlockConvo
-                case "chat.bsky.convo.defs#logLockConvoPermanently": .chatBskyConvoDefsLogLockConvoPermanently
-                case "chat.bsky.convo.defs#logEditGroup": .chatBskyConvoDefsLogEditGroup
-                case "chat.bsky.convo.defs#logCreateJoinLink": .chatBskyConvoDefsLogCreateJoinLink
-                case "chat.bsky.convo.defs#logEditJoinLink": .chatBskyConvoDefsLogEditJoinLink
-                case "chat.bsky.convo.defs#logEnableJoinLink": .chatBskyConvoDefsLogEnableJoinLink
-                case "chat.bsky.convo.defs#logDisableJoinLink": .chatBskyConvoDefsLogDisableJoinLink
-                case "chat.bsky.convo.defs#logIncomingJoinRequest": .chatBskyConvoDefsLogIncomingJoinRequest
-                case "chat.bsky.convo.defs#logApproveJoinRequest": .chatBskyConvoDefsLogApproveJoinRequest
-                case "chat.bsky.convo.defs#logRejectJoinRequest": .chatBskyConvoDefsLogRejectJoinRequest
-                case "chat.bsky.convo.defs#logOutgoingJoinRequest": .chatBskyConvoDefsLogOutgoingJoinRequest
-                case "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest": .chatBskyConvoDefsLogWithdrawIncomingJoinRequest
-                case "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest": .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest
-                case "chat.bsky.convo.defs#logReadJoinRequests": .chatBskyConvoDefsLogReadJoinRequests
-                default: ._petrelUnknown(String(copying: buffer))
+                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
+                switch buffer.count {
+                case 33:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logMuteConvo": return .chatBskyConvoDefsLogMuteConvo
+                    case "chat.bsky.convo.defs#logReadConvo": return .chatBskyConvoDefsLogReadConvo
+                    case "chat.bsky.convo.defs#logAddMember": return .chatBskyConvoDefsLogAddMember
+                    case "chat.bsky.convo.defs#logLockConvo": return .chatBskyConvoDefsLogLockConvo
+                    case "chat.bsky.convo.defs#logEditGroup": return .chatBskyConvoDefsLogEditGroup
+                    default: return ._petrelUnknown
+                    }
+                case 34:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logBeginConvo": return .chatBskyConvoDefsLogBeginConvo
+                    case "chat.bsky.convo.defs#logLeaveConvo": return .chatBskyConvoDefsLogLeaveConvo
+                    case "chat.bsky.convo.defs#logMemberJoin": return .chatBskyConvoDefsLogMemberJoin
+                    default: return ._petrelUnknown
+                    }
+                case 35:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logAcceptConvo": return .chatBskyConvoDefsLogAcceptConvo
+                    case "chat.bsky.convo.defs#logUnmuteConvo": return .chatBskyConvoDefsLogUnmuteConvo
+                    case "chat.bsky.convo.defs#logReadMessage": return .chatBskyConvoDefsLogReadMessage
+                    case "chat.bsky.convo.defs#logAddReaction": return .chatBskyConvoDefsLogAddReaction
+                    case "chat.bsky.convo.defs#logMemberLeave": return .chatBskyConvoDefsLogMemberLeave
+                    case "chat.bsky.convo.defs#logUnlockConvo": return .chatBskyConvoDefsLogUnlockConvo
+                    default: return ._petrelUnknown
+                    }
+                case 36:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logRemoveMember": return .chatBskyConvoDefsLogRemoveMember
+                    case "chat.bsky.convo.defs#logEditJoinLink": return .chatBskyConvoDefsLogEditJoinLink
+                    default: return ._petrelUnknown
+                    }
+                case 37:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logCreateMessage": return .chatBskyConvoDefsLogCreateMessage
+                    case "chat.bsky.convo.defs#logDeleteMessage": return .chatBskyConvoDefsLogDeleteMessage
+                    default: return ._petrelUnknown
+                    }
+                case 38:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logRemoveReaction": return .chatBskyConvoDefsLogRemoveReaction
+                    case "chat.bsky.convo.defs#logCreateJoinLink": return .chatBskyConvoDefsLogCreateJoinLink
+                    case "chat.bsky.convo.defs#logEnableJoinLink": return .chatBskyConvoDefsLogEnableJoinLink
+                    default: return ._petrelUnknown
+                    }
+                case 39:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logDisableJoinLink": return .chatBskyConvoDefsLogDisableJoinLink
+                    default: return ._petrelUnknown
+                    }
+                case 40:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logReadJoinRequests": return .chatBskyConvoDefsLogReadJoinRequests
+                    default: return ._petrelUnknown
+                    }
+                case 41:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logRejectJoinRequest": return .chatBskyConvoDefsLogRejectJoinRequest
+                    default: return ._petrelUnknown
+                    }
+                case 42:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logApproveJoinRequest": return .chatBskyConvoDefsLogApproveJoinRequest
+                    default: return ._petrelUnknown
+                    }
+                case 43:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logIncomingJoinRequest": return .chatBskyConvoDefsLogIncomingJoinRequest
+                    case "chat.bsky.convo.defs#logOutgoingJoinRequest": return .chatBskyConvoDefsLogOutgoingJoinRequest
+                    default: return ._petrelUnknown
+                    }
+                case 44:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logLockConvoPermanently": return .chatBskyConvoDefsLogLockConvoPermanently
+                    default: return ._petrelUnknown
+                    }
+                case 51:
+                    switch cmp {
+                    case "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest": return .chatBskyConvoDefsLogWithdrawIncomingJoinRequest
+                    case "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest": return .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest
+                    default: return ._petrelUnknown
+                    }
+                default: return ._petrelUnknown
                 }
             }
         }
@@ -1293,5 +1326,41 @@ extension ChatBskyConvoGetLog.Output: XRPCCursorPaginatedOutput {}
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyConvoGetLog.OutputLogsUnion: PetrelJSONCodable {}
 
+extension ChatBskyConvoGetLog.OutputLogsUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ChatBskyConvoGetLog.Output: _LexiconObjectNewCodable {}
+
+extension ChatBskyConvoGetLog.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

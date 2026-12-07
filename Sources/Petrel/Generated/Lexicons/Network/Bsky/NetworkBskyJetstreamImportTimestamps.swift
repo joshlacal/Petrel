@@ -11,6 +11,7 @@ public struct NetworkBskyJetstreamImportTimestamps {
         /// Server-local path to the plain (uncompressed) import CSV, resolved within the configured import directory. May be relative to that directory or an absolute path inside it.
         public let path: String
 
+        @inlinable
         public init(
             path: String
         ) {
@@ -53,7 +54,7 @@ public struct NetworkBskyJetstreamImportTimestamps {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case path
             case _petrelDollarType
             case _petrelUnknown
@@ -86,11 +87,11 @@ public struct NetworkBskyJetstreamImportTimestamps {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_path: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .path:
                         _nc_path = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
@@ -141,6 +142,7 @@ public struct NetworkBskyJetstreamImportTimestamps {
         /// Opaque job id. Poll getImportStatus with this id to observe progress and the terminal result.
         public let job: String
 
+        @inlinable
         public init(
             job: String
         ) {
@@ -183,7 +185,7 @@ public struct NetworkBskyJetstreamImportTimestamps {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case job
             case _petrelDollarType
             case _petrelUnknown
@@ -216,11 +218,11 @@ public struct NetworkBskyJetstreamImportTimestamps {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_job: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .job:
                         _nc_job = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
@@ -362,5 +364,41 @@ public extension ATProtoClient.Network.Bsky.Jetstream {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NetworkBskyJetstreamImportTimestamps.Input: _LexiconObjectNewCodable {}
 
+extension NetworkBskyJetstreamImportTimestamps.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NetworkBskyJetstreamImportTimestamps.Output: _LexiconObjectNewCodable {}
+
+extension NetworkBskyJetstreamImportTimestamps.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

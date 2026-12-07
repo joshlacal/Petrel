@@ -4,8 +4,21 @@ import PetrelCore
 
 // Generated lock-free core Lexicon dispatch table for `ATProtocolUnknown.Registry`.
 // Groups all core `$type` identifiers by their 3-segment NSID prefix so lookup is a
-// zero-lock, zero-allocation static two-level switch.
+// zero-lock, zero-allocation static two-level switch, and exposes a compact `CoreTypeID`
+// fast path so `NewCodable` decodes hot core records (e.g. `app.bsky.feed.post`) without
+// allocating a `$type` String or running unspecialized generic dispatch.
 extension ATProtocolUnknown.Registry {
+    @usableFromInline
+    enum CoreTypeID: UInt16, Sendable, Equatable {
+        {%- if all_cases %}
+        {%- for case in all_cases %}
+        case {{ case.id_case }}
+        {%- endfor %}
+        {%- else %}
+        case _empty
+        {%- endif %}
+    }
+
     static func coreTypeMetadata(for type: String) -> CoreMetadata? {
         switch coreDispatchPrefix(type) {
         {%- for group in dispatch_groups %}
@@ -59,14 +72,40 @@ extension ATProtocolUnknown.Registry {
     {%- endfor %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
-        from decoder: inout D
-    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch coreDispatchPrefix(type) {
+    @inlinable
+    static func matchCoreTypeID(_ span: UTF8Span) -> CoreTypeID? {
+        {%- if hot_cases %}
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        {%- for case in hot_cases %}
+        case "{{ case.type_name }}":
+            return .{{ case.id_case }}
+        {%- endfor %}
+        default:
+            return _matchCoreTypeIDSlow(span)
+        }
+        {%- else %}
+        return _matchCoreTypeIDSlow(span)
+        {%- endif %}
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    static func matchCoreTypeID(_ type: String) -> CoreTypeID? {
+        matchCoreTypeID(type.utf8Span)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal static func _matchCoreTypeIDSlow(_ span: UTF8Span) -> CoreTypeID? {
+        guard let range = coreDispatchPrefixRange(span.span) else {
+            return nil
+        }
+        let prefixBytes = span.span.extracting(unchecked: range)
+        let prefixUTF8 = UTF8Span(unchecked: prefixBytes, isKnownASCII: true)
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(prefixUTF8) {
         {%- for group in dispatch_groups %}
         case "{{ group.prefix }}":
-            return try decodeCoreNewCodable_group{{ group.index }}(type, from: &decoder)
+            return matchCoreTypeID_group{{ group.index }}(span)
         {%- endfor %}
         default:
             return nil
@@ -75,13 +114,107 @@ extension ATProtocolUnknown.Registry {
 
     {%- for group in dispatch_groups %}
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    private static func decodeCoreNewCodable_group{{ group.index }}<D: JSONDecoderProtocol & ~Escapable>(
+    private static func matchCoreTypeID_group{{ group.index }}(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        {%- for case in group.cases %}
+        case "{{ case.type_name }}":
+            return .{{ case.id_case }}
+        {%- endfor %}
+        default:
+            return nil
+        }
+    }
+    {%- endfor %}
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    static func isPureEligibleCoreType(_ id: CoreTypeID) -> Bool {
+        {%- if hot_cases %}
+        switch id {
+        {%- for case in hot_cases %}
+        case .{{ case.id_case }}:
+            return {{ case.swift_type }}.typeIdentifier == "{{ case.type_name }}" && isGeneratedObject({{ case.swift_type }}.self)
+        {%- endfor %}
+        default:
+            return _isPureEligibleCoreTypeSlow(id)
+        }
+        {%- else %}
+        return _isPureEligibleCoreTypeSlow(id)
+        {%- endif %}
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal static func _isPureEligibleCoreTypeSlow(_ id: CoreTypeID) -> Bool {
+        switch id {
+        {%- for case in all_cases %}
+        case .{{ case.id_case }}:
+            return {{ case.swift_type }}.typeIdentifier == "{{ case.type_name }}" && isGeneratedObject({{ case.swift_type }}.self)
+        {%- endfor %}
+        {%- if not all_cases %}
+        case ._empty:
+            return false
+        {%- endif %}
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+        _ id: CoreTypeID,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        {%- if hot_cases %}
+        if id == .{{ hot_cases[0].id_case }} {
+            return try decodeCoreNC({{ hot_cases[0].swift_type }}.self, from: &decoder)
+        }
+        return try _decodeCoreNewCodableSlow(id, from: &decoder)
+        {%- else %}
+        return try _decodeCoreNewCodableSlow(id, from: &decoder)
+        {%- endif %}
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inline(never)
+    @usableFromInline
+    internal static func _decodeCoreNewCodableSlow<D: JSONDecoderProtocol & ~Escapable>(
+        _ id: CoreTypeID,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        switch id {
+        {%- for group in dispatch_groups %}
+        {%- if group.cases %}
+        case {% for case in group.cases %}.{{ case.id_case }}{% if not loop.last %}, {% endif %}{% endfor %}:
+            return try decodeCoreNewCodable_group{{ group.index }}(id, from: &decoder)
+        {%- endif %}
+        {%- endfor %}
+        {%- if not all_cases %}
+        case ._empty:
+            return nil
+        {%- endif %}
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         _ type: String,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
+        guard let id = matchCoreTypeID(type) else {
+            return nil
+        }
+        return try decodeCoreNewCodable(id, from: &decoder)
+    }
+
+    {%- for group in dispatch_groups %}
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func decodeCoreNewCodable_group{{ group.index }}<D: JSONDecoderProtocol & ~Escapable>(
+        _ id: CoreTypeID,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        switch id {
         {%- for case in group.cases %}
-        case "{{ case.type_name }}":
+        case .{{ case.id_case }}:
             return try decodeCoreNC({{ case.swift_type }}.self, from: &decoder)
         {%- endfor %}
         default:

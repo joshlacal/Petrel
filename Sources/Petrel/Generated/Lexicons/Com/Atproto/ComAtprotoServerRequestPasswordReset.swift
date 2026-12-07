@@ -10,6 +10,7 @@ public struct ComAtprotoServerRequestPasswordReset {
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let email: String
 
+        @inlinable
         public init(
             email: String
         ) {
@@ -52,7 +53,7 @@ public struct ComAtprotoServerRequestPasswordReset {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case email
             case _petrelDollarType
             case _petrelUnknown
@@ -85,11 +86,11 @@ public struct ComAtprotoServerRequestPasswordReset {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_email: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .email:
                         _nc_email = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
@@ -192,3 +193,21 @@ public extension ATProtoClient.Com.Atproto.Server {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoServerRequestPasswordReset.Input: _LexiconObjectNewCodable {}
+
+extension ComAtprotoServerRequestPasswordReset.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

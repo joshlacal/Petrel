@@ -16,6 +16,7 @@ public struct ToolsOzoneReportRefreshStats {
         /// Optional list of queue IDs to recompute. Omit to recompute all groups.
         public let queueIds: [Int]?
 
+        @inlinable
         public init(
             startDate: String,
             endDate: String,
@@ -68,7 +69,7 @@ public struct ToolsOzoneReportRefreshStats {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case startDate
             case endDate
             case queueIds
@@ -110,27 +111,17 @@ public struct ToolsOzoneReportRefreshStats {
                 var _nc_startDate: String?
                 var _nc_endDate: String?
                 var _nc_queueIds: [Int]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .startDate:
                         _nc_startDate = try valueDecoder.decode(String.self)
                     case .endDate:
                         _nc_endDate = try valueDecoder.decode(String.self)
                     case .queueIds:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'queueIds' must not be null"
-                                )
-                            }
-                            _nc_queueIds = nil
-                        } else {
-                            _nc_queueIds = try valueDecoder.decode([Int].self)
-                        }
+                        _nc_queueIds = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([Int].self, name: "queueIds", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -196,6 +187,7 @@ public struct ToolsOzoneReportRefreshStats {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+        @inlinable
         public init() {}
 
         public init(from decoder: Decoder) throws {
@@ -236,7 +228,7 @@ public struct ToolsOzoneReportRefreshStats {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case _petrelDollarType
             case _petrelUnknown
 
@@ -265,11 +257,11 @@ public struct ToolsOzoneReportRefreshStats {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { _ throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -380,5 +372,41 @@ public extension ATProtoClient.Tools.Ozone.Report {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportRefreshStats.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneReportRefreshStats.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportRefreshStats.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneReportRefreshStats.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

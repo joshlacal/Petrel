@@ -25,6 +25,7 @@ public struct AppBskyUnspeccedGetTrendsSkeleton {
         /// Snowflake for this recommendation, use when submitting recommendation events.
         public let recIdStr: String?
 
+        @inlinable
         public init(
             trends: [AppBskyUnspeccedDefs.SkeletonTrend],
             recIdStr: String? = nil
@@ -79,7 +80,7 @@ public struct AppBskyUnspeccedGetTrendsSkeleton {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case trends
             case recIdStr
             case _petrelDollarType
@@ -117,36 +118,15 @@ public struct AppBskyUnspeccedGetTrendsSkeleton {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_trends: [AppBskyUnspeccedDefs.SkeletonTrend]?
                 var _nc_recIdStr: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .trends:
                         _nc_trends = try valueDecoder.decode([AppBskyUnspeccedDefs.SkeletonTrend].self)
                     case .recIdStr:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'recIdStr' must not be null"
-                                )
-                            }
-                            _nc_recIdStr = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_recIdStr = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", err)
-                                _nc_recIdStr = nil
-                            }
-                        }
+                        _nc_recIdStr = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "recIdStr", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -258,3 +238,21 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetTrendsSkeleton.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetTrendsSkeleton.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

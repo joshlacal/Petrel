@@ -36,6 +36,7 @@ public struct AppBskyUnspeccedGetSuggestionsSkeleton {
         /// Snowflake for this recommendation, use when submitting recommendation events.
         public let recIdStr: String?
 
+        @inlinable
         public init(
             cursor: String? = nil,
             actors: [AppBskyUnspeccedDefs.SkeletonSearchActor],
@@ -126,7 +127,7 @@ public struct AppBskyUnspeccedGetSuggestionsSkeleton {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case actors
             case relativeToDid
@@ -151,14 +152,32 @@ public struct AppBskyUnspeccedGetSuggestionsSkeleton {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "cursor": .cursor
-                case "actors": .actors
-                case "relativeToDid": .relativeToDid
-                case "recId": .recId
-                case "recIdStr": .recIdStr
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "recId": return .recId
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "cursor": return .cursor
+                    case "actors": return .actors
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "recIdStr": return .recIdStr
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "relativeToDid": return .relativeToDid
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -176,105 +195,21 @@ public struct AppBskyUnspeccedGetSuggestionsSkeleton {
                 var _nc_relativeToDid: DID?
                 var _nc_recId: Int?
                 var _nc_recIdStr: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .cursor:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'cursor' must not be null"
-                                )
-                            }
-                            _nc_cursor = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_cursor = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
-                                _nc_cursor = nil
-                            }
-                        }
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .actors:
                         _nc_actors = try valueDecoder.decode([AppBskyUnspeccedDefs.SkeletonSearchActor].self)
                     case .relativeToDid:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'relativeToDid' must not be null"
-                                )
-                            }
-                            _nc_relativeToDid = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(DID.self)
-                            }) {
-                            case let .success(val):
-                                _nc_relativeToDid = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("relativeToDid", err)
-                                _nc_relativeToDid = nil
-                            }
-                        }
+                        _nc_relativeToDid = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DID.self, name: "relativeToDid", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .recId:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'recId' must not be null"
-                                )
-                            }
-                            _nc_recId = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_recId = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recId", err)
-                                _nc_recId = nil
-                            }
-                        }
+                        _nc_recId = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "recId", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .recIdStr:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'recIdStr' must not be null"
-                                )
-                            }
-                            _nc_recIdStr = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(String.self)
-                            }) {
-                            case let .success(val):
-                                _nc_recIdStr = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", err)
-                                _nc_recIdStr = nil
-                            }
-                        }
+                        _nc_recIdStr = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "recIdStr", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -421,3 +356,21 @@ extension AppBskyUnspeccedGetSuggestionsSkeleton.Output: XRPCCursorPaginatedOutp
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetSuggestionsSkeleton.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetSuggestionsSkeleton.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

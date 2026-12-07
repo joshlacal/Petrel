@@ -24,6 +24,7 @@ public struct ToolsOzoneReportCreateActivity {
         /// Optional metadata for the report activities. Lifecycle and resolution fields are controlled by the service.
         public let meta: ATProtocolUnknown?
 
+        @inlinable
         public init(
             reportId: Int? = nil,
             eventId: Int? = nil,
@@ -102,7 +103,7 @@ public struct ToolsOzoneReportCreateActivity {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case reportId
             case eventId
             case activity
@@ -131,16 +132,46 @@ public struct ToolsOzoneReportCreateActivity {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "reportId": .reportId
-                case "eventId": .eventId
-                case "activity": .activity
-                case "internalNote": .internalNote
-                case "publicNote": .publicNote
-                case "isAutomated": .isAutomated
-                case "meta": .meta
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "meta": return .meta
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "eventId": return .eventId
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "reportId": return .reportId
+                    case "activity": return .activity
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "publicNote": return .publicNote
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "isAutomated": return .isAutomated
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "internalNote": return .internalNote
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -160,85 +191,25 @@ public struct ToolsOzoneReportCreateActivity {
                 var _nc_publicNote: String?
                 var _nc_isAutomated: Bool?
                 var _nc_meta: ATProtocolUnknown?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .reportId:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'reportId' must not be null"
-                                )
-                            }
-                            _nc_reportId = nil
-                        } else {
-                            _nc_reportId = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_reportId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "reportId", from: &valueDecoder, strict: strict)
                     case .eventId:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'eventId' must not be null"
-                                )
-                            }
-                            _nc_eventId = nil
-                        } else {
-                            _nc_eventId = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_eventId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "eventId", from: &valueDecoder, strict: strict)
                     case .activity:
                         _nc_activity = try valueDecoder.decode(InputActivityUnion.self)
                     case .internalNote:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'internalNote' must not be null"
-                                )
-                            }
-                            _nc_internalNote = nil
-                        } else {
-                            _nc_internalNote = try valueDecoder.decode(String.self)
-                        }
+                        _nc_internalNote = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "internalNote", from: &valueDecoder, strict: strict)
                     case .publicNote:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'publicNote' must not be null"
-                                )
-                            }
-                            _nc_publicNote = nil
-                        } else {
-                            _nc_publicNote = try valueDecoder.decode(String.self)
-                        }
+                        _nc_publicNote = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "publicNote", from: &valueDecoder, strict: strict)
                     case .isAutomated:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'isAutomated' must not be null"
-                                )
-                            }
-                            _nc_isAutomated = nil
-                        } else {
-                            _nc_isAutomated = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_isAutomated = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "isAutomated", from: &valueDecoder, strict: strict)
                     case .meta:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'meta' must not be null"
-                                )
-                            }
-                            _nc_meta = nil
-                        } else {
-                            _nc_meta = try valueDecoder.decode(ATProtocolUnknown.self)
-                        }
+                        _nc_meta = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "meta", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -340,6 +311,7 @@ public struct ToolsOzoneReportCreateActivity {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let activity: ToolsOzoneReportDefs.ReportActivityView
 
+        @inlinable
         public init(
             activity: ToolsOzoneReportDefs.ReportActivityView
         ) {
@@ -382,7 +354,7 @@ public struct ToolsOzoneReportCreateActivity {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case activity
             case _petrelDollarType
             case _petrelUnknown
@@ -415,11 +387,11 @@ public struct ToolsOzoneReportCreateActivity {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_activity: ToolsOzoneReportDefs.ReportActivityView?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .activity:
                         _nc_activity = try valueDecoder.decode(ToolsOzoneReportDefs.ReportActivityView.self)
                     case ._petrelDollarType:
@@ -573,7 +545,7 @@ public struct ToolsOzoneReportCreateActivity {
             case toolsOzoneReportDefsCloseActivity
             case toolsOzoneReportDefsReopenActivity
             case toolsOzoneReportDefsNoteActivity
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -584,14 +556,31 @@ public struct ToolsOzoneReportCreateActivity {
 
             @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "tools.ozone.report.defs#queueActivity": .toolsOzoneReportDefsQueueActivity
-                case "tools.ozone.report.defs#assignmentActivity": .toolsOzoneReportDefsAssignmentActivity
-                case "tools.ozone.report.defs#escalationActivity": .toolsOzoneReportDefsEscalationActivity
-                case "tools.ozone.report.defs#closeActivity": .toolsOzoneReportDefsCloseActivity
-                case "tools.ozone.report.defs#reopenActivity": .toolsOzoneReportDefsReopenActivity
-                case "tools.ozone.report.defs#noteActivity": .toolsOzoneReportDefsNoteActivity
-                default: ._petrelUnknown(String(copying: buffer))
+                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
+                switch buffer.count {
+                case 36:
+                    switch cmp {
+                    case "tools.ozone.report.defs#noteActivity": return .toolsOzoneReportDefsNoteActivity
+                    default: return ._petrelUnknown
+                    }
+                case 37:
+                    switch cmp {
+                    case "tools.ozone.report.defs#queueActivity": return .toolsOzoneReportDefsQueueActivity
+                    case "tools.ozone.report.defs#closeActivity": return .toolsOzoneReportDefsCloseActivity
+                    default: return ._petrelUnknown
+                    }
+                case 38:
+                    switch cmp {
+                    case "tools.ozone.report.defs#reopenActivity": return .toolsOzoneReportDefsReopenActivity
+                    default: return ._petrelUnknown
+                    }
+                case 42:
+                    switch cmp {
+                    case "tools.ozone.report.defs#assignmentActivity": return .toolsOzoneReportDefsAssignmentActivity
+                    case "tools.ozone.report.defs#escalationActivity": return .toolsOzoneReportDefsEscalationActivity
+                    default: return ._petrelUnknown
+                    }
+                default: return ._petrelUnknown
                 }
             }
         }
@@ -848,8 +837,62 @@ public extension ATProtoClient.Tools.Ozone.Report {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportCreateActivity.InputActivityUnion: PetrelJSONCodable {}
 
+extension ToolsOzoneReportCreateActivity.InputActivityUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportCreateActivity.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneReportCreateActivity.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportCreateActivity.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneReportCreateActivity.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

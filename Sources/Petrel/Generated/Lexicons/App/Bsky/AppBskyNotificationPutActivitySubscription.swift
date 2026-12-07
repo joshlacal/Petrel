@@ -11,6 +11,7 @@ public struct AppBskyNotificationPutActivitySubscription {
         public let subject: DID
         public let activitySubscription: AppBskyNotificationDefs.ActivitySubscription
 
+        @inlinable
         public init(
             subject: DID,
             activitySubscription: AppBskyNotificationDefs.ActivitySubscription
@@ -57,7 +58,7 @@ public struct AppBskyNotificationPutActivitySubscription {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case activitySubscription
             case _petrelDollarType
@@ -94,11 +95,11 @@ public struct AppBskyNotificationPutActivitySubscription {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_subject: DID?
                 var _nc_activitySubscription: AppBskyNotificationDefs.ActivitySubscription?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .subject:
                         _nc_subject = try valueDecoder.decode(DID.self)
                     case .activitySubscription:
@@ -162,6 +163,7 @@ public struct AppBskyNotificationPutActivitySubscription {
         public let subject: DID
         public let activitySubscription: AppBskyNotificationDefs.ActivitySubscription?
 
+        @inlinable
         public init(
             subject: DID,
             activitySubscription: AppBskyNotificationDefs.ActivitySubscription? = nil
@@ -216,7 +218,7 @@ public struct AppBskyNotificationPutActivitySubscription {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case activitySubscription
             case _petrelDollarType
@@ -254,36 +256,15 @@ public struct AppBskyNotificationPutActivitySubscription {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_subject: DID?
                 var _nc_activitySubscription: AppBskyNotificationDefs.ActivitySubscription?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .subject:
                         _nc_subject = try valueDecoder.decode(DID.self)
                     case .activitySubscription:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'activitySubscription' must not be null"
-                                )
-                            }
-                            _nc_activitySubscription = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyNotificationDefs.ActivitySubscription.self)
-                            }) {
-                            case let .success(val):
-                                _nc_activitySubscription = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("activitySubscription", err)
-                                _nc_activitySubscription = nil
-                            }
-                        }
+                        _nc_activitySubscription = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(AppBskyNotificationDefs.ActivitySubscription.self, name: "activitySubscription", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -416,5 +397,41 @@ public extension ATProtoClient.App.Bsky.Notification {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationPutActivitySubscription.Input: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationPutActivitySubscription.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationPutActivitySubscription.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationPutActivitySubscription.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

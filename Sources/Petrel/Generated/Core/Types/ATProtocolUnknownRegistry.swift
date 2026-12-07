@@ -5,8 +5,446 @@ import PetrelCore
 
 /// Generated lock-free core Lexicon dispatch table for `ATProtocolUnknown.Registry`.
 /// Groups all core `$type` identifiers by their 3-segment NSID prefix so lookup is a
-/// zero-lock, zero-allocation static two-level switch.
+/// zero-lock, zero-allocation static two-level switch, and exposes a compact `CoreTypeID`
+/// fast path so `NewCodable` decodes hot core records (e.g. `app.bsky.feed.post`) without
+/// allocating a `$type` String or running unspecialized generic dispatch.
 extension ATProtocolUnknown.Registry {
+    @usableFromInline
+    enum CoreTypeID: UInt16, Equatable {
+        case t0
+        case t1
+        case t2
+        case t3
+        case t4
+        case t5
+        case t6
+        case t7
+        case t8
+        case t9
+        case t10
+        case t11
+        case t12
+        case t13
+        case t14
+        case t15
+        case t16
+        case t17
+        case t18
+        case t19
+        case t20
+        case t21
+        case t22
+        case t23
+        case t24
+        case t25
+        case t26
+        case t27
+        case t28
+        case t29
+        case t30
+        case t31
+        case t32
+        case t33
+        case t34
+        case t35
+        case t36
+        case t37
+        case t38
+        case t39
+        case t40
+        case t41
+        case t42
+        case t43
+        case t44
+        case t45
+        case t46
+        case t47
+        case t48
+        case t49
+        case t50
+        case t51
+        case t52
+        case t53
+        case t54
+        case t55
+        case t56
+        case t57
+        case t58
+        case t59
+        case t60
+        case t61
+        case t62
+        case t63
+        case t64
+        case t65
+        case t66
+        case t67
+        case t68
+        case t69
+        case t70
+        case t71
+        case t72
+        case t73
+        case t74
+        case t75
+        case t76
+        case t77
+        case t78
+        case t79
+        case t80
+        case t81
+        case t82
+        case t83
+        case t84
+        case t85
+        case t86
+        case t87
+        case t88
+        case t89
+        case t90
+        case t91
+        case t92
+        case t93
+        case t94
+        case t95
+        case t96
+        case t97
+        case t98
+        case t99
+        case t100
+        case t101
+        case t102
+        case t103
+        case t104
+        case t105
+        case t106
+        case t107
+        case t108
+        case t109
+        case t110
+        case t111
+        case t112
+        case t113
+        case t114
+        case t115
+        case t116
+        case t117
+        case t118
+        case t119
+        case t120
+        case t121
+        case t122
+        case t123
+        case t124
+        case t125
+        case t126
+        case t127
+        case t128
+        case t129
+        case t130
+        case t131
+        case t132
+        case t133
+        case t134
+        case t135
+        case t136
+        case t137
+        case t138
+        case t139
+        case t140
+        case t141
+        case t142
+        case t143
+        case t144
+        case t145
+        case t146
+        case t147
+        case t148
+        case t149
+        case t150
+        case t151
+        case t152
+        case t153
+        case t154
+        case t155
+        case t156
+        case t157
+        case t158
+        case t159
+        case t160
+        case t161
+        case t162
+        case t163
+        case t164
+        case t165
+        case t166
+        case t167
+        case t168
+        case t169
+        case t170
+        case t171
+        case t172
+        case t173
+        case t174
+        case t175
+        case t176
+        case t177
+        case t178
+        case t179
+        case t180
+        case t181
+        case t182
+        case t183
+        case t184
+        case t185
+        case t186
+        case t187
+        case t188
+        case t189
+        case t190
+        case t191
+        case t192
+        case t193
+        case t194
+        case t195
+        case t196
+        case t197
+        case t198
+        case t199
+        case t200
+        case t201
+        case t202
+        case t203
+        case t204
+        case t205
+        case t206
+        case t207
+        case t208
+        case t209
+        case t210
+        case t211
+        case t212
+        case t213
+        case t214
+        case t215
+        case t216
+        case t217
+        case t218
+        case t219
+        case t220
+        case t221
+        case t222
+        case t223
+        case t224
+        case t225
+        case t226
+        case t227
+        case t228
+        case t229
+        case t230
+        case t231
+        case t232
+        case t233
+        case t234
+        case t235
+        case t236
+        case t237
+        case t238
+        case t239
+        case t240
+        case t241
+        case t242
+        case t243
+        case t244
+        case t245
+        case t246
+        case t247
+        case t248
+        case t249
+        case t250
+        case t251
+        case t252
+        case t253
+        case t254
+        case t255
+        case t256
+        case t257
+        case t258
+        case t259
+        case t260
+        case t261
+        case t262
+        case t263
+        case t264
+        case t265
+        case t266
+        case t267
+        case t268
+        case t269
+        case t270
+        case t271
+        case t272
+        case t273
+        case t274
+        case t275
+        case t276
+        case t277
+        case t278
+        case t279
+        case t280
+        case t281
+        case t282
+        case t283
+        case t284
+        case t285
+        case t286
+        case t287
+        case t288
+        case t289
+        case t290
+        case t291
+        case t292
+        case t293
+        case t294
+        case t295
+        case t296
+        case t297
+        case t298
+        case t299
+        case t300
+        case t301
+        case t302
+        case t303
+        case t304
+        case t305
+        case t306
+        case t307
+        case t308
+        case t309
+        case t310
+        case t311
+        case t312
+        case t313
+        case t314
+        case t315
+        case t316
+        case t317
+        case t318
+        case t319
+        case t320
+        case t321
+        case t322
+        case t323
+        case t324
+        case t325
+        case t326
+        case t327
+        case t328
+        case t329
+        case t330
+        case t331
+        case t332
+        case t333
+        case t334
+        case t335
+        case t336
+        case t337
+        case t338
+        case t339
+        case t340
+        case t341
+        case t342
+        case t343
+        case t344
+        case t345
+        case t346
+        case t347
+        case t348
+        case t349
+        case t350
+        case t351
+        case t352
+        case t353
+        case t354
+        case t355
+        case t356
+        case t357
+        case t358
+        case t359
+        case t360
+        case t361
+        case t362
+        case t363
+        case t364
+        case t365
+        case t366
+        case t367
+        case t368
+        case t369
+        case t370
+        case t371
+        case t372
+        case t373
+        case t374
+        case t375
+        case t376
+        case t377
+        case t378
+        case t379
+        case t380
+        case t381
+        case t382
+        case t383
+        case t384
+        case t385
+        case t386
+        case t387
+        case t388
+        case t389
+        case t390
+        case t391
+        case t392
+        case t393
+        case t394
+        case t395
+        case t396
+        case t397
+        case t398
+        case t399
+        case t400
+        case t401
+        case t402
+        case t403
+        case t404
+        case t405
+        case t406
+        case t407
+        case t408
+        case t409
+        case t410
+        case t411
+        case t412
+        case t413
+        case t414
+        case t415
+        case t416
+        case t417
+        case t418
+        case t419
+        case t420
+        case t421
+        case t422
+        case t423
+        case t424
+        case t425
+        case t426
+        case t427
+        case t428
+        case t429
+        case t430
+        case t431
+    }
+
     static func coreTypeMetadata(for type: String) -> CoreMetadata? {
         switch coreDispatchPrefix(type) {
         case "app.bsky.actor":
@@ -4162,173 +4600,2385 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
-        from decoder: inout D
-    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch coreDispatchPrefix(type) {
+    @inlinable
+    static func matchCoreTypeID(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.feed.post":
+            return .t126
+        case "app.bsky.feed.threadgate":
+            return .t133
+        case "app.bsky.actor.status":
+            return .t37
+        case "app.bsky.actor.profile":
+            return .t36
+        case "app.bsky.feed.like":
+            return .t125
+        case "app.bsky.feed.repost":
+            return .t132
+        case "app.bsky.feed.generator":
+            return .t123
+        case "app.bsky.graph.list":
+            return .t150
+        case "app.bsky.graph.starterpack":
+            return .t154
+        default:
+            return _matchCoreTypeIDSlow(span)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    static func matchCoreTypeID(_ type: String) -> CoreTypeID? {
+        matchCoreTypeID(type.utf8Span)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    static func _matchCoreTypeIDSlow(_ span: UTF8Span) -> CoreTypeID? {
+        guard let range = coreDispatchPrefixRange(span.span) else {
+            return nil
+        }
+        let prefixBytes = span.span.extracting(unchecked: range)
+        let prefixUTF8 = UTF8Span(unchecked: prefixBytes, isKnownASCII: true)
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(prefixUTF8) {
         case "app.bsky.actor":
-            return try decodeCoreNewCodable_group0(type, from: &decoder)
+            return matchCoreTypeID_group0(span)
         case "app.bsky.ageassurance":
-            return try decodeCoreNewCodable_group1(type, from: &decoder)
+            return matchCoreTypeID_group1(span)
         case "app.bsky.bookmark":
-            return try decodeCoreNewCodable_group2(type, from: &decoder)
+            return matchCoreTypeID_group2(span)
         case "app.bsky.contact":
-            return try decodeCoreNewCodable_group3(type, from: &decoder)
+            return matchCoreTypeID_group3(span)
         case "app.bsky.draft":
-            return try decodeCoreNewCodable_group4(type, from: &decoder)
+            return matchCoreTypeID_group4(span)
         case "app.bsky.embed":
-            return try decodeCoreNewCodable_group5(type, from: &decoder)
+            return matchCoreTypeID_group5(span)
         case "app.bsky.feed":
-            return try decodeCoreNewCodable_group6(type, from: &decoder)
+            return matchCoreTypeID_group6(span)
         case "app.bsky.graph":
-            return try decodeCoreNewCodable_group7(type, from: &decoder)
+            return matchCoreTypeID_group7(span)
         case "app.bsky.labeler":
-            return try decodeCoreNewCodable_group8(type, from: &decoder)
+            return matchCoreTypeID_group8(span)
         case "app.bsky.notification":
-            return try decodeCoreNewCodable_group9(type, from: &decoder)
+            return matchCoreTypeID_group9(span)
         case "app.bsky.richtext":
-            return try decodeCoreNewCodable_group10(type, from: &decoder)
+            return matchCoreTypeID_group10(span)
         case "app.bsky.unspecced":
-            return try decodeCoreNewCodable_group11(type, from: &decoder)
+            return matchCoreTypeID_group11(span)
         case "app.bsky.video":
-            return try decodeCoreNewCodable_group12(type, from: &decoder)
+            return matchCoreTypeID_group12(span)
         case "chat.bsky.actor":
-            return try decodeCoreNewCodable_group13(type, from: &decoder)
+            return matchCoreTypeID_group13(span)
         case "chat.bsky.convo":
-            return try decodeCoreNewCodable_group14(type, from: &decoder)
+            return matchCoreTypeID_group14(span)
         case "chat.bsky.embed":
-            return try decodeCoreNewCodable_group15(type, from: &decoder)
+            return matchCoreTypeID_group15(span)
         case "chat.bsky.group":
-            return try decodeCoreNewCodable_group16(type, from: &decoder)
+            return matchCoreTypeID_group16(span)
         case "chat.bsky.moderation":
-            return try decodeCoreNewCodable_group17(type, from: &decoder)
+            return matchCoreTypeID_group17(span)
         case "chat.bsky.notification":
-            return try decodeCoreNewCodable_group18(type, from: &decoder)
+            return matchCoreTypeID_group18(span)
         case "com.atproto.admin":
-            return try decodeCoreNewCodable_group19(type, from: &decoder)
+            return matchCoreTypeID_group19(span)
         case "com.atproto.identity":
-            return try decodeCoreNewCodable_group20(type, from: &decoder)
+            return matchCoreTypeID_group20(span)
         case "com.atproto.label":
-            return try decodeCoreNewCodable_group21(type, from: &decoder)
+            return matchCoreTypeID_group21(span)
         case "com.atproto.lexicon":
-            return try decodeCoreNewCodable_group22(type, from: &decoder)
+            return matchCoreTypeID_group22(span)
         case "com.atproto.managedspace":
-            return try decodeCoreNewCodable_group23(type, from: &decoder)
+            return matchCoreTypeID_group23(span)
         case "com.atproto.memberspace":
-            return try decodeCoreNewCodable_group24(type, from: &decoder)
+            return matchCoreTypeID_group24(span)
         case "com.atproto.moderation":
-            return try decodeCoreNewCodable_group25(type, from: &decoder)
+            return matchCoreTypeID_group25(span)
         case "com.atproto.personalspace":
-            return try decodeCoreNewCodable_group26(type, from: &decoder)
+            return matchCoreTypeID_group26(span)
         case "com.atproto.repo":
-            return try decodeCoreNewCodable_group27(type, from: &decoder)
+            return matchCoreTypeID_group27(span)
         case "com.atproto.server":
-            return try decodeCoreNewCodable_group28(type, from: &decoder)
+            return matchCoreTypeID_group28(span)
         case "com.atproto.space":
-            return try decodeCoreNewCodable_group29(type, from: &decoder)
+            return matchCoreTypeID_group29(span)
         case "com.atproto.sync":
-            return try decodeCoreNewCodable_group30(type, from: &decoder)
+            return matchCoreTypeID_group30(span)
         case "com.atproto.temp":
-            return try decodeCoreNewCodable_group31(type, from: &decoder)
+            return matchCoreTypeID_group31(span)
         case "com.germnetwork.declaration":
-            return try decodeCoreNewCodable_group32(type, from: &decoder)
+            return matchCoreTypeID_group32(span)
         case "network.bsky.jetstream":
-            return try decodeCoreNewCodable_group33(type, from: &decoder)
+            return matchCoreTypeID_group33(span)
         case "site.standard.document":
-            return try decodeCoreNewCodable_group34(type, from: &decoder)
+            return matchCoreTypeID_group34(span)
         case "site.standard.publication":
-            return try decodeCoreNewCodable_group35(type, from: &decoder)
+            return matchCoreTypeID_group35(span)
         case "site.standard.graph":
-            return try decodeCoreNewCodable_group36(type, from: &decoder)
+            return matchCoreTypeID_group36(span)
         case "site.standard.theme":
-            return try decodeCoreNewCodable_group37(type, from: &decoder)
+            return matchCoreTypeID_group37(span)
         default:
             return nil
         }
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    private static func decodeCoreNewCodable_group0<D: JSONDecoderProtocol & ~Escapable>(
+    private static func matchCoreTypeID_group0(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.actor.contentVisibilityDeclaration":
+            return .t0
+        case "app.bsky.actor.defs#profileViewBasic":
+            return .t1
+        case "app.bsky.actor.defs#profileView":
+            return .t2
+        case "app.bsky.actor.defs#profileViewDetailed":
+            return .t3
+        case "app.bsky.actor.defs#profileAssociated":
+            return .t4
+        case "app.bsky.actor.defs#profileAssociatedChat":
+            return .t5
+        case "app.bsky.actor.defs#profileAssociatedGerm":
+            return .t6
+        case "app.bsky.actor.defs#profileLinkView":
+            return .t7
+        case "app.bsky.actor.defs#profileAssociatedActivitySubscription":
+            return .t8
+        case "app.bsky.actor.defs#viewerState":
+            return .t9
+        case "app.bsky.actor.defs#knownFollowers":
+            return .t10
+        case "app.bsky.actor.defs#verificationState":
+            return .t11
+        case "app.bsky.actor.defs#verificationView":
+            return .t12
+        case "app.bsky.actor.defs#adultContentPref":
+            return .t13
+        case "app.bsky.actor.defs#contentLabelPref":
+            return .t14
+        case "app.bsky.actor.defs#savedFeed":
+            return .t15
+        case "app.bsky.actor.defs#savedFeedsPrefV2":
+            return .t16
+        case "app.bsky.actor.defs#savedFeedsPref":
+            return .t17
+        case "app.bsky.actor.defs#personalDetailsPref":
+            return .t18
+        case "app.bsky.actor.defs#declaredAgePref":
+            return .t19
+        case "app.bsky.actor.defs#feedViewPref":
+            return .t20
+        case "app.bsky.actor.defs#threadViewPref":
+            return .t21
+        case "app.bsky.actor.defs#interestsPref":
+            return .t22
+        case "app.bsky.actor.defs#mutedWord":
+            return .t23
+        case "app.bsky.actor.defs#mutedWordsPref":
+            return .t24
+        case "app.bsky.actor.defs#hiddenPostsPref":
+            return .t25
+        case "app.bsky.actor.defs#labelersPref":
+            return .t26
+        case "app.bsky.actor.defs#labelerPrefItem":
+            return .t27
+        case "app.bsky.actor.defs#bskyAppStatePref":
+            return .t28
+        case "app.bsky.actor.defs#bskyAppProgressGuide":
+            return .t29
+        case "app.bsky.actor.defs#nux":
+            return .t30
+        case "app.bsky.actor.defs#verificationPrefs":
+            return .t31
+        case "app.bsky.actor.defs#liveEventPreferences":
+            return .t32
+        case "app.bsky.actor.defs#postInteractionSettingsPref":
+            return .t33
+        case "app.bsky.actor.defs#statusView":
+            return .t34
+        case "app.bsky.actor.link":
+            return .t35
+        case "app.bsky.actor.profile":
+            return .t36
+        case "app.bsky.actor.status":
+            return .t37
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group1(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.ageassurance.defs#state":
+            return .t38
+        case "app.bsky.ageassurance.defs#stateMetadata":
+            return .t39
+        case "app.bsky.ageassurance.defs#config":
+            return .t40
+        case "app.bsky.ageassurance.defs#configRegion":
+            return .t41
+        case "app.bsky.ageassurance.defs#configRegionRuleDefault":
+            return .t42
+        case "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge":
+            return .t43
+        case "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge":
+            return .t44
+        case "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge":
+            return .t45
+        case "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge":
+            return .t46
+        case "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan":
+            return .t47
+        case "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan":
+            return .t48
+        case "app.bsky.ageassurance.defs#event":
+            return .t49
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group2(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.bookmark.defs#bookmark":
+            return .t50
+        case "app.bsky.bookmark.defs#bookmarkView":
+            return .t51
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group3(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.contact.defs#matchAndContactIndex":
+            return .t52
+        case "app.bsky.contact.defs#syncStatus":
+            return .t53
+        case "app.bsky.contact.defs#notification":
+            return .t54
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group4(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.draft.defs#draftWithId":
+            return .t55
+        case "app.bsky.draft.defs#draft":
+            return .t56
+        case "app.bsky.draft.defs#draftPost":
+            return .t57
+        case "app.bsky.draft.defs#draftView":
+            return .t58
+        case "app.bsky.draft.defs#draftEmbedLocalRef":
+            return .t59
+        case "app.bsky.draft.defs#draftEmbedCaption":
+            return .t60
+        case "app.bsky.draft.defs#draftEmbedGallery":
+            return .t61
+        case "app.bsky.draft.defs#draftEmbedImage":
+            return .t62
+        case "app.bsky.draft.defs#draftEmbedVideo":
+            return .t63
+        case "app.bsky.draft.defs#draftEmbedExternal":
+            return .t64
+        case "app.bsky.draft.defs#draftEmbedRecord":
+            return .t65
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group5(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.embed.defs#aspectRatio":
+            return .t66
+        case "app.bsky.embed.external":
+            return .t67
+        case "app.bsky.embed.external#external":
+            return .t68
+        case "app.bsky.embed.external#view":
+            return .t69
+        case "app.bsky.embed.external#viewExternal":
+            return .t70
+        case "app.bsky.embed.external#viewExternalSource":
+            return .t71
+        case "app.bsky.embed.external#viewExternalSourceTheme":
+            return .t72
+        case "app.bsky.embed.external#colorRGB":
+            return .t73
+        case "app.bsky.embed.external#viewArticle":
+            return .t74
+        case "app.bsky.embed.external#viewArticleViewerState":
+            return .t75
+        case "app.bsky.embed.external#viewArticlePublication":
+            return .t76
+        case "app.bsky.embed.external#viewArticlePublicationViewerState":
+            return .t77
+        case "app.bsky.embed.external#viewArticlePublicationTheme":
+            return .t78
+        case "app.bsky.embed.external#viewGallery":
+            return .t79
+        case "app.bsky.embed.external#viewGalleryViewerState":
+            return .t80
+        case "app.bsky.embed.external#viewGalleryImage":
+            return .t81
+        case "app.bsky.embed.external#viewLivestream":
+            return .t82
+        case "app.bsky.embed.gallery":
+            return .t83
+        case "app.bsky.embed.gallery#image":
+            return .t84
+        case "app.bsky.embed.gallery#view":
+            return .t85
+        case "app.bsky.embed.gallery#viewImage":
+            return .t86
+        case "app.bsky.embed.images":
+            return .t87
+        case "app.bsky.embed.images#image":
+            return .t88
+        case "app.bsky.embed.images#view":
+            return .t89
+        case "app.bsky.embed.images#viewImage":
+            return .t90
+        case "app.bsky.embed.record":
+            return .t91
+        case "app.bsky.embed.record#view":
+            return .t92
+        case "app.bsky.embed.record#viewRecord":
+            return .t93
+        case "app.bsky.embed.record#viewNotFound":
+            return .t94
+        case "app.bsky.embed.record#viewBlocked":
+            return .t95
+        case "app.bsky.embed.record#viewDetached":
+            return .t96
+        case "app.bsky.embed.recordWithMedia":
+            return .t97
+        case "app.bsky.embed.recordWithMedia#view":
+            return .t98
+        case "app.bsky.embed.video":
+            return .t99
+        case "app.bsky.embed.video#caption":
+            return .t100
+        case "app.bsky.embed.video#view":
+            return .t101
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group6(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.feed.defs#postView":
+            return .t102
+        case "app.bsky.feed.defs#viewerState":
+            return .t103
+        case "app.bsky.feed.defs#knownLikers":
+            return .t104
+        case "app.bsky.feed.defs#threadContext":
+            return .t105
+        case "app.bsky.feed.defs#feedViewPost":
+            return .t106
+        case "app.bsky.feed.defs#replyRef":
+            return .t107
+        case "app.bsky.feed.defs#reasonRepost":
+            return .t108
+        case "app.bsky.feed.defs#reasonPin":
+            return .t109
+        case "app.bsky.feed.defs#threadViewPost":
+            return .t110
+        case "app.bsky.feed.defs#notFoundPost":
+            return .t111
+        case "app.bsky.feed.defs#blockedPost":
+            return .t112
+        case "app.bsky.feed.defs#blockedAuthor":
+            return .t113
+        case "app.bsky.feed.defs#generatorView":
+            return .t114
+        case "app.bsky.feed.defs#generatorViewerState":
+            return .t115
+        case "app.bsky.feed.defs#skeletonFeedPost":
+            return .t116
+        case "app.bsky.feed.defs#skeletonReasonRepost":
+            return .t117
+        case "app.bsky.feed.defs#skeletonReasonPin":
+            return .t118
+        case "app.bsky.feed.defs#threadgateView":
+            return .t119
+        case "app.bsky.feed.defs#interaction":
+            return .t120
+        case "app.bsky.feed.describeFeedGenerator#feed":
+            return .t121
+        case "app.bsky.feed.describeFeedGenerator#links":
+            return .t122
+        case "app.bsky.feed.generator":
+            return .t123
+        case "app.bsky.feed.getLikes#like":
+            return .t124
+        case "app.bsky.feed.like":
+            return .t125
+        case "app.bsky.feed.post":
+            return .t126
+        case "app.bsky.feed.post#replyRef":
+            return .t127
+        case "app.bsky.feed.post#entity":
+            return .t128
+        case "app.bsky.feed.post#textSlice":
+            return .t129
+        case "app.bsky.feed.postgate":
+            return .t130
+        case "app.bsky.feed.postgate#disableRule":
+            return .t131
+        case "app.bsky.feed.repost":
+            return .t132
+        case "app.bsky.feed.threadgate":
+            return .t133
+        case "app.bsky.feed.threadgate#mentionRule":
+            return .t134
+        case "app.bsky.feed.threadgate#followerRule":
+            return .t135
+        case "app.bsky.feed.threadgate#followingRule":
+            return .t136
+        case "app.bsky.feed.threadgate#listRule":
+            return .t137
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group7(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.graph.block":
+            return .t138
+        case "app.bsky.graph.defs#listViewBasic":
+            return .t139
+        case "app.bsky.graph.defs#listView":
+            return .t140
+        case "app.bsky.graph.defs#listItemView":
+            return .t141
+        case "app.bsky.graph.defs#starterPackView":
+            return .t142
+        case "app.bsky.graph.defs#starterPackViewBasic":
+            return .t143
+        case "app.bsky.graph.defs#listViewerState":
+            return .t144
+        case "app.bsky.graph.defs#notFoundActor":
+            return .t145
+        case "app.bsky.graph.defs#relationship":
+            return .t146
+        case "app.bsky.graph.follow":
+            return .t147
+        case "app.bsky.graph.getListsWithMembership#listWithMembership":
+            return .t148
+        case "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership":
+            return .t149
+        case "app.bsky.graph.list":
+            return .t150
+        case "app.bsky.graph.listblock":
+            return .t151
+        case "app.bsky.graph.listitem":
+            return .t152
+        case "app.bsky.graph.referencelistoptout":
+            return .t153
+        case "app.bsky.graph.starterpack":
+            return .t154
+        case "app.bsky.graph.starterpack#feedItem":
+            return .t155
+        case "app.bsky.graph.verification":
+            return .t156
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group8(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.labeler.defs#labelerView":
+            return .t157
+        case "app.bsky.labeler.defs#labelerViewDetailed":
+            return .t158
+        case "app.bsky.labeler.defs#labelerViewerState":
+            return .t159
+        case "app.bsky.labeler.defs#labelerPolicies":
+            return .t160
+        case "app.bsky.labeler.service":
+            return .t161
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group9(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.notification.declaration":
+            return .t162
+        case "app.bsky.notification.defs#recordDeleted":
+            return .t163
+        case "app.bsky.notification.defs#chatPreference":
+            return .t164
+        case "app.bsky.notification.defs#filterablePreference":
+            return .t165
+        case "app.bsky.notification.defs#preference":
+            return .t166
+        case "app.bsky.notification.defs#preferences":
+            return .t167
+        case "app.bsky.notification.defs#activitySubscription":
+            return .t168
+        case "app.bsky.notification.defs#subjectActivitySubscription":
+            return .t169
+        case "app.bsky.notification.getGroupedNotifications#group":
+            return .t170
+        case "app.bsky.notification.getGroupedNotifications#likeGroup":
+            return .t171
+        case "app.bsky.notification.getGroupedNotifications#likeItem":
+            return .t172
+        case "app.bsky.notification.getGroupedNotifications#multiPostLikeGroup":
+            return .t173
+        case "app.bsky.notification.getGroupedNotifications#multiPostLikeItem":
+            return .t174
+        case "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup":
+            return .t175
+        case "app.bsky.notification.getGroupedNotifications#multiPostRepostItem":
+            return .t176
+        case "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup":
+            return .t177
+        case "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostItem":
+            return .t178
+        case "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup":
+            return .t179
+        case "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostItem":
+            return .t180
+        case "app.bsky.notification.getGroupedNotifications#repostGroup":
+            return .t181
+        case "app.bsky.notification.getGroupedNotifications#repostItem":
+            return .t182
+        case "app.bsky.notification.getGroupedNotifications#likeViaRepostGroup":
+            return .t183
+        case "app.bsky.notification.getGroupedNotifications#likeViaRepostItem":
+            return .t184
+        case "app.bsky.notification.getGroupedNotifications#repostViaRepostGroup":
+            return .t185
+        case "app.bsky.notification.getGroupedNotifications#repostViaRepostItem":
+            return .t186
+        case "app.bsky.notification.getGroupedNotifications#followGroup":
+            return .t187
+        case "app.bsky.notification.getGroupedNotifications#followItem":
+            return .t188
+        case "app.bsky.notification.getGroupedNotifications#subscribedPostGroup":
+            return .t189
+        case "app.bsky.notification.getGroupedNotifications#subscribedPostItem":
+            return .t190
+        case "app.bsky.notification.getGroupedNotifications#generatorLikeGroup":
+            return .t191
+        case "app.bsky.notification.getGroupedNotifications#generatorLikeItem":
+            return .t192
+        case "app.bsky.notification.getGroupedNotifications#replyNotification":
+            return .t193
+        case "app.bsky.notification.getGroupedNotifications#quoteNotification":
+            return .t194
+        case "app.bsky.notification.getGroupedNotifications#mentionNotification":
+            return .t195
+        case "app.bsky.notification.getGroupedNotifications#followBackNotification":
+            return .t196
+        case "app.bsky.notification.getGroupedNotifications#verifiedNotification":
+            return .t197
+        case "app.bsky.notification.getGroupedNotifications#unverifiedNotification":
+            return .t198
+        case "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification":
+            return .t199
+        case "app.bsky.notification.getGroupedNotifications#contactMatchNotification":
+            return .t200
+        case "app.bsky.notification.listNotifications#notification":
+            return .t201
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group10(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.richtext.facet":
+            return .t202
+        case "app.bsky.richtext.facet#mention":
+            return .t203
+        case "app.bsky.richtext.facet#link":
+            return .t204
+        case "app.bsky.richtext.facet#tag":
+            return .t205
+        case "app.bsky.richtext.facet#byteSlice":
+            return .t206
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group11(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.unspecced.defs#skeletonSearchPost":
+            return .t207
+        case "app.bsky.unspecced.defs#skeletonSearchActor":
+            return .t208
+        case "app.bsky.unspecced.defs#skeletonSearchStarterPack":
+            return .t209
+        case "app.bsky.unspecced.defs#trendingTopic":
+            return .t210
+        case "app.bsky.unspecced.defs#skeletonTrend":
+            return .t211
+        case "app.bsky.unspecced.defs#trendView":
+            return .t212
+        case "app.bsky.unspecced.defs#threadItemPost":
+            return .t213
+        case "app.bsky.unspecced.defs#threadItemNoUnauthenticated":
+            return .t214
+        case "app.bsky.unspecced.defs#threadItemNotFound":
+            return .t215
+        case "app.bsky.unspecced.defs#threadItemBlocked":
+            return .t216
+        case "app.bsky.unspecced.defs#ageAssuranceState":
+            return .t217
+        case "app.bsky.unspecced.defs#ageAssuranceEvent":
+            return .t218
+        case "app.bsky.unspecced.getAtmosphereActivityRecommendations#item":
+            return .t219
+        case "app.bsky.unspecced.getAtmosphereApps#appCard":
+            return .t220
+        case "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article":
+            return .t221
+        case "app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations#gallery":
+            return .t222
+        case "app.bsky.unspecced.getAtmosphereExploreTab#articleList":
+            return .t223
+        case "app.bsky.unspecced.getAtmosphereExploreTab#publicationList":
+            return .t224
+        case "app.bsky.unspecced.getAtmosphereExploreTab#galleryList":
+            return .t225
+        case "app.bsky.unspecced.getAtmosphereExploreTab#livestreamList":
+            return .t226
+        case "app.bsky.unspecced.getAtmosphereExploreTab#articleItem":
+            return .t227
+        case "app.bsky.unspecced.getAtmosphereExploreTab#publicationItem":
+            return .t228
+        case "app.bsky.unspecced.getAtmosphereExploreTab#galleryItem":
+            return .t229
+        case "app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem":
+            return .t230
+        case "app.bsky.unspecced.getAtmosphereExploreTab#announcementBanner":
+            return .t231
+        case "app.bsky.unspecced.getAtmosphereExploreTab#appCard":
+            return .t232
+        case "app.bsky.unspecced.getAtmosphereRecommendedActivity#item":
+            return .t233
+        case "app.bsky.unspecced.getAtmosphereRecordViews#recordRef":
+            return .t234
+        case "app.bsky.unspecced.getAtmosphereRecordViews#recordView":
+            return .t235
+        case "app.bsky.unspecced.getAtmosphereTimeline#activityRecord":
+            return .t236
+        case "app.bsky.unspecced.getAtmosphereTimeline#viewerState":
+            return .t237
+        case "app.bsky.unspecced.getAtmosphereTimeline#activityItem":
+            return .t238
+        case "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup":
+            return .t239
+        case "app.bsky.unspecced.getAtmosphereTimeline#activitySubject":
+            return .t240
+        case "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem":
+            return .t241
+        case "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup":
+            return .t242
+        case "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup":
+            return .t243
+        case "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem":
+            return .t244
+        case "app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity":
+            return .t245
+        case "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject":
+            return .t246
+        case "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup":
+            return .t247
+        case "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem":
+            return .t248
+        case "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup":
+            return .t249
+        case "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem":
+            return .t250
+        case "app.bsky.unspecced.getConfig#liveNowConfig":
+            return .t251
+        case "app.bsky.unspecced.getPostThreadOtherV2#threadItem":
+            return .t252
+        case "app.bsky.unspecced.getPostThreadV2#threadItem":
+            return .t253
+        case "app.bsky.unspecced.getTaggedSuggestions#suggestion":
+            return .t254
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group12(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "app.bsky.video.defs#jobStatus":
+            return .t255
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group13(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "chat.bsky.actor.declaration":
+            return .t256
+        case "chat.bsky.actor.defs#profileViewBasic":
+            return .t257
+        case "chat.bsky.actor.defs#directConvoMember":
+            return .t258
+        case "chat.bsky.actor.defs#groupConvoMember":
+            return .t259
+        case "chat.bsky.actor.defs#pastGroupConvoMember":
+            return .t260
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group14(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "chat.bsky.convo.defs#convoRef":
+            return .t261
+        case "chat.bsky.convo.defs#messageRef":
+            return .t262
+        case "chat.bsky.convo.defs#messageInput":
+            return .t263
+        case "chat.bsky.convo.defs#replyRef":
+            return .t264
+        case "chat.bsky.convo.defs#messageView":
+            return .t265
+        case "chat.bsky.convo.defs#systemMessageReferredUser":
+            return .t266
+        case "chat.bsky.convo.defs#systemMessageView":
+            return .t267
+        case "chat.bsky.convo.defs#systemMessageDataAddMember":
+            return .t268
+        case "chat.bsky.convo.defs#systemMessageDataRemoveMember":
+            return .t269
+        case "chat.bsky.convo.defs#systemMessageDataMemberJoin":
+            return .t270
+        case "chat.bsky.convo.defs#systemMessageDataMemberLeave":
+            return .t271
+        case "chat.bsky.convo.defs#systemMessageDataLockConvo":
+            return .t272
+        case "chat.bsky.convo.defs#systemMessageDataUnlockConvo":
+            return .t273
+        case "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently":
+            return .t274
+        case "chat.bsky.convo.defs#systemMessageDataEditGroup":
+            return .t275
+        case "chat.bsky.convo.defs#systemMessageDataCreateJoinLink":
+            return .t276
+        case "chat.bsky.convo.defs#systemMessageDataEditJoinLink":
+            return .t277
+        case "chat.bsky.convo.defs#systemMessageDataEnableJoinLink":
+            return .t278
+        case "chat.bsky.convo.defs#systemMessageDataDisableJoinLink":
+            return .t279
+        case "chat.bsky.convo.defs#deletedMessageView":
+            return .t280
+        case "chat.bsky.convo.defs#messageBeforeUserJoinedGroupView":
+            return .t281
+        case "chat.bsky.convo.defs#messageViewSender":
+            return .t282
+        case "chat.bsky.convo.defs#reactionView":
+            return .t283
+        case "chat.bsky.convo.defs#reactionViewSender":
+            return .t284
+        case "chat.bsky.convo.defs#messageAndReactionView":
+            return .t285
+        case "chat.bsky.convo.defs#convoView":
+            return .t286
+        case "chat.bsky.convo.defs#directConvo":
+            return .t287
+        case "chat.bsky.convo.defs#groupConvo":
+            return .t288
+        case "chat.bsky.convo.defs#logBeginConvo":
+            return .t289
+        case "chat.bsky.convo.defs#logAcceptConvo":
+            return .t290
+        case "chat.bsky.convo.defs#logLeaveConvo":
+            return .t291
+        case "chat.bsky.convo.defs#logMuteConvo":
+            return .t292
+        case "chat.bsky.convo.defs#logUnmuteConvo":
+            return .t293
+        case "chat.bsky.convo.defs#logCreateMessage":
+            return .t294
+        case "chat.bsky.convo.defs#logDeleteMessage":
+            return .t295
+        case "chat.bsky.convo.defs#logReadMessage":
+            return .t296
+        case "chat.bsky.convo.defs#logAddReaction":
+            return .t297
+        case "chat.bsky.convo.defs#logRemoveReaction":
+            return .t298
+        case "chat.bsky.convo.defs#logReadConvo":
+            return .t299
+        case "chat.bsky.convo.defs#logAddMember":
+            return .t300
+        case "chat.bsky.convo.defs#logRemoveMember":
+            return .t301
+        case "chat.bsky.convo.defs#logMemberJoin":
+            return .t302
+        case "chat.bsky.convo.defs#logMemberLeave":
+            return .t303
+        case "chat.bsky.convo.defs#logLockConvo":
+            return .t304
+        case "chat.bsky.convo.defs#logUnlockConvo":
+            return .t305
+        case "chat.bsky.convo.defs#logLockConvoPermanently":
+            return .t306
+        case "chat.bsky.convo.defs#logEditGroup":
+            return .t307
+        case "chat.bsky.convo.defs#logCreateJoinLink":
+            return .t308
+        case "chat.bsky.convo.defs#logEditJoinLink":
+            return .t309
+        case "chat.bsky.convo.defs#logEnableJoinLink":
+            return .t310
+        case "chat.bsky.convo.defs#logDisableJoinLink":
+            return .t311
+        case "chat.bsky.convo.defs#logIncomingJoinRequest":
+            return .t312
+        case "chat.bsky.convo.defs#logApproveJoinRequest":
+            return .t313
+        case "chat.bsky.convo.defs#logRejectJoinRequest":
+            return .t314
+        case "chat.bsky.convo.defs#logOutgoingJoinRequest":
+            return .t315
+        case "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest":
+            return .t316
+        case "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest":
+            return .t317
+        case "chat.bsky.convo.defs#logReadJoinRequests":
+            return .t318
+        case "chat.bsky.convo.sendMessageBatch#batchItem":
+            return .t319
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group15(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "chat.bsky.embed.joinLink":
+            return .t320
+        case "chat.bsky.embed.joinLink#view":
+            return .t321
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group16(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "chat.bsky.group.defs#joinLinkView":
+            return .t322
+        case "chat.bsky.group.defs#joinLinkPreviewView":
+            return .t323
+        case "chat.bsky.group.defs#disabledJoinLinkPreviewView":
+            return .t324
+        case "chat.bsky.group.defs#invalidJoinLinkPreviewView":
+            return .t325
+        case "chat.bsky.group.defs#joinLinkViewerState":
+            return .t326
+        case "chat.bsky.group.defs#joinRequestView":
+            return .t327
+        case "chat.bsky.group.defs#joinRequestConvoView":
+            return .t328
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group17(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "chat.bsky.moderation.defs#convoView":
+            return .t329
+        case "chat.bsky.moderation.defs#directConvo":
+            return .t330
+        case "chat.bsky.moderation.defs#groupConvo":
+            return .t331
+        case "chat.bsky.moderation.getActorMetadata#metadata":
+            return .t332
+        case "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage":
+            return .t333
+        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated":
+            return .t334
+        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded":
+            return .t335
+        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined":
+            return .t336
+        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest":
+            return .t337
+        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved":
+            return .t338
+        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected":
+            return .t339
+        case "chat.bsky.moderation.subscribeModEvents#eventChatAccepted":
+            return .t340
+        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft":
+            return .t341
+        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated":
+            return .t342
+        case "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded":
+            return .t343
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group18(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "chat.bsky.notification.defs#preferences":
+            return .t344
+        case "chat.bsky.notification.defs#chatPreference":
+            return .t345
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group19(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.admin.defs#statusAttr":
+            return .t346
+        case "com.atproto.admin.defs#accountView":
+            return .t347
+        case "com.atproto.admin.defs#repoRef":
+            return .t348
+        case "com.atproto.admin.defs#repoBlobRef":
+            return .t349
+        case "com.atproto.admin.defs#threatSignature":
+            return .t350
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group20(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.identity.defs#identityInfo":
+            return .t351
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group21(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.label.defs#label":
+            return .t352
+        case "com.atproto.label.defs#selfLabels":
+            return .t353
+        case "com.atproto.label.defs#selfLabel":
+            return .t354
+        case "com.atproto.label.defs#labelValueDefinition":
+            return .t355
+        case "com.atproto.label.defs#labelValueDefinitionStrings":
+            return .t356
+        case "com.atproto.label.record":
+            return .t357
+        case "com.atproto.label.subscribeLabels#labels":
+            return .t358
+        case "com.atproto.label.subscribeLabels#info":
+            return .t359
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group22(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.lexicon.schema":
+            return .t360
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group23(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.managedspace.policy":
+            return .t361
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group24(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.memberspace.defs#member":
+            return .t362
+        case "com.atproto.memberspace.member":
+            return .t363
+        case "com.atproto.memberspace.policy":
+            return .t364
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group25(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.moderation.createReport#modTool":
+            return .t365
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group26(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.personalspace.policy":
+            return .t366
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group27(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.repo.applyWrites#create":
+            return .t367
+        case "com.atproto.repo.applyWrites#update":
+            return .t368
+        case "com.atproto.repo.applyWrites#delete":
+            return .t369
+        case "com.atproto.repo.applyWrites#createResult":
+            return .t370
+        case "com.atproto.repo.applyWrites#updateResult":
+            return .t371
+        case "com.atproto.repo.applyWrites#deleteResult":
+            return .t372
+        case "com.atproto.repo.defs#commitMeta":
+            return .t373
+        case "com.atproto.repo.listMissingBlobs#recordBlob":
+            return .t374
+        case "com.atproto.repo.listRecords#record":
+            return .t375
+        case "com.atproto.repo.strongRef":
+            return .t376
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group28(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.server.createAppPassword#appPassword":
+            return .t377
+        case "com.atproto.server.createInviteCodes#accountCodes":
+            return .t378
+        case "com.atproto.server.defs#inviteCode":
+            return .t379
+        case "com.atproto.server.defs#inviteCodeUse":
+            return .t380
+        case "com.atproto.server.describeServer#links":
+            return .t381
+        case "com.atproto.server.describeServer#contact":
+            return .t382
+        case "com.atproto.server.listAppPasswords#appPassword":
+            return .t383
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group29(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.space.applyWrites#create":
+            return .t384
+        case "com.atproto.space.applyWrites#update":
+            return .t385
+        case "com.atproto.space.applyWrites#delete":
+            return .t386
+        case "com.atproto.space.applyWrites#createResult":
+            return .t387
+        case "com.atproto.space.applyWrites#updateResult":
+            return .t388
+        case "com.atproto.space.applyWrites#deleteResult":
+            return .t389
+        case "com.atproto.space.authorizeSpaceSync#notify":
+            return .t390
+        case "com.atproto.space.defs#commit":
+            return .t391
+        case "com.atproto.space.defs#repoWrite":
+            return .t392
+        case "com.atproto.space.defs#repoRemoved":
+            return .t393
+        case "com.atproto.space.listRecords#record":
+            return .t394
+        case "com.atproto.space.listRepoOps#opEntry":
+            return .t395
+        case "com.atproto.space.listSpaces#spaceView":
+            return .t396
+        case "com.atproto.space.notifySpaceUpdate#spaceDeleted":
+            return .t397
+        case "com.atproto.space.notifySpaceUpdate#registrationExpired":
+            return .t398
+        case "com.atproto.space.policy":
+            return .t399
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group30(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.sync.listHosts#host":
+            return .t400
+        case "com.atproto.sync.listRepos#repo":
+            return .t401
+        case "com.atproto.sync.listReposByCollection#repo":
+            return .t402
+        case "com.atproto.sync.subscribeRepos#commit":
+            return .t403
+        case "com.atproto.sync.subscribeRepos#sync":
+            return .t404
+        case "com.atproto.sync.subscribeRepos#identity":
+            return .t405
+        case "com.atproto.sync.subscribeRepos#account":
+            return .t406
+        case "com.atproto.sync.subscribeRepos#info":
+            return .t407
+        case "com.atproto.sync.subscribeRepos#repoOp":
+            return .t408
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group31(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.atproto.temp.checkHandleAvailability#resultAvailable":
+            return .t409
+        case "com.atproto.temp.checkHandleAvailability#resultUnavailable":
+            return .t410
+        case "com.atproto.temp.checkHandleAvailability#suggestion":
+            return .t411
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group32(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "com.germnetwork.declaration":
+            return .t412
+        case "com.germnetwork.declaration#messageMe":
+            return .t413
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group33(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "network.bsky.jetstream.listSegments#segment":
+            return .t414
+        case "network.bsky.jetstream.planSnapshot#segment":
+            return .t415
+        case "network.bsky.jetstream.planSnapshot#blockRange":
+            return .t416
+        case "network.bsky.jetstream.planSnapshot#stats":
+            return .t417
+        case "network.bsky.jetstream.subscribeEvents#commit":
+            return .t418
+        case "network.bsky.jetstream.subscribeEvents#identity":
+            return .t419
+        case "network.bsky.jetstream.subscribeEvents#account":
+            return .t420
+        case "network.bsky.jetstream.subscribeEvents#sync":
+            return .t421
+        case "network.bsky.jetstream.subscribeEvents#info":
+            return .t422
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group34(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "site.standard.document#contributor":
+            return .t423
+        case "site.standard.document":
+            return .t424
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group35(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "site.standard.publication":
+            return .t425
+        case "site.standard.publication#preferences":
+            return .t426
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group36(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "site.standard.graph.recommend":
+            return .t427
+        case "site.standard.graph.subscription":
+            return .t428
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func matchCoreTypeID_group37(_ span: UTF8Span) -> CoreTypeID? {
+        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        case "site.standard.theme.basic":
+            return .t429
+        case "site.standard.theme.color#rgb":
+            return .t430
+        case "site.standard.theme.color#rgba":
+            return .t431
+        default:
+            return nil
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    static func isPureEligibleCoreType(_ id: CoreTypeID) -> Bool {
+        switch id {
+        case .t126:
+            return AppBskyFeedPost.typeIdentifier == "app.bsky.feed.post" && isGeneratedObject(AppBskyFeedPost.self)
+        case .t133:
+            return AppBskyFeedThreadgate.typeIdentifier == "app.bsky.feed.threadgate" && isGeneratedObject(AppBskyFeedThreadgate.self)
+        case .t37:
+            return AppBskyActorStatus.typeIdentifier == "app.bsky.actor.status" && isGeneratedObject(AppBskyActorStatus.self)
+        case .t36:
+            return AppBskyActorProfile.typeIdentifier == "app.bsky.actor.profile" && isGeneratedObject(AppBskyActorProfile.self)
+        case .t125:
+            return AppBskyFeedLike.typeIdentifier == "app.bsky.feed.like" && isGeneratedObject(AppBskyFeedLike.self)
+        case .t132:
+            return AppBskyFeedRepost.typeIdentifier == "app.bsky.feed.repost" && isGeneratedObject(AppBskyFeedRepost.self)
+        case .t123:
+            return AppBskyFeedGenerator.typeIdentifier == "app.bsky.feed.generator" && isGeneratedObject(AppBskyFeedGenerator.self)
+        case .t150:
+            return AppBskyGraphList.typeIdentifier == "app.bsky.graph.list" && isGeneratedObject(AppBskyGraphList.self)
+        case .t154:
+            return AppBskyGraphStarterpack.typeIdentifier == "app.bsky.graph.starterpack" && isGeneratedObject(AppBskyGraphStarterpack.self)
+        default:
+            return _isPureEligibleCoreTypeSlow(id)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    static func _isPureEligibleCoreTypeSlow(_ id: CoreTypeID) -> Bool {
+        switch id {
+        case .t0:
+            return AppBskyActorContentVisibilityDeclaration.typeIdentifier == "app.bsky.actor.contentVisibilityDeclaration" && isGeneratedObject(AppBskyActorContentVisibilityDeclaration.self)
+        case .t1:
+            return AppBskyActorDefs.ProfileViewBasic.typeIdentifier == "app.bsky.actor.defs#profileViewBasic" && isGeneratedObject(AppBskyActorDefs.ProfileViewBasic.self)
+        case .t2:
+            return AppBskyActorDefs.ProfileView.typeIdentifier == "app.bsky.actor.defs#profileView" && isGeneratedObject(AppBskyActorDefs.ProfileView.self)
+        case .t3:
+            return AppBskyActorDefs.ProfileViewDetailed.typeIdentifier == "app.bsky.actor.defs#profileViewDetailed" && isGeneratedObject(AppBskyActorDefs.ProfileViewDetailed.self)
+        case .t4:
+            return AppBskyActorDefs.ProfileAssociated.typeIdentifier == "app.bsky.actor.defs#profileAssociated" && isGeneratedObject(AppBskyActorDefs.ProfileAssociated.self)
+        case .t5:
+            return AppBskyActorDefs.ProfileAssociatedChat.typeIdentifier == "app.bsky.actor.defs#profileAssociatedChat" && isGeneratedObject(AppBskyActorDefs.ProfileAssociatedChat.self)
+        case .t6:
+            return AppBskyActorDefs.ProfileAssociatedGerm.typeIdentifier == "app.bsky.actor.defs#profileAssociatedGerm" && isGeneratedObject(AppBskyActorDefs.ProfileAssociatedGerm.self)
+        case .t7:
+            return AppBskyActorDefs.ProfileLinkView.typeIdentifier == "app.bsky.actor.defs#profileLinkView" && isGeneratedObject(AppBskyActorDefs.ProfileLinkView.self)
+        case .t8:
+            return AppBskyActorDefs.ProfileAssociatedActivitySubscription.typeIdentifier == "app.bsky.actor.defs#profileAssociatedActivitySubscription" && isGeneratedObject(AppBskyActorDefs.ProfileAssociatedActivitySubscription.self)
+        case .t9:
+            return AppBskyActorDefs.ViewerState.typeIdentifier == "app.bsky.actor.defs#viewerState" && isGeneratedObject(AppBskyActorDefs.ViewerState.self)
+        case .t10:
+            return AppBskyActorDefs.KnownFollowers.typeIdentifier == "app.bsky.actor.defs#knownFollowers" && isGeneratedObject(AppBskyActorDefs.KnownFollowers.self)
+        case .t11:
+            return AppBskyActorDefs.VerificationState.typeIdentifier == "app.bsky.actor.defs#verificationState" && isGeneratedObject(AppBskyActorDefs.VerificationState.self)
+        case .t12:
+            return AppBskyActorDefs.VerificationView.typeIdentifier == "app.bsky.actor.defs#verificationView" && isGeneratedObject(AppBskyActorDefs.VerificationView.self)
+        case .t13:
+            return AppBskyActorDefs.AdultContentPref.typeIdentifier == "app.bsky.actor.defs#adultContentPref" && isGeneratedObject(AppBskyActorDefs.AdultContentPref.self)
+        case .t14:
+            return AppBskyActorDefs.ContentLabelPref.typeIdentifier == "app.bsky.actor.defs#contentLabelPref" && isGeneratedObject(AppBskyActorDefs.ContentLabelPref.self)
+        case .t15:
+            return AppBskyActorDefs.SavedFeed.typeIdentifier == "app.bsky.actor.defs#savedFeed" && isGeneratedObject(AppBskyActorDefs.SavedFeed.self)
+        case .t16:
+            return AppBskyActorDefs.SavedFeedsPrefV2.typeIdentifier == "app.bsky.actor.defs#savedFeedsPrefV2" && isGeneratedObject(AppBskyActorDefs.SavedFeedsPrefV2.self)
+        case .t17:
+            return AppBskyActorDefs.SavedFeedsPref.typeIdentifier == "app.bsky.actor.defs#savedFeedsPref" && isGeneratedObject(AppBskyActorDefs.SavedFeedsPref.self)
+        case .t18:
+            return AppBskyActorDefs.PersonalDetailsPref.typeIdentifier == "app.bsky.actor.defs#personalDetailsPref" && isGeneratedObject(AppBskyActorDefs.PersonalDetailsPref.self)
+        case .t19:
+            return AppBskyActorDefs.DeclaredAgePref.typeIdentifier == "app.bsky.actor.defs#declaredAgePref" && isGeneratedObject(AppBskyActorDefs.DeclaredAgePref.self)
+        case .t20:
+            return AppBskyActorDefs.FeedViewPref.typeIdentifier == "app.bsky.actor.defs#feedViewPref" && isGeneratedObject(AppBskyActorDefs.FeedViewPref.self)
+        case .t21:
+            return AppBskyActorDefs.ThreadViewPref.typeIdentifier == "app.bsky.actor.defs#threadViewPref" && isGeneratedObject(AppBskyActorDefs.ThreadViewPref.self)
+        case .t22:
+            return AppBskyActorDefs.InterestsPref.typeIdentifier == "app.bsky.actor.defs#interestsPref" && isGeneratedObject(AppBskyActorDefs.InterestsPref.self)
+        case .t23:
+            return AppBskyActorDefs.MutedWord.typeIdentifier == "app.bsky.actor.defs#mutedWord" && isGeneratedObject(AppBskyActorDefs.MutedWord.self)
+        case .t24:
+            return AppBskyActorDefs.MutedWordsPref.typeIdentifier == "app.bsky.actor.defs#mutedWordsPref" && isGeneratedObject(AppBskyActorDefs.MutedWordsPref.self)
+        case .t25:
+            return AppBskyActorDefs.HiddenPostsPref.typeIdentifier == "app.bsky.actor.defs#hiddenPostsPref" && isGeneratedObject(AppBskyActorDefs.HiddenPostsPref.self)
+        case .t26:
+            return AppBskyActorDefs.LabelersPref.typeIdentifier == "app.bsky.actor.defs#labelersPref" && isGeneratedObject(AppBskyActorDefs.LabelersPref.self)
+        case .t27:
+            return AppBskyActorDefs.LabelerPrefItem.typeIdentifier == "app.bsky.actor.defs#labelerPrefItem" && isGeneratedObject(AppBskyActorDefs.LabelerPrefItem.self)
+        case .t28:
+            return AppBskyActorDefs.BskyAppStatePref.typeIdentifier == "app.bsky.actor.defs#bskyAppStatePref" && isGeneratedObject(AppBskyActorDefs.BskyAppStatePref.self)
+        case .t29:
+            return AppBskyActorDefs.BskyAppProgressGuide.typeIdentifier == "app.bsky.actor.defs#bskyAppProgressGuide" && isGeneratedObject(AppBskyActorDefs.BskyAppProgressGuide.self)
+        case .t30:
+            return AppBskyActorDefs.Nux.typeIdentifier == "app.bsky.actor.defs#nux" && isGeneratedObject(AppBskyActorDefs.Nux.self)
+        case .t31:
+            return AppBskyActorDefs.VerificationPrefs.typeIdentifier == "app.bsky.actor.defs#verificationPrefs" && isGeneratedObject(AppBskyActorDefs.VerificationPrefs.self)
+        case .t32:
+            return AppBskyActorDefs.LiveEventPreferences.typeIdentifier == "app.bsky.actor.defs#liveEventPreferences" && isGeneratedObject(AppBskyActorDefs.LiveEventPreferences.self)
+        case .t33:
+            return AppBskyActorDefs.PostInteractionSettingsPref.typeIdentifier == "app.bsky.actor.defs#postInteractionSettingsPref" && isGeneratedObject(AppBskyActorDefs.PostInteractionSettingsPref.self)
+        case .t34:
+            return AppBskyActorDefs.StatusView.typeIdentifier == "app.bsky.actor.defs#statusView" && isGeneratedObject(AppBskyActorDefs.StatusView.self)
+        case .t35:
+            return AppBskyActorLink.typeIdentifier == "app.bsky.actor.link" && isGeneratedObject(AppBskyActorLink.self)
+        case .t36:
+            return AppBskyActorProfile.typeIdentifier == "app.bsky.actor.profile" && isGeneratedObject(AppBskyActorProfile.self)
+        case .t37:
+            return AppBskyActorStatus.typeIdentifier == "app.bsky.actor.status" && isGeneratedObject(AppBskyActorStatus.self)
+        case .t38:
+            return AppBskyAgeassuranceDefs.State.typeIdentifier == "app.bsky.ageassurance.defs#state" && isGeneratedObject(AppBskyAgeassuranceDefs.State.self)
+        case .t39:
+            return AppBskyAgeassuranceDefs.StateMetadata.typeIdentifier == "app.bsky.ageassurance.defs#stateMetadata" && isGeneratedObject(AppBskyAgeassuranceDefs.StateMetadata.self)
+        case .t40:
+            return AppBskyAgeassuranceDefs.Config.typeIdentifier == "app.bsky.ageassurance.defs#config" && isGeneratedObject(AppBskyAgeassuranceDefs.Config.self)
+        case .t41:
+            return AppBskyAgeassuranceDefs.ConfigRegion.typeIdentifier == "app.bsky.ageassurance.defs#configRegion" && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegion.self)
+        case .t42:
+            return AppBskyAgeassuranceDefs.ConfigRegionRuleDefault.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleDefault" && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleDefault.self)
+        case .t43:
+            return AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge" && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge.self)
+        case .t44:
+            return AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge" && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge.self)
+        case .t45:
+            return AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge" && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge.self)
+        case .t46:
+            return AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge" && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge.self)
+        case .t47:
+            return AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan" && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan.self)
+        case .t48:
+            return AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan" && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan.self)
+        case .t49:
+            return AppBskyAgeassuranceDefs.Event.typeIdentifier == "app.bsky.ageassurance.defs#event" && isGeneratedObject(AppBskyAgeassuranceDefs.Event.self)
+        case .t50:
+            return AppBskyBookmarkDefs.Bookmark.typeIdentifier == "app.bsky.bookmark.defs#bookmark" && isGeneratedObject(AppBskyBookmarkDefs.Bookmark.self)
+        case .t51:
+            return AppBskyBookmarkDefs.BookmarkView.typeIdentifier == "app.bsky.bookmark.defs#bookmarkView" && isGeneratedObject(AppBskyBookmarkDefs.BookmarkView.self)
+        case .t52:
+            return AppBskyContactDefs.MatchAndContactIndex.typeIdentifier == "app.bsky.contact.defs#matchAndContactIndex" && isGeneratedObject(AppBskyContactDefs.MatchAndContactIndex.self)
+        case .t53:
+            return AppBskyContactDefs.SyncStatus.typeIdentifier == "app.bsky.contact.defs#syncStatus" && isGeneratedObject(AppBskyContactDefs.SyncStatus.self)
+        case .t54:
+            return AppBskyContactDefs.Notification.typeIdentifier == "app.bsky.contact.defs#notification" && isGeneratedObject(AppBskyContactDefs.Notification.self)
+        case .t55:
+            return AppBskyDraftDefs.DraftWithId.typeIdentifier == "app.bsky.draft.defs#draftWithId" && isGeneratedObject(AppBskyDraftDefs.DraftWithId.self)
+        case .t56:
+            return AppBskyDraftDefs.Draft.typeIdentifier == "app.bsky.draft.defs#draft" && isGeneratedObject(AppBskyDraftDefs.Draft.self)
+        case .t57:
+            return AppBskyDraftDefs.DraftPost.typeIdentifier == "app.bsky.draft.defs#draftPost" && isGeneratedObject(AppBskyDraftDefs.DraftPost.self)
+        case .t58:
+            return AppBskyDraftDefs.DraftView.typeIdentifier == "app.bsky.draft.defs#draftView" && isGeneratedObject(AppBskyDraftDefs.DraftView.self)
+        case .t59:
+            return AppBskyDraftDefs.DraftEmbedLocalRef.typeIdentifier == "app.bsky.draft.defs#draftEmbedLocalRef" && isGeneratedObject(AppBskyDraftDefs.DraftEmbedLocalRef.self)
+        case .t60:
+            return AppBskyDraftDefs.DraftEmbedCaption.typeIdentifier == "app.bsky.draft.defs#draftEmbedCaption" && isGeneratedObject(AppBskyDraftDefs.DraftEmbedCaption.self)
+        case .t61:
+            return AppBskyDraftDefs.DraftEmbedGallery.typeIdentifier == "app.bsky.draft.defs#draftEmbedGallery" && isGeneratedObject(AppBskyDraftDefs.DraftEmbedGallery.self)
+        case .t62:
+            return AppBskyDraftDefs.DraftEmbedImage.typeIdentifier == "app.bsky.draft.defs#draftEmbedImage" && isGeneratedObject(AppBskyDraftDefs.DraftEmbedImage.self)
+        case .t63:
+            return AppBskyDraftDefs.DraftEmbedVideo.typeIdentifier == "app.bsky.draft.defs#draftEmbedVideo" && isGeneratedObject(AppBskyDraftDefs.DraftEmbedVideo.self)
+        case .t64:
+            return AppBskyDraftDefs.DraftEmbedExternal.typeIdentifier == "app.bsky.draft.defs#draftEmbedExternal" && isGeneratedObject(AppBskyDraftDefs.DraftEmbedExternal.self)
+        case .t65:
+            return AppBskyDraftDefs.DraftEmbedRecord.typeIdentifier == "app.bsky.draft.defs#draftEmbedRecord" && isGeneratedObject(AppBskyDraftDefs.DraftEmbedRecord.self)
+        case .t66:
+            return AppBskyEmbedDefs.AspectRatio.typeIdentifier == "app.bsky.embed.defs#aspectRatio" && isGeneratedObject(AppBskyEmbedDefs.AspectRatio.self)
+        case .t67:
+            return AppBskyEmbedExternal.typeIdentifier == "app.bsky.embed.external" && isGeneratedObject(AppBskyEmbedExternal.self)
+        case .t68:
+            return AppBskyEmbedExternal.External.typeIdentifier == "app.bsky.embed.external#external" && isGeneratedObject(AppBskyEmbedExternal.External.self)
+        case .t69:
+            return AppBskyEmbedExternal.View.typeIdentifier == "app.bsky.embed.external#view" && isGeneratedObject(AppBskyEmbedExternal.View.self)
+        case .t70:
+            return AppBskyEmbedExternal.ViewExternal.typeIdentifier == "app.bsky.embed.external#viewExternal" && isGeneratedObject(AppBskyEmbedExternal.ViewExternal.self)
+        case .t71:
+            return AppBskyEmbedExternal.ViewExternalSource.typeIdentifier == "app.bsky.embed.external#viewExternalSource" && isGeneratedObject(AppBskyEmbedExternal.ViewExternalSource.self)
+        case .t72:
+            return AppBskyEmbedExternal.ViewExternalSourceTheme.typeIdentifier == "app.bsky.embed.external#viewExternalSourceTheme" && isGeneratedObject(AppBskyEmbedExternal.ViewExternalSourceTheme.self)
+        case .t73:
+            return AppBskyEmbedExternal.ColorRGB.typeIdentifier == "app.bsky.embed.external#colorRGB" && isGeneratedObject(AppBskyEmbedExternal.ColorRGB.self)
+        case .t74:
+            return AppBskyEmbedExternal.ViewArticle.typeIdentifier == "app.bsky.embed.external#viewArticle" && isGeneratedObject(AppBskyEmbedExternal.ViewArticle.self)
+        case .t75:
+            return AppBskyEmbedExternal.ViewArticleViewerState.typeIdentifier == "app.bsky.embed.external#viewArticleViewerState" && isGeneratedObject(AppBskyEmbedExternal.ViewArticleViewerState.self)
+        case .t76:
+            return AppBskyEmbedExternal.ViewArticlePublication.typeIdentifier == "app.bsky.embed.external#viewArticlePublication" && isGeneratedObject(AppBskyEmbedExternal.ViewArticlePublication.self)
+        case .t77:
+            return AppBskyEmbedExternal.ViewArticlePublicationViewerState.typeIdentifier == "app.bsky.embed.external#viewArticlePublicationViewerState" && isGeneratedObject(AppBskyEmbedExternal.ViewArticlePublicationViewerState.self)
+        case .t78:
+            return AppBskyEmbedExternal.ViewArticlePublicationTheme.typeIdentifier == "app.bsky.embed.external#viewArticlePublicationTheme" && isGeneratedObject(AppBskyEmbedExternal.ViewArticlePublicationTheme.self)
+        case .t79:
+            return AppBskyEmbedExternal.ViewGallery.typeIdentifier == "app.bsky.embed.external#viewGallery" && isGeneratedObject(AppBskyEmbedExternal.ViewGallery.self)
+        case .t80:
+            return AppBskyEmbedExternal.ViewGalleryViewerState.typeIdentifier == "app.bsky.embed.external#viewGalleryViewerState" && isGeneratedObject(AppBskyEmbedExternal.ViewGalleryViewerState.self)
+        case .t81:
+            return AppBskyEmbedExternal.ViewGalleryImage.typeIdentifier == "app.bsky.embed.external#viewGalleryImage" && isGeneratedObject(AppBskyEmbedExternal.ViewGalleryImage.self)
+        case .t82:
+            return AppBskyEmbedExternal.ViewLivestream.typeIdentifier == "app.bsky.embed.external#viewLivestream" && isGeneratedObject(AppBskyEmbedExternal.ViewLivestream.self)
+        case .t83:
+            return AppBskyEmbedGallery.typeIdentifier == "app.bsky.embed.gallery" && isGeneratedObject(AppBskyEmbedGallery.self)
+        case .t84:
+            return AppBskyEmbedGallery.Image.typeIdentifier == "app.bsky.embed.gallery#image" && isGeneratedObject(AppBskyEmbedGallery.Image.self)
+        case .t85:
+            return AppBskyEmbedGallery.View.typeIdentifier == "app.bsky.embed.gallery#view" && isGeneratedObject(AppBskyEmbedGallery.View.self)
+        case .t86:
+            return AppBskyEmbedGallery.ViewImage.typeIdentifier == "app.bsky.embed.gallery#viewImage" && isGeneratedObject(AppBskyEmbedGallery.ViewImage.self)
+        case .t87:
+            return AppBskyEmbedImages.typeIdentifier == "app.bsky.embed.images" && isGeneratedObject(AppBskyEmbedImages.self)
+        case .t88:
+            return AppBskyEmbedImages.Image.typeIdentifier == "app.bsky.embed.images#image" && isGeneratedObject(AppBskyEmbedImages.Image.self)
+        case .t89:
+            return AppBskyEmbedImages.View.typeIdentifier == "app.bsky.embed.images#view" && isGeneratedObject(AppBskyEmbedImages.View.self)
+        case .t90:
+            return AppBskyEmbedImages.ViewImage.typeIdentifier == "app.bsky.embed.images#viewImage" && isGeneratedObject(AppBskyEmbedImages.ViewImage.self)
+        case .t91:
+            return AppBskyEmbedRecord.typeIdentifier == "app.bsky.embed.record" && isGeneratedObject(AppBskyEmbedRecord.self)
+        case .t92:
+            return AppBskyEmbedRecord.View.typeIdentifier == "app.bsky.embed.record#view" && isGeneratedObject(AppBskyEmbedRecord.View.self)
+        case .t93:
+            return AppBskyEmbedRecord.ViewRecord.typeIdentifier == "app.bsky.embed.record#viewRecord" && isGeneratedObject(AppBskyEmbedRecord.ViewRecord.self)
+        case .t94:
+            return AppBskyEmbedRecord.ViewNotFound.typeIdentifier == "app.bsky.embed.record#viewNotFound" && isGeneratedObject(AppBskyEmbedRecord.ViewNotFound.self)
+        case .t95:
+            return AppBskyEmbedRecord.ViewBlocked.typeIdentifier == "app.bsky.embed.record#viewBlocked" && isGeneratedObject(AppBskyEmbedRecord.ViewBlocked.self)
+        case .t96:
+            return AppBskyEmbedRecord.ViewDetached.typeIdentifier == "app.bsky.embed.record#viewDetached" && isGeneratedObject(AppBskyEmbedRecord.ViewDetached.self)
+        case .t97:
+            return AppBskyEmbedRecordWithMedia.typeIdentifier == "app.bsky.embed.recordWithMedia" && isGeneratedObject(AppBskyEmbedRecordWithMedia.self)
+        case .t98:
+            return AppBskyEmbedRecordWithMedia.View.typeIdentifier == "app.bsky.embed.recordWithMedia#view" && isGeneratedObject(AppBskyEmbedRecordWithMedia.View.self)
+        case .t99:
+            return AppBskyEmbedVideo.typeIdentifier == "app.bsky.embed.video" && isGeneratedObject(AppBskyEmbedVideo.self)
+        case .t100:
+            return AppBskyEmbedVideo.Caption.typeIdentifier == "app.bsky.embed.video#caption" && isGeneratedObject(AppBskyEmbedVideo.Caption.self)
+        case .t101:
+            return AppBskyEmbedVideo.View.typeIdentifier == "app.bsky.embed.video#view" && isGeneratedObject(AppBskyEmbedVideo.View.self)
+        case .t102:
+            return AppBskyFeedDefs.PostView.typeIdentifier == "app.bsky.feed.defs#postView" && isGeneratedObject(AppBskyFeedDefs.PostView.self)
+        case .t103:
+            return AppBskyFeedDefs.ViewerState.typeIdentifier == "app.bsky.feed.defs#viewerState" && isGeneratedObject(AppBskyFeedDefs.ViewerState.self)
+        case .t104:
+            return AppBskyFeedDefs.KnownLikers.typeIdentifier == "app.bsky.feed.defs#knownLikers" && isGeneratedObject(AppBskyFeedDefs.KnownLikers.self)
+        case .t105:
+            return AppBskyFeedDefs.ThreadContext.typeIdentifier == "app.bsky.feed.defs#threadContext" && isGeneratedObject(AppBskyFeedDefs.ThreadContext.self)
+        case .t106:
+            return AppBskyFeedDefs.FeedViewPost.typeIdentifier == "app.bsky.feed.defs#feedViewPost" && isGeneratedObject(AppBskyFeedDefs.FeedViewPost.self)
+        case .t107:
+            return AppBskyFeedDefs.ReplyRef.typeIdentifier == "app.bsky.feed.defs#replyRef" && isGeneratedObject(AppBskyFeedDefs.ReplyRef.self)
+        case .t108:
+            return AppBskyFeedDefs.ReasonRepost.typeIdentifier == "app.bsky.feed.defs#reasonRepost" && isGeneratedObject(AppBskyFeedDefs.ReasonRepost.self)
+        case .t109:
+            return AppBskyFeedDefs.ReasonPin.typeIdentifier == "app.bsky.feed.defs#reasonPin" && isGeneratedObject(AppBskyFeedDefs.ReasonPin.self)
+        case .t110:
+            return AppBskyFeedDefs.ThreadViewPost.typeIdentifier == "app.bsky.feed.defs#threadViewPost" && isGeneratedObject(AppBskyFeedDefs.ThreadViewPost.self)
+        case .t111:
+            return AppBskyFeedDefs.NotFoundPost.typeIdentifier == "app.bsky.feed.defs#notFoundPost" && isGeneratedObject(AppBskyFeedDefs.NotFoundPost.self)
+        case .t112:
+            return AppBskyFeedDefs.BlockedPost.typeIdentifier == "app.bsky.feed.defs#blockedPost" && isGeneratedObject(AppBskyFeedDefs.BlockedPost.self)
+        case .t113:
+            return AppBskyFeedDefs.BlockedAuthor.typeIdentifier == "app.bsky.feed.defs#blockedAuthor" && isGeneratedObject(AppBskyFeedDefs.BlockedAuthor.self)
+        case .t114:
+            return AppBskyFeedDefs.GeneratorView.typeIdentifier == "app.bsky.feed.defs#generatorView" && isGeneratedObject(AppBskyFeedDefs.GeneratorView.self)
+        case .t115:
+            return AppBskyFeedDefs.GeneratorViewerState.typeIdentifier == "app.bsky.feed.defs#generatorViewerState" && isGeneratedObject(AppBskyFeedDefs.GeneratorViewerState.self)
+        case .t116:
+            return AppBskyFeedDefs.SkeletonFeedPost.typeIdentifier == "app.bsky.feed.defs#skeletonFeedPost" && isGeneratedObject(AppBskyFeedDefs.SkeletonFeedPost.self)
+        case .t117:
+            return AppBskyFeedDefs.SkeletonReasonRepost.typeIdentifier == "app.bsky.feed.defs#skeletonReasonRepost" && isGeneratedObject(AppBskyFeedDefs.SkeletonReasonRepost.self)
+        case .t118:
+            return AppBskyFeedDefs.SkeletonReasonPin.typeIdentifier == "app.bsky.feed.defs#skeletonReasonPin" && isGeneratedObject(AppBskyFeedDefs.SkeletonReasonPin.self)
+        case .t119:
+            return AppBskyFeedDefs.ThreadgateView.typeIdentifier == "app.bsky.feed.defs#threadgateView" && isGeneratedObject(AppBskyFeedDefs.ThreadgateView.self)
+        case .t120:
+            return AppBskyFeedDefs.Interaction.typeIdentifier == "app.bsky.feed.defs#interaction" && isGeneratedObject(AppBskyFeedDefs.Interaction.self)
+        case .t121:
+            return AppBskyFeedDescribeFeedGenerator.Feed.typeIdentifier == "app.bsky.feed.describeFeedGenerator#feed" && isGeneratedObject(AppBskyFeedDescribeFeedGenerator.Feed.self)
+        case .t122:
+            return AppBskyFeedDescribeFeedGenerator.Links.typeIdentifier == "app.bsky.feed.describeFeedGenerator#links" && isGeneratedObject(AppBskyFeedDescribeFeedGenerator.Links.self)
+        case .t123:
+            return AppBskyFeedGenerator.typeIdentifier == "app.bsky.feed.generator" && isGeneratedObject(AppBskyFeedGenerator.self)
+        case .t124:
+            return AppBskyFeedGetLikes.Like.typeIdentifier == "app.bsky.feed.getLikes#like" && isGeneratedObject(AppBskyFeedGetLikes.Like.self)
+        case .t125:
+            return AppBskyFeedLike.typeIdentifier == "app.bsky.feed.like" && isGeneratedObject(AppBskyFeedLike.self)
+        case .t126:
+            return AppBskyFeedPost.typeIdentifier == "app.bsky.feed.post" && isGeneratedObject(AppBskyFeedPost.self)
+        case .t127:
+            return AppBskyFeedPost.ReplyRef.typeIdentifier == "app.bsky.feed.post#replyRef" && isGeneratedObject(AppBskyFeedPost.ReplyRef.self)
+        case .t128:
+            return AppBskyFeedPost.Entity.typeIdentifier == "app.bsky.feed.post#entity" && isGeneratedObject(AppBskyFeedPost.Entity.self)
+        case .t129:
+            return AppBskyFeedPost.TextSlice.typeIdentifier == "app.bsky.feed.post#textSlice" && isGeneratedObject(AppBskyFeedPost.TextSlice.self)
+        case .t130:
+            return AppBskyFeedPostgate.typeIdentifier == "app.bsky.feed.postgate" && isGeneratedObject(AppBskyFeedPostgate.self)
+        case .t131:
+            return AppBskyFeedPostgate.DisableRule.typeIdentifier == "app.bsky.feed.postgate#disableRule" && isGeneratedObject(AppBskyFeedPostgate.DisableRule.self)
+        case .t132:
+            return AppBskyFeedRepost.typeIdentifier == "app.bsky.feed.repost" && isGeneratedObject(AppBskyFeedRepost.self)
+        case .t133:
+            return AppBskyFeedThreadgate.typeIdentifier == "app.bsky.feed.threadgate" && isGeneratedObject(AppBskyFeedThreadgate.self)
+        case .t134:
+            return AppBskyFeedThreadgate.MentionRule.typeIdentifier == "app.bsky.feed.threadgate#mentionRule" && isGeneratedObject(AppBskyFeedThreadgate.MentionRule.self)
+        case .t135:
+            return AppBskyFeedThreadgate.FollowerRule.typeIdentifier == "app.bsky.feed.threadgate#followerRule" && isGeneratedObject(AppBskyFeedThreadgate.FollowerRule.self)
+        case .t136:
+            return AppBskyFeedThreadgate.FollowingRule.typeIdentifier == "app.bsky.feed.threadgate#followingRule" && isGeneratedObject(AppBskyFeedThreadgate.FollowingRule.self)
+        case .t137:
+            return AppBskyFeedThreadgate.ListRule.typeIdentifier == "app.bsky.feed.threadgate#listRule" && isGeneratedObject(AppBskyFeedThreadgate.ListRule.self)
+        case .t138:
+            return AppBskyGraphBlock.typeIdentifier == "app.bsky.graph.block" && isGeneratedObject(AppBskyGraphBlock.self)
+        case .t139:
+            return AppBskyGraphDefs.ListViewBasic.typeIdentifier == "app.bsky.graph.defs#listViewBasic" && isGeneratedObject(AppBskyGraphDefs.ListViewBasic.self)
+        case .t140:
+            return AppBskyGraphDefs.ListView.typeIdentifier == "app.bsky.graph.defs#listView" && isGeneratedObject(AppBskyGraphDefs.ListView.self)
+        case .t141:
+            return AppBskyGraphDefs.ListItemView.typeIdentifier == "app.bsky.graph.defs#listItemView" && isGeneratedObject(AppBskyGraphDefs.ListItemView.self)
+        case .t142:
+            return AppBskyGraphDefs.StarterPackView.typeIdentifier == "app.bsky.graph.defs#starterPackView" && isGeneratedObject(AppBskyGraphDefs.StarterPackView.self)
+        case .t143:
+            return AppBskyGraphDefs.StarterPackViewBasic.typeIdentifier == "app.bsky.graph.defs#starterPackViewBasic" && isGeneratedObject(AppBskyGraphDefs.StarterPackViewBasic.self)
+        case .t144:
+            return AppBskyGraphDefs.ListViewerState.typeIdentifier == "app.bsky.graph.defs#listViewerState" && isGeneratedObject(AppBskyGraphDefs.ListViewerState.self)
+        case .t145:
+            return AppBskyGraphDefs.NotFoundActor.typeIdentifier == "app.bsky.graph.defs#notFoundActor" && isGeneratedObject(AppBskyGraphDefs.NotFoundActor.self)
+        case .t146:
+            return AppBskyGraphDefs.Relationship.typeIdentifier == "app.bsky.graph.defs#relationship" && isGeneratedObject(AppBskyGraphDefs.Relationship.self)
+        case .t147:
+            return AppBskyGraphFollow.typeIdentifier == "app.bsky.graph.follow" && isGeneratedObject(AppBskyGraphFollow.self)
+        case .t148:
+            return AppBskyGraphGetListsWithMembership.ListWithMembership.typeIdentifier == "app.bsky.graph.getListsWithMembership#listWithMembership" && isGeneratedObject(AppBskyGraphGetListsWithMembership.ListWithMembership.self)
+        case .t149:
+            return AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.typeIdentifier == "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership" && isGeneratedObject(AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.self)
+        case .t150:
+            return AppBskyGraphList.typeIdentifier == "app.bsky.graph.list" && isGeneratedObject(AppBskyGraphList.self)
+        case .t151:
+            return AppBskyGraphListblock.typeIdentifier == "app.bsky.graph.listblock" && isGeneratedObject(AppBskyGraphListblock.self)
+        case .t152:
+            return AppBskyGraphListitem.typeIdentifier == "app.bsky.graph.listitem" && isGeneratedObject(AppBskyGraphListitem.self)
+        case .t153:
+            return AppBskyGraphReferencelistoptout.typeIdentifier == "app.bsky.graph.referencelistoptout" && isGeneratedObject(AppBskyGraphReferencelistoptout.self)
+        case .t154:
+            return AppBskyGraphStarterpack.typeIdentifier == "app.bsky.graph.starterpack" && isGeneratedObject(AppBskyGraphStarterpack.self)
+        case .t155:
+            return AppBskyGraphStarterpack.FeedItem.typeIdentifier == "app.bsky.graph.starterpack#feedItem" && isGeneratedObject(AppBskyGraphStarterpack.FeedItem.self)
+        case .t156:
+            return AppBskyGraphVerification.typeIdentifier == "app.bsky.graph.verification" && isGeneratedObject(AppBskyGraphVerification.self)
+        case .t157:
+            return AppBskyLabelerDefs.LabelerView.typeIdentifier == "app.bsky.labeler.defs#labelerView" && isGeneratedObject(AppBskyLabelerDefs.LabelerView.self)
+        case .t158:
+            return AppBskyLabelerDefs.LabelerViewDetailed.typeIdentifier == "app.bsky.labeler.defs#labelerViewDetailed" && isGeneratedObject(AppBskyLabelerDefs.LabelerViewDetailed.self)
+        case .t159:
+            return AppBskyLabelerDefs.LabelerViewerState.typeIdentifier == "app.bsky.labeler.defs#labelerViewerState" && isGeneratedObject(AppBskyLabelerDefs.LabelerViewerState.self)
+        case .t160:
+            return AppBskyLabelerDefs.LabelerPolicies.typeIdentifier == "app.bsky.labeler.defs#labelerPolicies" && isGeneratedObject(AppBskyLabelerDefs.LabelerPolicies.self)
+        case .t161:
+            return AppBskyLabelerService.typeIdentifier == "app.bsky.labeler.service" && isGeneratedObject(AppBskyLabelerService.self)
+        case .t162:
+            return AppBskyNotificationDeclaration.typeIdentifier == "app.bsky.notification.declaration" && isGeneratedObject(AppBskyNotificationDeclaration.self)
+        case .t163:
+            return AppBskyNotificationDefs.RecordDeleted.typeIdentifier == "app.bsky.notification.defs#recordDeleted" && isGeneratedObject(AppBskyNotificationDefs.RecordDeleted.self)
+        case .t164:
+            return AppBskyNotificationDefs.ChatPreference.typeIdentifier == "app.bsky.notification.defs#chatPreference" && isGeneratedObject(AppBskyNotificationDefs.ChatPreference.self)
+        case .t165:
+            return AppBskyNotificationDefs.FilterablePreference.typeIdentifier == "app.bsky.notification.defs#filterablePreference" && isGeneratedObject(AppBskyNotificationDefs.FilterablePreference.self)
+        case .t166:
+            return AppBskyNotificationDefs.Preference.typeIdentifier == "app.bsky.notification.defs#preference" && isGeneratedObject(AppBskyNotificationDefs.Preference.self)
+        case .t167:
+            return AppBskyNotificationDefs.Preferences.typeIdentifier == "app.bsky.notification.defs#preferences" && isGeneratedObject(AppBskyNotificationDefs.Preferences.self)
+        case .t168:
+            return AppBskyNotificationDefs.ActivitySubscription.typeIdentifier == "app.bsky.notification.defs#activitySubscription" && isGeneratedObject(AppBskyNotificationDefs.ActivitySubscription.self)
+        case .t169:
+            return AppBskyNotificationDefs.SubjectActivitySubscription.typeIdentifier == "app.bsky.notification.defs#subjectActivitySubscription" && isGeneratedObject(AppBskyNotificationDefs.SubjectActivitySubscription.self)
+        case .t170:
+            return AppBskyNotificationGetGroupedNotifications.Group.typeIdentifier == "app.bsky.notification.getGroupedNotifications#group" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.Group.self)
+        case .t171:
+            return AppBskyNotificationGetGroupedNotifications.LikeGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.LikeGroup.self)
+        case .t172:
+            return AppBskyNotificationGetGroupedNotifications.LikeItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.LikeItem.self)
+        case .t173:
+            return AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup.self)
+        case .t174:
+            return AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.self)
+        case .t175:
+            return AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup.self)
+        case .t176:
+            return AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem.self)
+        case .t177:
+            return AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.self)
+        case .t178:
+            return AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem.self)
+        case .t179:
+            return AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup.self)
+        case .t180:
+            return AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem.self)
+        case .t181:
+            return AppBskyNotificationGetGroupedNotifications.RepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.RepostGroup.self)
+        case .t182:
+            return AppBskyNotificationGetGroupedNotifications.RepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.RepostItem.self)
+        case .t183:
+            return AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeViaRepostGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup.self)
+        case .t184:
+            return AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeViaRepostItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem.self)
+        case .t185:
+            return AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostViaRepostGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup.self)
+        case .t186:
+            return AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostViaRepostItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem.self)
+        case .t187:
+            return AppBskyNotificationGetGroupedNotifications.FollowGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#followGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.FollowGroup.self)
+        case .t188:
+            return AppBskyNotificationGetGroupedNotifications.FollowItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#followItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.FollowItem.self)
+        case .t189:
+            return AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#subscribedPostGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup.self)
+        case .t190:
+            return AppBskyNotificationGetGroupedNotifications.SubscribedPostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#subscribedPostItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.SubscribedPostItem.self)
+        case .t191:
+            return AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#generatorLikeGroup" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup.self)
+        case .t192:
+            return AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#generatorLikeItem" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem.self)
+        case .t193:
+            return AppBskyNotificationGetGroupedNotifications.ReplyNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#replyNotification" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.ReplyNotification.self)
+        case .t194:
+            return AppBskyNotificationGetGroupedNotifications.QuoteNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#quoteNotification" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.QuoteNotification.self)
+        case .t195:
+            return AppBskyNotificationGetGroupedNotifications.MentionNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#mentionNotification" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MentionNotification.self)
+        case .t196:
+            return AppBskyNotificationGetGroupedNotifications.FollowBackNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#followBackNotification" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.FollowBackNotification.self)
+        case .t197:
+            return AppBskyNotificationGetGroupedNotifications.VerifiedNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#verifiedNotification" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.VerifiedNotification.self)
+        case .t198:
+            return AppBskyNotificationGetGroupedNotifications.UnverifiedNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#unverifiedNotification" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.UnverifiedNotification.self)
+        case .t199:
+            return AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.self)
+        case .t200:
+            return AppBskyNotificationGetGroupedNotifications.ContactMatchNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#contactMatchNotification" && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.ContactMatchNotification.self)
+        case .t201:
+            return AppBskyNotificationListNotifications.Notification.typeIdentifier == "app.bsky.notification.listNotifications#notification" && isGeneratedObject(AppBskyNotificationListNotifications.Notification.self)
+        case .t202:
+            return AppBskyRichtextFacet.typeIdentifier == "app.bsky.richtext.facet" && isGeneratedObject(AppBskyRichtextFacet.self)
+        case .t203:
+            return AppBskyRichtextFacet.Mention.typeIdentifier == "app.bsky.richtext.facet#mention" && isGeneratedObject(AppBskyRichtextFacet.Mention.self)
+        case .t204:
+            return AppBskyRichtextFacet.Link.typeIdentifier == "app.bsky.richtext.facet#link" && isGeneratedObject(AppBskyRichtextFacet.Link.self)
+        case .t205:
+            return AppBskyRichtextFacet.Tag.typeIdentifier == "app.bsky.richtext.facet#tag" && isGeneratedObject(AppBskyRichtextFacet.Tag.self)
+        case .t206:
+            return AppBskyRichtextFacet.ByteSlice.typeIdentifier == "app.bsky.richtext.facet#byteSlice" && isGeneratedObject(AppBskyRichtextFacet.ByteSlice.self)
+        case .t207:
+            return AppBskyUnspeccedDefs.SkeletonSearchPost.typeIdentifier == "app.bsky.unspecced.defs#skeletonSearchPost" && isGeneratedObject(AppBskyUnspeccedDefs.SkeletonSearchPost.self)
+        case .t208:
+            return AppBskyUnspeccedDefs.SkeletonSearchActor.typeIdentifier == "app.bsky.unspecced.defs#skeletonSearchActor" && isGeneratedObject(AppBskyUnspeccedDefs.SkeletonSearchActor.self)
+        case .t209:
+            return AppBskyUnspeccedDefs.SkeletonSearchStarterPack.typeIdentifier == "app.bsky.unspecced.defs#skeletonSearchStarterPack" && isGeneratedObject(AppBskyUnspeccedDefs.SkeletonSearchStarterPack.self)
+        case .t210:
+            return AppBskyUnspeccedDefs.TrendingTopic.typeIdentifier == "app.bsky.unspecced.defs#trendingTopic" && isGeneratedObject(AppBskyUnspeccedDefs.TrendingTopic.self)
+        case .t211:
+            return AppBskyUnspeccedDefs.SkeletonTrend.typeIdentifier == "app.bsky.unspecced.defs#skeletonTrend" && isGeneratedObject(AppBskyUnspeccedDefs.SkeletonTrend.self)
+        case .t212:
+            return AppBskyUnspeccedDefs.TrendView.typeIdentifier == "app.bsky.unspecced.defs#trendView" && isGeneratedObject(AppBskyUnspeccedDefs.TrendView.self)
+        case .t213:
+            return AppBskyUnspeccedDefs.ThreadItemPost.typeIdentifier == "app.bsky.unspecced.defs#threadItemPost" && isGeneratedObject(AppBskyUnspeccedDefs.ThreadItemPost.self)
+        case .t214:
+            return AppBskyUnspeccedDefs.ThreadItemNoUnauthenticated.typeIdentifier == "app.bsky.unspecced.defs#threadItemNoUnauthenticated" && isGeneratedObject(AppBskyUnspeccedDefs.ThreadItemNoUnauthenticated.self)
+        case .t215:
+            return AppBskyUnspeccedDefs.ThreadItemNotFound.typeIdentifier == "app.bsky.unspecced.defs#threadItemNotFound" && isGeneratedObject(AppBskyUnspeccedDefs.ThreadItemNotFound.self)
+        case .t216:
+            return AppBskyUnspeccedDefs.ThreadItemBlocked.typeIdentifier == "app.bsky.unspecced.defs#threadItemBlocked" && isGeneratedObject(AppBskyUnspeccedDefs.ThreadItemBlocked.self)
+        case .t217:
+            return AppBskyUnspeccedDefs.AgeAssuranceState.typeIdentifier == "app.bsky.unspecced.defs#ageAssuranceState" && isGeneratedObject(AppBskyUnspeccedDefs.AgeAssuranceState.self)
+        case .t218:
+            return AppBskyUnspeccedDefs.AgeAssuranceEvent.typeIdentifier == "app.bsky.unspecced.defs#ageAssuranceEvent" && isGeneratedObject(AppBskyUnspeccedDefs.AgeAssuranceEvent.self)
+        case .t219:
+            return AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.typeIdentifier == "app.bsky.unspecced.getAtmosphereActivityRecommendations#item" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.self)
+        case .t220:
+            return AppBskyUnspeccedGetAtmosphereApps.AppCard.typeIdentifier == "app.bsky.unspecced.getAtmosphereApps#appCard" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereApps.AppCard.self)
+        case .t221:
+            return AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.self)
+        case .t222:
+            return AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations#gallery" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.self)
+        case .t223:
+            return AppBskyUnspeccedGetAtmosphereExploreTab.ArticleList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#articleList" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.ArticleList.self)
+        case .t224:
+            return AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#publicationList" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.self)
+        case .t225:
+            return AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#galleryList" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList.self)
+        case .t226:
+            return AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#livestreamList" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamList.self)
+        case .t227:
+            return AppBskyUnspeccedGetAtmosphereExploreTab.ArticleItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#articleItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.ArticleItem.self)
+        case .t228:
+            return AppBskyUnspeccedGetAtmosphereExploreTab.PublicationItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#publicationItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationItem.self)
+        case .t229:
+            return AppBskyUnspeccedGetAtmosphereExploreTab.GalleryItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#galleryItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryItem.self)
+        case .t230:
+            return AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.self)
+        case .t231:
+            return AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#announcementBanner" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner.self)
+        case .t232:
+            return AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#appCard" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.self)
+        case .t233:
+            return AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecommendedActivity#item" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.self)
+        case .t234:
+            return AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordRef" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.self)
+        case .t235:
+            return AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordView" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self)
+        case .t236:
+            return AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRecord" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self)
+        case .t237:
+            return AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#viewerState" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self)
+        case .t238:
+            return AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self)
+        case .t239:
+            return AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self)
+        case .t240:
+            return AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubject" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self)
+        case .t241:
+            return AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self)
+        case .t242:
+            return AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self)
+        case .t243:
+            return AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self)
+        case .t244:
+            return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self)
+        case .t245:
+            return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self)
+        case .t246:
+            return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self)
+        case .t247:
+            return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self)
+        case .t248:
+            return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self)
+        case .t249:
+            return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self)
+        case .t250:
+            return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self)
+        case .t251:
+            return AppBskyUnspeccedGetConfig.LiveNowConfig.typeIdentifier == "app.bsky.unspecced.getConfig#liveNowConfig" && isGeneratedObject(AppBskyUnspeccedGetConfig.LiveNowConfig.self)
+        case .t252:
+            return AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.typeIdentifier == "app.bsky.unspecced.getPostThreadOtherV2#threadItem" && isGeneratedObject(AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.self)
+        case .t253:
+            return AppBskyUnspeccedGetPostThreadV2.ThreadItem.typeIdentifier == "app.bsky.unspecced.getPostThreadV2#threadItem" && isGeneratedObject(AppBskyUnspeccedGetPostThreadV2.ThreadItem.self)
+        case .t254:
+            return AppBskyUnspeccedGetTaggedSuggestions.Suggestion.typeIdentifier == "app.bsky.unspecced.getTaggedSuggestions#suggestion" && isGeneratedObject(AppBskyUnspeccedGetTaggedSuggestions.Suggestion.self)
+        case .t255:
+            return AppBskyVideoDefs.JobStatus.typeIdentifier == "app.bsky.video.defs#jobStatus" && isGeneratedObject(AppBskyVideoDefs.JobStatus.self)
+        case .t256:
+            return ChatBskyActorDeclaration.typeIdentifier == "chat.bsky.actor.declaration" && isGeneratedObject(ChatBskyActorDeclaration.self)
+        case .t257:
+            return ChatBskyActorDefs.ProfileViewBasic.typeIdentifier == "chat.bsky.actor.defs#profileViewBasic" && isGeneratedObject(ChatBskyActorDefs.ProfileViewBasic.self)
+        case .t258:
+            return ChatBskyActorDefs.DirectConvoMember.typeIdentifier == "chat.bsky.actor.defs#directConvoMember" && isGeneratedObject(ChatBskyActorDefs.DirectConvoMember.self)
+        case .t259:
+            return ChatBskyActorDefs.GroupConvoMember.typeIdentifier == "chat.bsky.actor.defs#groupConvoMember" && isGeneratedObject(ChatBskyActorDefs.GroupConvoMember.self)
+        case .t260:
+            return ChatBskyActorDefs.PastGroupConvoMember.typeIdentifier == "chat.bsky.actor.defs#pastGroupConvoMember" && isGeneratedObject(ChatBskyActorDefs.PastGroupConvoMember.self)
+        case .t261:
+            return ChatBskyConvoDefs.ConvoRef.typeIdentifier == "chat.bsky.convo.defs#convoRef" && isGeneratedObject(ChatBskyConvoDefs.ConvoRef.self)
+        case .t262:
+            return ChatBskyConvoDefs.MessageRef.typeIdentifier == "chat.bsky.convo.defs#messageRef" && isGeneratedObject(ChatBskyConvoDefs.MessageRef.self)
+        case .t263:
+            return ChatBskyConvoDefs.MessageInput.typeIdentifier == "chat.bsky.convo.defs#messageInput" && isGeneratedObject(ChatBskyConvoDefs.MessageInput.self)
+        case .t264:
+            return ChatBskyConvoDefs.ReplyRef.typeIdentifier == "chat.bsky.convo.defs#replyRef" && isGeneratedObject(ChatBskyConvoDefs.ReplyRef.self)
+        case .t265:
+            return ChatBskyConvoDefs.MessageView.typeIdentifier == "chat.bsky.convo.defs#messageView" && isGeneratedObject(ChatBskyConvoDefs.MessageView.self)
+        case .t266:
+            return ChatBskyConvoDefs.SystemMessageReferredUser.typeIdentifier == "chat.bsky.convo.defs#systemMessageReferredUser" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageReferredUser.self)
+        case .t267:
+            return ChatBskyConvoDefs.SystemMessageView.typeIdentifier == "chat.bsky.convo.defs#systemMessageView" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageView.self)
+        case .t268:
+            return ChatBskyConvoDefs.SystemMessageDataAddMember.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataAddMember" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataAddMember.self)
+        case .t269:
+            return ChatBskyConvoDefs.SystemMessageDataRemoveMember.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataRemoveMember" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataRemoveMember.self)
+        case .t270:
+            return ChatBskyConvoDefs.SystemMessageDataMemberJoin.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataMemberJoin" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataMemberJoin.self)
+        case .t271:
+            return ChatBskyConvoDefs.SystemMessageDataMemberLeave.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataMemberLeave" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataMemberLeave.self)
+        case .t272:
+            return ChatBskyConvoDefs.SystemMessageDataLockConvo.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataLockConvo" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataLockConvo.self)
+        case .t273:
+            return ChatBskyConvoDefs.SystemMessageDataUnlockConvo.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataUnlockConvo" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataUnlockConvo.self)
+        case .t274:
+            return ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self)
+        case .t275:
+            return ChatBskyConvoDefs.SystemMessageDataEditGroup.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEditGroup" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataEditGroup.self)
+        case .t276:
+            return ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataCreateJoinLink" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.self)
+        case .t277:
+            return ChatBskyConvoDefs.SystemMessageDataEditJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEditJoinLink" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataEditJoinLink.self)
+        case .t278:
+            return ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEnableJoinLink" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.self)
+        case .t279:
+            return ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataDisableJoinLink" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.self)
+        case .t280:
+            return ChatBskyConvoDefs.DeletedMessageView.typeIdentifier == "chat.bsky.convo.defs#deletedMessageView" && isGeneratedObject(ChatBskyConvoDefs.DeletedMessageView.self)
+        case .t281:
+            return ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.typeIdentifier == "chat.bsky.convo.defs#messageBeforeUserJoinedGroupView" && isGeneratedObject(ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.self)
+        case .t282:
+            return ChatBskyConvoDefs.MessageViewSender.typeIdentifier == "chat.bsky.convo.defs#messageViewSender" && isGeneratedObject(ChatBskyConvoDefs.MessageViewSender.self)
+        case .t283:
+            return ChatBskyConvoDefs.ReactionView.typeIdentifier == "chat.bsky.convo.defs#reactionView" && isGeneratedObject(ChatBskyConvoDefs.ReactionView.self)
+        case .t284:
+            return ChatBskyConvoDefs.ReactionViewSender.typeIdentifier == "chat.bsky.convo.defs#reactionViewSender" && isGeneratedObject(ChatBskyConvoDefs.ReactionViewSender.self)
+        case .t285:
+            return ChatBskyConvoDefs.MessageAndReactionView.typeIdentifier == "chat.bsky.convo.defs#messageAndReactionView" && isGeneratedObject(ChatBskyConvoDefs.MessageAndReactionView.self)
+        case .t286:
+            return ChatBskyConvoDefs.ConvoView.typeIdentifier == "chat.bsky.convo.defs#convoView" && isGeneratedObject(ChatBskyConvoDefs.ConvoView.self)
+        case .t287:
+            return ChatBskyConvoDefs.DirectConvo.typeIdentifier == "chat.bsky.convo.defs#directConvo" && isGeneratedObject(ChatBskyConvoDefs.DirectConvo.self)
+        case .t288:
+            return ChatBskyConvoDefs.GroupConvo.typeIdentifier == "chat.bsky.convo.defs#groupConvo" && isGeneratedObject(ChatBskyConvoDefs.GroupConvo.self)
+        case .t289:
+            return ChatBskyConvoDefs.LogBeginConvo.typeIdentifier == "chat.bsky.convo.defs#logBeginConvo" && isGeneratedObject(ChatBskyConvoDefs.LogBeginConvo.self)
+        case .t290:
+            return ChatBskyConvoDefs.LogAcceptConvo.typeIdentifier == "chat.bsky.convo.defs#logAcceptConvo" && isGeneratedObject(ChatBskyConvoDefs.LogAcceptConvo.self)
+        case .t291:
+            return ChatBskyConvoDefs.LogLeaveConvo.typeIdentifier == "chat.bsky.convo.defs#logLeaveConvo" && isGeneratedObject(ChatBskyConvoDefs.LogLeaveConvo.self)
+        case .t292:
+            return ChatBskyConvoDefs.LogMuteConvo.typeIdentifier == "chat.bsky.convo.defs#logMuteConvo" && isGeneratedObject(ChatBskyConvoDefs.LogMuteConvo.self)
+        case .t293:
+            return ChatBskyConvoDefs.LogUnmuteConvo.typeIdentifier == "chat.bsky.convo.defs#logUnmuteConvo" && isGeneratedObject(ChatBskyConvoDefs.LogUnmuteConvo.self)
+        case .t294:
+            return ChatBskyConvoDefs.LogCreateMessage.typeIdentifier == "chat.bsky.convo.defs#logCreateMessage" && isGeneratedObject(ChatBskyConvoDefs.LogCreateMessage.self)
+        case .t295:
+            return ChatBskyConvoDefs.LogDeleteMessage.typeIdentifier == "chat.bsky.convo.defs#logDeleteMessage" && isGeneratedObject(ChatBskyConvoDefs.LogDeleteMessage.self)
+        case .t296:
+            return ChatBskyConvoDefs.LogReadMessage.typeIdentifier == "chat.bsky.convo.defs#logReadMessage" && isGeneratedObject(ChatBskyConvoDefs.LogReadMessage.self)
+        case .t297:
+            return ChatBskyConvoDefs.LogAddReaction.typeIdentifier == "chat.bsky.convo.defs#logAddReaction" && isGeneratedObject(ChatBskyConvoDefs.LogAddReaction.self)
+        case .t298:
+            return ChatBskyConvoDefs.LogRemoveReaction.typeIdentifier == "chat.bsky.convo.defs#logRemoveReaction" && isGeneratedObject(ChatBskyConvoDefs.LogRemoveReaction.self)
+        case .t299:
+            return ChatBskyConvoDefs.LogReadConvo.typeIdentifier == "chat.bsky.convo.defs#logReadConvo" && isGeneratedObject(ChatBskyConvoDefs.LogReadConvo.self)
+        case .t300:
+            return ChatBskyConvoDefs.LogAddMember.typeIdentifier == "chat.bsky.convo.defs#logAddMember" && isGeneratedObject(ChatBskyConvoDefs.LogAddMember.self)
+        case .t301:
+            return ChatBskyConvoDefs.LogRemoveMember.typeIdentifier == "chat.bsky.convo.defs#logRemoveMember" && isGeneratedObject(ChatBskyConvoDefs.LogRemoveMember.self)
+        case .t302:
+            return ChatBskyConvoDefs.LogMemberJoin.typeIdentifier == "chat.bsky.convo.defs#logMemberJoin" && isGeneratedObject(ChatBskyConvoDefs.LogMemberJoin.self)
+        case .t303:
+            return ChatBskyConvoDefs.LogMemberLeave.typeIdentifier == "chat.bsky.convo.defs#logMemberLeave" && isGeneratedObject(ChatBskyConvoDefs.LogMemberLeave.self)
+        case .t304:
+            return ChatBskyConvoDefs.LogLockConvo.typeIdentifier == "chat.bsky.convo.defs#logLockConvo" && isGeneratedObject(ChatBskyConvoDefs.LogLockConvo.self)
+        case .t305:
+            return ChatBskyConvoDefs.LogUnlockConvo.typeIdentifier == "chat.bsky.convo.defs#logUnlockConvo" && isGeneratedObject(ChatBskyConvoDefs.LogUnlockConvo.self)
+        case .t306:
+            return ChatBskyConvoDefs.LogLockConvoPermanently.typeIdentifier == "chat.bsky.convo.defs#logLockConvoPermanently" && isGeneratedObject(ChatBskyConvoDefs.LogLockConvoPermanently.self)
+        case .t307:
+            return ChatBskyConvoDefs.LogEditGroup.typeIdentifier == "chat.bsky.convo.defs#logEditGroup" && isGeneratedObject(ChatBskyConvoDefs.LogEditGroup.self)
+        case .t308:
+            return ChatBskyConvoDefs.LogCreateJoinLink.typeIdentifier == "chat.bsky.convo.defs#logCreateJoinLink" && isGeneratedObject(ChatBskyConvoDefs.LogCreateJoinLink.self)
+        case .t309:
+            return ChatBskyConvoDefs.LogEditJoinLink.typeIdentifier == "chat.bsky.convo.defs#logEditJoinLink" && isGeneratedObject(ChatBskyConvoDefs.LogEditJoinLink.self)
+        case .t310:
+            return ChatBskyConvoDefs.LogEnableJoinLink.typeIdentifier == "chat.bsky.convo.defs#logEnableJoinLink" && isGeneratedObject(ChatBskyConvoDefs.LogEnableJoinLink.self)
+        case .t311:
+            return ChatBskyConvoDefs.LogDisableJoinLink.typeIdentifier == "chat.bsky.convo.defs#logDisableJoinLink" && isGeneratedObject(ChatBskyConvoDefs.LogDisableJoinLink.self)
+        case .t312:
+            return ChatBskyConvoDefs.LogIncomingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logIncomingJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogIncomingJoinRequest.self)
+        case .t313:
+            return ChatBskyConvoDefs.LogApproveJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logApproveJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogApproveJoinRequest.self)
+        case .t314:
+            return ChatBskyConvoDefs.LogRejectJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logRejectJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogRejectJoinRequest.self)
+        case .t315:
+            return ChatBskyConvoDefs.LogOutgoingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logOutgoingJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogOutgoingJoinRequest.self)
+        case .t316:
+            return ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self)
+        case .t317:
+            return ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self)
+        case .t318:
+            return ChatBskyConvoDefs.LogReadJoinRequests.typeIdentifier == "chat.bsky.convo.defs#logReadJoinRequests" && isGeneratedObject(ChatBskyConvoDefs.LogReadJoinRequests.self)
+        case .t319:
+            return ChatBskyConvoSendMessageBatch.BatchItem.typeIdentifier == "chat.bsky.convo.sendMessageBatch#batchItem" && isGeneratedObject(ChatBskyConvoSendMessageBatch.BatchItem.self)
+        case .t320:
+            return ChatBskyEmbedJoinLink.typeIdentifier == "chat.bsky.embed.joinLink" && isGeneratedObject(ChatBskyEmbedJoinLink.self)
+        case .t321:
+            return ChatBskyEmbedJoinLink.View.typeIdentifier == "chat.bsky.embed.joinLink#view" && isGeneratedObject(ChatBskyEmbedJoinLink.View.self)
+        case .t322:
+            return ChatBskyGroupDefs.JoinLinkView.typeIdentifier == "chat.bsky.group.defs#joinLinkView" && isGeneratedObject(ChatBskyGroupDefs.JoinLinkView.self)
+        case .t323:
+            return ChatBskyGroupDefs.JoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#joinLinkPreviewView" && isGeneratedObject(ChatBskyGroupDefs.JoinLinkPreviewView.self)
+        case .t324:
+            return ChatBskyGroupDefs.DisabledJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#disabledJoinLinkPreviewView" && isGeneratedObject(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self)
+        case .t325:
+            return ChatBskyGroupDefs.InvalidJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#invalidJoinLinkPreviewView" && isGeneratedObject(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self)
+        case .t326:
+            return ChatBskyGroupDefs.JoinLinkViewerState.typeIdentifier == "chat.bsky.group.defs#joinLinkViewerState" && isGeneratedObject(ChatBskyGroupDefs.JoinLinkViewerState.self)
+        case .t327:
+            return ChatBskyGroupDefs.JoinRequestView.typeIdentifier == "chat.bsky.group.defs#joinRequestView" && isGeneratedObject(ChatBskyGroupDefs.JoinRequestView.self)
+        case .t328:
+            return ChatBskyGroupDefs.JoinRequestConvoView.typeIdentifier == "chat.bsky.group.defs#joinRequestConvoView" && isGeneratedObject(ChatBskyGroupDefs.JoinRequestConvoView.self)
+        case .t329:
+            return ChatBskyModerationDefs.ConvoView.typeIdentifier == "chat.bsky.moderation.defs#convoView" && isGeneratedObject(ChatBskyModerationDefs.ConvoView.self)
+        case .t330:
+            return ChatBskyModerationDefs.DirectConvo.typeIdentifier == "chat.bsky.moderation.defs#directConvo" && isGeneratedObject(ChatBskyModerationDefs.DirectConvo.self)
+        case .t331:
+            return ChatBskyModerationDefs.GroupConvo.typeIdentifier == "chat.bsky.moderation.defs#groupConvo" && isGeneratedObject(ChatBskyModerationDefs.GroupConvo.self)
+        case .t332:
+            return ChatBskyModerationGetActorMetadata.Metadata.typeIdentifier == "chat.bsky.moderation.getActorMetadata#metadata" && isGeneratedObject(ChatBskyModerationGetActorMetadata.Metadata.self)
+        case .t333:
+            return ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.self)
+        case .t334:
+            return ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.self)
+        case .t335:
+            return ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.self)
+        case .t336:
+            return ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.self)
+        case .t337:
+            return ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.self)
+        case .t338:
+            return ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.self)
+        case .t339:
+            return ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.self)
+        case .t340:
+            return ChatBskyModerationSubscribeModEvents.EventChatAccepted.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventChatAccepted" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventChatAccepted.self)
+        case .t341:
+            return ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.self)
+        case .t342:
+            return ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.self)
+        case .t343:
+            return ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.self)
+        case .t344:
+            return ChatBskyNotificationDefs.Preferences.typeIdentifier == "chat.bsky.notification.defs#preferences" && isGeneratedObject(ChatBskyNotificationDefs.Preferences.self)
+        case .t345:
+            return ChatBskyNotificationDefs.ChatPreference.typeIdentifier == "chat.bsky.notification.defs#chatPreference" && isGeneratedObject(ChatBskyNotificationDefs.ChatPreference.self)
+        case .t346:
+            return ComAtprotoAdminDefs.StatusAttr.typeIdentifier == "com.atproto.admin.defs#statusAttr" && isGeneratedObject(ComAtprotoAdminDefs.StatusAttr.self)
+        case .t347:
+            return ComAtprotoAdminDefs.AccountView.typeIdentifier == "com.atproto.admin.defs#accountView" && isGeneratedObject(ComAtprotoAdminDefs.AccountView.self)
+        case .t348:
+            return ComAtprotoAdminDefs.RepoRef.typeIdentifier == "com.atproto.admin.defs#repoRef" && isGeneratedObject(ComAtprotoAdminDefs.RepoRef.self)
+        case .t349:
+            return ComAtprotoAdminDefs.RepoBlobRef.typeIdentifier == "com.atproto.admin.defs#repoBlobRef" && isGeneratedObject(ComAtprotoAdminDefs.RepoBlobRef.self)
+        case .t350:
+            return ComAtprotoAdminDefs.ThreatSignature.typeIdentifier == "com.atproto.admin.defs#threatSignature" && isGeneratedObject(ComAtprotoAdminDefs.ThreatSignature.self)
+        case .t351:
+            return ComAtprotoIdentityDefs.IdentityInfo.typeIdentifier == "com.atproto.identity.defs#identityInfo" && isGeneratedObject(ComAtprotoIdentityDefs.IdentityInfo.self)
+        case .t352:
+            return ComAtprotoLabelDefs.Label.typeIdentifier == "com.atproto.label.defs#label" && isGeneratedObject(ComAtprotoLabelDefs.Label.self)
+        case .t353:
+            return ComAtprotoLabelDefs.SelfLabels.typeIdentifier == "com.atproto.label.defs#selfLabels" && isGeneratedObject(ComAtprotoLabelDefs.SelfLabels.self)
+        case .t354:
+            return ComAtprotoLabelDefs.SelfLabel.typeIdentifier == "com.atproto.label.defs#selfLabel" && isGeneratedObject(ComAtprotoLabelDefs.SelfLabel.self)
+        case .t355:
+            return ComAtprotoLabelDefs.LabelValueDefinition.typeIdentifier == "com.atproto.label.defs#labelValueDefinition" && isGeneratedObject(ComAtprotoLabelDefs.LabelValueDefinition.self)
+        case .t356:
+            return ComAtprotoLabelDefs.LabelValueDefinitionStrings.typeIdentifier == "com.atproto.label.defs#labelValueDefinitionStrings" && isGeneratedObject(ComAtprotoLabelDefs.LabelValueDefinitionStrings.self)
+        case .t357:
+            return ComAtprotoLabelRecord.typeIdentifier == "com.atproto.label.record" && isGeneratedObject(ComAtprotoLabelRecord.self)
+        case .t358:
+            return ComAtprotoLabelSubscribeLabels.Labels.typeIdentifier == "com.atproto.label.subscribeLabels#labels" && isGeneratedObject(ComAtprotoLabelSubscribeLabels.Labels.self)
+        case .t359:
+            return ComAtprotoLabelSubscribeLabels.Info.typeIdentifier == "com.atproto.label.subscribeLabels#info" && isGeneratedObject(ComAtprotoLabelSubscribeLabels.Info.self)
+        case .t360:
+            return ComAtprotoLexiconSchema.typeIdentifier == "com.atproto.lexicon.schema" && isGeneratedObject(ComAtprotoLexiconSchema.self)
+        case .t361:
+            return ComAtprotoManagedspacePolicy.typeIdentifier == "com.atproto.managedspace.policy" && isGeneratedObject(ComAtprotoManagedspacePolicy.self)
+        case .t362:
+            return ComAtprotoMemberspaceDefs.Member.typeIdentifier == "com.atproto.memberspace.defs#member" && isGeneratedObject(ComAtprotoMemberspaceDefs.Member.self)
+        case .t363:
+            return ComAtprotoMemberspaceMember.typeIdentifier == "com.atproto.memberspace.member" && isGeneratedObject(ComAtprotoMemberspaceMember.self)
+        case .t364:
+            return ComAtprotoMemberspacePolicy.typeIdentifier == "com.atproto.memberspace.policy" && isGeneratedObject(ComAtprotoMemberspacePolicy.self)
+        case .t365:
+            return ComAtprotoModerationCreateReport.ModTool.typeIdentifier == "com.atproto.moderation.createReport#modTool" && isGeneratedObject(ComAtprotoModerationCreateReport.ModTool.self)
+        case .t366:
+            return ComAtprotoPersonalspacePolicy.typeIdentifier == "com.atproto.personalspace.policy" && isGeneratedObject(ComAtprotoPersonalspacePolicy.self)
+        case .t367:
+            return ComAtprotoRepoApplyWrites.Create.typeIdentifier == "com.atproto.repo.applyWrites#create" && isGeneratedObject(ComAtprotoRepoApplyWrites.Create.self)
+        case .t368:
+            return ComAtprotoRepoApplyWrites.Update.typeIdentifier == "com.atproto.repo.applyWrites#update" && isGeneratedObject(ComAtprotoRepoApplyWrites.Update.self)
+        case .t369:
+            return ComAtprotoRepoApplyWrites.Delete.typeIdentifier == "com.atproto.repo.applyWrites#delete" && isGeneratedObject(ComAtprotoRepoApplyWrites.Delete.self)
+        case .t370:
+            return ComAtprotoRepoApplyWrites.CreateResult.typeIdentifier == "com.atproto.repo.applyWrites#createResult" && isGeneratedObject(ComAtprotoRepoApplyWrites.CreateResult.self)
+        case .t371:
+            return ComAtprotoRepoApplyWrites.UpdateResult.typeIdentifier == "com.atproto.repo.applyWrites#updateResult" && isGeneratedObject(ComAtprotoRepoApplyWrites.UpdateResult.self)
+        case .t372:
+            return ComAtprotoRepoApplyWrites.DeleteResult.typeIdentifier == "com.atproto.repo.applyWrites#deleteResult" && isGeneratedObject(ComAtprotoRepoApplyWrites.DeleteResult.self)
+        case .t373:
+            return ComAtprotoRepoDefs.CommitMeta.typeIdentifier == "com.atproto.repo.defs#commitMeta" && isGeneratedObject(ComAtprotoRepoDefs.CommitMeta.self)
+        case .t374:
+            return ComAtprotoRepoListMissingBlobs.RecordBlob.typeIdentifier == "com.atproto.repo.listMissingBlobs#recordBlob" && isGeneratedObject(ComAtprotoRepoListMissingBlobs.RecordBlob.self)
+        case .t375:
+            return ComAtprotoRepoListRecords.Record.typeIdentifier == "com.atproto.repo.listRecords#record" && isGeneratedObject(ComAtprotoRepoListRecords.Record.self)
+        case .t376:
+            return ComAtprotoRepoStrongRef.typeIdentifier == "com.atproto.repo.strongRef" && isGeneratedObject(ComAtprotoRepoStrongRef.self)
+        case .t377:
+            return ComAtprotoServerCreateAppPassword.AppPassword.typeIdentifier == "com.atproto.server.createAppPassword#appPassword" && isGeneratedObject(ComAtprotoServerCreateAppPassword.AppPassword.self)
+        case .t378:
+            return ComAtprotoServerCreateInviteCodes.AccountCodes.typeIdentifier == "com.atproto.server.createInviteCodes#accountCodes" && isGeneratedObject(ComAtprotoServerCreateInviteCodes.AccountCodes.self)
+        case .t379:
+            return ComAtprotoServerDefs.InviteCode.typeIdentifier == "com.atproto.server.defs#inviteCode" && isGeneratedObject(ComAtprotoServerDefs.InviteCode.self)
+        case .t380:
+            return ComAtprotoServerDefs.InviteCodeUse.typeIdentifier == "com.atproto.server.defs#inviteCodeUse" && isGeneratedObject(ComAtprotoServerDefs.InviteCodeUse.self)
+        case .t381:
+            return ComAtprotoServerDescribeServer.Links.typeIdentifier == "com.atproto.server.describeServer#links" && isGeneratedObject(ComAtprotoServerDescribeServer.Links.self)
+        case .t382:
+            return ComAtprotoServerDescribeServer.Contact.typeIdentifier == "com.atproto.server.describeServer#contact" && isGeneratedObject(ComAtprotoServerDescribeServer.Contact.self)
+        case .t383:
+            return ComAtprotoServerListAppPasswords.AppPassword.typeIdentifier == "com.atproto.server.listAppPasswords#appPassword" && isGeneratedObject(ComAtprotoServerListAppPasswords.AppPassword.self)
+        case .t384:
+            return ComAtprotoSpaceApplyWrites.Create.typeIdentifier == "com.atproto.space.applyWrites#create" && isGeneratedObject(ComAtprotoSpaceApplyWrites.Create.self)
+        case .t385:
+            return ComAtprotoSpaceApplyWrites.Update.typeIdentifier == "com.atproto.space.applyWrites#update" && isGeneratedObject(ComAtprotoSpaceApplyWrites.Update.self)
+        case .t386:
+            return ComAtprotoSpaceApplyWrites.Delete.typeIdentifier == "com.atproto.space.applyWrites#delete" && isGeneratedObject(ComAtprotoSpaceApplyWrites.Delete.self)
+        case .t387:
+            return ComAtprotoSpaceApplyWrites.CreateResult.typeIdentifier == "com.atproto.space.applyWrites#createResult" && isGeneratedObject(ComAtprotoSpaceApplyWrites.CreateResult.self)
+        case .t388:
+            return ComAtprotoSpaceApplyWrites.UpdateResult.typeIdentifier == "com.atproto.space.applyWrites#updateResult" && isGeneratedObject(ComAtprotoSpaceApplyWrites.UpdateResult.self)
+        case .t389:
+            return ComAtprotoSpaceApplyWrites.DeleteResult.typeIdentifier == "com.atproto.space.applyWrites#deleteResult" && isGeneratedObject(ComAtprotoSpaceApplyWrites.DeleteResult.self)
+        case .t390:
+            return ComAtprotoSpaceAuthorizeSpaceSync.Notify.typeIdentifier == "com.atproto.space.authorizeSpaceSync#notify" && isGeneratedObject(ComAtprotoSpaceAuthorizeSpaceSync.Notify.self)
+        case .t391:
+            return ComAtprotoSpaceDefs.Commit.typeIdentifier == "com.atproto.space.defs#commit" && isGeneratedObject(ComAtprotoSpaceDefs.Commit.self)
+        case .t392:
+            return ComAtprotoSpaceDefs.RepoWrite.typeIdentifier == "com.atproto.space.defs#repoWrite" && isGeneratedObject(ComAtprotoSpaceDefs.RepoWrite.self)
+        case .t393:
+            return ComAtprotoSpaceDefs.RepoRemoved.typeIdentifier == "com.atproto.space.defs#repoRemoved" && isGeneratedObject(ComAtprotoSpaceDefs.RepoRemoved.self)
+        case .t394:
+            return ComAtprotoSpaceListRecords.Record.typeIdentifier == "com.atproto.space.listRecords#record" && isGeneratedObject(ComAtprotoSpaceListRecords.Record.self)
+        case .t395:
+            return ComAtprotoSpaceListRepoOps.OpEntry.typeIdentifier == "com.atproto.space.listRepoOps#opEntry" && isGeneratedObject(ComAtprotoSpaceListRepoOps.OpEntry.self)
+        case .t396:
+            return ComAtprotoSpaceListSpaces.SpaceView.typeIdentifier == "com.atproto.space.listSpaces#spaceView" && isGeneratedObject(ComAtprotoSpaceListSpaces.SpaceView.self)
+        case .t397:
+            return ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.typeIdentifier == "com.atproto.space.notifySpaceUpdate#spaceDeleted" && isGeneratedObject(ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.self)
+        case .t398:
+            return ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.typeIdentifier == "com.atproto.space.notifySpaceUpdate#registrationExpired" && isGeneratedObject(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self)
+        case .t399:
+            return ComAtprotoSpacePolicy.typeIdentifier == "com.atproto.space.policy" && isGeneratedObject(ComAtprotoSpacePolicy.self)
+        case .t400:
+            return ComAtprotoSyncListHosts.Host.typeIdentifier == "com.atproto.sync.listHosts#host" && isGeneratedObject(ComAtprotoSyncListHosts.Host.self)
+        case .t401:
+            return ComAtprotoSyncListRepos.Repo.typeIdentifier == "com.atproto.sync.listRepos#repo" && isGeneratedObject(ComAtprotoSyncListRepos.Repo.self)
+        case .t402:
+            return ComAtprotoSyncListReposByCollection.Repo.typeIdentifier == "com.atproto.sync.listReposByCollection#repo" && isGeneratedObject(ComAtprotoSyncListReposByCollection.Repo.self)
+        case .t403:
+            return ComAtprotoSyncSubscribeRepos.Commit.typeIdentifier == "com.atproto.sync.subscribeRepos#commit" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Commit.self)
+        case .t404:
+            return ComAtprotoSyncSubscribeRepos.Sync.typeIdentifier == "com.atproto.sync.subscribeRepos#sync" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Sync.self)
+        case .t405:
+            return ComAtprotoSyncSubscribeRepos.Identity.typeIdentifier == "com.atproto.sync.subscribeRepos#identity" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Identity.self)
+        case .t406:
+            return ComAtprotoSyncSubscribeRepos.Account.typeIdentifier == "com.atproto.sync.subscribeRepos#account" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Account.self)
+        case .t407:
+            return ComAtprotoSyncSubscribeRepos.Info.typeIdentifier == "com.atproto.sync.subscribeRepos#info" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Info.self)
+        case .t408:
+            return ComAtprotoSyncSubscribeRepos.RepoOp.typeIdentifier == "com.atproto.sync.subscribeRepos#repoOp" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.RepoOp.self)
+        case .t409:
+            return ComAtprotoTempCheckHandleAvailability.ResultAvailable.typeIdentifier == "com.atproto.temp.checkHandleAvailability#resultAvailable" && isGeneratedObject(ComAtprotoTempCheckHandleAvailability.ResultAvailable.self)
+        case .t410:
+            return ComAtprotoTempCheckHandleAvailability.ResultUnavailable.typeIdentifier == "com.atproto.temp.checkHandleAvailability#resultUnavailable" && isGeneratedObject(ComAtprotoTempCheckHandleAvailability.ResultUnavailable.self)
+        case .t411:
+            return ComAtprotoTempCheckHandleAvailability.Suggestion.typeIdentifier == "com.atproto.temp.checkHandleAvailability#suggestion" && isGeneratedObject(ComAtprotoTempCheckHandleAvailability.Suggestion.self)
+        case .t412:
+            return ComGermnetworkDeclaration.typeIdentifier == "com.germnetwork.declaration" && isGeneratedObject(ComGermnetworkDeclaration.self)
+        case .t413:
+            return ComGermnetworkDeclaration.MessageMe.typeIdentifier == "com.germnetwork.declaration#messageMe" && isGeneratedObject(ComGermnetworkDeclaration.MessageMe.self)
+        case .t414:
+            return NetworkBskyJetstreamListSegments.Segment.typeIdentifier == "network.bsky.jetstream.listSegments#segment" && isGeneratedObject(NetworkBskyJetstreamListSegments.Segment.self)
+        case .t415:
+            return NetworkBskyJetstreamPlanSnapshot.Segment.typeIdentifier == "network.bsky.jetstream.planSnapshot#segment" && isGeneratedObject(NetworkBskyJetstreamPlanSnapshot.Segment.self)
+        case .t416:
+            return NetworkBskyJetstreamPlanSnapshot.BlockRange.typeIdentifier == "network.bsky.jetstream.planSnapshot#blockRange" && isGeneratedObject(NetworkBskyJetstreamPlanSnapshot.BlockRange.self)
+        case .t417:
+            return NetworkBskyJetstreamPlanSnapshot.Stats.typeIdentifier == "network.bsky.jetstream.planSnapshot#stats" && isGeneratedObject(NetworkBskyJetstreamPlanSnapshot.Stats.self)
+        case .t418:
+            return NetworkBskyJetstreamSubscribeEvents.Commit.typeIdentifier == "network.bsky.jetstream.subscribeEvents#commit" && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Commit.self)
+        case .t419:
+            return NetworkBskyJetstreamSubscribeEvents.Identity.typeIdentifier == "network.bsky.jetstream.subscribeEvents#identity" && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Identity.self)
+        case .t420:
+            return NetworkBskyJetstreamSubscribeEvents.Account.typeIdentifier == "network.bsky.jetstream.subscribeEvents#account" && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Account.self)
+        case .t421:
+            return NetworkBskyJetstreamSubscribeEvents.Sync.typeIdentifier == "network.bsky.jetstream.subscribeEvents#sync" && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Sync.self)
+        case .t422:
+            return NetworkBskyJetstreamSubscribeEvents.Info.typeIdentifier == "network.bsky.jetstream.subscribeEvents#info" && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Info.self)
+        case .t423:
+            return SiteStandardDocument.Contributor.typeIdentifier == "site.standard.document#contributor" && isGeneratedObject(SiteStandardDocument.Contributor.self)
+        case .t424:
+            return SiteStandardDocument.typeIdentifier == "site.standard.document" && isGeneratedObject(SiteStandardDocument.self)
+        case .t425:
+            return SiteStandardPublication.typeIdentifier == "site.standard.publication" && isGeneratedObject(SiteStandardPublication.self)
+        case .t426:
+            return SiteStandardPublication.Preferences.typeIdentifier == "site.standard.publication#preferences" && isGeneratedObject(SiteStandardPublication.Preferences.self)
+        case .t427:
+            return SiteStandardGraphRecommend.typeIdentifier == "site.standard.graph.recommend" && isGeneratedObject(SiteStandardGraphRecommend.self)
+        case .t428:
+            return SiteStandardGraphSubscription.typeIdentifier == "site.standard.graph.subscription" && isGeneratedObject(SiteStandardGraphSubscription.self)
+        case .t429:
+            return SiteStandardThemeBasic.typeIdentifier == "site.standard.theme.basic" && isGeneratedObject(SiteStandardThemeBasic.self)
+        case .t430:
+            return SiteStandardThemeColor.Rgb.typeIdentifier == "site.standard.theme.color#rgb" && isGeneratedObject(SiteStandardThemeColor.Rgb.self)
+        case .t431:
+            return SiteStandardThemeColor.Rgba.typeIdentifier == "site.standard.theme.color#rgba" && isGeneratedObject(SiteStandardThemeColor.Rgba.self)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+        _ id: CoreTypeID,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        if id == .t126 {
+            return try decodeCoreNC(AppBskyFeedPost.self, from: &decoder)
+        }
+        return try _decodeCoreNewCodableSlow(id, from: &decoder)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inline(never)
+    @usableFromInline
+    static func _decodeCoreNewCodableSlow<D: JSONDecoderProtocol & ~Escapable>(
+        _ id: CoreTypeID,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        switch id {
+        case .t0, .t1, .t2, .t3, .t4, .t5, .t6, .t7, .t8, .t9, .t10, .t11, .t12, .t13, .t14, .t15, .t16, .t17, .t18, .t19, .t20, .t21, .t22, .t23, .t24, .t25, .t26, .t27, .t28, .t29, .t30, .t31, .t32, .t33, .t34, .t35, .t36, .t37:
+            return try decodeCoreNewCodable_group0(id, from: &decoder)
+        case .t38, .t39, .t40, .t41, .t42, .t43, .t44, .t45, .t46, .t47, .t48, .t49:
+            return try decodeCoreNewCodable_group1(id, from: &decoder)
+        case .t50, .t51:
+            return try decodeCoreNewCodable_group2(id, from: &decoder)
+        case .t52, .t53, .t54:
+            return try decodeCoreNewCodable_group3(id, from: &decoder)
+        case .t55, .t56, .t57, .t58, .t59, .t60, .t61, .t62, .t63, .t64, .t65:
+            return try decodeCoreNewCodable_group4(id, from: &decoder)
+        case .t66, .t67, .t68, .t69, .t70, .t71, .t72, .t73, .t74, .t75, .t76, .t77, .t78, .t79, .t80, .t81, .t82, .t83, .t84, .t85, .t86, .t87, .t88, .t89, .t90, .t91, .t92, .t93, .t94, .t95, .t96, .t97, .t98, .t99, .t100, .t101:
+            return try decodeCoreNewCodable_group5(id, from: &decoder)
+        case .t102, .t103, .t104, .t105, .t106, .t107, .t108, .t109, .t110, .t111, .t112, .t113, .t114, .t115, .t116, .t117, .t118, .t119, .t120, .t121, .t122, .t123, .t124, .t125, .t126, .t127, .t128, .t129, .t130, .t131, .t132, .t133, .t134, .t135, .t136, .t137:
+            return try decodeCoreNewCodable_group6(id, from: &decoder)
+        case .t138, .t139, .t140, .t141, .t142, .t143, .t144, .t145, .t146, .t147, .t148, .t149, .t150, .t151, .t152, .t153, .t154, .t155, .t156:
+            return try decodeCoreNewCodable_group7(id, from: &decoder)
+        case .t157, .t158, .t159, .t160, .t161:
+            return try decodeCoreNewCodable_group8(id, from: &decoder)
+        case .t162, .t163, .t164, .t165, .t166, .t167, .t168, .t169, .t170, .t171, .t172, .t173, .t174, .t175, .t176, .t177, .t178, .t179, .t180, .t181, .t182, .t183, .t184, .t185, .t186, .t187, .t188, .t189, .t190, .t191, .t192, .t193, .t194, .t195, .t196, .t197, .t198, .t199, .t200, .t201:
+            return try decodeCoreNewCodable_group9(id, from: &decoder)
+        case .t202, .t203, .t204, .t205, .t206:
+            return try decodeCoreNewCodable_group10(id, from: &decoder)
+        case .t207, .t208, .t209, .t210, .t211, .t212, .t213, .t214, .t215, .t216, .t217, .t218, .t219, .t220, .t221, .t222, .t223, .t224, .t225, .t226, .t227, .t228, .t229, .t230, .t231, .t232, .t233, .t234, .t235, .t236, .t237, .t238, .t239, .t240, .t241, .t242, .t243, .t244, .t245, .t246, .t247, .t248, .t249, .t250, .t251, .t252, .t253, .t254:
+            return try decodeCoreNewCodable_group11(id, from: &decoder)
+        case .t255:
+            return try decodeCoreNewCodable_group12(id, from: &decoder)
+        case .t256, .t257, .t258, .t259, .t260:
+            return try decodeCoreNewCodable_group13(id, from: &decoder)
+        case .t261, .t262, .t263, .t264, .t265, .t266, .t267, .t268, .t269, .t270, .t271, .t272, .t273, .t274, .t275, .t276, .t277, .t278, .t279, .t280, .t281, .t282, .t283, .t284, .t285, .t286, .t287, .t288, .t289, .t290, .t291, .t292, .t293, .t294, .t295, .t296, .t297, .t298, .t299, .t300, .t301, .t302, .t303, .t304, .t305, .t306, .t307, .t308, .t309, .t310, .t311, .t312, .t313, .t314, .t315, .t316, .t317, .t318, .t319:
+            return try decodeCoreNewCodable_group14(id, from: &decoder)
+        case .t320, .t321:
+            return try decodeCoreNewCodable_group15(id, from: &decoder)
+        case .t322, .t323, .t324, .t325, .t326, .t327, .t328:
+            return try decodeCoreNewCodable_group16(id, from: &decoder)
+        case .t329, .t330, .t331, .t332, .t333, .t334, .t335, .t336, .t337, .t338, .t339, .t340, .t341, .t342, .t343:
+            return try decodeCoreNewCodable_group17(id, from: &decoder)
+        case .t344, .t345:
+            return try decodeCoreNewCodable_group18(id, from: &decoder)
+        case .t346, .t347, .t348, .t349, .t350:
+            return try decodeCoreNewCodable_group19(id, from: &decoder)
+        case .t351:
+            return try decodeCoreNewCodable_group20(id, from: &decoder)
+        case .t352, .t353, .t354, .t355, .t356, .t357, .t358, .t359:
+            return try decodeCoreNewCodable_group21(id, from: &decoder)
+        case .t360:
+            return try decodeCoreNewCodable_group22(id, from: &decoder)
+        case .t361:
+            return try decodeCoreNewCodable_group23(id, from: &decoder)
+        case .t362, .t363, .t364:
+            return try decodeCoreNewCodable_group24(id, from: &decoder)
+        case .t365:
+            return try decodeCoreNewCodable_group25(id, from: &decoder)
+        case .t366:
+            return try decodeCoreNewCodable_group26(id, from: &decoder)
+        case .t367, .t368, .t369, .t370, .t371, .t372, .t373, .t374, .t375, .t376:
+            return try decodeCoreNewCodable_group27(id, from: &decoder)
+        case .t377, .t378, .t379, .t380, .t381, .t382, .t383:
+            return try decodeCoreNewCodable_group28(id, from: &decoder)
+        case .t384, .t385, .t386, .t387, .t388, .t389, .t390, .t391, .t392, .t393, .t394, .t395, .t396, .t397, .t398, .t399:
+            return try decodeCoreNewCodable_group29(id, from: &decoder)
+        case .t400, .t401, .t402, .t403, .t404, .t405, .t406, .t407, .t408:
+            return try decodeCoreNewCodable_group30(id, from: &decoder)
+        case .t409, .t410, .t411:
+            return try decodeCoreNewCodable_group31(id, from: &decoder)
+        case .t412, .t413:
+            return try decodeCoreNewCodable_group32(id, from: &decoder)
+        case .t414, .t415, .t416, .t417, .t418, .t419, .t420, .t421, .t422:
+            return try decodeCoreNewCodable_group33(id, from: &decoder)
+        case .t423, .t424:
+            return try decodeCoreNewCodable_group34(id, from: &decoder)
+        case .t425, .t426:
+            return try decodeCoreNewCodable_group35(id, from: &decoder)
+        case .t427, .t428:
+            return try decodeCoreNewCodable_group36(id, from: &decoder)
+        case .t429, .t430, .t431:
+            return try decodeCoreNewCodable_group37(id, from: &decoder)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         _ type: String,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.actor.contentVisibilityDeclaration":
+        guard let id = matchCoreTypeID(type) else {
+            return nil
+        }
+        return try decodeCoreNewCodable(id, from: &decoder)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func decodeCoreNewCodable_group0<D: JSONDecoderProtocol & ~Escapable>(
+        _ id: CoreTypeID,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        switch id {
+        case .t0:
             return try decodeCoreNC(AppBskyActorContentVisibilityDeclaration.self, from: &decoder)
-        case "app.bsky.actor.defs#profileViewBasic":
+        case .t1:
             return try decodeCoreNC(AppBskyActorDefs.ProfileViewBasic.self, from: &decoder)
-        case "app.bsky.actor.defs#profileView":
+        case .t2:
             return try decodeCoreNC(AppBskyActorDefs.ProfileView.self, from: &decoder)
-        case "app.bsky.actor.defs#profileViewDetailed":
+        case .t3:
             return try decodeCoreNC(AppBskyActorDefs.ProfileViewDetailed.self, from: &decoder)
-        case "app.bsky.actor.defs#profileAssociated":
+        case .t4:
             return try decodeCoreNC(AppBskyActorDefs.ProfileAssociated.self, from: &decoder)
-        case "app.bsky.actor.defs#profileAssociatedChat":
+        case .t5:
             return try decodeCoreNC(AppBskyActorDefs.ProfileAssociatedChat.self, from: &decoder)
-        case "app.bsky.actor.defs#profileAssociatedGerm":
+        case .t6:
             return try decodeCoreNC(AppBskyActorDefs.ProfileAssociatedGerm.self, from: &decoder)
-        case "app.bsky.actor.defs#profileLinkView":
+        case .t7:
             return try decodeCoreNC(AppBskyActorDefs.ProfileLinkView.self, from: &decoder)
-        case "app.bsky.actor.defs#profileAssociatedActivitySubscription":
+        case .t8:
             return try decodeCoreNC(AppBskyActorDefs.ProfileAssociatedActivitySubscription.self, from: &decoder)
-        case "app.bsky.actor.defs#viewerState":
+        case .t9:
             return try decodeCoreNC(AppBskyActorDefs.ViewerState.self, from: &decoder)
-        case "app.bsky.actor.defs#knownFollowers":
+        case .t10:
             return try decodeCoreNC(AppBskyActorDefs.KnownFollowers.self, from: &decoder)
-        case "app.bsky.actor.defs#verificationState":
+        case .t11:
             return try decodeCoreNC(AppBskyActorDefs.VerificationState.self, from: &decoder)
-        case "app.bsky.actor.defs#verificationView":
+        case .t12:
             return try decodeCoreNC(AppBskyActorDefs.VerificationView.self, from: &decoder)
-        case "app.bsky.actor.defs#adultContentPref":
+        case .t13:
             return try decodeCoreNC(AppBskyActorDefs.AdultContentPref.self, from: &decoder)
-        case "app.bsky.actor.defs#contentLabelPref":
+        case .t14:
             return try decodeCoreNC(AppBskyActorDefs.ContentLabelPref.self, from: &decoder)
-        case "app.bsky.actor.defs#savedFeed":
+        case .t15:
             return try decodeCoreNC(AppBskyActorDefs.SavedFeed.self, from: &decoder)
-        case "app.bsky.actor.defs#savedFeedsPrefV2":
+        case .t16:
             return try decodeCoreNC(AppBskyActorDefs.SavedFeedsPrefV2.self, from: &decoder)
-        case "app.bsky.actor.defs#savedFeedsPref":
+        case .t17:
             return try decodeCoreNC(AppBskyActorDefs.SavedFeedsPref.self, from: &decoder)
-        case "app.bsky.actor.defs#personalDetailsPref":
+        case .t18:
             return try decodeCoreNC(AppBskyActorDefs.PersonalDetailsPref.self, from: &decoder)
-        case "app.bsky.actor.defs#declaredAgePref":
+        case .t19:
             return try decodeCoreNC(AppBskyActorDefs.DeclaredAgePref.self, from: &decoder)
-        case "app.bsky.actor.defs#feedViewPref":
+        case .t20:
             return try decodeCoreNC(AppBskyActorDefs.FeedViewPref.self, from: &decoder)
-        case "app.bsky.actor.defs#threadViewPref":
+        case .t21:
             return try decodeCoreNC(AppBskyActorDefs.ThreadViewPref.self, from: &decoder)
-        case "app.bsky.actor.defs#interestsPref":
+        case .t22:
             return try decodeCoreNC(AppBskyActorDefs.InterestsPref.self, from: &decoder)
-        case "app.bsky.actor.defs#mutedWord":
+        case .t23:
             return try decodeCoreNC(AppBskyActorDefs.MutedWord.self, from: &decoder)
-        case "app.bsky.actor.defs#mutedWordsPref":
+        case .t24:
             return try decodeCoreNC(AppBskyActorDefs.MutedWordsPref.self, from: &decoder)
-        case "app.bsky.actor.defs#hiddenPostsPref":
+        case .t25:
             return try decodeCoreNC(AppBskyActorDefs.HiddenPostsPref.self, from: &decoder)
-        case "app.bsky.actor.defs#labelersPref":
+        case .t26:
             return try decodeCoreNC(AppBskyActorDefs.LabelersPref.self, from: &decoder)
-        case "app.bsky.actor.defs#labelerPrefItem":
+        case .t27:
             return try decodeCoreNC(AppBskyActorDefs.LabelerPrefItem.self, from: &decoder)
-        case "app.bsky.actor.defs#bskyAppStatePref":
+        case .t28:
             return try decodeCoreNC(AppBskyActorDefs.BskyAppStatePref.self, from: &decoder)
-        case "app.bsky.actor.defs#bskyAppProgressGuide":
+        case .t29:
             return try decodeCoreNC(AppBskyActorDefs.BskyAppProgressGuide.self, from: &decoder)
-        case "app.bsky.actor.defs#nux":
+        case .t30:
             return try decodeCoreNC(AppBskyActorDefs.Nux.self, from: &decoder)
-        case "app.bsky.actor.defs#verificationPrefs":
+        case .t31:
             return try decodeCoreNC(AppBskyActorDefs.VerificationPrefs.self, from: &decoder)
-        case "app.bsky.actor.defs#liveEventPreferences":
+        case .t32:
             return try decodeCoreNC(AppBskyActorDefs.LiveEventPreferences.self, from: &decoder)
-        case "app.bsky.actor.defs#postInteractionSettingsPref":
+        case .t33:
             return try decodeCoreNC(AppBskyActorDefs.PostInteractionSettingsPref.self, from: &decoder)
-        case "app.bsky.actor.defs#statusView":
+        case .t34:
             return try decodeCoreNC(AppBskyActorDefs.StatusView.self, from: &decoder)
-        case "app.bsky.actor.link":
+        case .t35:
             return try decodeCoreNC(AppBskyActorLink.self, from: &decoder)
-        case "app.bsky.actor.profile":
+        case .t36:
             return try decodeCoreNC(AppBskyActorProfile.self, from: &decoder)
-        case "app.bsky.actor.status":
+        case .t37:
             return try decodeCoreNC(AppBskyActorStatus.self, from: &decoder)
         default:
             return nil
@@ -4337,33 +6987,33 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group1<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.ageassurance.defs#state":
+        switch id {
+        case .t38:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.State.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#stateMetadata":
+        case .t39:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.StateMetadata.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#config":
+        case .t40:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.Config.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#configRegion":
+        case .t41:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.ConfigRegion.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#configRegionRuleDefault":
+        case .t42:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.ConfigRegionRuleDefault.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge":
+        case .t43:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge":
+        case .t44:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge":
+        case .t45:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge":
+        case .t46:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan":
+        case .t47:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan":
+        case .t48:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan.self, from: &decoder)
-        case "app.bsky.ageassurance.defs#event":
+        case .t49:
             return try decodeCoreNC(AppBskyAgeassuranceDefs.Event.self, from: &decoder)
         default:
             return nil
@@ -4372,13 +7022,13 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group2<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.bookmark.defs#bookmark":
+        switch id {
+        case .t50:
             return try decodeCoreNC(AppBskyBookmarkDefs.Bookmark.self, from: &decoder)
-        case "app.bsky.bookmark.defs#bookmarkView":
+        case .t51:
             return try decodeCoreNC(AppBskyBookmarkDefs.BookmarkView.self, from: &decoder)
         default:
             return nil
@@ -4387,15 +7037,15 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group3<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.contact.defs#matchAndContactIndex":
+        switch id {
+        case .t52:
             return try decodeCoreNC(AppBskyContactDefs.MatchAndContactIndex.self, from: &decoder)
-        case "app.bsky.contact.defs#syncStatus":
+        case .t53:
             return try decodeCoreNC(AppBskyContactDefs.SyncStatus.self, from: &decoder)
-        case "app.bsky.contact.defs#notification":
+        case .t54:
             return try decodeCoreNC(AppBskyContactDefs.Notification.self, from: &decoder)
         default:
             return nil
@@ -4404,31 +7054,31 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group4<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.draft.defs#draftWithId":
+        switch id {
+        case .t55:
             return try decodeCoreNC(AppBskyDraftDefs.DraftWithId.self, from: &decoder)
-        case "app.bsky.draft.defs#draft":
+        case .t56:
             return try decodeCoreNC(AppBskyDraftDefs.Draft.self, from: &decoder)
-        case "app.bsky.draft.defs#draftPost":
+        case .t57:
             return try decodeCoreNC(AppBskyDraftDefs.DraftPost.self, from: &decoder)
-        case "app.bsky.draft.defs#draftView":
+        case .t58:
             return try decodeCoreNC(AppBskyDraftDefs.DraftView.self, from: &decoder)
-        case "app.bsky.draft.defs#draftEmbedLocalRef":
+        case .t59:
             return try decodeCoreNC(AppBskyDraftDefs.DraftEmbedLocalRef.self, from: &decoder)
-        case "app.bsky.draft.defs#draftEmbedCaption":
+        case .t60:
             return try decodeCoreNC(AppBskyDraftDefs.DraftEmbedCaption.self, from: &decoder)
-        case "app.bsky.draft.defs#draftEmbedGallery":
+        case .t61:
             return try decodeCoreNC(AppBskyDraftDefs.DraftEmbedGallery.self, from: &decoder)
-        case "app.bsky.draft.defs#draftEmbedImage":
+        case .t62:
             return try decodeCoreNC(AppBskyDraftDefs.DraftEmbedImage.self, from: &decoder)
-        case "app.bsky.draft.defs#draftEmbedVideo":
+        case .t63:
             return try decodeCoreNC(AppBskyDraftDefs.DraftEmbedVideo.self, from: &decoder)
-        case "app.bsky.draft.defs#draftEmbedExternal":
+        case .t64:
             return try decodeCoreNC(AppBskyDraftDefs.DraftEmbedExternal.self, from: &decoder)
-        case "app.bsky.draft.defs#draftEmbedRecord":
+        case .t65:
             return try decodeCoreNC(AppBskyDraftDefs.DraftEmbedRecord.self, from: &decoder)
         default:
             return nil
@@ -4437,81 +7087,81 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group5<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.embed.defs#aspectRatio":
+        switch id {
+        case .t66:
             return try decodeCoreNC(AppBskyEmbedDefs.AspectRatio.self, from: &decoder)
-        case "app.bsky.embed.external":
+        case .t67:
             return try decodeCoreNC(AppBskyEmbedExternal.self, from: &decoder)
-        case "app.bsky.embed.external#external":
+        case .t68:
             return try decodeCoreNC(AppBskyEmbedExternal.External.self, from: &decoder)
-        case "app.bsky.embed.external#view":
+        case .t69:
             return try decodeCoreNC(AppBskyEmbedExternal.View.self, from: &decoder)
-        case "app.bsky.embed.external#viewExternal":
+        case .t70:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewExternal.self, from: &decoder)
-        case "app.bsky.embed.external#viewExternalSource":
+        case .t71:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewExternalSource.self, from: &decoder)
-        case "app.bsky.embed.external#viewExternalSourceTheme":
+        case .t72:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewExternalSourceTheme.self, from: &decoder)
-        case "app.bsky.embed.external#colorRGB":
+        case .t73:
             return try decodeCoreNC(AppBskyEmbedExternal.ColorRGB.self, from: &decoder)
-        case "app.bsky.embed.external#viewArticle":
+        case .t74:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewArticle.self, from: &decoder)
-        case "app.bsky.embed.external#viewArticleViewerState":
+        case .t75:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewArticleViewerState.self, from: &decoder)
-        case "app.bsky.embed.external#viewArticlePublication":
+        case .t76:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewArticlePublication.self, from: &decoder)
-        case "app.bsky.embed.external#viewArticlePublicationViewerState":
+        case .t77:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewArticlePublicationViewerState.self, from: &decoder)
-        case "app.bsky.embed.external#viewArticlePublicationTheme":
+        case .t78:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewArticlePublicationTheme.self, from: &decoder)
-        case "app.bsky.embed.external#viewGallery":
+        case .t79:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewGallery.self, from: &decoder)
-        case "app.bsky.embed.external#viewGalleryViewerState":
+        case .t80:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewGalleryViewerState.self, from: &decoder)
-        case "app.bsky.embed.external#viewGalleryImage":
+        case .t81:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewGalleryImage.self, from: &decoder)
-        case "app.bsky.embed.external#viewLivestream":
+        case .t82:
             return try decodeCoreNC(AppBskyEmbedExternal.ViewLivestream.self, from: &decoder)
-        case "app.bsky.embed.gallery":
+        case .t83:
             return try decodeCoreNC(AppBskyEmbedGallery.self, from: &decoder)
-        case "app.bsky.embed.gallery#image":
+        case .t84:
             return try decodeCoreNC(AppBskyEmbedGallery.Image.self, from: &decoder)
-        case "app.bsky.embed.gallery#view":
+        case .t85:
             return try decodeCoreNC(AppBskyEmbedGallery.View.self, from: &decoder)
-        case "app.bsky.embed.gallery#viewImage":
+        case .t86:
             return try decodeCoreNC(AppBskyEmbedGallery.ViewImage.self, from: &decoder)
-        case "app.bsky.embed.images":
+        case .t87:
             return try decodeCoreNC(AppBskyEmbedImages.self, from: &decoder)
-        case "app.bsky.embed.images#image":
+        case .t88:
             return try decodeCoreNC(AppBskyEmbedImages.Image.self, from: &decoder)
-        case "app.bsky.embed.images#view":
+        case .t89:
             return try decodeCoreNC(AppBskyEmbedImages.View.self, from: &decoder)
-        case "app.bsky.embed.images#viewImage":
+        case .t90:
             return try decodeCoreNC(AppBskyEmbedImages.ViewImage.self, from: &decoder)
-        case "app.bsky.embed.record":
+        case .t91:
             return try decodeCoreNC(AppBskyEmbedRecord.self, from: &decoder)
-        case "app.bsky.embed.record#view":
+        case .t92:
             return try decodeCoreNC(AppBskyEmbedRecord.View.self, from: &decoder)
-        case "app.bsky.embed.record#viewRecord":
+        case .t93:
             return try decodeCoreNC(AppBskyEmbedRecord.ViewRecord.self, from: &decoder)
-        case "app.bsky.embed.record#viewNotFound":
+        case .t94:
             return try decodeCoreNC(AppBskyEmbedRecord.ViewNotFound.self, from: &decoder)
-        case "app.bsky.embed.record#viewBlocked":
+        case .t95:
             return try decodeCoreNC(AppBskyEmbedRecord.ViewBlocked.self, from: &decoder)
-        case "app.bsky.embed.record#viewDetached":
+        case .t96:
             return try decodeCoreNC(AppBskyEmbedRecord.ViewDetached.self, from: &decoder)
-        case "app.bsky.embed.recordWithMedia":
+        case .t97:
             return try decodeCoreNC(AppBskyEmbedRecordWithMedia.self, from: &decoder)
-        case "app.bsky.embed.recordWithMedia#view":
+        case .t98:
             return try decodeCoreNC(AppBskyEmbedRecordWithMedia.View.self, from: &decoder)
-        case "app.bsky.embed.video":
+        case .t99:
             return try decodeCoreNC(AppBskyEmbedVideo.self, from: &decoder)
-        case "app.bsky.embed.video#caption":
+        case .t100:
             return try decodeCoreNC(AppBskyEmbedVideo.Caption.self, from: &decoder)
-        case "app.bsky.embed.video#view":
+        case .t101:
             return try decodeCoreNC(AppBskyEmbedVideo.View.self, from: &decoder)
         default:
             return nil
@@ -4520,81 +7170,81 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group6<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.feed.defs#postView":
+        switch id {
+        case .t102:
             return try decodeCoreNC(AppBskyFeedDefs.PostView.self, from: &decoder)
-        case "app.bsky.feed.defs#viewerState":
+        case .t103:
             return try decodeCoreNC(AppBskyFeedDefs.ViewerState.self, from: &decoder)
-        case "app.bsky.feed.defs#knownLikers":
+        case .t104:
             return try decodeCoreNC(AppBskyFeedDefs.KnownLikers.self, from: &decoder)
-        case "app.bsky.feed.defs#threadContext":
+        case .t105:
             return try decodeCoreNC(AppBskyFeedDefs.ThreadContext.self, from: &decoder)
-        case "app.bsky.feed.defs#feedViewPost":
+        case .t106:
             return try decodeCoreNC(AppBskyFeedDefs.FeedViewPost.self, from: &decoder)
-        case "app.bsky.feed.defs#replyRef":
+        case .t107:
             return try decodeCoreNC(AppBskyFeedDefs.ReplyRef.self, from: &decoder)
-        case "app.bsky.feed.defs#reasonRepost":
+        case .t108:
             return try decodeCoreNC(AppBskyFeedDefs.ReasonRepost.self, from: &decoder)
-        case "app.bsky.feed.defs#reasonPin":
+        case .t109:
             return try decodeCoreNC(AppBskyFeedDefs.ReasonPin.self, from: &decoder)
-        case "app.bsky.feed.defs#threadViewPost":
+        case .t110:
             return try decodeCoreNC(AppBskyFeedDefs.ThreadViewPost.self, from: &decoder)
-        case "app.bsky.feed.defs#notFoundPost":
+        case .t111:
             return try decodeCoreNC(AppBskyFeedDefs.NotFoundPost.self, from: &decoder)
-        case "app.bsky.feed.defs#blockedPost":
+        case .t112:
             return try decodeCoreNC(AppBskyFeedDefs.BlockedPost.self, from: &decoder)
-        case "app.bsky.feed.defs#blockedAuthor":
+        case .t113:
             return try decodeCoreNC(AppBskyFeedDefs.BlockedAuthor.self, from: &decoder)
-        case "app.bsky.feed.defs#generatorView":
+        case .t114:
             return try decodeCoreNC(AppBskyFeedDefs.GeneratorView.self, from: &decoder)
-        case "app.bsky.feed.defs#generatorViewerState":
+        case .t115:
             return try decodeCoreNC(AppBskyFeedDefs.GeneratorViewerState.self, from: &decoder)
-        case "app.bsky.feed.defs#skeletonFeedPost":
+        case .t116:
             return try decodeCoreNC(AppBskyFeedDefs.SkeletonFeedPost.self, from: &decoder)
-        case "app.bsky.feed.defs#skeletonReasonRepost":
+        case .t117:
             return try decodeCoreNC(AppBskyFeedDefs.SkeletonReasonRepost.self, from: &decoder)
-        case "app.bsky.feed.defs#skeletonReasonPin":
+        case .t118:
             return try decodeCoreNC(AppBskyFeedDefs.SkeletonReasonPin.self, from: &decoder)
-        case "app.bsky.feed.defs#threadgateView":
+        case .t119:
             return try decodeCoreNC(AppBskyFeedDefs.ThreadgateView.self, from: &decoder)
-        case "app.bsky.feed.defs#interaction":
+        case .t120:
             return try decodeCoreNC(AppBskyFeedDefs.Interaction.self, from: &decoder)
-        case "app.bsky.feed.describeFeedGenerator#feed":
+        case .t121:
             return try decodeCoreNC(AppBskyFeedDescribeFeedGenerator.Feed.self, from: &decoder)
-        case "app.bsky.feed.describeFeedGenerator#links":
+        case .t122:
             return try decodeCoreNC(AppBskyFeedDescribeFeedGenerator.Links.self, from: &decoder)
-        case "app.bsky.feed.generator":
+        case .t123:
             return try decodeCoreNC(AppBskyFeedGenerator.self, from: &decoder)
-        case "app.bsky.feed.getLikes#like":
+        case .t124:
             return try decodeCoreNC(AppBskyFeedGetLikes.Like.self, from: &decoder)
-        case "app.bsky.feed.like":
+        case .t125:
             return try decodeCoreNC(AppBskyFeedLike.self, from: &decoder)
-        case "app.bsky.feed.post":
+        case .t126:
             return try decodeCoreNC(AppBskyFeedPost.self, from: &decoder)
-        case "app.bsky.feed.post#replyRef":
+        case .t127:
             return try decodeCoreNC(AppBskyFeedPost.ReplyRef.self, from: &decoder)
-        case "app.bsky.feed.post#entity":
+        case .t128:
             return try decodeCoreNC(AppBskyFeedPost.Entity.self, from: &decoder)
-        case "app.bsky.feed.post#textSlice":
+        case .t129:
             return try decodeCoreNC(AppBskyFeedPost.TextSlice.self, from: &decoder)
-        case "app.bsky.feed.postgate":
+        case .t130:
             return try decodeCoreNC(AppBskyFeedPostgate.self, from: &decoder)
-        case "app.bsky.feed.postgate#disableRule":
+        case .t131:
             return try decodeCoreNC(AppBskyFeedPostgate.DisableRule.self, from: &decoder)
-        case "app.bsky.feed.repost":
+        case .t132:
             return try decodeCoreNC(AppBskyFeedRepost.self, from: &decoder)
-        case "app.bsky.feed.threadgate":
+        case .t133:
             return try decodeCoreNC(AppBskyFeedThreadgate.self, from: &decoder)
-        case "app.bsky.feed.threadgate#mentionRule":
+        case .t134:
             return try decodeCoreNC(AppBskyFeedThreadgate.MentionRule.self, from: &decoder)
-        case "app.bsky.feed.threadgate#followerRule":
+        case .t135:
             return try decodeCoreNC(AppBskyFeedThreadgate.FollowerRule.self, from: &decoder)
-        case "app.bsky.feed.threadgate#followingRule":
+        case .t136:
             return try decodeCoreNC(AppBskyFeedThreadgate.FollowingRule.self, from: &decoder)
-        case "app.bsky.feed.threadgate#listRule":
+        case .t137:
             return try decodeCoreNC(AppBskyFeedThreadgate.ListRule.self, from: &decoder)
         default:
             return nil
@@ -4603,47 +7253,47 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group7<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.graph.block":
+        switch id {
+        case .t138:
             return try decodeCoreNC(AppBskyGraphBlock.self, from: &decoder)
-        case "app.bsky.graph.defs#listViewBasic":
+        case .t139:
             return try decodeCoreNC(AppBskyGraphDefs.ListViewBasic.self, from: &decoder)
-        case "app.bsky.graph.defs#listView":
+        case .t140:
             return try decodeCoreNC(AppBskyGraphDefs.ListView.self, from: &decoder)
-        case "app.bsky.graph.defs#listItemView":
+        case .t141:
             return try decodeCoreNC(AppBskyGraphDefs.ListItemView.self, from: &decoder)
-        case "app.bsky.graph.defs#starterPackView":
+        case .t142:
             return try decodeCoreNC(AppBskyGraphDefs.StarterPackView.self, from: &decoder)
-        case "app.bsky.graph.defs#starterPackViewBasic":
+        case .t143:
             return try decodeCoreNC(AppBskyGraphDefs.StarterPackViewBasic.self, from: &decoder)
-        case "app.bsky.graph.defs#listViewerState":
+        case .t144:
             return try decodeCoreNC(AppBskyGraphDefs.ListViewerState.self, from: &decoder)
-        case "app.bsky.graph.defs#notFoundActor":
+        case .t145:
             return try decodeCoreNC(AppBskyGraphDefs.NotFoundActor.self, from: &decoder)
-        case "app.bsky.graph.defs#relationship":
+        case .t146:
             return try decodeCoreNC(AppBskyGraphDefs.Relationship.self, from: &decoder)
-        case "app.bsky.graph.follow":
+        case .t147:
             return try decodeCoreNC(AppBskyGraphFollow.self, from: &decoder)
-        case "app.bsky.graph.getListsWithMembership#listWithMembership":
+        case .t148:
             return try decodeCoreNC(AppBskyGraphGetListsWithMembership.ListWithMembership.self, from: &decoder)
-        case "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership":
+        case .t149:
             return try decodeCoreNC(AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.self, from: &decoder)
-        case "app.bsky.graph.list":
+        case .t150:
             return try decodeCoreNC(AppBskyGraphList.self, from: &decoder)
-        case "app.bsky.graph.listblock":
+        case .t151:
             return try decodeCoreNC(AppBskyGraphListblock.self, from: &decoder)
-        case "app.bsky.graph.listitem":
+        case .t152:
             return try decodeCoreNC(AppBskyGraphListitem.self, from: &decoder)
-        case "app.bsky.graph.referencelistoptout":
+        case .t153:
             return try decodeCoreNC(AppBskyGraphReferencelistoptout.self, from: &decoder)
-        case "app.bsky.graph.starterpack":
+        case .t154:
             return try decodeCoreNC(AppBskyGraphStarterpack.self, from: &decoder)
-        case "app.bsky.graph.starterpack#feedItem":
+        case .t155:
             return try decodeCoreNC(AppBskyGraphStarterpack.FeedItem.self, from: &decoder)
-        case "app.bsky.graph.verification":
+        case .t156:
             return try decodeCoreNC(AppBskyGraphVerification.self, from: &decoder)
         default:
             return nil
@@ -4652,19 +7302,19 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group8<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.labeler.defs#labelerView":
+        switch id {
+        case .t157:
             return try decodeCoreNC(AppBskyLabelerDefs.LabelerView.self, from: &decoder)
-        case "app.bsky.labeler.defs#labelerViewDetailed":
+        case .t158:
             return try decodeCoreNC(AppBskyLabelerDefs.LabelerViewDetailed.self, from: &decoder)
-        case "app.bsky.labeler.defs#labelerViewerState":
+        case .t159:
             return try decodeCoreNC(AppBskyLabelerDefs.LabelerViewerState.self, from: &decoder)
-        case "app.bsky.labeler.defs#labelerPolicies":
+        case .t160:
             return try decodeCoreNC(AppBskyLabelerDefs.LabelerPolicies.self, from: &decoder)
-        case "app.bsky.labeler.service":
+        case .t161:
             return try decodeCoreNC(AppBskyLabelerService.self, from: &decoder)
         default:
             return nil
@@ -4673,89 +7323,89 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group9<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.notification.declaration":
+        switch id {
+        case .t162:
             return try decodeCoreNC(AppBskyNotificationDeclaration.self, from: &decoder)
-        case "app.bsky.notification.defs#recordDeleted":
+        case .t163:
             return try decodeCoreNC(AppBskyNotificationDefs.RecordDeleted.self, from: &decoder)
-        case "app.bsky.notification.defs#chatPreference":
+        case .t164:
             return try decodeCoreNC(AppBskyNotificationDefs.ChatPreference.self, from: &decoder)
-        case "app.bsky.notification.defs#filterablePreference":
+        case .t165:
             return try decodeCoreNC(AppBskyNotificationDefs.FilterablePreference.self, from: &decoder)
-        case "app.bsky.notification.defs#preference":
+        case .t166:
             return try decodeCoreNC(AppBskyNotificationDefs.Preference.self, from: &decoder)
-        case "app.bsky.notification.defs#preferences":
+        case .t167:
             return try decodeCoreNC(AppBskyNotificationDefs.Preferences.self, from: &decoder)
-        case "app.bsky.notification.defs#activitySubscription":
+        case .t168:
             return try decodeCoreNC(AppBskyNotificationDefs.ActivitySubscription.self, from: &decoder)
-        case "app.bsky.notification.defs#subjectActivitySubscription":
+        case .t169:
             return try decodeCoreNC(AppBskyNotificationDefs.SubjectActivitySubscription.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#group":
+        case .t170:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.Group.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#likeGroup":
+        case .t171:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.LikeGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#likeItem":
+        case .t172:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.LikeItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#multiPostLikeGroup":
+        case .t173:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#multiPostLikeItem":
+        case .t174:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup":
+        case .t175:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#multiPostRepostItem":
+        case .t176:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup":
+        case .t177:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostItem":
+        case .t178:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup":
+        case .t179:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostItem":
+        case .t180:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#repostGroup":
+        case .t181:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.RepostGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#repostItem":
+        case .t182:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.RepostItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#likeViaRepostGroup":
+        case .t183:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#likeViaRepostItem":
+        case .t184:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#repostViaRepostGroup":
+        case .t185:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#repostViaRepostItem":
+        case .t186:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#followGroup":
+        case .t187:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.FollowGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#followItem":
+        case .t188:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.FollowItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#subscribedPostGroup":
+        case .t189:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#subscribedPostItem":
+        case .t190:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.SubscribedPostItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#generatorLikeGroup":
+        case .t191:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#generatorLikeItem":
+        case .t192:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#replyNotification":
+        case .t193:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.ReplyNotification.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#quoteNotification":
+        case .t194:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.QuoteNotification.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#mentionNotification":
+        case .t195:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.MentionNotification.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#followBackNotification":
+        case .t196:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.FollowBackNotification.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#verifiedNotification":
+        case .t197:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.VerifiedNotification.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#unverifiedNotification":
+        case .t198:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.UnverifiedNotification.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification":
+        case .t199:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.self, from: &decoder)
-        case "app.bsky.notification.getGroupedNotifications#contactMatchNotification":
+        case .t200:
             return try decodeCoreNC(AppBskyNotificationGetGroupedNotifications.ContactMatchNotification.self, from: &decoder)
-        case "app.bsky.notification.listNotifications#notification":
+        case .t201:
             return try decodeCoreNC(AppBskyNotificationListNotifications.Notification.self, from: &decoder)
         default:
             return nil
@@ -4764,19 +7414,19 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group10<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.richtext.facet":
+        switch id {
+        case .t202:
             return try decodeCoreNC(AppBskyRichtextFacet.self, from: &decoder)
-        case "app.bsky.richtext.facet#mention":
+        case .t203:
             return try decodeCoreNC(AppBskyRichtextFacet.Mention.self, from: &decoder)
-        case "app.bsky.richtext.facet#link":
+        case .t204:
             return try decodeCoreNC(AppBskyRichtextFacet.Link.self, from: &decoder)
-        case "app.bsky.richtext.facet#tag":
+        case .t205:
             return try decodeCoreNC(AppBskyRichtextFacet.Tag.self, from: &decoder)
-        case "app.bsky.richtext.facet#byteSlice":
+        case .t206:
             return try decodeCoreNC(AppBskyRichtextFacet.ByteSlice.self, from: &decoder)
         default:
             return nil
@@ -4785,105 +7435,105 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group11<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.unspecced.defs#skeletonSearchPost":
+        switch id {
+        case .t207:
             return try decodeCoreNC(AppBskyUnspeccedDefs.SkeletonSearchPost.self, from: &decoder)
-        case "app.bsky.unspecced.defs#skeletonSearchActor":
+        case .t208:
             return try decodeCoreNC(AppBskyUnspeccedDefs.SkeletonSearchActor.self, from: &decoder)
-        case "app.bsky.unspecced.defs#skeletonSearchStarterPack":
+        case .t209:
             return try decodeCoreNC(AppBskyUnspeccedDefs.SkeletonSearchStarterPack.self, from: &decoder)
-        case "app.bsky.unspecced.defs#trendingTopic":
+        case .t210:
             return try decodeCoreNC(AppBskyUnspeccedDefs.TrendingTopic.self, from: &decoder)
-        case "app.bsky.unspecced.defs#skeletonTrend":
+        case .t211:
             return try decodeCoreNC(AppBskyUnspeccedDefs.SkeletonTrend.self, from: &decoder)
-        case "app.bsky.unspecced.defs#trendView":
+        case .t212:
             return try decodeCoreNC(AppBskyUnspeccedDefs.TrendView.self, from: &decoder)
-        case "app.bsky.unspecced.defs#threadItemPost":
+        case .t213:
             return try decodeCoreNC(AppBskyUnspeccedDefs.ThreadItemPost.self, from: &decoder)
-        case "app.bsky.unspecced.defs#threadItemNoUnauthenticated":
+        case .t214:
             return try decodeCoreNC(AppBskyUnspeccedDefs.ThreadItemNoUnauthenticated.self, from: &decoder)
-        case "app.bsky.unspecced.defs#threadItemNotFound":
+        case .t215:
             return try decodeCoreNC(AppBskyUnspeccedDefs.ThreadItemNotFound.self, from: &decoder)
-        case "app.bsky.unspecced.defs#threadItemBlocked":
+        case .t216:
             return try decodeCoreNC(AppBskyUnspeccedDefs.ThreadItemBlocked.self, from: &decoder)
-        case "app.bsky.unspecced.defs#ageAssuranceState":
+        case .t217:
             return try decodeCoreNC(AppBskyUnspeccedDefs.AgeAssuranceState.self, from: &decoder)
-        case "app.bsky.unspecced.defs#ageAssuranceEvent":
+        case .t218:
             return try decodeCoreNC(AppBskyUnspeccedDefs.AgeAssuranceEvent.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereActivityRecommendations#item":
+        case .t219:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereApps#appCard":
+        case .t220:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereApps.AppCard.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article":
+        case .t221:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations#gallery":
+        case .t222:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreTab#articleList":
+        case .t223:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreTab.ArticleList.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreTab#publicationList":
+        case .t224:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreTab#galleryList":
+        case .t225:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreTab#livestreamList":
+        case .t226:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamList.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreTab#articleItem":
+        case .t227:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreTab.ArticleItem.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreTab#publicationItem":
+        case .t228:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationItem.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreTab#galleryItem":
+        case .t229:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryItem.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem":
+        case .t230:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreTab#announcementBanner":
+        case .t231:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereExploreTab#appCard":
+        case .t232:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereRecommendedActivity#item":
+        case .t233:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereRecordViews#recordRef":
+        case .t234:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereRecordViews#recordView":
+        case .t235:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityRecord":
+        case .t236:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#viewerState":
+        case .t237:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityItem":
+        case .t238:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup":
+        case .t239:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activitySubject":
+        case .t240:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem":
+        case .t241:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup":
+        case .t242:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup":
+        case .t243:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem":
+        case .t244:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity":
+        case .t245:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject":
+        case .t246:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup":
+        case .t247:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem":
+        case .t248:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup":
+        case .t249:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self, from: &decoder)
-        case "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem":
+        case .t250:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self, from: &decoder)
-        case "app.bsky.unspecced.getConfig#liveNowConfig":
+        case .t251:
             return try decodeCoreNC(AppBskyUnspeccedGetConfig.LiveNowConfig.self, from: &decoder)
-        case "app.bsky.unspecced.getPostThreadOtherV2#threadItem":
+        case .t252:
             return try decodeCoreNC(AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.self, from: &decoder)
-        case "app.bsky.unspecced.getPostThreadV2#threadItem":
+        case .t253:
             return try decodeCoreNC(AppBskyUnspeccedGetPostThreadV2.ThreadItem.self, from: &decoder)
-        case "app.bsky.unspecced.getTaggedSuggestions#suggestion":
+        case .t254:
             return try decodeCoreNC(AppBskyUnspeccedGetTaggedSuggestions.Suggestion.self, from: &decoder)
         default:
             return nil
@@ -4892,11 +7542,11 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group12<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "app.bsky.video.defs#jobStatus":
+        switch id {
+        case .t255:
             return try decodeCoreNC(AppBskyVideoDefs.JobStatus.self, from: &decoder)
         default:
             return nil
@@ -4905,19 +7555,19 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group13<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "chat.bsky.actor.declaration":
+        switch id {
+        case .t256:
             return try decodeCoreNC(ChatBskyActorDeclaration.self, from: &decoder)
-        case "chat.bsky.actor.defs#profileViewBasic":
+        case .t257:
             return try decodeCoreNC(ChatBskyActorDefs.ProfileViewBasic.self, from: &decoder)
-        case "chat.bsky.actor.defs#directConvoMember":
+        case .t258:
             return try decodeCoreNC(ChatBskyActorDefs.DirectConvoMember.self, from: &decoder)
-        case "chat.bsky.actor.defs#groupConvoMember":
+        case .t259:
             return try decodeCoreNC(ChatBskyActorDefs.GroupConvoMember.self, from: &decoder)
-        case "chat.bsky.actor.defs#pastGroupConvoMember":
+        case .t260:
             return try decodeCoreNC(ChatBskyActorDefs.PastGroupConvoMember.self, from: &decoder)
         default:
             return nil
@@ -4926,127 +7576,127 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group14<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "chat.bsky.convo.defs#convoRef":
+        switch id {
+        case .t261:
             return try decodeCoreNC(ChatBskyConvoDefs.ConvoRef.self, from: &decoder)
-        case "chat.bsky.convo.defs#messageRef":
+        case .t262:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageRef.self, from: &decoder)
-        case "chat.bsky.convo.defs#messageInput":
+        case .t263:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageInput.self, from: &decoder)
-        case "chat.bsky.convo.defs#replyRef":
+        case .t264:
             return try decodeCoreNC(ChatBskyConvoDefs.ReplyRef.self, from: &decoder)
-        case "chat.bsky.convo.defs#messageView":
+        case .t265:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageView.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageReferredUser":
+        case .t266:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageReferredUser.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageView":
+        case .t267:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageView.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataAddMember":
+        case .t268:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataAddMember.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataRemoveMember":
+        case .t269:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataRemoveMember.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataMemberJoin":
+        case .t270:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataMemberJoin.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataMemberLeave":
+        case .t271:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataMemberLeave.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataLockConvo":
+        case .t272:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataLockConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataUnlockConvo":
+        case .t273:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataUnlockConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently":
+        case .t274:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataEditGroup":
+        case .t275:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataEditGroup.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataCreateJoinLink":
+        case .t276:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataEditJoinLink":
+        case .t277:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataEditJoinLink.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataEnableJoinLink":
+        case .t278:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.self, from: &decoder)
-        case "chat.bsky.convo.defs#systemMessageDataDisableJoinLink":
+        case .t279:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.self, from: &decoder)
-        case "chat.bsky.convo.defs#deletedMessageView":
+        case .t280:
             return try decodeCoreNC(ChatBskyConvoDefs.DeletedMessageView.self, from: &decoder)
-        case "chat.bsky.convo.defs#messageBeforeUserJoinedGroupView":
+        case .t281:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.self, from: &decoder)
-        case "chat.bsky.convo.defs#messageViewSender":
+        case .t282:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageViewSender.self, from: &decoder)
-        case "chat.bsky.convo.defs#reactionView":
+        case .t283:
             return try decodeCoreNC(ChatBskyConvoDefs.ReactionView.self, from: &decoder)
-        case "chat.bsky.convo.defs#reactionViewSender":
+        case .t284:
             return try decodeCoreNC(ChatBskyConvoDefs.ReactionViewSender.self, from: &decoder)
-        case "chat.bsky.convo.defs#messageAndReactionView":
+        case .t285:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageAndReactionView.self, from: &decoder)
-        case "chat.bsky.convo.defs#convoView":
+        case .t286:
             return try decodeCoreNC(ChatBskyConvoDefs.ConvoView.self, from: &decoder)
-        case "chat.bsky.convo.defs#directConvo":
+        case .t287:
             return try decodeCoreNC(ChatBskyConvoDefs.DirectConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#groupConvo":
+        case .t288:
             return try decodeCoreNC(ChatBskyConvoDefs.GroupConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#logBeginConvo":
+        case .t289:
             return try decodeCoreNC(ChatBskyConvoDefs.LogBeginConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#logAcceptConvo":
+        case .t290:
             return try decodeCoreNC(ChatBskyConvoDefs.LogAcceptConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#logLeaveConvo":
+        case .t291:
             return try decodeCoreNC(ChatBskyConvoDefs.LogLeaveConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#logMuteConvo":
+        case .t292:
             return try decodeCoreNC(ChatBskyConvoDefs.LogMuteConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#logUnmuteConvo":
+        case .t293:
             return try decodeCoreNC(ChatBskyConvoDefs.LogUnmuteConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#logCreateMessage":
+        case .t294:
             return try decodeCoreNC(ChatBskyConvoDefs.LogCreateMessage.self, from: &decoder)
-        case "chat.bsky.convo.defs#logDeleteMessage":
+        case .t295:
             return try decodeCoreNC(ChatBskyConvoDefs.LogDeleteMessage.self, from: &decoder)
-        case "chat.bsky.convo.defs#logReadMessage":
+        case .t296:
             return try decodeCoreNC(ChatBskyConvoDefs.LogReadMessage.self, from: &decoder)
-        case "chat.bsky.convo.defs#logAddReaction":
+        case .t297:
             return try decodeCoreNC(ChatBskyConvoDefs.LogAddReaction.self, from: &decoder)
-        case "chat.bsky.convo.defs#logRemoveReaction":
+        case .t298:
             return try decodeCoreNC(ChatBskyConvoDefs.LogRemoveReaction.self, from: &decoder)
-        case "chat.bsky.convo.defs#logReadConvo":
+        case .t299:
             return try decodeCoreNC(ChatBskyConvoDefs.LogReadConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#logAddMember":
+        case .t300:
             return try decodeCoreNC(ChatBskyConvoDefs.LogAddMember.self, from: &decoder)
-        case "chat.bsky.convo.defs#logRemoveMember":
+        case .t301:
             return try decodeCoreNC(ChatBskyConvoDefs.LogRemoveMember.self, from: &decoder)
-        case "chat.bsky.convo.defs#logMemberJoin":
+        case .t302:
             return try decodeCoreNC(ChatBskyConvoDefs.LogMemberJoin.self, from: &decoder)
-        case "chat.bsky.convo.defs#logMemberLeave":
+        case .t303:
             return try decodeCoreNC(ChatBskyConvoDefs.LogMemberLeave.self, from: &decoder)
-        case "chat.bsky.convo.defs#logLockConvo":
+        case .t304:
             return try decodeCoreNC(ChatBskyConvoDefs.LogLockConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#logUnlockConvo":
+        case .t305:
             return try decodeCoreNC(ChatBskyConvoDefs.LogUnlockConvo.self, from: &decoder)
-        case "chat.bsky.convo.defs#logLockConvoPermanently":
+        case .t306:
             return try decodeCoreNC(ChatBskyConvoDefs.LogLockConvoPermanently.self, from: &decoder)
-        case "chat.bsky.convo.defs#logEditGroup":
+        case .t307:
             return try decodeCoreNC(ChatBskyConvoDefs.LogEditGroup.self, from: &decoder)
-        case "chat.bsky.convo.defs#logCreateJoinLink":
+        case .t308:
             return try decodeCoreNC(ChatBskyConvoDefs.LogCreateJoinLink.self, from: &decoder)
-        case "chat.bsky.convo.defs#logEditJoinLink":
+        case .t309:
             return try decodeCoreNC(ChatBskyConvoDefs.LogEditJoinLink.self, from: &decoder)
-        case "chat.bsky.convo.defs#logEnableJoinLink":
+        case .t310:
             return try decodeCoreNC(ChatBskyConvoDefs.LogEnableJoinLink.self, from: &decoder)
-        case "chat.bsky.convo.defs#logDisableJoinLink":
+        case .t311:
             return try decodeCoreNC(ChatBskyConvoDefs.LogDisableJoinLink.self, from: &decoder)
-        case "chat.bsky.convo.defs#logIncomingJoinRequest":
+        case .t312:
             return try decodeCoreNC(ChatBskyConvoDefs.LogIncomingJoinRequest.self, from: &decoder)
-        case "chat.bsky.convo.defs#logApproveJoinRequest":
+        case .t313:
             return try decodeCoreNC(ChatBskyConvoDefs.LogApproveJoinRequest.self, from: &decoder)
-        case "chat.bsky.convo.defs#logRejectJoinRequest":
+        case .t314:
             return try decodeCoreNC(ChatBskyConvoDefs.LogRejectJoinRequest.self, from: &decoder)
-        case "chat.bsky.convo.defs#logOutgoingJoinRequest":
+        case .t315:
             return try decodeCoreNC(ChatBskyConvoDefs.LogOutgoingJoinRequest.self, from: &decoder)
-        case "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest":
+        case .t316:
             return try decodeCoreNC(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self, from: &decoder)
-        case "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest":
+        case .t317:
             return try decodeCoreNC(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self, from: &decoder)
-        case "chat.bsky.convo.defs#logReadJoinRequests":
+        case .t318:
             return try decodeCoreNC(ChatBskyConvoDefs.LogReadJoinRequests.self, from: &decoder)
-        case "chat.bsky.convo.sendMessageBatch#batchItem":
+        case .t319:
             return try decodeCoreNC(ChatBskyConvoSendMessageBatch.BatchItem.self, from: &decoder)
         default:
             return nil
@@ -5055,13 +7705,13 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group15<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "chat.bsky.embed.joinLink":
+        switch id {
+        case .t320:
             return try decodeCoreNC(ChatBskyEmbedJoinLink.self, from: &decoder)
-        case "chat.bsky.embed.joinLink#view":
+        case .t321:
             return try decodeCoreNC(ChatBskyEmbedJoinLink.View.self, from: &decoder)
         default:
             return nil
@@ -5070,23 +7720,23 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group16<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "chat.bsky.group.defs#joinLinkView":
+        switch id {
+        case .t322:
             return try decodeCoreNC(ChatBskyGroupDefs.JoinLinkView.self, from: &decoder)
-        case "chat.bsky.group.defs#joinLinkPreviewView":
+        case .t323:
             return try decodeCoreNC(ChatBskyGroupDefs.JoinLinkPreviewView.self, from: &decoder)
-        case "chat.bsky.group.defs#disabledJoinLinkPreviewView":
+        case .t324:
             return try decodeCoreNC(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self, from: &decoder)
-        case "chat.bsky.group.defs#invalidJoinLinkPreviewView":
+        case .t325:
             return try decodeCoreNC(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self, from: &decoder)
-        case "chat.bsky.group.defs#joinLinkViewerState":
+        case .t326:
             return try decodeCoreNC(ChatBskyGroupDefs.JoinLinkViewerState.self, from: &decoder)
-        case "chat.bsky.group.defs#joinRequestView":
+        case .t327:
             return try decodeCoreNC(ChatBskyGroupDefs.JoinRequestView.self, from: &decoder)
-        case "chat.bsky.group.defs#joinRequestConvoView":
+        case .t328:
             return try decodeCoreNC(ChatBskyGroupDefs.JoinRequestConvoView.self, from: &decoder)
         default:
             return nil
@@ -5095,39 +7745,39 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group17<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "chat.bsky.moderation.defs#convoView":
+        switch id {
+        case .t329:
             return try decodeCoreNC(ChatBskyModerationDefs.ConvoView.self, from: &decoder)
-        case "chat.bsky.moderation.defs#directConvo":
+        case .t330:
             return try decodeCoreNC(ChatBskyModerationDefs.DirectConvo.self, from: &decoder)
-        case "chat.bsky.moderation.defs#groupConvo":
+        case .t331:
             return try decodeCoreNC(ChatBskyModerationDefs.GroupConvo.self, from: &decoder)
-        case "chat.bsky.moderation.getActorMetadata#metadata":
+        case .t332:
             return try decodeCoreNC(ChatBskyModerationGetActorMetadata.Metadata.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage":
+        case .t333:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated":
+        case .t334:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded":
+        case .t335:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined":
+        case .t336:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest":
+        case .t337:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved":
+        case .t338:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected":
+        case .t339:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventChatAccepted":
+        case .t340:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventChatAccepted.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft":
+        case .t341:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated":
+        case .t342:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.self, from: &decoder)
-        case "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded":
+        case .t343:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.self, from: &decoder)
         default:
             return nil
@@ -5136,13 +7786,13 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group18<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "chat.bsky.notification.defs#preferences":
+        switch id {
+        case .t344:
             return try decodeCoreNC(ChatBskyNotificationDefs.Preferences.self, from: &decoder)
-        case "chat.bsky.notification.defs#chatPreference":
+        case .t345:
             return try decodeCoreNC(ChatBskyNotificationDefs.ChatPreference.self, from: &decoder)
         default:
             return nil
@@ -5151,19 +7801,19 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group19<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.admin.defs#statusAttr":
+        switch id {
+        case .t346:
             return try decodeCoreNC(ComAtprotoAdminDefs.StatusAttr.self, from: &decoder)
-        case "com.atproto.admin.defs#accountView":
+        case .t347:
             return try decodeCoreNC(ComAtprotoAdminDefs.AccountView.self, from: &decoder)
-        case "com.atproto.admin.defs#repoRef":
+        case .t348:
             return try decodeCoreNC(ComAtprotoAdminDefs.RepoRef.self, from: &decoder)
-        case "com.atproto.admin.defs#repoBlobRef":
+        case .t349:
             return try decodeCoreNC(ComAtprotoAdminDefs.RepoBlobRef.self, from: &decoder)
-        case "com.atproto.admin.defs#threatSignature":
+        case .t350:
             return try decodeCoreNC(ComAtprotoAdminDefs.ThreatSignature.self, from: &decoder)
         default:
             return nil
@@ -5172,11 +7822,11 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group20<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.identity.defs#identityInfo":
+        switch id {
+        case .t351:
             return try decodeCoreNC(ComAtprotoIdentityDefs.IdentityInfo.self, from: &decoder)
         default:
             return nil
@@ -5185,25 +7835,25 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group21<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.label.defs#label":
+        switch id {
+        case .t352:
             return try decodeCoreNC(ComAtprotoLabelDefs.Label.self, from: &decoder)
-        case "com.atproto.label.defs#selfLabels":
+        case .t353:
             return try decodeCoreNC(ComAtprotoLabelDefs.SelfLabels.self, from: &decoder)
-        case "com.atproto.label.defs#selfLabel":
+        case .t354:
             return try decodeCoreNC(ComAtprotoLabelDefs.SelfLabel.self, from: &decoder)
-        case "com.atproto.label.defs#labelValueDefinition":
+        case .t355:
             return try decodeCoreNC(ComAtprotoLabelDefs.LabelValueDefinition.self, from: &decoder)
-        case "com.atproto.label.defs#labelValueDefinitionStrings":
+        case .t356:
             return try decodeCoreNC(ComAtprotoLabelDefs.LabelValueDefinitionStrings.self, from: &decoder)
-        case "com.atproto.label.record":
+        case .t357:
             return try decodeCoreNC(ComAtprotoLabelRecord.self, from: &decoder)
-        case "com.atproto.label.subscribeLabels#labels":
+        case .t358:
             return try decodeCoreNC(ComAtprotoLabelSubscribeLabels.Labels.self, from: &decoder)
-        case "com.atproto.label.subscribeLabels#info":
+        case .t359:
             return try decodeCoreNC(ComAtprotoLabelSubscribeLabels.Info.self, from: &decoder)
         default:
             return nil
@@ -5212,11 +7862,11 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group22<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.lexicon.schema":
+        switch id {
+        case .t360:
             return try decodeCoreNC(ComAtprotoLexiconSchema.self, from: &decoder)
         default:
             return nil
@@ -5225,11 +7875,11 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group23<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.managedspace.policy":
+        switch id {
+        case .t361:
             return try decodeCoreNC(ComAtprotoManagedspacePolicy.self, from: &decoder)
         default:
             return nil
@@ -5238,15 +7888,15 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group24<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.memberspace.defs#member":
+        switch id {
+        case .t362:
             return try decodeCoreNC(ComAtprotoMemberspaceDefs.Member.self, from: &decoder)
-        case "com.atproto.memberspace.member":
+        case .t363:
             return try decodeCoreNC(ComAtprotoMemberspaceMember.self, from: &decoder)
-        case "com.atproto.memberspace.policy":
+        case .t364:
             return try decodeCoreNC(ComAtprotoMemberspacePolicy.self, from: &decoder)
         default:
             return nil
@@ -5255,11 +7905,11 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group25<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.moderation.createReport#modTool":
+        switch id {
+        case .t365:
             return try decodeCoreNC(ComAtprotoModerationCreateReport.ModTool.self, from: &decoder)
         default:
             return nil
@@ -5268,11 +7918,11 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group26<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.personalspace.policy":
+        switch id {
+        case .t366:
             return try decodeCoreNC(ComAtprotoPersonalspacePolicy.self, from: &decoder)
         default:
             return nil
@@ -5281,29 +7931,29 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group27<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.repo.applyWrites#create":
+        switch id {
+        case .t367:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.Create.self, from: &decoder)
-        case "com.atproto.repo.applyWrites#update":
+        case .t368:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.Update.self, from: &decoder)
-        case "com.atproto.repo.applyWrites#delete":
+        case .t369:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.Delete.self, from: &decoder)
-        case "com.atproto.repo.applyWrites#createResult":
+        case .t370:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.CreateResult.self, from: &decoder)
-        case "com.atproto.repo.applyWrites#updateResult":
+        case .t371:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.UpdateResult.self, from: &decoder)
-        case "com.atproto.repo.applyWrites#deleteResult":
+        case .t372:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.DeleteResult.self, from: &decoder)
-        case "com.atproto.repo.defs#commitMeta":
+        case .t373:
             return try decodeCoreNC(ComAtprotoRepoDefs.CommitMeta.self, from: &decoder)
-        case "com.atproto.repo.listMissingBlobs#recordBlob":
+        case .t374:
             return try decodeCoreNC(ComAtprotoRepoListMissingBlobs.RecordBlob.self, from: &decoder)
-        case "com.atproto.repo.listRecords#record":
+        case .t375:
             return try decodeCoreNC(ComAtprotoRepoListRecords.Record.self, from: &decoder)
-        case "com.atproto.repo.strongRef":
+        case .t376:
             return try decodeCoreNC(ComAtprotoRepoStrongRef.self, from: &decoder)
         default:
             return nil
@@ -5312,23 +7962,23 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group28<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.server.createAppPassword#appPassword":
+        switch id {
+        case .t377:
             return try decodeCoreNC(ComAtprotoServerCreateAppPassword.AppPassword.self, from: &decoder)
-        case "com.atproto.server.createInviteCodes#accountCodes":
+        case .t378:
             return try decodeCoreNC(ComAtprotoServerCreateInviteCodes.AccountCodes.self, from: &decoder)
-        case "com.atproto.server.defs#inviteCode":
+        case .t379:
             return try decodeCoreNC(ComAtprotoServerDefs.InviteCode.self, from: &decoder)
-        case "com.atproto.server.defs#inviteCodeUse":
+        case .t380:
             return try decodeCoreNC(ComAtprotoServerDefs.InviteCodeUse.self, from: &decoder)
-        case "com.atproto.server.describeServer#links":
+        case .t381:
             return try decodeCoreNC(ComAtprotoServerDescribeServer.Links.self, from: &decoder)
-        case "com.atproto.server.describeServer#contact":
+        case .t382:
             return try decodeCoreNC(ComAtprotoServerDescribeServer.Contact.self, from: &decoder)
-        case "com.atproto.server.listAppPasswords#appPassword":
+        case .t383:
             return try decodeCoreNC(ComAtprotoServerListAppPasswords.AppPassword.self, from: &decoder)
         default:
             return nil
@@ -5337,41 +7987,41 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group29<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.space.applyWrites#create":
+        switch id {
+        case .t384:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.Create.self, from: &decoder)
-        case "com.atproto.space.applyWrites#update":
+        case .t385:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.Update.self, from: &decoder)
-        case "com.atproto.space.applyWrites#delete":
+        case .t386:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.Delete.self, from: &decoder)
-        case "com.atproto.space.applyWrites#createResult":
+        case .t387:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.CreateResult.self, from: &decoder)
-        case "com.atproto.space.applyWrites#updateResult":
+        case .t388:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.UpdateResult.self, from: &decoder)
-        case "com.atproto.space.applyWrites#deleteResult":
+        case .t389:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.DeleteResult.self, from: &decoder)
-        case "com.atproto.space.authorizeSpaceSync#notify":
+        case .t390:
             return try decodeCoreNC(ComAtprotoSpaceAuthorizeSpaceSync.Notify.self, from: &decoder)
-        case "com.atproto.space.defs#commit":
+        case .t391:
             return try decodeCoreNC(ComAtprotoSpaceDefs.Commit.self, from: &decoder)
-        case "com.atproto.space.defs#repoWrite":
+        case .t392:
             return try decodeCoreNC(ComAtprotoSpaceDefs.RepoWrite.self, from: &decoder)
-        case "com.atproto.space.defs#repoRemoved":
+        case .t393:
             return try decodeCoreNC(ComAtprotoSpaceDefs.RepoRemoved.self, from: &decoder)
-        case "com.atproto.space.listRecords#record":
+        case .t394:
             return try decodeCoreNC(ComAtprotoSpaceListRecords.Record.self, from: &decoder)
-        case "com.atproto.space.listRepoOps#opEntry":
+        case .t395:
             return try decodeCoreNC(ComAtprotoSpaceListRepoOps.OpEntry.self, from: &decoder)
-        case "com.atproto.space.listSpaces#spaceView":
+        case .t396:
             return try decodeCoreNC(ComAtprotoSpaceListSpaces.SpaceView.self, from: &decoder)
-        case "com.atproto.space.notifySpaceUpdate#spaceDeleted":
+        case .t397:
             return try decodeCoreNC(ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.self, from: &decoder)
-        case "com.atproto.space.notifySpaceUpdate#registrationExpired":
+        case .t398:
             return try decodeCoreNC(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self, from: &decoder)
-        case "com.atproto.space.policy":
+        case .t399:
             return try decodeCoreNC(ComAtprotoSpacePolicy.self, from: &decoder)
         default:
             return nil
@@ -5380,27 +8030,27 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group30<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.sync.listHosts#host":
+        switch id {
+        case .t400:
             return try decodeCoreNC(ComAtprotoSyncListHosts.Host.self, from: &decoder)
-        case "com.atproto.sync.listRepos#repo":
+        case .t401:
             return try decodeCoreNC(ComAtprotoSyncListRepos.Repo.self, from: &decoder)
-        case "com.atproto.sync.listReposByCollection#repo":
+        case .t402:
             return try decodeCoreNC(ComAtprotoSyncListReposByCollection.Repo.self, from: &decoder)
-        case "com.atproto.sync.subscribeRepos#commit":
+        case .t403:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.Commit.self, from: &decoder)
-        case "com.atproto.sync.subscribeRepos#sync":
+        case .t404:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.Sync.self, from: &decoder)
-        case "com.atproto.sync.subscribeRepos#identity":
+        case .t405:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.Identity.self, from: &decoder)
-        case "com.atproto.sync.subscribeRepos#account":
+        case .t406:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.Account.self, from: &decoder)
-        case "com.atproto.sync.subscribeRepos#info":
+        case .t407:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.Info.self, from: &decoder)
-        case "com.atproto.sync.subscribeRepos#repoOp":
+        case .t408:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.RepoOp.self, from: &decoder)
         default:
             return nil
@@ -5409,15 +8059,15 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group31<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.atproto.temp.checkHandleAvailability#resultAvailable":
+        switch id {
+        case .t409:
             return try decodeCoreNC(ComAtprotoTempCheckHandleAvailability.ResultAvailable.self, from: &decoder)
-        case "com.atproto.temp.checkHandleAvailability#resultUnavailable":
+        case .t410:
             return try decodeCoreNC(ComAtprotoTempCheckHandleAvailability.ResultUnavailable.self, from: &decoder)
-        case "com.atproto.temp.checkHandleAvailability#suggestion":
+        case .t411:
             return try decodeCoreNC(ComAtprotoTempCheckHandleAvailability.Suggestion.self, from: &decoder)
         default:
             return nil
@@ -5426,13 +8076,13 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group32<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "com.germnetwork.declaration":
+        switch id {
+        case .t412:
             return try decodeCoreNC(ComGermnetworkDeclaration.self, from: &decoder)
-        case "com.germnetwork.declaration#messageMe":
+        case .t413:
             return try decodeCoreNC(ComGermnetworkDeclaration.MessageMe.self, from: &decoder)
         default:
             return nil
@@ -5441,27 +8091,27 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group33<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "network.bsky.jetstream.listSegments#segment":
+        switch id {
+        case .t414:
             return try decodeCoreNC(NetworkBskyJetstreamListSegments.Segment.self, from: &decoder)
-        case "network.bsky.jetstream.planSnapshot#segment":
+        case .t415:
             return try decodeCoreNC(NetworkBskyJetstreamPlanSnapshot.Segment.self, from: &decoder)
-        case "network.bsky.jetstream.planSnapshot#blockRange":
+        case .t416:
             return try decodeCoreNC(NetworkBskyJetstreamPlanSnapshot.BlockRange.self, from: &decoder)
-        case "network.bsky.jetstream.planSnapshot#stats":
+        case .t417:
             return try decodeCoreNC(NetworkBskyJetstreamPlanSnapshot.Stats.self, from: &decoder)
-        case "network.bsky.jetstream.subscribeEvents#commit":
+        case .t418:
             return try decodeCoreNC(NetworkBskyJetstreamSubscribeEvents.Commit.self, from: &decoder)
-        case "network.bsky.jetstream.subscribeEvents#identity":
+        case .t419:
             return try decodeCoreNC(NetworkBskyJetstreamSubscribeEvents.Identity.self, from: &decoder)
-        case "network.bsky.jetstream.subscribeEvents#account":
+        case .t420:
             return try decodeCoreNC(NetworkBskyJetstreamSubscribeEvents.Account.self, from: &decoder)
-        case "network.bsky.jetstream.subscribeEvents#sync":
+        case .t421:
             return try decodeCoreNC(NetworkBskyJetstreamSubscribeEvents.Sync.self, from: &decoder)
-        case "network.bsky.jetstream.subscribeEvents#info":
+        case .t422:
             return try decodeCoreNC(NetworkBskyJetstreamSubscribeEvents.Info.self, from: &decoder)
         default:
             return nil
@@ -5470,13 +8120,13 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group34<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "site.standard.document#contributor":
+        switch id {
+        case .t423:
             return try decodeCoreNC(SiteStandardDocument.Contributor.self, from: &decoder)
-        case "site.standard.document":
+        case .t424:
             return try decodeCoreNC(SiteStandardDocument.self, from: &decoder)
         default:
             return nil
@@ -5485,13 +8135,13 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group35<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "site.standard.publication":
+        switch id {
+        case .t425:
             return try decodeCoreNC(SiteStandardPublication.self, from: &decoder)
-        case "site.standard.publication#preferences":
+        case .t426:
             return try decodeCoreNC(SiteStandardPublication.Preferences.self, from: &decoder)
         default:
             return nil
@@ -5500,13 +8150,13 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group36<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "site.standard.graph.recommend":
+        switch id {
+        case .t427:
             return try decodeCoreNC(SiteStandardGraphRecommend.self, from: &decoder)
-        case "site.standard.graph.subscription":
+        case .t428:
             return try decodeCoreNC(SiteStandardGraphSubscription.self, from: &decoder)
         default:
             return nil
@@ -5515,15 +8165,15 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     private static func decodeCoreNewCodable_group37<D: JSONDecoderProtocol & ~Escapable>(
-        _ type: String,
+        _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        switch type {
-        case "site.standard.theme.basic":
+        switch id {
+        case .t429:
             return try decodeCoreNC(SiteStandardThemeBasic.self, from: &decoder)
-        case "site.standard.theme.color#rgb":
+        case .t430:
             return try decodeCoreNC(SiteStandardThemeColor.Rgb.self, from: &decoder)
-        case "site.standard.theme.color#rgba":
+        case .t431:
             return try decodeCoreNC(SiteStandardThemeColor.Rgba.self, from: &decoder)
         default:
             return nil

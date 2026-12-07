@@ -27,6 +27,7 @@ public struct AppBskyFeedGetPostThread {
         public let thread: OutputThreadUnion
         public let threadgate: AppBskyFeedDefs.ThreadgateView?
 
+        @inlinable
         public init(
             thread: OutputThreadUnion,
             threadgate: AppBskyFeedDefs.ThreadgateView? = nil
@@ -81,7 +82,7 @@ public struct AppBskyFeedGetPostThread {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case thread
             case threadgate
             case _petrelDollarType
@@ -119,36 +120,15 @@ public struct AppBskyFeedGetPostThread {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_thread: OutputThreadUnion?
                 var _nc_threadgate: AppBskyFeedDefs.ThreadgateView?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .thread:
                         _nc_thread = try valueDecoder.decode(OutputThreadUnion.self)
                     case .threadgate:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'threadgate' must not be null"
-                                )
-                            }
-                            _nc_threadgate = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(AppBskyFeedDefs.ThreadgateView.self)
-                            }) {
-                            case let .success(val):
-                                _nc_threadgate = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("threadgate", err)
-                                _nc_threadgate = nil
-                            }
-                        }
+                        _nc_threadgate = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(AppBskyFeedDefs.ThreadgateView.self, name: "threadgate", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -271,7 +251,7 @@ public struct AppBskyFeedGetPostThread {
             case appBskyFeedDefsThreadViewPost
             case appBskyFeedDefsNotFoundPost
             case appBskyFeedDefsBlockedPost
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -286,7 +266,7 @@ public struct AppBskyFeedGetPostThread {
                 case "app.bsky.feed.defs#threadViewPost": .appBskyFeedDefsThreadViewPost
                 case "app.bsky.feed.defs#notFoundPost": .appBskyFeedDefsNotFoundPost
                 case "app.bsky.feed.defs#blockedPost": .appBskyFeedDefsBlockedPost
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -466,5 +446,41 @@ public extension ATProtoClient.App.Bsky.Feed {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyFeedGetPostThread.OutputThreadUnion: PetrelJSONCodable {}
 
+extension AppBskyFeedGetPostThread.OutputThreadUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyFeedGetPostThread.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyFeedGetPostThread.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

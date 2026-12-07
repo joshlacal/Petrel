@@ -27,6 +27,7 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
         public let associatedRefs: [ComAtprotoRepoStrongRef]?
         public let associatedRecords: [ATProtocolUnknown]?
 
+        @inlinable
         public init(
             view: OutputViewUnion? = nil,
             associatedRefs: [ComAtprotoRepoStrongRef]? = nil,
@@ -101,7 +102,7 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case view
             case associatedRefs
             case associatedRecords
@@ -143,80 +144,17 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
                 var _nc_view: OutputViewUnion?
                 var _nc_associatedRefs: [ComAtprotoRepoStrongRef]?
                 var _nc_associatedRecords: [ATProtocolUnknown]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .view:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'view' must not be null"
-                                )
-                            }
-                            _nc_view = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(OutputViewUnion.self)
-                            }) {
-                            case let .success(val):
-                                _nc_view = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("view", err)
-                                _nc_view = nil
-                            }
-                        }
+                        _nc_view = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(OutputViewUnion.self, name: "view", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .associatedRefs:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'associatedRefs' must not be null"
-                                )
-                            }
-                            _nc_associatedRefs = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([ComAtprotoRepoStrongRef].self)
-                            }) {
-                            case let .success(val):
-                                _nc_associatedRefs = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("associatedRefs", err)
-                                _nc_associatedRefs = nil
-                            }
-                        }
+                        _nc_associatedRefs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "associatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .associatedRecords:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'associatedRecords' must not be null"
-                                )
-                            }
-                            _nc_associatedRecords = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode([ATProtocolUnknown].self)
-                            }) {
-                            case let .success(val):
-                                _nc_associatedRecords = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("associatedRecords", err)
-                                _nc_associatedRecords = nil
-                            }
-                        }
+                        _nc_associatedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "associatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -277,7 +215,7 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
         }
     }
 
-    public enum OutputViewUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+    public indirect enum OutputViewUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
         case appBskyEmbedExternalViewArticle(AppBskyEmbedExternal.ViewArticle)
         case appBskyEmbedExternalViewArticlePublication(AppBskyEmbedExternal.ViewArticlePublication)
         case appBskyEmbedExternalViewGallery(AppBskyEmbedExternal.ViewGallery)
@@ -346,7 +284,7 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
             case appBskyEmbedExternalViewArticlePublication
             case appBskyEmbedExternalViewGallery
             case appBskyEmbedExternalViewLivestream
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -357,12 +295,25 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
 
             @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "app.bsky.embed.external#viewArticle": .appBskyEmbedExternalViewArticle
-                case "app.bsky.embed.external#viewArticlePublication": .appBskyEmbedExternalViewArticlePublication
-                case "app.bsky.embed.external#viewGallery": .appBskyEmbedExternalViewGallery
-                case "app.bsky.embed.external#viewLivestream": .appBskyEmbedExternalViewLivestream
-                default: ._petrelUnknown(String(copying: buffer))
+                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
+                switch buffer.count {
+                case 35:
+                    switch cmp {
+                    case "app.bsky.embed.external#viewArticle": return .appBskyEmbedExternalViewArticle
+                    case "app.bsky.embed.external#viewGallery": return .appBskyEmbedExternalViewGallery
+                    default: return ._petrelUnknown
+                    }
+                case 38:
+                    switch cmp {
+                    case "app.bsky.embed.external#viewLivestream": return .appBskyEmbedExternalViewLivestream
+                    default: return ._petrelUnknown
+                    }
+                case 46:
+                    switch cmp {
+                    case "app.bsky.embed.external#viewArticlePublication": return .appBskyEmbedExternalViewArticlePublication
+                    default: return ._petrelUnknown
+                    }
+                default: return ._petrelUnknown
                 }
             }
         }
@@ -561,5 +512,41 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereRecordView.OutputViewUnion: PetrelJSONCodable {}
 
+extension AppBskyUnspeccedGetAtmosphereRecordView.OutputViewUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyUnspeccedGetAtmosphereRecordView.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyUnspeccedGetAtmosphereRecordView.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

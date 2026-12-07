@@ -23,6 +23,7 @@ public struct ToolsOzoneCommunicationUpdateTemplate {
         public let updatedBy: DID?
         public let disabled: Bool?
 
+        @inlinable
         public init(
             id: String,
             name: String? = nil,
@@ -101,7 +102,7 @@ public struct ToolsOzoneCommunicationUpdateTemplate {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case id
             case name
             case lang
@@ -130,16 +131,46 @@ public struct ToolsOzoneCommunicationUpdateTemplate {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "id": .id
-                case "name": .name
-                case "lang": .lang
-                case "contentMarkdown": .contentMarkdown
-                case "subject": .subject
-                case "updatedBy": .updatedBy
-                case "disabled": .disabled
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 2:
+                    switch cmp {
+                    case "id": return .id
+                    default: return ._petrelUnknown
+                    }
+                case 4:
+                    switch cmp {
+                    case "name": return .name
+                    case "lang": return .lang
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "subject": return .subject
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "disabled": return .disabled
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "updatedBy": return .updatedBy
+                    default: return ._petrelUnknown
+                    }
+                case 15:
+                    switch cmp {
+                    case "contentMarkdown": return .contentMarkdown
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -159,85 +190,25 @@ public struct ToolsOzoneCommunicationUpdateTemplate {
                 var _nc_subject: String?
                 var _nc_updatedBy: DID?
                 var _nc_disabled: Bool?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .id:
                         _nc_id = try valueDecoder.decode(String.self)
                     case .name:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'name' must not be null"
-                                )
-                            }
-                            _nc_name = nil
-                        } else {
-                            _nc_name = try valueDecoder.decode(String.self)
-                        }
+                        _nc_name = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
                     case .lang:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'lang' must not be null"
-                                )
-                            }
-                            _nc_lang = nil
-                        } else {
-                            _nc_lang = try valueDecoder.decode(LanguageCodeContainer.self)
-                        }
+                        _nc_lang = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(LanguageCodeContainer.self, name: "lang", from: &valueDecoder, strict: strict)
                     case .contentMarkdown:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'contentMarkdown' must not be null"
-                                )
-                            }
-                            _nc_contentMarkdown = nil
-                        } else {
-                            _nc_contentMarkdown = try valueDecoder.decode(String.self)
-                        }
+                        _nc_contentMarkdown = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "contentMarkdown", from: &valueDecoder, strict: strict)
                     case .subject:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'subject' must not be null"
-                                )
-                            }
-                            _nc_subject = nil
-                        } else {
-                            _nc_subject = try valueDecoder.decode(String.self)
-                        }
+                        _nc_subject = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "subject", from: &valueDecoder, strict: strict)
                     case .updatedBy:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'updatedBy' must not be null"
-                                )
-                            }
-                            _nc_updatedBy = nil
-                        } else {
-                            _nc_updatedBy = try valueDecoder.decode(DID.self)
-                        }
+                        _nc_updatedBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "updatedBy", from: &valueDecoder, strict: strict)
                     case .disabled:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'disabled' must not be null"
-                                )
-                            }
-                            _nc_disabled = nil
-                        } else {
-                            _nc_disabled = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_disabled = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "disabled", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -427,3 +398,21 @@ public extension ATProtoClient.Tools.Ozone.Communication {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneCommunicationUpdateTemplate.Input: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneCommunicationUpdateTemplate.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

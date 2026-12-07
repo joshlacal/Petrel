@@ -335,11 +335,12 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
 
         self.assertEqual(ordinary, explicit_false)
-        # Re-pinned for Option C (ATProtoData extraFields + ATProtocolUnknown slots)
-        # alongside @available(macOS 26, iOS 26, ...) NewCodable decode & encode methods.
+        # Re-pinned for SIMD NewCodable codegen hillclimb (`_PetrelFastJSONCodable`,
+        # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
+        # `_LexiconNewCodableHelpers`).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "78640dcefc951fe387e0531590d234a93f63b8c0539b8899b2476f49d81ce72d",
+            "f15495fca826c2b10c92dd3b2ae46628eac1f3e902dad314e67ea4d63d2d7856",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -350,11 +351,12 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
 
         self.assertEqual(ordinary, explicit_false)
-        # Re-pinned for Option C (ATProtoData extraFields + ATProtocolUnknown slots)
-        # alongside @available(macOS 26, iOS 26, ...) NewCodable decode & encode methods.
+        # Re-pinned for SIMD NewCodable codegen hillclimb (`_PetrelFastJSONCodable`,
+        # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
+        # `_LexiconNewCodableHelpers`).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "d8a45a09bff445463dd65fa9345c9066080913dda8644509c4e3a484d3a0873f",
+            "442f7194018373f0d4cf401f175f9a470b155d58dec675a27ab77d36a347a26d",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):

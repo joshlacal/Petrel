@@ -15,6 +15,7 @@ public struct AppBskyNotificationRegisterPush {
         /// Set to true when the actor is age restricted
         public let ageRestricted: Bool?
 
+        @inlinable
         public init(
             serviceDid: DID,
             token: String,
@@ -75,7 +76,7 @@ public struct AppBskyNotificationRegisterPush {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case serviceDid
             case token
             case platform
@@ -100,14 +101,32 @@ public struct AppBskyNotificationRegisterPush {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "serviceDid": .serviceDid
-                case "token": .token
-                case "platform": .platform
-                case "appId": .appId
-                case "ageRestricted": .ageRestricted
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "token": return .token
+                    case "appId": return .appId
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "platform": return .platform
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "serviceDid": return .serviceDid
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "ageRestricted": return .ageRestricted
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -125,11 +144,11 @@ public struct AppBskyNotificationRegisterPush {
                 var _nc_platform: String?
                 var _nc_appId: String?
                 var _nc_ageRestricted: Bool?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .serviceDid:
                         _nc_serviceDid = try valueDecoder.decode(DID.self)
                     case .token:
@@ -139,17 +158,7 @@ public struct AppBskyNotificationRegisterPush {
                     case .appId:
                         _nc_appId = try valueDecoder.decode(String.self)
                     case .ageRestricted:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'ageRestricted' must not be null"
-                                )
-                            }
-                            _nc_ageRestricted = nil
-                        } else {
-                            _nc_ageRestricted = try valueDecoder.decode(Bool.self)
-                        }
+                        _nc_ageRestricted = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "ageRestricted", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -292,3 +301,21 @@ public extension ATProtoClient.App.Bsky.Notification {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationRegisterPush.Input: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationRegisterPush.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

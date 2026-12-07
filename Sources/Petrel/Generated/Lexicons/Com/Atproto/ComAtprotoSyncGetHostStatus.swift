@@ -25,6 +25,7 @@ public struct ComAtprotoSyncGetHostStatus {
         public let accountCount: Int?
         public let status: ComAtprotoSyncDefs.HostStatus?
 
+        @inlinable
         public init(
             hostname: String,
             seq: Int? = nil,
@@ -103,7 +104,7 @@ public struct ComAtprotoSyncGetHostStatus {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case hostname
             case seq
             case accountCount
@@ -126,13 +127,35 @@ public struct ComAtprotoSyncGetHostStatus {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "hostname": .hostname
-                case "seq": .seq
-                case "accountCount": .accountCount
-                case "status": .status
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "seq": return .seq
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "status": return .status
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "hostname": return .hostname
+                    default: return ._petrelUnknown
+                    }
+                case 12:
+                    switch cmp {
+                    case "accountCount": return .accountCount
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -149,82 +172,19 @@ public struct ComAtprotoSyncGetHostStatus {
                 var _nc_seq: Int?
                 var _nc_accountCount: Int?
                 var _nc_status: ComAtprotoSyncDefs.HostStatus?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .hostname:
                         _nc_hostname = try valueDecoder.decode(String.self)
                     case .seq:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'seq' must not be null"
-                                )
-                            }
-                            _nc_seq = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_seq = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("seq", err)
-                                _nc_seq = nil
-                            }
-                        }
+                        _nc_seq = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "seq", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .accountCount:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'accountCount' must not be null"
-                                )
-                            }
-                            _nc_accountCount = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Int.self)
-                            }) {
-                            case let .success(val):
-                                _nc_accountCount = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("accountCount", err)
-                                _nc_accountCount = nil
-                            }
-                        }
+                        _nc_accountCount = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "accountCount", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .status:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'status' must not be null"
-                                )
-                            }
-                            _nc_status = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ComAtprotoSyncDefs.HostStatus.self)
-                            }) {
-                            case let .success(val):
-                                _nc_status = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("status", err)
-                                _nc_status = nil
-                            }
-                        }
+                        _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ComAtprotoSyncDefs.HostStatus.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -365,3 +325,21 @@ public extension ATProtoClient.Com.Atproto.Sync {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoSyncGetHostStatus.Output: _LexiconObjectNewCodable {}
+
+extension ComAtprotoSyncGetHostStatus.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

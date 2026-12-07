@@ -23,6 +23,7 @@ public struct AppBskyNotificationPutPreferencesV2 {
         public let unverified: AppBskyNotificationDefs.Preference?
         public let verified: AppBskyNotificationDefs.Preference?
 
+        @inlinable
         public init(
             chat: AppBskyNotificationDefs.ChatPreference? = nil,
             follow: AppBskyNotificationDefs.FilterablePreference? = nil,
@@ -139,7 +140,7 @@ public struct AppBskyNotificationPutPreferencesV2 {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case chat
             case follow
             case like
@@ -180,22 +181,64 @@ public struct AppBskyNotificationPutPreferencesV2 {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "chat": .chat
-                case "follow": .follow
-                case "like": .like
-                case "likeViaRepost": .likeViaRepost
-                case "mention": .mention
-                case "quote": .quote
-                case "reply": .reply
-                case "repost": .repost
-                case "repostViaRepost": .repostViaRepost
-                case "starterpackJoined": .starterpackJoined
-                case "subscribedPost": .subscribedPost
-                case "unverified": .unverified
-                case "verified": .verified
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "chat": return .chat
+                    case "like": return .like
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "quote": return .quote
+                    case "reply": return .reply
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "follow": return .follow
+                    case "repost": return .repost
+                    default: return ._petrelUnknown
+                    }
+                case 7:
+                    switch cmp {
+                    case "mention": return .mention
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "verified": return .verified
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "unverified": return .unverified
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "likeViaRepost": return .likeViaRepost
+                    default: return ._petrelUnknown
+                    }
+                case 14:
+                    switch cmp {
+                    case "subscribedPost": return .subscribedPost
+                    default: return ._petrelUnknown
+                    }
+                case 15:
+                    switch cmp {
+                    case "repostViaRepost": return .repostViaRepost
+                    default: return ._petrelUnknown
+                    }
+                case 17:
+                    switch cmp {
+                    case "starterpackJoined": return .starterpackJoined
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -221,167 +264,37 @@ public struct AppBskyNotificationPutPreferencesV2 {
                 var _nc_subscribedPost: AppBskyNotificationDefs.Preference?
                 var _nc_unverified: AppBskyNotificationDefs.Preference?
                 var _nc_verified: AppBskyNotificationDefs.Preference?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .chat:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'chat' must not be null"
-                                )
-                            }
-                            _nc_chat = nil
-                        } else {
-                            _nc_chat = try valueDecoder.decode(AppBskyNotificationDefs.ChatPreference.self)
-                        }
+                        _nc_chat = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.ChatPreference.self, name: "chat", from: &valueDecoder, strict: strict)
                     case .follow:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'follow' must not be null"
-                                )
-                            }
-                            _nc_follow = nil
-                        } else {
-                            _nc_follow = try valueDecoder.decode(AppBskyNotificationDefs.FilterablePreference.self)
-                        }
+                        _nc_follow = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "follow", from: &valueDecoder, strict: strict)
                     case .like:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'like' must not be null"
-                                )
-                            }
-                            _nc_like = nil
-                        } else {
-                            _nc_like = try valueDecoder.decode(AppBskyNotificationDefs.FilterablePreference.self)
-                        }
+                        _nc_like = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "like", from: &valueDecoder, strict: strict)
                     case .likeViaRepost:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'likeViaRepost' must not be null"
-                                )
-                            }
-                            _nc_likeViaRepost = nil
-                        } else {
-                            _nc_likeViaRepost = try valueDecoder.decode(AppBskyNotificationDefs.FilterablePreference.self)
-                        }
+                        _nc_likeViaRepost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "likeViaRepost", from: &valueDecoder, strict: strict)
                     case .mention:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'mention' must not be null"
-                                )
-                            }
-                            _nc_mention = nil
-                        } else {
-                            _nc_mention = try valueDecoder.decode(AppBskyNotificationDefs.FilterablePreference.self)
-                        }
+                        _nc_mention = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "mention", from: &valueDecoder, strict: strict)
                     case .quote:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'quote' must not be null"
-                                )
-                            }
-                            _nc_quote = nil
-                        } else {
-                            _nc_quote = try valueDecoder.decode(AppBskyNotificationDefs.FilterablePreference.self)
-                        }
+                        _nc_quote = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "quote", from: &valueDecoder, strict: strict)
                     case .reply:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'reply' must not be null"
-                                )
-                            }
-                            _nc_reply = nil
-                        } else {
-                            _nc_reply = try valueDecoder.decode(AppBskyNotificationDefs.FilterablePreference.self)
-                        }
+                        _nc_reply = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "reply", from: &valueDecoder, strict: strict)
                     case .repost:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'repost' must not be null"
-                                )
-                            }
-                            _nc_repost = nil
-                        } else {
-                            _nc_repost = try valueDecoder.decode(AppBskyNotificationDefs.FilterablePreference.self)
-                        }
+                        _nc_repost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "repost", from: &valueDecoder, strict: strict)
                     case .repostViaRepost:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'repostViaRepost' must not be null"
-                                )
-                            }
-                            _nc_repostViaRepost = nil
-                        } else {
-                            _nc_repostViaRepost = try valueDecoder.decode(AppBskyNotificationDefs.FilterablePreference.self)
-                        }
+                        _nc_repostViaRepost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "repostViaRepost", from: &valueDecoder, strict: strict)
                     case .starterpackJoined:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'starterpackJoined' must not be null"
-                                )
-                            }
-                            _nc_starterpackJoined = nil
-                        } else {
-                            _nc_starterpackJoined = try valueDecoder.decode(AppBskyNotificationDefs.Preference.self)
-                        }
+                        _nc_starterpackJoined = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "starterpackJoined", from: &valueDecoder, strict: strict)
                     case .subscribedPost:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'subscribedPost' must not be null"
-                                )
-                            }
-                            _nc_subscribedPost = nil
-                        } else {
-                            _nc_subscribedPost = try valueDecoder.decode(AppBskyNotificationDefs.Preference.self)
-                        }
+                        _nc_subscribedPost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "subscribedPost", from: &valueDecoder, strict: strict)
                     case .unverified:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'unverified' must not be null"
-                                )
-                            }
-                            _nc_unverified = nil
-                        } else {
-                            _nc_unverified = try valueDecoder.decode(AppBskyNotificationDefs.Preference.self)
-                        }
+                        _nc_unverified = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "unverified", from: &valueDecoder, strict: strict)
                     case .verified:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'verified' must not be null"
-                                )
-                            }
-                            _nc_verified = nil
-                        } else {
-                            _nc_verified = try valueDecoder.decode(AppBskyNotificationDefs.Preference.self)
-                        }
+                        _nc_verified = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "verified", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -535,6 +448,7 @@ public struct AppBskyNotificationPutPreferencesV2 {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: AppBskyNotificationDefs.Preferences
 
+        @inlinable
         public init(
             preferences: AppBskyNotificationDefs.Preferences
         ) {
@@ -577,7 +491,7 @@ public struct AppBskyNotificationPutPreferencesV2 {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case preferences
             case _petrelDollarType
             case _petrelUnknown
@@ -610,11 +524,11 @@ public struct AppBskyNotificationPutPreferencesV2 {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_preferences: AppBskyNotificationDefs.Preferences?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .preferences:
                         _nc_preferences = try valueDecoder.decode(AppBskyNotificationDefs.Preferences.self)
                     case ._petrelDollarType:
@@ -740,5 +654,41 @@ public extension ATProtoClient.App.Bsky.Notification {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationPutPreferencesV2.Input: _LexiconObjectNewCodable {}
 
+extension AppBskyNotificationPutPreferencesV2.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyNotificationPutPreferencesV2.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyNotificationPutPreferencesV2.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

@@ -20,6 +20,7 @@ public struct AppBskyGraphGetStarterPacks {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let starterPacks: [AppBskyGraphDefs.StarterPackViewBasic]
 
+        @inlinable
         public init(
             starterPacks: [AppBskyGraphDefs.StarterPackViewBasic]
         ) {
@@ -62,7 +63,7 @@ public struct AppBskyGraphGetStarterPacks {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case starterPacks
             case _petrelDollarType
             case _petrelUnknown
@@ -95,11 +96,11 @@ public struct AppBskyGraphGetStarterPacks {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_starterPacks: [AppBskyGraphDefs.StarterPackViewBasic]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .starterPacks:
                         _nc_starterPacks = try valueDecoder.decode([AppBskyGraphDefs.StarterPackViewBasic].self)
                     case ._petrelDollarType:
@@ -204,3 +205,21 @@ public extension ATProtoClient.App.Bsky.Graph {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyGraphGetStarterPacks.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyGraphGetStarterPacks.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

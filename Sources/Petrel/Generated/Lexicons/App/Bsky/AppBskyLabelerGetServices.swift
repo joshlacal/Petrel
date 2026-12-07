@@ -23,6 +23,7 @@ public struct AppBskyLabelerGetServices {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let views: [OutputViewsUnion]
 
+        @inlinable
         public init(
             views: [OutputViewsUnion]
         ) {
@@ -65,7 +66,7 @@ public struct AppBskyLabelerGetServices {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case views
             case _petrelDollarType
             case _petrelUnknown
@@ -98,11 +99,11 @@ public struct AppBskyLabelerGetServices {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_views: [OutputViewsUnion]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .views:
                         _nc_views = try valueDecoder.decode([OutputViewsUnion].self)
                     case ._petrelDollarType:
@@ -196,7 +197,7 @@ public struct AppBskyLabelerGetServices {
         enum _NewCodableTypeTag {
             case appBskyLabelerDefsLabelerView
             case appBskyLabelerDefsLabelerViewDetailed
-            case _petrelUnknown(String)
+            case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -210,7 +211,7 @@ public struct AppBskyLabelerGetServices {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "app.bsky.labeler.defs#labelerView": .appBskyLabelerDefsLabelerView
                 case "app.bsky.labeler.defs#labelerViewDetailed": .appBskyLabelerDefsLabelerViewDetailed
-                default: ._petrelUnknown(String(copying: buffer))
+                default: ._petrelUnknown
                 }
             }
         }
@@ -371,5 +372,41 @@ public extension ATProtoClient.App.Bsky.Labeler {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyLabelerGetServices.OutputViewsUnion: PetrelJSONCodable {}
 
+extension AppBskyLabelerGetServices.OutputViewsUnion: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyLabelerGetServices.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyLabelerGetServices.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

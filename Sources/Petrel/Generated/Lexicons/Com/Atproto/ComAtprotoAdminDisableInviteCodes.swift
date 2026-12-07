@@ -11,6 +11,7 @@ public struct ComAtprotoAdminDisableInviteCodes {
         public let codes: [String]?
         public let accounts: [String]?
 
+        @inlinable
         public init(
             codes: [String]? = nil,
             accounts: [String]? = nil
@@ -61,7 +62,7 @@ public struct ComAtprotoAdminDisableInviteCodes {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case codes
             case accounts
             case _petrelDollarType
@@ -99,35 +100,15 @@ public struct ComAtprotoAdminDisableInviteCodes {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_codes: [String]?
                 var _nc_accounts: [String]?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .codes:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'codes' must not be null"
-                                )
-                            }
-                            _nc_codes = nil
-                        } else {
-                            _nc_codes = try valueDecoder.decode([String].self)
-                        }
+                        _nc_codes = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "codes", from: &valueDecoder, strict: strict)
                     case .accounts:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'accounts' must not be null"
-                                )
-                            }
-                            _nc_accounts = nil
-                        } else {
-                            _nc_accounts = try valueDecoder.decode([String].self)
-                        }
+                        _nc_accounts = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "accounts", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -235,3 +216,21 @@ public extension ATProtoClient.Com.Atproto.Admin {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComAtprotoAdminDisableInviteCodes.Input: _LexiconObjectNewCodable {}
+
+extension ComAtprotoAdminDisableInviteCodes.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

@@ -17,6 +17,7 @@ public struct AppBskyAgeassuranceBegin {
         /// An optional ISO 3166-2 code of the user's region or state within the country.
         public let regionCode: String?
 
+        @inlinable
         public init(
             email: String,
             language: String,
@@ -73,7 +74,7 @@ public struct AppBskyAgeassuranceBegin {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case email
             case language
             case countryCode
@@ -96,13 +97,31 @@ public struct AppBskyAgeassuranceBegin {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "email": .email
-                case "language": .language
-                case "countryCode": .countryCode
-                case "regionCode": .regionCode
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "email": return .email
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "language": return .language
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "regionCode": return .regionCode
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "countryCode": return .countryCode
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -119,11 +138,11 @@ public struct AppBskyAgeassuranceBegin {
                 var _nc_language: String?
                 var _nc_countryCode: String?
                 var _nc_regionCode: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .email:
                         _nc_email = try valueDecoder.decode(String.self)
                     case .language:
@@ -131,17 +150,7 @@ public struct AppBskyAgeassuranceBegin {
                     case .countryCode:
                         _nc_countryCode = try valueDecoder.decode(String.self)
                     case .regionCode:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'regionCode' must not be null"
-                                )
-                            }
-                            _nc_regionCode = nil
-                        } else {
-                            _nc_regionCode = try valueDecoder.decode(String.self)
-                        }
+                        _nc_regionCode = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "regionCode", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -311,3 +320,21 @@ public extension ATProtoClient.App.Bsky.Ageassurance {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyAgeassuranceBegin.Input: _LexiconObjectNewCodable {}
+
+extension AppBskyAgeassuranceBegin.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

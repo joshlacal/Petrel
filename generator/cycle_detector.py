@@ -20,10 +20,18 @@ class CycleDetector:
         self.ref_to_type: Dict[str, str] = {}
         # Properties that need boxing (Swift type name, property name)
         self.circular_properties: Set[Tuple[str, str]] = set()
+        # Large optional nested struct properties boxed with IndirectBox to prevent
+        # multi-kilobyte value-type blowup (e.g. FeedViewPost / ProfileViewBasic).
+        self.size_boxed_properties: Set[Tuple[str, str]] = set()
         # Enums that need to be indirect
         self.indirect_enums: Set[str] = set()
+        # Unions whose inline payload exceeds the Swift inline-size threshold.
+        self.size_indirect_enums: Set[str] = set()
         # Maps union name to its variants (Swift type names)
         self.union_variants: Dict[str, Set[str]] = {}
+        # Property metadata used by the Swift inline-size pass.
+        self._prop_schemas: Dict[str, Dict[str, Dict]] = {}
+        self._prop_optional_non_tristate: Dict[str, Set[str]] = {}
 
     def add_type(self, lexicon_id: str, def_name: str, def_schema: Dict):
         """Register a type and its properties"""
@@ -68,11 +76,19 @@ class CycleDetector:
 
         self.ref_to_type[ref_key] = swift_type
 
-        # Extract properties and their types
-        properties = def_schema.get('properties', {})
+        # Extract properties and their types (records nest properties under `record`).
+        body_schema = def_schema.get('record', {}) if schema_type == 'record' else def_schema
+        properties = body_schema.get('properties', {}) if isinstance(body_schema, dict) else {}
+        required_fields = set(body_schema.get('required', [])) if isinstance(body_schema, dict) else set()
+        nullable_fields = set(body_schema.get('nullable', [])) if isinstance(body_schema, dict) else set()
         prop_types = {}
+        optional_non_tristate = set()
 
         for prop_name, prop_schema in properties.items():
+            is_wire_optional = prop_name not in required_fields
+            is_nullable = prop_name in nullable_fields
+            if (is_wire_optional or is_nullable) and not (is_wire_optional and is_nullable):
+                optional_non_tristate.add(prop_name)
             prop_type = self._get_property_type(prop_schema, lexicon_id)
 
             # Handle union properties specially
@@ -116,6 +132,8 @@ class CycleDetector:
                 prop_types[prop_name] = prop_type
 
         self.type_properties[swift_type] = prop_types
+        self._prop_schemas[swift_type] = properties
+        self._prop_optional_non_tristate[swift_type] = optional_non_tristate
 
     def add_output_type(self, lexicon_id: str, output_schema: Dict):
         """Register query/procedure output unions with 'Output' prefix"""
@@ -302,6 +320,109 @@ class CycleDetector:
                             if changed:
                                 break
 
+        self._compute_size_optimizations()
+
+    def _compute_size_optimizations(
+        self,
+        union_inline_threshold: int = 128,
+        optional_struct_threshold: int = 160,
+    ) -> None:
+        """Keep generated Swift value types compact without changing public API.
+
+        Large union enums become `indirect` (8 B pointer when nil or unused variants) and
+        large optional nested object properties are wrapped in `IndirectBox<T>?` (zero heap
+        allocations when nil, avoiding multi-kilobyte `FeedViewPost` / `PostView` strides).
+        """
+        leaf_sizes = {
+            "string": 16,
+            "integer": 16,
+            "boolean": 2,
+            "bytes": 16,
+            "cid-link": 16,
+            "blob": 64,
+            "unknown": 24,
+            "array": 8,
+        }
+        format_sizes = {
+            "at-uri": 40,
+            "did": 24,
+            "handle": 32,
+            "uri": 24,
+            "datetime": 24,
+            "cid": 16,
+            "nsid": 16,
+            "tid": 16,
+            "record-key": 16,
+            "language": 16,
+            "at-identifier": 32,
+        }
+
+        self.size_boxed_properties.clear()
+        self.size_indirect_enums.clear()
+        memo: Dict[str, int] = {}
+        visiting: Set[str] = set()
+
+        def estimate_size(type_name: str) -> int:
+            if type_name in memo:
+                return memo[type_name]
+            if type_name in visiting:
+                return 8
+            visiting.add(type_name)
+
+            if type_name in self.union_variants:
+                if type_name in self.indirect_enums or type_name in self.size_indirect_enums:
+                    result = 8
+                else:
+                    max_variant = 24  # `.unexpected(ATProtocolUnknown)`
+                    for variant in sorted(self.union_variants[type_name]):
+                        max_variant = max(max_variant, estimate_size(variant))
+                    if max_variant > union_inline_threshold:
+                        self.size_indirect_enums.add(type_name)
+                        result = 8
+                    else:
+                        result = max_variant + 8
+            elif type_name in self.type_properties:
+                total = 24  # extraFields + wireTypeTag
+                prop_types = self.type_properties[type_name]
+                prop_schemas = self._prop_schemas.get(type_name, {})
+                opt_non_tristate = self._prop_optional_non_tristate.get(type_name, set())
+                for prop_name in sorted(prop_schemas.keys()):
+                    prop_schema = prop_schemas[prop_name]
+                    if (type_name, prop_name) in self.circular_properties or (type_name, prop_name) in self.size_boxed_properties:
+                        total += 8
+                        continue
+                    prop_type = prop_types.get(prop_name)
+                    if prop_type and prop_type.startswith("["):
+                        total += 8
+                    elif prop_type and (prop_type in self.type_properties or prop_type in self.union_variants):
+                        child_size = estimate_size(prop_type)
+                        if (
+                            prop_name in opt_non_tristate
+                            and prop_type in self.type_properties
+                            and child_size >= optional_struct_threshold
+                        ):
+                            self.size_boxed_properties.add((type_name, prop_name))
+                            total += 8
+                        else:
+                            total += child_size
+                    else:
+                        stype = prop_schema.get("type", "string") if isinstance(prop_schema, dict) else "string"
+                        fmt = prop_schema.get("format") if isinstance(prop_schema, dict) else None
+                        if stype == "string" and fmt in format_sizes:
+                            total += format_sizes[fmt]
+                        else:
+                            total += leaf_sizes.get(stype, 16)
+                result = total
+            else:
+                result = 16
+
+            visiting.remove(type_name)
+            memo[type_name] = result
+            return result
+
+        for name in sorted(set(self.type_properties.keys()) | set(self.union_variants.keys())):
+            estimate_size(name)
+
     def _find_property_to_type(self, source_type: str, target_type: str) -> Optional[str]:
         """Find which property in source_type references target_type"""
         # Check struct properties
@@ -323,8 +444,14 @@ class CycleDetector:
 
     def should_box_property(self, swift_type: str, property_name: str) -> bool:
         """Check if a property should be boxed"""
-        return (swift_type, property_name) in self.circular_properties
+        return (
+            (swift_type, property_name) in self.circular_properties
+            or (swift_type, property_name) in self.size_boxed_properties
+        )
 
     def should_be_indirect(self, union_name: str) -> bool:
         """Check if a union/enum should be marked as indirect"""
-        return union_name in self.indirect_enums
+        return (
+            union_name in self.indirect_enums
+            or union_name in self.size_indirect_enums
+        )

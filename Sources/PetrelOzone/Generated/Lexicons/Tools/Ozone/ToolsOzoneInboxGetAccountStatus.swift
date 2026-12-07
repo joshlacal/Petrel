@@ -31,6 +31,7 @@ public struct ToolsOzoneInboxGetAccountStatus {
         /// Time at which the current suspension expires. Present only for a temporary suspension.
         public let expiresAt: ATProtocolDate?
 
+        @inlinable
         public init(
             src: DID,
             standing: String,
@@ -117,7 +118,7 @@ public struct ToolsOzoneInboxGetAccountStatus {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case src
             case standing
             case hasActiveStrikes
@@ -144,15 +145,41 @@ public struct ToolsOzoneInboxGetAccountStatus {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "src": .src
-                case "standing": .standing
-                case "hasActiveStrikes": .hasActiveStrikes
-                case "enforcement": .enforcement
-                case "updatedAt": .updatedAt
-                case "expiresAt": .expiresAt
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 3:
+                    switch cmp {
+                    case "src": return .src
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "standing": return .standing
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "updatedAt": return .updatedAt
+                    case "expiresAt": return .expiresAt
+                    default: return ._petrelUnknown
+                    }
+                case 11:
+                    switch cmp {
+                    case "enforcement": return .enforcement
+                    default: return ._petrelUnknown
+                    }
+                case 16:
+                    switch cmp {
+                    case "hasActiveStrikes": return .hasActiveStrikes
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -171,86 +198,23 @@ public struct ToolsOzoneInboxGetAccountStatus {
                 var _nc_enforcement: ToolsOzoneInboxDefs.EnforcementView?
                 var _nc_updatedAt: ATProtocolDate?
                 var _nc_expiresAt: ATProtocolDate?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .src:
                         _nc_src = try valueDecoder.decode(DID.self)
                     case .standing:
                         _nc_standing = try valueDecoder.decode(String.self)
                     case .hasActiveStrikes:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'hasActiveStrikes' must not be null"
-                                )
-                            }
-                            _nc_hasActiveStrikes = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(Bool.self)
-                            }) {
-                            case let .success(val):
-                                _nc_hasActiveStrikes = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("hasActiveStrikes", err)
-                                _nc_hasActiveStrikes = nil
-                            }
-                        }
+                        _nc_hasActiveStrikes = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "hasActiveStrikes", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .enforcement:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'enforcement' must not be null"
-                                )
-                            }
-                            _nc_enforcement = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ToolsOzoneInboxDefs.EnforcementView.self)
-                            }) {
-                            case let .success(val):
-                                _nc_enforcement = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("enforcement", err)
-                                _nc_enforcement = nil
-                            }
-                        }
+                        _nc_enforcement = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ToolsOzoneInboxDefs.EnforcementView.self, name: "enforcement", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .updatedAt:
                         _nc_updatedAt = try valueDecoder.decode(ATProtocolDate.self)
                     case .expiresAt:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'expiresAt' must not be null"
-                                )
-                            }
-                            _nc_expiresAt = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolDate.self)
-                            }) {
-                            case let .success(val):
-                                _nc_expiresAt = val
-                            case let .failure(err):
-                                if strict {
-                                    throw err
-                                }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("expiresAt", err)
-                                _nc_expiresAt = nil
-                            }
-                        }
+                        _nc_expiresAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "expiresAt", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -402,3 +366,21 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxGetAccountStatus.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneInboxGetAccountStatus.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

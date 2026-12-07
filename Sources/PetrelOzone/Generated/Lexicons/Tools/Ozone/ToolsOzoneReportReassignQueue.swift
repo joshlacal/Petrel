@@ -16,6 +16,7 @@ public struct ToolsOzoneReportReassignQueue {
         /// Optional moderator-only note recorded on the resulting queueActivity as internalNote.
         public let comment: String?
 
+        @inlinable
         public init(
             reportId: Int,
             queueId: Int,
@@ -68,7 +69,7 @@ public struct ToolsOzoneReportReassignQueue {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case reportId
             case queueId
             case comment
@@ -110,27 +111,17 @@ public struct ToolsOzoneReportReassignQueue {
                 var _nc_reportId: Int?
                 var _nc_queueId: Int?
                 var _nc_comment: String?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .reportId:
                         _nc_reportId = try valueDecoder.decode(Int.self)
                     case .queueId:
                         _nc_queueId = try valueDecoder.decode(Int.self)
                     case .comment:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'comment' must not be null"
-                                )
-                            }
-                            _nc_comment = nil
-                        } else {
-                            _nc_comment = try valueDecoder.decode(String.self)
-                        }
+                        _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -198,6 +189,7 @@ public struct ToolsOzoneReportReassignQueue {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let report: ToolsOzoneReportDefs.ReportView
 
+        @inlinable
         public init(
             report: ToolsOzoneReportDefs.ReportView
         ) {
@@ -240,7 +232,7 @@ public struct ToolsOzoneReportReassignQueue {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case report
             case _petrelDollarType
             case _petrelUnknown
@@ -273,11 +265,11 @@ public struct ToolsOzoneReportReassignQueue {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_report: ToolsOzoneReportDefs.ReportView?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .report:
                         _nc_report = try valueDecoder.decode(ToolsOzoneReportDefs.ReportView.self)
                     case ._petrelDollarType:
@@ -423,5 +415,41 @@ public extension ATProtoClient.Tools.Ozone.Report {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportReassignQueue.Input: _LexiconObjectNewCodable {}
 
+extension ToolsOzoneReportReassignQueue.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportReassignQueue.Output: _LexiconObjectNewCodable {}
+
+extension ToolsOzoneReportReassignQueue.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}

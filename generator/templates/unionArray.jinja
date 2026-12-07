@@ -123,7 +123,11 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
         {%- for ref in refs %}
         case {{ ref.camel_case_label | lowerCamelCase }}
         {%- endfor %}
+        {%- if closed %}
         case _petrelUnknown(String)
+        {%- else %}
+        case _petrelUnknown
+        {%- endif %}
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -134,15 +138,45 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
 
         @inlinable
         internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-            {%- if refs %}
+            {%- if (refs | length) >= 4 %}
+            let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
+            switch buffer.count {
+            {%- for byte_len, bucket in (refs | groupByUTF8Length('ref')) %}
+            case {{ byte_len }}:
+                switch cmp {
+                {%- for ref in bucket %}
+                case "{{ ref.ref | escapeStringLiteral }}": return .{{ ref.camel_case_label | lowerCamelCase }}
+                {%- endfor %}
+                {%- if closed %}
+                default: return ._petrelUnknown(String(copying: buffer))
+                {%- else %}
+                default: return ._petrelUnknown
+                {%- endif %}
+                }
+            {%- endfor %}
+            {%- if closed %}
+            default: return ._petrelUnknown(String(copying: buffer))
+            {%- else %}
+            default: return ._petrelUnknown
+            {%- endif %}
+            }
+            {%- elif refs %}
             switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
             {%- for ref in refs %}
             case "{{ ref.ref | escapeStringLiteral }}": .{{ ref.camel_case_label | lowerCamelCase }}
             {%- endfor %}
+            {%- if closed %}
             default: ._petrelUnknown(String(copying: buffer))
+            {%- else %}
+            default: ._petrelUnknown
+            {%- endif %}
             }
             {%- else %}
+            {%- if closed %}
             ._petrelUnknown(String(copying: buffer))
+            {%- else %}
+            ._petrelUnknown
+            {%- endif %}
             {%- endif %}
         }
     }

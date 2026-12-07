@@ -21,6 +21,7 @@ public struct AppBskyVideoStartUpload {
         /// Advisory, non-authoritative height used only for early failure; the authoritative probe runs asynchronously after upload.
         public let height: Int?
 
+        @inlinable
         public init(
             sizeBytes: Int,
             mimeType: String,
@@ -91,7 +92,7 @@ public struct AppBskyVideoStartUpload {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case sizeBytes
             case mimeType
             case name
@@ -118,15 +119,41 @@ public struct AppBskyVideoStartUpload {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "sizeBytes": .sizeBytes
-                case "mimeType": .mimeType
-                case "name": .name
-                case "durationMs": .durationMs
-                case "width": .width
-                case "height": .height
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 4:
+                    switch cmp {
+                    case "name": return .name
+                    default: return ._petrelUnknown
+                    }
+                case 5:
+                    switch cmp {
+                    case "width": return .width
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 6:
+                    switch cmp {
+                    case "height": return .height
+                    default: return ._petrelUnknown
+                    }
+                case 8:
+                    switch cmp {
+                    case "mimeType": return .mimeType
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "sizeBytes": return .sizeBytes
+                    default: return ._petrelUnknown
+                    }
+                case 10:
+                    switch cmp {
+                    case "durationMs": return .durationMs
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -145,63 +172,23 @@ public struct AppBskyVideoStartUpload {
                 var _nc_durationMs: Int?
                 var _nc_width: Int?
                 var _nc_height: Int?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .sizeBytes:
                         _nc_sizeBytes = try valueDecoder.decode(Int.self)
                     case .mimeType:
                         _nc_mimeType = try valueDecoder.decode(String.self)
                     case .name:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'name' must not be null"
-                                )
-                            }
-                            _nc_name = nil
-                        } else {
-                            _nc_name = try valueDecoder.decode(String.self)
-                        }
+                        _nc_name = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
                     case .durationMs:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'durationMs' must not be null"
-                                )
-                            }
-                            _nc_durationMs = nil
-                        } else {
-                            _nc_durationMs = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_durationMs = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "durationMs", from: &valueDecoder, strict: strict)
                     case .width:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'width' must not be null"
-                                )
-                            }
-                            _nc_width = nil
-                        } else {
-                            _nc_width = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_width = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "width", from: &valueDecoder, strict: strict)
                     case .height:
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(
-                                    at: valueDecoder.codingPath,
-                                    debugDescription: "Property 'height' must not be null"
-                                )
-                            }
-                            _nc_height = nil
-                        } else {
-                            _nc_height = try valueDecoder.decode(Int.self)
-                        }
+                        _nc_height = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "height", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -299,6 +286,7 @@ public struct AppBskyVideoStartUpload {
         public let partCount: Int
         public let expiresAt: ATProtocolDate
 
+        @inlinable
         public init(
             jobId: String,
             partSizeBytes: Int,
@@ -353,7 +341,7 @@ public struct AppBskyVideoStartUpload {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case jobId
             case partSizeBytes
             case partCount
@@ -376,13 +364,27 @@ public struct AppBskyVideoStartUpload {
 
             @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "jobId": .jobId
-                case "partSizeBytes": .partSizeBytes
-                case "partCount": .partCount
-                case "expiresAt": .expiresAt
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
+                let cmp = UTF8SpanComparator(key)
+                switch key.count {
+                case 5:
+                    switch cmp {
+                    case "jobId": return .jobId
+                    case "$type": return ._petrelDollarType
+                    default: return ._petrelUnknown
+                    }
+                case 9:
+                    switch cmp {
+                    case "partCount": return .partCount
+                    case "expiresAt": return .expiresAt
+                    default: return ._petrelUnknown
+                    }
+                case 13:
+                    switch cmp {
+                    case "partSizeBytes": return .partSizeBytes
+                    default: return ._petrelUnknown
+                    }
+                default:
+                    return ._petrelUnknown
                 }
             }
         }
@@ -398,11 +400,11 @@ public struct AppBskyVideoStartUpload {
                 var _nc_partSizeBytes: Int?
                 var _nc_partCount: Int?
                 var _nc_expiresAt: ATProtocolDate?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .jobId:
                         _nc_jobId = try valueDecoder.decode(String.self)
                     case .partSizeBytes:
@@ -593,5 +595,41 @@ public extension ATProtoClient.App.Bsky.Video {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyVideoStartUpload.Input: _LexiconObjectNewCodable {}
 
+extension AppBskyVideoStartUpload.Input: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AppBskyVideoStartUpload.Output: _LexiconObjectNewCodable {}
+
+extension AppBskyVideoStartUpload.Output: _PetrelFastJSONCodable {
+    @inlinable
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
